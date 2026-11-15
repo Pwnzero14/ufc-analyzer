@@ -16,6 +16,9 @@ export declare function onPhoneMessage(fn: (msg: {
     type?: string;
 } & Record<string, unknown>) => Promise<void>): void;
 export declare function applyPhoneOps(all: unknown, ops: PhoneOp[]): Record<string, unknown>;
+/** 729: a fight just graded on card night: push the full snapshot now (its ledgers
+ *  and slips) instead of at the next 15-minute push, at most every LIVE_PUSH_GAP_MIN. */
+export declare function requestPhonePush(why: string): Promise<void>;
 /** 556h: the fight night tracker's summary for the phone (one small KV value). */
 export declare function pushLive(state: {
     at: number;
@@ -37,6 +40,18 @@ export declare function sendPhoneAlerts(messages: Array<{
     tag: string;
     url: string;
 }>): Promise<boolean>;
+export interface LineArchiveCopyStatus {
+    at?: number;
+    result?: string;
+    bytes?: number;
+    cards?: number;
+    points?: number;
+    nextAt?: number;
+    on: boolean;
+}
+export declare function lineArchiveCopyStatus(): Promise<LineArchiveCopyStatus>;
+/** Uploads the line archive now when `force`, else only when the last good copy is a week old. */
+export declare function copyLineArchive(force?: boolean): Promise<LineArchiveCopyStatus>;
 export declare function initCloudSync(): void;
 export {};
 //# sourceMappingURL=cloud-sync.d.ts.map

@@ -1,56 +1,79 @@
-import { FANTASY_SCORING, NAME_ALIASES, USER_NAME_ALIASES_KEY, applyUserNameAliases, MODEL_VERSION, FP_CONFIDENCE_CEILING, PICKEM_PAYOUTS, SS_PROJECTION_BIAS, SS_MARKET_ANCHOR_WEIGHT, FP_SHRINK_K, FP_LEAGUE_MEAN_SHARED, FP_LEAGUE_MEAN_PP, foldLetters, SCOUT_AGREE_CONF, SCOUT_AGAINST_CONF, PROMO_AGREE_CONF, PROMO_AGAINST_CONF, PROMO_MIN_N, PROMO_MIN_RATE } from './config/index.js';
+import { FANTASY_SCORING, NAME_ALIASES, USER_NAME_ALIASES_KEY, applyUserNameAliases, MODEL_VERSION, FP_CONFIDENCE_CEILING, PICKEM_PAYOUTS, SAME_FIGHT_TAX, SS_PROJECTION_BIAS, SS_MARKET_ANCHOR_WEIGHT, FP_SHRINK_K, FP_LEAGUE_MEAN_SHARED, FP_LEAGUE_MEAN_PP, foldLetters, SCOUT_AGREE_CONF, SCOUT_AGAINST_CONF, PROMO_AGREE_CONF, PROMO_AGAINST_CONF, PROMO_MIN_N, PROMO_MIN_RATE, FT_SS_BLOCKED_BOOKS } from './config/index.js';
 import { PropArchiveService, PropLinePredictorService, normalizePropType } from './services/index.js';
 import { ufcstatsFetchText } from './services/ufcstats-fetch.js';
 import { exportCapture } from './services/card-night-capture.js';
 import { WHATS_NEW, WHATS_NEW_FIRST_BASE } from './config/whats-new.js';
-import { CARD_WEEK_KEY, CARD_WEEK_AUTOPILOT_KEY, CARD_WEEK_AUTO_KEY, cardWeekKey, pickCardWeekCards } from './services/card-week.js';
-import { TARGET_RULES, targetAt, pickTargets, replayTargets, fmtRec } from './services/stat-targets.js';
+import { CARD_WEEK_KEY, CARD_WEEK_AUTOPILOT_KEY, CARD_WEEK_AUTO_KEY, cardWeekKey, pickCardWeekCards, cardDateMs, cardEventName } from './services/card-week.js';
+import { CARD_DAY_LOOKBACK_MS, cardDayWindow, moveSince, lineNow, seriesBooks } from './services/card-day.js';
+import { SLIP_SIZE_KEY, SLIP_SIZE_BIG, slipSizeRecord, slipSizeBacksNote, slipSizeLine } from './services/slip-size.js';
+import { TARGET_RULES, targetAt, pickTargets, replayTargets, fmtRec, sideHasNoEdge } from './services/stat-targets.js';
+import { ROUNDS_OVERRIDE_KEY, applyRoundsOverrides, setRoundsOverride } from './services/rounds-override.js';
 import { BD_LINKS_KEY, BD_STATUS_KEY, BD_NOTES_KEY, BD_LEANS_KEY, BD_STAT_LABEL, BD_MAX_TRIES, bdCardOf, bdLinksFor, bdAddLink, bdRemoveLink, bdAskAgain, bdFightFor, bdSignalsFor, bdPickVerdict, bdBacks, bdClock, bdWatchUrl, youtubeId, bdLeansWithLines, bdLeanRecord, bdScoutFor, SC_LEANS_KEY, scoutLeansWithLines, scoutRecord, scoutEffect, scoutConfPair } from './services/breakdowns.js';
 import { TAPE_KEY, isTapeCard, tapeFighterFor, tapeSummary, tapeMatchup, tapeLeanRead, tapeStandRatio } from './services/tape-index.js';
 import { TD_CONCEDED, tdConcededKey } from './data/td-conceded.js';
+import { LINE_RECORD } from './data/line-record.js';
 import { bcLineMove, bcLevel, bcCounts, bcSort, bcBoardThen } from './services/bet-check.js';
 import { RECAP_KEY } from './services/card-recap.js';
-import { BRAIN_KEY, isBrainFeed, brainFor, brainBullets, brainArcTone } from './services/brain-feed.js';
+import { BRAIN_KEY, isBrainFeed, brainFor, brainBullets, brainArcTone, gradeChipFor, brainCardFor } from './services/brain-feed.js';
 import { SCOUT_INBOX_KEY } from './services/scouting-inbox.js';
+import { statRecordStrip, STAT_RECORD_MIN_N, STAT_RECORD_TRUST, STAT_RECORD_WEAK } from './services/stat-record.js';
 import { SOS_KEY, isSosStore, sosTier } from './services/tapology-sos.js';
-import { buildFightNight, FIGHT_NIGHT_KEYS, fnNormName, fnAgo, fnPhase } from './services/fight-night.js';
-import { OUTCOME_KINDS, outcomeKind, outcomeLabel, shownOutcomeLabel, gradeOutcome, nextHandGrade, voidReducedPayout, decimalOdds } from './services/outcome-bets.js';
+import { buildFightNight, FIGHT_NIGHT_KEYS, fnNormName, fnAgo, fnPhase, sameFighter as fnSameFighter, fnGradeKey, fnLegGrades } from './services/fight-night.js';
+import { OUTCOME_KINDS, outcomeKind, outcomeLabel, shownOutcomeLabel, gradeOutcome, nextHandGrade, winRoundsPick, fightRoundMethodPick, decimalOdds, mostProp, gradeMost, slipPayoutAfterVoids, sgpDecimal } from './services/outcome-bets.js';
 import { BACKUP_TIDY_KEY, backupKindOf, planBackupTidy } from './services/backup-tidy.js';
 import { CARD_START_KEY, forCard } from './services/card-start.js';
 import { buildExposure } from './services/card-exposure.js';
 import { lineForecast, offForecastGap, FORECAST_FIT } from './services/line-forecast.js';
-import { buildPickemProfile, pickemLegPrice, pickemPriceNote, pickemGoalpost, isPickemBook, PICKEM_BOOKS } from './services/pickem-ev.js';
-import { buildSameFightRates, sameFightRate, sfPairType, sfLegType } from './services/same-fight-rates.js';
+import { buildPickemProfile, pickemLegPrice, pickemPriceNote, pickemGoalpost, isPickemBook, PICKEM_BOOKS, sameFightSameSidePairs, taxedTier, sameFightTaxFactor, twoPickPaid, slipPaidBySize, sameFightPairPayout, isTaxedPair, sameFightUncheckedPairs, isFtSsPair, ftSsSameFightLegs } from './services/pickem-ev.js';
+import { buildSameFightRates, sameFightRate, sfPairType, sfLegType, sfUnderHoldsFullFight } from './services/same-fight-rates.js';
 import { LINE_WATCH_KEY, LINE_WATCH_LINE_KEYS, isLineWatchState, describeLineWatchEvent, lwSameFighter, fmtPrice, LW_BOOK_LABEL, LW_STAT_LABEL } from './services/line-watch.js';
 import { _weightMissSignals, parseWeightMissFromTitle, severityFromLbs, MANUAL_WEIGHT_MISS_KEY } from './analyzer/weight-miss.js';
 import { WEIGH_INS_KEY, weighInFor, weighInText, sameCard as wiSameCard } from './services/weigh-ins.js';
 import { buildVsModel, vmSnapshotLean, vmRate, VM_MIN_AGAINST } from './services/vs-model.js';
-import { LOCK_COUNT, pickLocks, lockConfBand, lockKindKey, lockCutoffMs, snapUnderBlocked, buildLockReceipts } from './services/locks.js';
+import { LOCK_COUNT, pickLocks, lockRank, lockConfBand, lockKindKey, lockCutoffMs, snapUnderBlocked, buildLockReceipts } from './services/locks.js';
+import { archiveCardDays, cardDayOf, cardHasStarted, localDay, preCardSnaps } from './services/snap-cutoff.js';
+import { atlasFightsReady, atlasMatch, atlasPair, loadAtlasFights, ATLAS_K } from './services/corr-atlas.js';
+import { loadTmLines, tmFeatures, tmLine, TM_BLEND } from './services/tm-lines.js';
+import { loadLeanTrust, leanTrustReady, trustSidePct, isTrustStat } from './services/lean-trust.js';
+import { isFullAgree, rankFaPicks, faRecord, FA_MIN_SRCS, FA_LOG_MAX } from './services/full-agree.js';
+import { buildTrustSlips, rankTsLegs, tsRecord, tsBreakEven, TS_SIZES, trustBandCheck, TRUST_BANDS, TRUST_DRIFT_PTS, TRUST_DRIFT_CARDS, TRUST_DRIFT_MIN_N } from './services/trust-slips.js';
+import { projScorecardHtml } from './services/proj-scorecard.js';
+import { ALARM_RUN, BENCH_LABEL, BENCH_MIN, BENCH_STATS, BENCH_Z, benchAlarms, benchScore, medianLine } from './services/base-bench.js';
+import { CHIP_FDR_Q, CHIP_LOG_KEY, CHIP_MIN_LEGS, chipIdsFromRowHtml, chipRowsSig, mergeChipLog, scoreChips } from './services/chip-score.js';
+import { versionLeague } from './services/version-league.js';
+import { paceFadeIndex, PACE_FADE_CUT, PACE_FADE_FIGHTS } from './services/pace-fade.js';
+import { fightKoChance, CHIN_LOW_CUT, CHIN_HIGH_CUT, CHIN_MIN_FT_LINE } from './services/chin.js';
+import { dossierProps, dossierBets } from './services/dossier.js';
 import { buildFighterRecords, frSummary, FR_STAT_LABEL, FR_MIN_STAT } from './services/fighter-record.js';
 import { buildLineTiming, ltBook, LT_MIN_MOVED } from './services/line-timing.js';
 import { measurePairCorrelations, corrKey, corrBlend, CORR_MIN_N, CORR_PRIOR_N } from './services/pair-corr.js';
-import { buildRuleObs, runRule, ruleText, ruleFunnel, condText, RT_FIELDS, RT_LABEL, RT_STATS, RT_MIN, RT_BOOL, rtFieldGroup } from './services/rule-test.js';
-import { factsAsOf, factFields, ageAt } from './services/fighter-facts.js';
+import { buildRuleObs, runRule, ruleText, ruleFunnel, condText, RT_FIELDS, RT_LABEL, RT_STATS, RT_MIN, RT_BOOL, rtFieldGroup, rtFieldValue, isInField, isWhatIf, rtView, rtFilterText, RT_BOOKS } from './services/rule-test.js';
+import { factsAsOf, factFields, ageAt, factDate } from './services/fighter-facts.js';
 import { mineRules, MINE_MIN_TRAIN, MINE_MIN_TEST, MINE_MIN_RATE } from './services/rule-miner.js';
 import { FPB_KEY, BRAIN_MIN_N, BRAIN_DISSENT_MIN_W, gradeBrains, brainWeights } from './services/brain-weights.js';
 import { nudgeScale, sizedNudge, NUDGE_MIN_N } from './services/nudge-size.js';
+import { fdrPass, FDR_Q, promoWindow, promoSwitch, PROMO_SWITCH_CARDS, PROMO_SWITCH_MIN_LEGS, PROMO_SWITCH_ON_AT } from './services/fdr.js';
+import { readSeen, writeSeen, leanChanges, SEEN_STATS } from './services/lean-seen.js';
 import { leanHistories, stabilityRecord, flipCount } from './services/lean-stability.js';
 import { REASON_CALLS_KEY, REASON_STATS, REASON_MIN, reasonEntry, withCard, scoreReasons, reasonLookup } from './services/reason-score.js';
 import { WHY_TAGS, WHY_MIN, whyLabel, whyShort, cleanWhy, applyWhyEdit, buildWhyScore } from './services/why-tags.js';
 import { ruleMatches } from './services/rule-test.js';
+import { lineBreakdownHtml } from './services/line-breakdown.js';
+import { divisionGridHtml } from './services/division-grid.js';
 import { _newsCache, _newsAlertFighters, NEWS_INJURY_KEYWORDS, fetchFighterNews, } from './analyzer/news.js';
 import { winBonusForPlatform, calcFPForPlatform, archiveFP, getFightFantasyValueForPlatform, isFinish, deriveStyle, } from './analyzer/fantasy-scoring.js';
 import { DEFAULT_VENUE, resolveVenueFactor } from './analyzer/venue-factors.js';
 import { fetchFighterImageUrl, fetchFighterCountry } from './analyzer/fighter-image.js';
 import { fanIntelBadgeHtml } from './analyzer/fan-intel.js';
-import { ctrlCapSec, ctrlCapShare, ctrlMatchPace, decisionHistory, finishRate, fpxLenFallback, predictFantasy, scenarioStats, scenarioFp, fpNeeds, nonSigFit, FPX_DEC_HIST_HALF_LIFE, FPX_DEC_HIST_K } from './analyzer/fantasy-predictor.js';
-import { lenFromMinuteBuckets, lenFromLadder, lenFromSurvival, lenFromHistory, expectedMinutes, pDecisionOf, ratesFor, probOverVolume, probAtLeastCount, simulateFP, seedOf, normCdf, simulateFightJoint, simulateScenarios, DEFAULT_TUNE, standingFactor } from './analyzer/prob-engine.js';
+import { ctrlCapSec, ctrlCapShare, ctrlMatchPace, decisionHistory, finishRate, fpxLenFallback, predictFantasy, scenarioStats, scenarioFp, fpNeeds, nonSigFit, FPX_DEC_HIST_HALF_LIFE, FPX_DEC_HIST_K, FPX_CV_MUL } from './analyzer/fantasy-predictor.js';
+import { simulateSgp, sgpChance, sgpIdeas, sgpHistoryFit, americanFair, sgpEv, sgpGradeActual, sgpReport } from './analyzer/sgp-sim.js';
+import { lenFromMinuteBuckets, lenFromLadder, lenFromSurvival, lenFromHistory, expectedMinutes, pDecisionOf, ratesFor, probOverVolume, probAtLeastCount, simulateFP, seedOf, normCdf, simulateFightJoint, simulateScenarios, DEFAULT_TUNE, standingFactor, WIN_PACE, winLossPace } from './analyzer/prob-engine.js';
 import { styleMatchupEdge, calcOpponentDefenseScore, calcMatchupPatternEdge, } from './analyzer/style-matchup.js';
 import { parseCareerStats, parseFightHistoryLinks, parseFightDetailStats, parseFightDetailStatsOpponent, } from './analyzer/parsers.js';
 import { detectStreak, calcWeightedAvgFP, calcFPStats, calcPerRoundFP, } from './analyzer/analytics-helpers.js';
 /** The side each rule flips TO. A later pass (weight-miss) can flip a lean back; the
  *  snapshot only keeps the tag while the lean still sits on the rule's side. */
-const MODEL_RULE_SIDE = { v62: 'over', 'v64-ss': 'under', 'v64-td': 'under' };
+const MODEL_RULE_SIDE = { v62: 'over', 'v64-ss': 'under', 'v64-td': 'under', v85: 'under' };
 /** GLOW-UP 552f · MODEL v69 — flip rules that have switched themselves off (RULE SWITCH,
  *  under the Rule Scoreboard). Read from storage before the first lean is built; empty
  *  means every rule is on. */
@@ -112,6 +135,10 @@ function createPlaceholderAnalyzerFighter(name, opponent) {
 // GLOW-UP 605 — each pick'em book's usual slip, which prices its legs' EV
 // (computeDetailedEV). The 2-pick defaults until loadPickemProfile reads the ledger.
 let _pickemProfile = buildPickemProfile([], PICKEM_PAYOUTS);
+// 785: what his own 2-pick slips paid on Pick6 and Betr (no published table), for the Same-Fight Finder.
+let _pickemPaid2 = {};
+// 788: what his slips paid at every size per book (Pick6 has no published table).
+let _pickemPaidN = {};
 const pickemProfileSig = (p) => JSON.stringify(PICKEM_BOOKS.map(b => [p[b].legs, p[b].source, p[b].flex, p[b].tier, p[b].seen]));
 let _pickemProfileSig = pickemProfileSig(_pickemProfile);
 const debugMessages = [];
@@ -632,7 +659,7 @@ async function getPlacedParlay(evKey, id) {
  * stake is excluded from staked/P&L entirely, whereas a $0 stake would drag a
  * realised return toward zero.
  */
-async function setPlacedParlayMoney(evKey, id, stake, payout, returned) {
+async function setPlacedParlayMoney(evKey, id, stake, payout, returned, purple) {
     try {
         const payload = await storageGet([STORAGE_PARLAY_PLACED_KEY]);
         const raw = payload[STORAGE_PARLAY_PLACED_KEY];
@@ -659,6 +686,11 @@ async function setPlacedParlayMoney(evKey, id, stake, payout, returned) {
             else
                 next.returned = returned;
         }
+        // 807: purple rides on RETURNED; with no RETURNED there's no purple payout to show.
+        if (purple === true && next.returned != null)
+            next.purple = true;
+        else if (purple === false || next.returned == null)
+            delete next.purple;
         list[i] = next;
         all[evKey] = list;
         await storageSet({ [STORAGE_PARLAY_PLACED_KEY]: all });
@@ -667,6 +699,44 @@ async function setPlacedParlayMoney(evKey, id, stake, payout, returned) {
     catch {
         return false;
     }
+}
+// ── 807 · Pick6 purple payouts ───────────────────────────────────────────────
+// Pick6 sometimes pays a slip more than its TO WIN, shown in purple ("$100 →
+// $250"). When a Pick6 slip's RETURNED is typed in, this asks whether it was
+// one, and a yes marks the slip purple in the Parlay Ledger and Fight Night. The
+// money is the RETURNED figure, which the ledger, Bankroll and the recap already
+// read. TO WIN stays the slip's normal price, so the Pick6 payout the EV math learns
+// from his slips (TO WIN ÷ stake) isn't inflated by a boost.
+function isPick6Slip(p) {
+    return (p.legs || []).some(l => String(l?.book || '').toLowerCase() === 'pick6' || /pick\s?6/i.test(String(l?.bookLabel || '')));
+}
+/** A two-button question in the page (a native confirm() only offers OK / Cancel). Null when closed. */
+function askPurplePayout(stake, payout, returned, was) {
+    return new Promise(resolve => {
+        const box = document.createElement('div');
+        box.className = 'pur-ask';
+        box.setAttribute('role', 'dialog');
+        box.setAttribute('aria-modal', 'true');
+        box.setAttribute('aria-labelledby', 'purAskT');
+        const x = stake != null && stake > 0 ? returned / stake : null;
+        box.innerHTML = `<div class="pur-ask-card"><b id="purAskT" class="pur-ask-t">Pick6 purple payout?</b>`
+            + `<p>Pick6 paid back <b>$${fmtMoney(returned)}</b>${stake != null ? ` on your $${fmtMoney(stake)} slip` : ''}${x != null ? ` (${x.toFixed(x >= 10 ? 1 : 2)}x)` : ''}${payout != null ? `. Its TO WIN was $${fmtMoney(payout)}` : ''}. Was this a purple payout?</p>`
+            + `<div class="pur-ask-btns"><button type="button" class="pur-yes">\u{1F4B0} Yes, purple</button><button type="button" class="pur-no">No, regular payout</button></div></div>`;
+        const onKey = (e) => { if (e.key === 'Escape') {
+            e.preventDefault();
+            done(null);
+        } };
+        const done = (v) => { box.remove(); document.removeEventListener('keydown', onKey, true); resolve(v); };
+        box.addEventListener('click', (e) => { if (e.target === box)
+            done(null); });
+        box.querySelector('.pur-yes')?.addEventListener('click', () => done(true));
+        box.querySelector('.pur-no')?.addEventListener('click', () => done(false));
+        document.addEventListener('keydown', onKey, true);
+        document.body.appendChild(box);
+        // A keyboard on the laptop lands on the current answer; the phone gets no focus ring.
+        if (!document.documentElement.classList.contains('is-phone-web'))
+            box.querySelector(was ? '.pur-yes' : '.pur-no')?.focus();
+    });
 }
 async function persistPlacedParlay(legs, stake, payout, sameFight, allowRepeat = false) {
     try {
@@ -695,6 +765,9 @@ async function persistPlacedParlay(legs, stake, payout, sameFight, allowRepeat =
         const rec = { id: `${Date.now()}_${Math.random().toString(36).slice(2, 7)}`, placedAt: Date.now(), legs: legs.map(stampLeg), modelVersion: MODEL_VERSION };
         if (Number.isFinite(Number(stake)) && Number(stake) > 0)
             rec.stake = Number(stake);
+        // 746: a bonus-bet slip saves stake 0 (as Add bet does) when it has a payout.
+        else if (stake === 0 && Number(payout) > 0)
+            rec.stake = 0;
         if (Number.isFinite(Number(payout)) && Number(payout) > 0)
             rec.payout = Number(payout);
         if (sameFight && sameFight.length)
@@ -1090,10 +1163,40 @@ let cancelledFighterNames = new Set();
 let cancelledFightPairs = [];
 // Maps normalized fighter name → scheduled rounds (3 or 5) from upcoming card scrape
 const scheduledRoundsMap = new Map();
+// 757: rounds known rather than guessed (a title fight on UFCStats, or his own choice).
+const trustedRoundsMap = new Map();
+const trustedRoundsBy = new Map();
 // VENUE_DB / VenueFactorEntry / DEFAULT_VENUE / resolveVenueFactor extracted
 // to ./analyzer/venue-factors.ts — re-imported via the import block above.
 let currentVenueFactor = DEFAULT_VENUE;
 let currentVenueLabel = '';
+// ── GLOW-UP 702 · 🏟 APEX CAUTION (state) ─────────────────────────────────────
+// The chip and its Archive record live with the Playbook check chip (search
+// "702 · 🏟 APEX"); the card's venue is set here, when the card loads.
+/** Under rates on the books' own lines (one row per fighter, stat and card, the
+ *  median line across books), 8 Apex cards against 19 elsewhere, Apr–Oct 2026. */
+const APEX_UNDER_RATES = {
+    td: { apex: 63, other: 71, na: 139, no: 317 },
+    ctrl: { apex: 59, other: 68, na: 85, no: 222 },
+    ft: { apex: 48, other: 58, na: 109, no: 302 },
+};
+/** 2026's Las Vegas Fight Nights (every one at the Meta APEX), from UFCStats, for
+ *  cards loaded before the background read the place. Between these two dates a card
+ *  not listed was somewhere else; after them the place decides (apex_cards_v1). */
+const APEX_CARD_DATES = new Set(['2026-02-07', '2026-03-14', '2026-04-04', '2026-04-25', '2026-05-16', '2026-06-06', '2026-06-20', '2026-08-08', '2026-09-26', '2026-10-10', '2026-10-31', '2026-11-07']);
+const APEX_KNOWN_FROM = '2026-01-01';
+const APEX_KNOWN_THROUGH = '2026-11-07';
+const APEX_CARDS_KEY = 'apex_cards_v1';
+/** Is the loaded card at the Apex: true / false, or null when nothing says. */
+let apexCardNow = null;
+let apexCardPlace = '';
+let _apexMarks = {};
+// ── GLOW-UP 703 · CHIP SCORECARD (state) ── the chips each Best Picks row carried
+// on its last render, by column; persistBpChipLog() saves them (services/chip-score.ts).
+let _bpChipRows = { over: [], under: [] };
+let _bpChipSig = '';
+/** The Archive's last 🏟 Apex Unders record, for the chip's tooltip. */
+let _apexRecord = null;
 function buildEventDisplayName(event, fighters) {
     if (/\bvs\.?\b/i.test(event))
         return event;
@@ -1316,9 +1419,15 @@ function applyUpcomingCardContext(card) {
         upcomingEventName = '';
         upcomingFirstBellTs = 0;
         scheduledRoundsMap.clear();
+        trustedRoundsMap.clear();
+        trustedRoundsBy.clear();
+        apexCardNow = null; // 702
+        apexCardPlace = '';
         return;
     }
     scheduledRoundsMap.clear();
+    trustedRoundsMap.clear();
+    trustedRoundsBy.clear();
     upcomingCardPairs = (card.fighters || [])
         .map((fight) => {
         const f1 = normalizeName(fight.f1);
@@ -1328,6 +1437,12 @@ function applyUpcomingCardContext(card) {
         const rounds = fight.scheduledRounds ?? 3;
         scheduledRoundsMap.set(f1, rounds);
         scheduledRoundsMap.set(f2, rounds);
+        if (fight.roundsBy && (rounds === 3 || rounds === 5)) {
+            trustedRoundsMap.set(f1, rounds);
+            trustedRoundsMap.set(f2, rounds);
+            trustedRoundsBy.set(f1, fight.roundsBy);
+            trustedRoundsBy.set(f2, fight.roundsBy);
+        }
         const pair = { f1, f2 };
         if (fight.weightClass)
             pair.weightClass = fight.weightClass;
@@ -1335,6 +1450,8 @@ function applyUpcomingCardContext(card) {
     })
         .filter((p) => p != null);
     upcomingEventName = buildEventDisplayName(card.event || '', card.fighters);
+    upcomingCardEventRaw = card.event || ''; // 757: the key his rounds choices are kept under
+    upcomingCardFightsRaw = (card.fighters || []).map(f => ({ f1: f.f1, f2: f.f2 }));
     upcomingEventTs = parseEventDateMs(card.date || '');
     void loadCardFirstBell(card);
     // Resolve venue/altitude/cage factors from location
@@ -1342,6 +1459,57 @@ function applyUpcomingCardContext(card) {
     currentVenueFactor = venueResult.factor;
     currentVenueLabel = venueResult.label;
     debugLog(`Venue: "${currentVenueLabel}" alt=${currentVenueFactor.altitudeMeters}m cage=${currentVenueFactor.cageSizeFt}ft`);
+    // 702 — the 🏟 APEX chip's own read of the venue (display only; the model's venue
+    // factors above still get `location`, which stays unset: see background.ts).
+    apexCardPlace = String(card.place || '').trim();
+    const cardDay = Number.isFinite(upcomingEventTs) && upcomingEventTs > 0 ? localDay(upcomingEventTs) : '';
+    apexCardNow = apexFromPlace(card.event || '', apexCardPlace) ?? (cardDay ? apexVenueForDay(cardDay) : null);
+    if (apexCardPlace && cardDay && apexCardNow != null)
+        void markApexCard(cardDay, apexCardNow, apexCardPlace, card.event || '');
+}
+/** 702: a Las Vegas Fight Night is at the Meta APEX; numbered cards there go to the
+ *  arena, as do Noche UFC nights. null when the place isn't known. */
+function apexFromPlace(event, place) {
+    if (!place)
+        return null;
+    if (!/^las vegas\b/i.test(place))
+        return false;
+    return /^ufc fight night\b/i.test(event.trim()) && !/noche/i.test(event);
+}
+/** 702: the venue of the card on this day (YYYY-MM-DD): the place the background
+ *  read, else the 2026 list, else null. */
+function apexVenueForDay(day) {
+    const d = day.slice(0, 10);
+    const m = _apexMarks[d];
+    if (m && typeof m.apex === 'boolean')
+        return m.apex;
+    if (d >= APEX_KNOWN_FROM && d <= APEX_KNOWN_THROUGH)
+        return APEX_CARD_DATES.has(d);
+    return null;
+}
+async function loadApexMarks() {
+    try {
+        const raw = (await storageGet([APEX_CARDS_KEY]))[APEX_CARDS_KEY];
+        _apexMarks = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {};
+    }
+    catch { /* keep what we had */ }
+    return _apexMarks;
+}
+/** 702: keep each card's venue, so the Archive can grade it after the card is gone.
+ *  The laptop writes it; the phone only reads. */
+async function markApexCard(day, apex, place, event) {
+    if (document.documentElement.classList.contains('is-phone-web'))
+        return;
+    const cur = await loadApexMarks();
+    const was = cur[day];
+    if (was && was.apex === apex && was.place === place)
+        return;
+    const next = { ...cur, [day]: { apex, place, event, at: Date.now() } };
+    try {
+        await storageSet({ [APEX_CARDS_KEY]: next });
+        _apexMarks = next;
+    }
+    catch { /* the next load tries again */ }
 }
 /** 556k — the first fight's start time from the books (the background keeps it), if it is this card's. */
 async function loadCardFirstBell(card) {
@@ -1361,6 +1529,22 @@ async function loadCardFirstBell(card) {
 // reliably "prelims first, main event last" for upcoming events, so we identify
 // the main event by matching "X vs Y" in the event name against upcomingCardPairs.
 // Returns null if no title is set, the regex doesn't match, or no pair lines up.
+// 736: 'main' when the fighter is in the event-title headliner pair, 'co-main' when he's
+// in the card's second pair and the card lists the headliner first (UFCStats' upcoming
+// order isn't always main-first, so a positional co-main is only trusted then).
+function topTwoFightSlot(f) {
+    const hp = findHeadlinerPair();
+    if (!hp || upcomingCardPairs.length < 2)
+        return null;
+    const n = normalizeName(f.name) || f.name;
+    const inPair = (p) => n === p.f1 || n === p.f2 || strictCardNameMatch(n, p.f1) || strictCardNameMatch(n, p.f2);
+    if (inPair(hp))
+        return 'main';
+    const first = upcomingCardPairs[0];
+    if (!(first.f1 === hp.f1 && first.f2 === hp.f2) && !(first.f1 === hp.f2 && first.f2 === hp.f1))
+        return null;
+    return inPair(upcomingCardPairs[1]) ? 'co-main' : null;
+}
 function findHeadlinerPair() {
     if (!upcomingCardPairs.length)
         return null;
@@ -1409,6 +1593,54 @@ function findHeadlinerPair() {
 // 590: the card a Generate Predictions run is building. A lines reload during the
 // run would otherwise put the stored card (the one that just finished) back.
 let _predGenCard = null;
+let _roundsOverrides = null;
+let upcomingCardEventRaw = '';
+let upcomingCardFightsRaw = [];
+/** 757: he sets a fight's scheduled rounds (the 3R / 5R chip on its fight card). Kept per
+ *  card, written onto the stored card too so the fight night tracker and breakdowns/card.json
+ *  read it, and put back after every scrape. */
+async function setFightRounds(a, b, rounds) {
+    const head = findHeadlinerPair();
+    const na = normalizeName(a), nb = normalizeName(b);
+    if (head && na && nb && [head.f1, head.f2].includes(na) && [head.f1, head.f2].includes(nb)) {
+        showToast('The main event is always 5 rounds.');
+        return;
+    }
+    if (!upcomingCardEventRaw) {
+        showToast('No upcoming card loaded yet, so rounds can\'t be set.');
+        return;
+    }
+    // The card's own spelling, so the choice survives a rename on the books.
+    const onCard = upcomingCardFightsRaw.find(f => (areSameFighter(f.f1, a) && areSameFighter(f.f2, b)) || (areSameFighter(f.f1, b) && areSameFighter(f.f2, a)));
+    const [c1, c2] = onCard ? [onCard.f1, onCard.f2] : [a, b];
+    const raw = await storageGet([ROUNDS_OVERRIDE_KEY, 'upcoming_ufc_card']);
+    const ov = setRoundsOverride(raw[ROUNDS_OVERRIDE_KEY], upcomingCardEventRaw, c1, c2, rounds);
+    const writes = { [ROUNDS_OVERRIDE_KEY]: ov };
+    const stored = raw['upcoming_ufc_card'];
+    if (stored && stored.event === upcomingCardEventRaw)
+        writes['upcoming_ufc_card'] = applyRoundsOverrides(stored, ov);
+    await storageSet(writes);
+    _roundsOverrides = ov;
+    _leanCache = null;
+    showToast(`${surnameOf(a)} vs ${surnameOf(b)}: ${rounds} rounds. The leans and fight times re-read it now.`);
+    requestDataReload();
+}
+if (typeof document !== 'undefined') {
+    // Capture phase: the chip sits inside the fight spine, whose own click opens head-to-head.
+    const onRoundsChip = (e) => {
+        const chip = e.target?.closest?.('.fight-spine-rounds.is-settable');
+        if (!chip)
+            return;
+        if (e instanceof KeyboardEvent && e.key !== 'Enter' && e.key !== ' ')
+            return;
+        e.preventDefault();
+        e.stopPropagation();
+        const now = Number(chip.dataset.rounds) === 5 ? 5 : 3;
+        void setFightRounds(chip.dataset.ra || '', chip.dataset.rb || '', now === 5 ? 3 : 5);
+    };
+    document.addEventListener('click', onRoundsChip, true);
+    document.addEventListener('keydown', onRoundsChip, true);
+}
 async function syncUpcomingCardContext(forceRefresh = false, skipFinished = false) {
     if (typeof chrome === 'undefined' || !chrome.runtime)
         return null;
@@ -1417,10 +1649,13 @@ async function syncUpcomingCardContext(forceRefresh = false, skipFinished = fals
         return _predGenCard;
     }
     const resp = await runtimeSendMessage({ type: 'GET_UPCOMING_CARD', forceRefresh, skipFinished });
-    const cached = await storageGet(['upcoming_ufc_card']);
+    const cached = await storageGet(['upcoming_ufc_card', ROUNDS_OVERRIDE_KEY]);
     const runtimeCard = isUsableUpcomingCard(resp?.card) ? resp.card : null;
     const cachedCard = isUsableUpcomingCard(cached['upcoming_ufc_card']) ? cached['upcoming_ufc_card'] : null;
-    const card = runtimeCard || cachedCard || null;
+    // 757: his rounds choices for this card, whichever copy of the card won.
+    _roundsOverrides = cached[ROUNDS_OVERRIDE_KEY] ?? null;
+    const picked = runtimeCard || cachedCard || null;
+    const card = picked ? applyRoundsOverrides(picked, _roundsOverrides) : null;
     if (!card) {
         applyUpcomingCardContext(null);
         await storageRemove(['upcoming_ufc_card']);
@@ -1694,6 +1929,7 @@ function buildFighterDB(name, ufcData) {
             opp: f.opponent, fp: fpP6, fp_p6: fpP6, fp_ud: fpUd,
             sigStr: f.sigStr, sigStrR1: f.sigStrR1, sigStrBody: f.sigStrBody, sigStrLeg: f.sigStrLeg, totStr: f.totStr, ctrlSecs: f.ctrlSecs, timeSecs: f.timeSecs,
             td: f.td, kd: f.kd, rev: f.rev, sub: f.sub, method: f.method, result: f.result, date: f.date ?? undefined, round: f.round ?? undefined,
+            event: f.event || undefined, // 679: the knockout-risk read leaves Contender Series bouts out
             oppStats: f.oppStats,
         };
     }).filter(f => f.fp != null);
@@ -2321,6 +2557,103 @@ function comebackBadgeHtml(history) {
 // projections vs line, moneyline size, a fitted model (held out by card it
 // did worse). Display only: no lean, confidence or Parlay Lab price changes.
 const SS_STACK_STATS = { base: '45/145', r1: '9/12', r2: '6/12', r3: '5/12', top3: '20/36', every: '13/23' };
+// ── PASS 792 · STACK SAFETY ON FIGHT DAY ────────────────────────────────────
+// A stack is two legs on one fight, so a scratch voids both and a moved line moves
+// both. Line Watch's scratch rule (748, fightScratchRisk): a fight where every book
+// pulled every line for a corner (AT RISK) is left out of the stacks, so the next
+// fight moves up, and named under the strip; one where 2+ books pulled some lines
+// (SHAKY) stays, flagged. And each leg shows when its line moved since it opened on
+// that book (pickLineVintage, the same open the board's Line Movers use), with the
+// move's effect on the side the stack needs. Display only.
+let _sskSkipped = [];
+function sskRisk(a, b) {
+    try {
+        return fightScratchRisk(a.name, b.name)?.level ?? null;
+    }
+    catch {
+        return null;
+    }
+}
+function sskSkip(a, b) {
+    const label = `${surnameOf(a.name)} vs ${surnameOf(b.name)}`;
+    const alt = `${surnameOf(b.name)} vs ${surnameOf(a.name)}`;
+    if (!_sskSkipped.includes(label) && !_sskSkipped.includes(alt))
+        _sskSkipped.push(label);
+}
+const MOVE_MIN_N = 40;
+const MOVE_STATS_1113 = {
+    'ss|flat': { o: 741, un: 1067, n: 1808 }, 'ss|up': { o: 254, un: 286, n: 540 }, 'ss|down': { o: 114, un: 222, n: 336 }, 'ss|up_big': { o: 197, un: 206, n: 403 }, 'ss|down_big': { o: 66, un: 155, n: 221 },
+    'ss_r1|flat': { o: 320, un: 408, n: 728 }, 'ss_r1|up': { o: 41, un: 50, n: 91 }, 'ss_r1|down': { o: 32, un: 43, n: 75 },
+    'td|flat': { o: 256, un: 544, n: 800 },
+    'fp|flat': { o: 283, un: 462, n: 745 }, 'fp|up': { o: 62, un: 61, n: 123 }, 'fp|down': { o: 56, un: 49, n: 105 }, 'fp|up_big': { o: 50, un: 52, n: 102 }, 'fp|down_big': { o: 46, un: 41, n: 87 },
+    'ft|flat': { o: 253, un: 323, n: 576 }, 'ft|up': { o: 42, un: 53, n: 95 }, 'ft|down': { o: 25, un: 19, n: 44 },
+};
+let _moveStats = null;
+/** 794: how each kind of line move did, from the archive (per date, fighter, stat and book). */
+function measureMoveStats(rows) {
+    const ST = { SS: 'ss', SS_R1: 'ss_r1', TD: 'td', FightTime: 'ft', Fantasy: 'fp', ctrl: 'ctrl' };
+    const out = {};
+    const seen = new Set();
+    for (const r of rows) {
+        const st = ST[String(r.propType)];
+        const p = String(r.platform || '');
+        if (!st || !p || r.dismissed || st === 'fp' && p === 'prizepicks')
+            continue;
+        const res = Number(r.result), l = Number(r.line), o = Number(r.openLine);
+        if (!Number.isFinite(res) || !Number.isFinite(l) || !Number.isFinite(o) || res === l)
+            continue;
+        const k = `${String(r.date || '').slice(0, 10)}|${r.fighter}|${st}|${p}`;
+        if (seen.has(k))
+            continue;
+        seen.add(k);
+        const th = VINTAGE_MIN_DELTA[st] ?? 0.5, d = l - o;
+        const mv = d >= th ? 'up' : d <= -th ? 'down' : 'flat';
+        const keys = [`${st}|${mv}`];
+        if (mv !== 'flat' && Math.abs(d) >= 2 * th)
+            keys.push(`${st}|${mv}_big`);
+        for (const key of keys) {
+            const x = out[key] || (out[key] = { o: 0, un: 0, n: 0 });
+            x.n++;
+            if (res > l)
+                x.o++;
+            else
+                x.un++;
+        }
+    }
+    return out;
+}
+/** What past cards say about this leg's side after a move like this, or null when unclear. */
+function moveVerdict(stat, delta, dir) {
+    const ms = _moveStats || MOVE_STATS_1113;
+    const th = VINTAGE_MIN_DELTA[stat] ?? 0.5;
+    const mv = delta > 0 ? 'up' : 'down';
+    const big = Math.abs(delta) >= 2 * th && (ms[`${stat}|${mv}_big`]?.n ?? 0) >= MOVE_MIN_N ? ms[`${stat}|${mv}_big`] : null;
+    const m = big ?? ms[`${stat}|${mv}`], f = ms[`${stat}|flat`];
+    if (!m || !f || m.n < MOVE_MIN_N || f.n < MOVE_MIN_N)
+        return { cls: 'flat', text: `too few past ${stat.toUpperCase()} lines that moved this way to say (${m?.n ?? 0})` };
+    const rate = (x) => (dir === 'over' ? x.o : x.un) / x.n;
+    const r = rate(m), r0 = rate(f), diff = r - r0;
+    const what = `${dir}s on ${stat.toUpperCase()} lines that ${mv === 'up' ? 'rose' : 'dropped'}${big ? ' a lot' : ''}`;
+    const text = `${what} hit ${Math.round(r * 100)}% on past cards (${dir === 'over' ? m.o : m.un}/${m.n}), against ${Math.round(r0 * 100)}% when the line didn't move`;
+    return { cls: diff >= 0.04 ? 'good' : diff <= -0.04 ? 'bad' : 'flat', text };
+}
+/** The leg's line move since it opened on that book, as a chip, or ''. */
+function sskMoveHtml(f, book, stat, line, dir) {
+    let v = null;
+    try {
+        v = pickLineVintage(f.name, (book || null), stat, line, dir);
+    }
+    catch {
+        v = null;
+    }
+    if (!v || !vintageIsMaterial(v))
+        return '';
+    const bk = BP_SLATE_BOOK_ABBR[String(book)] || String(book || '').toUpperCase();
+    const mv = moveVerdict(stat, v.delta, dir);
+    const cls = mv?.cls ?? 'flat';
+    const said = cls === 'good' ? 'a good sign for this leg' : cls === 'bad' ? 'a bad sign for this leg' : 'no clear sign either way';
+    return `<span class="ssk-mv ${cls}" title="${prettyName(f.name)}'s ${stat.toUpperCase()} line on ${bk} opened at ${v.open} and is ${line} now. ${mv ? `${mv.text[0].toUpperCase()}${mv.text.slice(1)}: ${said}.` : ''} The number alone moved ${v.gain > 0 ? 'in' : 'against'} the ${dir}'s favour, but the side a line moves toward has tended to keep winning.">${v.delta > 0 ? '↗' : '↘'} ${v.open}→${line}</span>`;
+}
 function ssFinishRate(f) {
     const h = (f.db?.history || []).slice(0, 8);
     if (!h.length)
@@ -2370,11 +2703,71 @@ function ssStacksOnCard(fighters) {
         if (!s || seen.has(s.key))
             continue;
         seen.add(s.key);
-        out.push(s);
+        // 792: a fight with its lines pulled is left out; one being trimmed is flagged.
+        const risk = sskRisk(s.a.f, s.b.f);
+        if (risk === 'risk') {
+            sskSkip(s.a.f, s.b.f);
+            continue;
+        }
+        out.push(risk === 'shaky' ? { ...s, risk } : s);
     }
     return out
         .sort((p, q) => (p.score - q.score) || (p.finAvg - q.finAvg) || (q.mins - p.mins))
         .map((s, i) => ({ ...s, rank: i + 1 }));
+}
+// ── PASS 786 · SS UNDER STACKS ──────────────────────────────────────────────
+// The other half: both fighters UNDER their SS lines, which hit together because
+// a finish cuts both. On the 11-13 backup (28 cards since April; 252 fights with
+// both SS lines and UFC history, Underdog's line first) both went under 111/252
+// (44%; 31% if the legs were unrelated). Ranked by the higher of the two finish rates (last 8 fights each), the
+// top three per card hit 38/78 (49%; halves 18/39, 20/39), #1 13/26. Fights where
+// neither fighter finishes much (the higher rate under 35%) went both under only
+// 4/20, so they are left out. The model's SS leans, the FT line and average fight
+// length added nothing and stay out of the ranking. On Underdog's lines alone:
+// 86/201 (43%), top three 35/78 (45%).
+// Only pairs one app takes on one slip: Underdog and PrizePicks (both unders for
+// any fighter; Pick6 takes only the favourite's SS under, Betr's pick'em won't take
+// the pair). Each is priced at that app's taxed 2-pick (785: Underdog ~2.55x times
+// each leg's own multiplier, PrizePicks 2x) with the hit rate it needs. Display only.
+const SS_UNDER_STATS = { base: '111/252', top3: '38/78', r1: '13/26', low: '4/20', ud: '86/201', udTop3: '35/78' };
+const SS_UNDER_FLOOR = 0.35;
+function ssUnderBooksFor(a, b) {
+    const out = [];
+    for (const book of ['underdog', 'prizepicks']) {
+        const la = getSourceLineEntries(a, 'ss').find(e => e.platform === book)?.value;
+        const lb = getSourceLineEntries(b, 'ss').find(e => e.platform === book)?.value;
+        if (la == null || lb == null)
+            continue;
+        if (!sideOfferedOnBook(a, 'ss', 'under', book) || !sideOfferedOnBook(b, 'ss', 'under', book))
+            continue;
+        const pay = sameFightPairPayout(book, true, PICKEM_PAYOUTS, SAME_FIGHT_TAX, _pickemPaid2);
+        if (!pay)
+            continue;
+        const legs = book === 'underdog' ? (udSideMult(a, 'ss', 'under') ?? 1) * (udSideMult(b, 'ss', 'under') ?? 1) : 1;
+        out.push({ book, la, lb, mult: Math.round(pay.mult * legs * 100) / 100 });
+    }
+    return out;
+}
+function ssUnderStacksOnCard(fighters) {
+    const seen = new Set(), out = [];
+    for (const f of fighters) {
+        const s = ssStackFor(f);
+        if (!s || seen.has(s.key))
+            continue;
+        seen.add(s.key);
+        if (s.finMax < SS_UNDER_FLOOR)
+            continue;
+        const risk = sskRisk(s.a.f, s.b.f);
+        if (risk === 'risk') {
+            sskSkip(s.a.f, s.b.f);
+            continue;
+        }
+        const books = ssUnderBooksFor(s.a.f, s.b.f);
+        if (!books.length)
+            continue;
+        out.push({ key: s.key, a: s.a, b: s.b, finMax: s.finMax, finAvg: s.finAvg, books, ...(risk === 'shaky' ? { risk } : {}) });
+    }
+    return out.sort((p, q) => (q.finMax - p.finMax) || (q.finAvg - p.finAvg)).map((s, i) => ({ ...s, rank: i + 1 }));
 }
 // The fight-card chip needs the card's ranking; rebuilt at most once a second
 // so drawing every row doesn't re-rank the card per row.
@@ -2451,8 +2844,15 @@ function offForecastBadgeHtml(f) {
 // background load must not rebuild it, so the chip sits in a slot that the
 // first load fills in place.
 let _ofcLoading = false;
+// 769: each board row's PROJ FP / SS tiles, rebuilt once the predictions load.
+const _statsMiniFill = new Map();
 function fillOffForecastSlots() {
     _forecastMemo = null;
+    document.querySelectorAll('.stats-mini[data-smini]').forEach((el) => {
+        const fill = _statsMiniFill.get(el.dataset['smini'] || '');
+        if (fill)
+            el.innerHTML = fill();
+    });
     document.querySelectorAll('.ofc-slot[data-ofc]').forEach((slot) => {
         const f = allFighters.find((x) => x.name === slot.dataset['ofc']);
         if (f)
@@ -2478,6 +2878,7 @@ function offForecastSlotHtml(f) {
     return `<span class="ofc-slot" data-ofc="${f.name.replace(/"/g, '&quot;')}">${offForecastBadgeHtml(f)}</span>`;
 }
 function ssStacksHtml(fighters, bets = new Map()) {
+    _sskSkipped = [];
     let list = [];
     try {
         list = ssStacksOnCard(fighters).slice(0, 3);
@@ -2485,9 +2886,17 @@ function ssStacksHtml(fighters, bets = new Map()) {
     catch {
         list = [];
     }
-    if (!list.length)
+    let ulist = [];
+    try {
+        ulist = ssUnderStacksOnCard(fighters).slice(0, 3);
+    }
+    catch {
+        ulist = [];
+    }
+    if (!list.length && !ulist.length)
         return '';
-    void persistSsStackLog(list);
+    void persistSsStackLog(list, ulist);
+    void loadStatTargetRecords();
     const betOf = (f) => bets.get((normalizeName(f.name) || f.name).toLowerCase());
     const abbr = (b) => (b ? BP_SLATE_BOOK_ABBR[b] || b.toUpperCase() : '');
     const last = (n) => prettyName(n).split(' ').slice(-1)[0];
@@ -2499,21 +2908,201 @@ function ssStacksHtml(fighters, bets = new Map()) {
         const cold = l.outDays != null && l.outDays >= 365
             ? `<span class="ssk-cold" title="${l.outDays} days out. SS overs on fighters back from a year or more have hit only 38-42% on your cards.">❄ ${(l.outDays / 365.25).toFixed(1)}Y</span>` : '';
         return `<button class="ssk-leg" data-jump="${l.f.name.replace(/"/g, '&quot;')}" title="${prettyName(l.f.name)} SS OVER ${l.line} (${abbr(l.book)}). Own SS lean: ${l.lean === 'none' ? 'none' : `${l.lean}, ${l.conf}`}${l.lean === 'under' ? ' (counts against this stack)' : ''}. Finishes ${pct(l.fin)} of the last 8. Click to open the card.">`
-            + `<b class="ssk-dir">▲</b> ${last(l.f.name)} <span class="ssk-line">${l.line}</span><i>${abbr(l.book)}</i>${shop}${betOf(l.f) ? `<span class="ssk-bet" title="You hold ${prettyName(l.f.name)} ${betOf(l.f)}. This stack needs the over.">YOU ▼</span>` : ''}<span class="ssk-lean${l.lean === 'over' ? ' on' : l.lean === 'under' ? ' against' : ''}">${leanTxt}</span><span class="ssk-fin">fin ${pct(l.fin)}</span>${cold}</button>`;
+            + `<b class="ssk-dir">▲</b> ${last(l.f.name)} <span class="ssk-line">${l.line}</span><i>${abbr(l.book)}</i>${shop}${betOf(l.f) ? `<span class="ssk-bet" title="You hold ${prettyName(l.f.name)} ${betOf(l.f)}. This stack needs the over.">YOU ▼</span>` : ''}<span class="ssk-lean${l.lean === 'over' ? ' on' : l.lean === 'under' ? ' against' : ''}">${leanTxt}</span><span class="ssk-fin">fin ${pct(l.fin)}</span>${cold}${sskMoveHtml(l.f, l.book, 'ss', l.line, 'over')}</button>`;
     };
     const rec = [SS_STACK_STATS.r1, SS_STACK_STATS.r2, SS_STACK_STATS.r3];
     const cards = list.map(s => {
         const mine = [s.a, s.b].filter(l => betOf(l.f));
         return `<div class="ssk-fight${s.rank === 1 ? ' strong' : ''}${mine.length ? ' bet-against' : ''}">
-      <div class="ssk-head"><span class="ssk-name">${last(s.a.f.name)} vs ${last(s.b.f.name)}</span>${mine.length ? `<span class="ssk-betflag" title="${mine.map(l => `You hold ${prettyName(l.f.name)} ${betOf(l.f)}`).join('. ')}. Stacking the overs here would bet against yourself.">⚠ VS YOUR BET</span>` : ''}<span class="ssk-tier" title="On your 12 past full cards the #${s.rank} stack hit ${rec[s.rank - 1]}">${s.rank === 1 ? 'TOP STACK' : `#${s.rank}`} · past ${rec[s.rank - 1]}</span></div>
+      <div class="ssk-head"><span class="ssk-name">${last(s.a.f.name)} vs ${last(s.b.f.name)}</span>${mine.length ? `<span class="ssk-betflag" title="${mine.map(l => `You hold ${prettyName(l.f.name)} ${betOf(l.f)}`).join('. ')}. Stacking the overs here would bet against yourself.">⚠ VS YOUR BET</span>` : ''}${s.risk ? scratchRiskChipHtml(s.a.f.name, s.b.f.name) : ''}<span class="ssk-tier" title="On your 12 past full cards the #${s.rank} stack hit ${rec[s.rank - 1]}">${s.rank === 1 ? 'TOP STACK' : `#${s.rank}`} · past ${rec[s.rank - 1]}</span></div>
       <div class="ssk-legs">${leg(s.a)}${leg(s.b)}</div>
       <div class="ssk-meter" title="The higher of the two fighters' finish rates over their last 8 fights. One finisher is enough to end it early, and both overs need rounds."><span class="ssk-k">finish risk</span><span class="ssk-bar"><span style="width:${Math.round(s.finMax * 100)}%"></span></span><b>${pct(s.finMax)}</b>${s.unders ? `<span class="ssk-pen" title="${s.unders} of the two SS leans say under; each counts against the stack">${s.unders} under lean${s.unders === 1 ? '' : 's'}</span>` : ''}${s.pDist != null ? `<span class="ssk-dist" title="DraftKings' fight-goes-the-distance price, de-vigged. Shown for reference; the ranking uses finish rates. Logged with each card's stacks so the Archive's SS Stack Scorecard can test it.">DK distance ${pct(s.pDist)}</span>` : ''}</div>
     </div>`;
     }).join('');
-    return `<div class="bp-ss-stacks">
-    <div class="ssk-label" title="Every fight with SS lines for both fighters is ranked by finish risk: the higher of the two fighters' finish rates over their last 8, plus a penalty for each SS lean that says under. On your 12 past full cards the top stack hit ${SS_STACK_STATS.r1}, the top three ${SS_STACK_STATS.top3}, against ${SS_STACK_STATS.base} (31%) for any fight. Lines are the ACTIVE book's. An early finish sinks both legs.">⇈ SS STACKS <i>${list.length}</i><span class="ssk-sub">best 3 on this card · past #1 ${SS_STACK_STATS.r1}, top 3 ${SS_STACK_STATS.top3}, any fight ${SS_STACK_STATS.base}</span></div>
-    <div class="ssk-grid">${cards}</div>
+    const overHtml = !list.length ? '' : `
+    <div class="ssk-label" title="Every fight with SS lines for both fighters is ranked by finish risk: the higher of the two fighters' finish rates over their last 8, plus a penalty for each SS lean that says under. On your 12 past full cards the top stack hit ${SS_STACK_STATS.r1}, the top three ${SS_STACK_STATS.top3}, against ${SS_STACK_STATS.base} (31%) for any fight. Lines are the ACTIVE book's. An early finish sinks both legs.">⇈ SS STACKS <i>${list.length}</i><span class="ssk-sub">best 3 on this card · ${_ssLive ? `live ${_ssLive.cards} card${_ssLive.cards === 1 ? '' : 's'}: #1 ${_ssLive.r1[0]}/${_ssLive.r1[1]}, top 3 ${_ssLive.top[0]}/${_ssLive.top[1]} · replay ` : 'past '}#1 ${SS_STACK_STATS.r1}, top 3 ${SS_STACK_STATS.top3}, any fight ${SS_STACK_STATS.base}</span></div>
+    <div class="ssk-grid">${cards}</div>`;
+    // 786: the under stacks. Lines are each app's own; both legs must be on one slip.
+    const ubook = (b) => {
+        const need = Math.round(100 / b.mult);
+        return `<span class="ssk-ubook" title="${b.book === 'underdog' ? 'Underdog' : 'PrizePicks'} posts ${b.la} and ${b.lb} and takes both SS unders on one 2-pick and pays about ${b.mult}x for it (cut from its usual 2-pick by the same-fight tax${b.book === 'underdog' ? ', times each leg\'s own multiplier' : ''}), so the pair needs to land ${need}% of the time to break even. Check the app.">${abbr(b.book)} 2-pick <b>${b.mult}x</b><i>needs ${need}%</i></span>`;
+    };
+    const uleg = (l, st) => {
+        const lines = st.books.map(b => `<span class="ssk-line">${l === st.a ? b.la : b.lb}</span><i>${abbr(b.book)}</i>${sskMoveHtml(l.f, b.book, 'ss', l === st.a ? b.la : b.lb, 'under')}`).join(' ');
+        const leanTxt = l.lean === 'over' ? `lean ▲ ${l.conf}` : l.lean === 'under' ? `lean ▼ ${l.conf}` : 'no lean';
+        return `<button class="ssk-leg" data-jump="${l.f.name.replace(/"/g, '&quot;')}" title="${prettyName(l.f.name)} SS UNDER. Own SS lean: ${l.lean === 'none' ? 'none' : `${l.lean}, ${l.conf}`} (shown, not ranked on: leans added nothing in the test). Finishes ${pct(l.fin)} of the last 8. Click to open the fighter.">`
+            + `<b class="ssk-dir un">▼</b> ${last(l.f.name)} ${lines}${betOf(l.f) ? `<span class="ssk-bet with" title="You hold ${prettyName(l.f.name)} ${betOf(l.f)}.">YOU ▼</span>` : ''}<span class="ssk-lean${l.lean === 'under' ? ' on' : l.lean === 'over' ? ' off' : ''}">${leanTxt}</span><span class="ssk-fin">fin ${pct(l.fin)}</span></button>`;
+    };
+    const ucards = ulist.map(s => `<div class="ssk-fight ssk-under${s.rank === 1 ? ' strong' : ''}">
+      <div class="ssk-head"><span class="ssk-name">${last(s.a.f.name)} vs ${last(s.b.f.name)}</span>${s.risk ? scratchRiskChipHtml(s.a.f.name, s.b.f.name) : ''}<span class="ssk-tier" title="Ranked by the higher of the two finish rates. On past cards the top three per card hit ${SS_UNDER_STATS.top3}, any fight ${SS_UNDER_STATS.base}.">${s.rank === 1 ? 'TOP UNDER STACK' : `#${s.rank}`}</span></div>
+      <div class="ssk-legs">${uleg(s.a, s)}${uleg(s.b, s)}</div>
+      <div class="ssk-meter" title="The higher of the two fighters' finish rates over their last 8 fights. One finisher is enough to end it early, and an early finish takes both unders."><span class="ssk-k">finish chance</span><span class="ssk-bar"><span style="width:${Math.round(s.finMax * 100)}%"></span></span><b>${pct(s.finMax)}</b></div>
+      <div class="ssk-ubooks">${s.books.map(ubook).join('')}</div>
+    </div>`).join('');
+    const underHtml = !ulist.length ? '' : `
+    <div class="ssk-label ssk-label-under" title="Every fight where Underdog or PrizePicks takes both fighters' SS unders on one slip, ranked by the higher of the two finish rates (last 8 fights each). On 28 past cards the top three per card went both under ${SS_UNDER_STATS.top3} (49%), against ${SS_UNDER_STATS.base} (44%) for any fight, so the ranking adds a little; most of the edge is the pair itself. Fights where neither fighter finishes much (both under 35%) went both under ${SS_UNDER_STATS.low} and are left out. On Underdog's lines alone: ${SS_UNDER_STATS.ud} (43%), top three ${SS_UNDER_STATS.udTop3}. Underdog pays the pair about 2.55x (needs 39%), PrizePicks 2x (needs 50%), after the same-fight tax.">⇊ SS UNDER STACKS <i>${ulist.length}</i><span class="ssk-sub">best 3 · ${_ssLive?.under ? `live ${_ssLive.under[0]}/${_ssLive.under[1]} · ` : ''}past top 3 ${SS_UNDER_STATS.top3}, any fight ${SS_UNDER_STATS.base} · UD ~2.55x needs 39%, PP 2x needs 50%</span></div>
+    <div class="ssk-grid">${ucards}</div>`;
+    return `<div class="bp-ss-stacks">${overHtml}${underHtml}${ssStackSlipsHtml(list, ulist, fighters)}${sskSkippedHtml()}
   </div>`;
+}
+// ── PASS 788 · STACK SLIPS ──────────────────────────────────────────────────
+// The stacks as the slips he would enter, priced at what each app pays. Pick6
+// doesn't tax same-fight pairs (his same-fight slips there paid 2.7x / 8x like any
+// other), so the over stacks go there; the under stacks go to Underdog, taxed (785).
+// Measured on the 11-13 backup with each app's own lines: the #1 over stack went
+// both over 17/27 on Pick6 lines, #2 6/27, #1 and #2 on the same card 5/27; the #1
+// and #2 under stacks 12/26 each on Underdog lines, both on the same card 5/26.
+// Small samples: shown as records, with the live log's record beside them once
+// cards are graded. Display only.
+const SS_SLIP_STATS = { p6one: [17, 27], p6two: [5, 27], udOne: [12, 26], udTwo: [5, 26] };
+// 789: + LOAD on a stack slip row: replace Parlay Lab's slip with the row's legs and open
+// Parlay Lab. One delegated listener, bound the first time the strip draws. A leg Parlay
+// Lab has no line for on that app simply doesn't show in the slip, and the toast says so.
+let _sskLoadBound = false;
+let _sskLoadWant = [];
+function bindStackSlipLoad() {
+    if (_sskLoadBound)
+        return;
+    _sskLoadBound = true;
+    document.addEventListener('click', (e) => {
+        const btn = e.target?.closest('[data-ssk-load]');
+        if (!btn)
+            return;
+        e.preventDefault();
+        e.stopPropagation();
+        const keys = (btn.dataset['sskLoad'] || '').split(',').map(s => s.trim()).filter(Boolean);
+        if (!keys.length)
+            return;
+        parlaySelectedLegs.clear();
+        for (const key of keys)
+            parlaySelectedLegs.add(key);
+        _sskLoadWant = keys;
+        const tab = document.querySelector('.tab-btn[data-view="parlaylab"]');
+        if (tab)
+            tab.click();
+        else
+            renderFighters();
+        requestAnimationFrame(() => {
+            const shown = document.querySelectorAll('.parlay-slip .parlay-slip-leg, .parlay-slip [data-leg-key]').length;
+            const missing = _sskLoadWant.length - Math.min(shown, _sskLoadWant.length);
+            showToast(missing > 0 ? `Loaded the stack slip; ${missing} leg${missing === 1 ? '' : 's'} had no line there in Parlay Lab` : `Loaded the ${_sskLoadWant.length}-leg stack slip into Parlay Lab`);
+            document.querySelector('.parlay-slip')?.scrollIntoView({ block: 'start', behavior: 'smooth' });
+        });
+    }, true);
+}
+function ssStackSlipsHtml(list, ulist, fighters = []) {
+    const last = (n) => prettyName(n).split(' ').slice(-1)[0];
+    const p6Line = (f) => sideOfferedOnBook(f, 'ss', 'over', 'pick6') ? (getSourceLineEntries(f, 'ss').find(e => e.platform === 'pick6')?.value ?? null) : null;
+    // What the app pays at this size: his own slips' median there, else the table, else the lower of UD's and PP's.
+    const paid = (book, n) => {
+        const mine = _pickemPaidN[book]?.[n];
+        if (mine != null)
+            return { m: mine, src: 'yours' };
+        const t = PICKEM_PAYOUTS[book === 'underdog' ? 'ud_standard' : book === 'prizepicks' ? 'pp_power' : book]?.byLegs[n]?.[n];
+        if (t != null)
+            return { m: t, src: 'table' };
+        const c = [PICKEM_PAYOUTS.ud_standard?.byLegs[n]?.[n], PICKEM_PAYOUTS.pp_power?.byLegs[n]?.[n]].filter((x) => typeof x === 'number');
+        return { m: c.length ? Math.min(...c) : 3, src: 'assumed' };
+    };
+    // 792: a slip on a SHAKY fight is flagged; legs whose line moved since it opened are named.
+    const movedOf = (legs) => legs
+        .map(([f, bk, ln, dir]) => { const v = (() => { try {
+        return pickLineVintage(f.name, bk, 'ss', ln, dir);
+    }
+    catch {
+        return null;
+    } })(); if (!v || !vintageIsMaterial(v))
+        return ''; const mv = moveVerdict('ss', v.delta, dir); return `${last(f.name)} ${v.open}→${ln}${mv?.cls === 'good' ? ' (good sign)' : mv?.cls === 'bad' ? ' (bad sign)' : ''}`; })
+        .filter(Boolean).join(', ');
+    // 789: each row's legs as Parlay Lab keys on that app's lines and sides, for its + LOAD.
+    const k = (f, dir, book) => parlayLegKey(f.name, 'ss', dir, book);
+    const rows = [];
+    const srcNote = (src, book, n) => src === 'yours' ? `what your own ${book} ${n}-picks paid` : src === 'table' ? `${book}'s ${n}-pick` : `assumed: no ${book} ${n}-picks in your ledger yet`;
+    const [o1, o2] = list;
+    const p6 = (s) => {
+        if (!s)
+            return null;
+        const a = p6Line(s.a.f), b = p6Line(s.b.f);
+        return a != null && b != null ? { a, b } : null;
+    };
+    const l1 = p6(o1), l2 = p6(o2);
+    if (o1 && l1) {
+        const pay = paid('pick6', 2);
+        rows.push({ label: 'P6 2-pick', legs: `▲ ${last(o1.a.f.name)} ${l1.a} + ▲ ${last(o1.b.f.name)} ${l1.b}`, mult: pay.m, rec: SS_SLIP_STATS.p6one, live: _ssLive?.r1, payNote: `${srcNote(pay.src, 'Pick6', 2)}; Pick6 doesn't cut same-fight pairs`, assumed: pay.src === 'assumed', what: 'the top over stack', keys: [k(o1.a.f, 'over', 'pick6'), k(o1.b.f, 'over', 'pick6')], shaky: !!o1.risk, moved: movedOf([[o1.a.f, 'pick6', l1.a, 'over'], [o1.b.f, 'pick6', l1.b, 'over']]) });
+    }
+    if (o1 && o2 && l1 && l2) {
+        const pay = paid('pick6', 4);
+        rows.push({ label: 'P6 4-pick', legs: `${last(o1.a.f.name)} + ${last(o1.b.f.name)} · ${last(o2.a.f.name)} + ${last(o2.b.f.name)}, all ▲`, mult: pay.m, rec: SS_SLIP_STATS.p6two, live: _ssLive?.pair, payNote: `${srcNote(pay.src, 'Pick6', 4)}; Pick6 doesn't cut same-fight pairs`, assumed: pay.src === 'assumed', what: 'the top two over stacks', keys: [k(o1.a.f, 'over', 'pick6'), k(o1.b.f, 'over', 'pick6'), k(o2.a.f, 'over', 'pick6'), k(o2.b.f, 'over', 'pick6')], shaky: !!(o1.risk || o2.risk), moved: movedOf([[o1.a.f, 'pick6', l1.a, 'over'], [o1.b.f, 'pick6', l1.b, 'over'], [o2.a.f, 'pick6', l2.a, 'over'], [o2.b.f, 'pick6', l2.b, 'over']]) });
+    }
+    // 793: the top over stack + the best dog pair from another fight, one Pick6 4-pick.
+    // Pick6 doesn't tax, and two pairs from different fights multiply: the stack's
+    // record times the dog pair's chance (the dog's no-vig win chance x 91%, the share
+    // of dog wins where both FP legs hit).
+    if (o1 && l1) {
+        let dps = [];
+        try {
+            dps = dogPairsOnCard(fighters);
+        }
+        catch {
+            dps = [];
+        }
+        const inFight = (x) => x.name === o1.a.f.name || x.name === o1.b.f.name;
+        const dp = dps
+            .filter(d => d.flag !== 'ml' && !d.risk && !inFight(d.dog) && !inFight(d.fav))
+            .map(d => ({ d, p: d.pDog * DOG_PAIR_STATS.dogWins[0] / DOG_PAIR_STATS.dogWins[1] }))
+            .sort((x, y) => y.p - x.p)[0];
+        if (dp) {
+            const pay = paid('pick6', 4);
+            const sr = SS_SLIP_STATS.p6one[0] / SS_SLIP_STATS.p6one[1];
+            const d = dp.d;
+            rows.push({
+                label: 'P6 4-pick', legs: `▲ ${last(o1.a.f.name)} ${l1.a} + ▲ ${last(o1.b.f.name)} ${l1.b} · ▼ ${last(d.fav.name)} FP ${d.fl} + ▲ ${last(d.dog.name)} FP ${d.dl}`,
+                mult: pay.m, rec: SS_SLIP_STATS.p6one, live: null,
+                payNote: `${srcNote(pay.src, 'Pick6', 4)}; Pick6 doesn't cut same-fight pairs`, assumed: pay.src === 'assumed',
+                what: `the top over stack and the ${last(d.dog.name)} dog pair (+${d.ml})`,
+                keys: [k(o1.a.f, 'over', 'pick6'), k(o1.b.f, 'over', 'pick6'), parlayLegKey(d.fav.name, 'fp', 'under', 'pick6'), parlayLegKey(d.dog.name, 'fp', 'over', 'pick6')],
+                shaky: !!o1.risk, moved: movedOf([[o1.a.f, 'pick6', l1.a, 'over'], [o1.b.f, 'pick6', l1.b, 'over']]),
+                est: { p: sr * dp.p, note: `stack ${SS_SLIP_STATS.p6one[0]}/${SS_SLIP_STATS.p6one[1]} (${Math.round(sr * 100)}%) x dog pair ${Math.round(dp.p * 100)}% (${last(d.dog.name)} ${Math.round(d.pDog * 100)}% to win, no vig, x 91%)` },
+            });
+        }
+    }
+    const [u1, u2] = ulist;
+    const ud = (s) => s?.books.find(b => b.book === 'underdog');
+    const b1 = ud(u1), b2 = ud(u2);
+    if (u1 && b1) {
+        rows.push({ label: 'UD 2-pick', legs: `▼ ${last(u1.a.f.name)} ${b1.la} + ▼ ${last(u1.b.f.name)} ${b1.lb}`, mult: b1.mult, rec: SS_SLIP_STATS.udOne, live: _ssLive?.ur1, payNote: 'Underdog after the same-fight tax (seen in-app on both SS unders)', assumed: false, what: 'the top under stack', keys: [k(u1.a.f, 'under', 'underdog'), k(u1.b.f, 'under', 'underdog')], shaky: !!u1.risk, moved: movedOf([[u1.a.f, 'underdog', b1.la, 'under'], [u1.b.f, 'underdog', b1.lb, 'under']]) });
+    }
+    if (u1 && u2 && b1 && b2) {
+        const base = paid('underdog', 4);
+        const legs = [u1.a.f, u1.b.f, u2.a.f, u2.b.f].reduce((acc, f) => acc * (udSideMult(f, 'ss', 'under') ?? 1), 1);
+        const tx = sameFightTaxFactor(SAME_FIGHT_TAX['ud_standard'], 4, 2);
+        const m = Math.round(base.m * tx.factor * legs * 100) / 100;
+        rows.push({ label: 'UD 4-pick', legs: `${last(u1.a.f.name)} + ${last(u1.b.f.name)} · ${last(u2.a.f.name)} + ${last(u2.b.f.name)}, all ▼`, mult: m, rec: SS_SLIP_STATS.udTwo, live: _ssLive?.upair, payNote: `Underdog's ${base.m}x 4-pick after the same-fight tax on both pairs (6.39x in-app on 11-13, times the legs' own multipliers)`, assumed: !tx.measured, what: 'the top two under stacks', keys: [k(u1.a.f, 'under', 'underdog'), k(u1.b.f, 'under', 'underdog'), k(u2.a.f, 'under', 'underdog'), k(u2.b.f, 'under', 'underdog')], shaky: !!(u1.risk || u2.risk), moved: movedOf([[u1.a.f, 'underdog', b1.la, 'under'], [u1.b.f, 'underdog', b1.lb, 'under'], [u2.a.f, 'underdog', b2.la, 'under'], [u2.b.f, 'underdog', b2.lb, 'under']]) });
+    }
+    if (!rows.length)
+        return '';
+    const pct = (h, n) => `${Math.round((100 * h) / n)}%`;
+    const html = rows.map(r => {
+        const [h, n] = r.rec;
+        const pHit = r.est ? r.est.p : h / n;
+        const ev = Math.round((pHit * r.mult - 1) * 100);
+        const need = Math.round(100 / r.mult);
+        const live = r.live && r.live[1] ? ` · live ${r.live[0]}/${r.live[1]}` : '';
+        return `<div class="ssk-slip" title="${r.label} of ${r.what}: ${r.legs}. Pays about ${r.mult}x (${r.payNote}), so it needs to cash ${need}% of the time. ${r.est ? `It's two pairs from different fights, so its chance is estimated: ${r.est.note} = about ${Math.round(r.est.p * 100)}%, ${ev >= 0 ? '+' : ''}${ev}% per entry at that chance. Both records are small samples.` : `On past cards it cashed ${h} of ${n} (${pct(h, n)}): ${ev >= 0 ? '+' : ''}${ev}% per entry at that rate. A small sample: treat it as a record, not a promise.`}${live ? ` Since the log started: ${r.live[0]} of ${r.live[1]}.` : ''}">`
+            + `<span class="ssk-sbook">${r.label}</span><span class="ssk-slegs">${r.legs}${r.shaky ? ' <b class="ssk-sshaky" title="Line Watch: two or more books are pulling lines in one of these fights. A scratch voids both legs of its stack.">⚠ SHAKY</b>' : ''}${r.moved ? ` <b class="ssk-smoved" title="Lines that moved since they opened: ${r.moved}. Good or bad sign is what that kind of move did for this side on past cards (the side a line moves toward has tended to keep winning). The record was built on the lines as posted.">↕ ${r.moved}</b>` : ''}</span>`
+            + `<span class="ssk-spay"><b>${r.assumed ? '~' : ''}${r.mult}x</b> needs ${need}%</span>`
+            + `<span class="ssk-srec">${r.est ? `est ${Math.round(r.est.p * 100)}% (two pairs)` : `past ${h}/${n} · ${pct(h, n)}`}${live}</span>`
+            + `<span class="ssk-sev ${ev >= 0 ? 'pos' : 'neg'}">${ev >= 0 ? '+' : ''}${ev}%</span>`
+            + `<button type="button" class="ssk-sload" data-ssk-load="${r.keys.map(x => x.replace(/"/g, '&quot;')).join(',')}" title="Load these ${r.keys.length} legs into Parlay Lab as your slip, on ${r.label.slice(0, 2) === 'P6' ? 'Pick6' : 'Underdog'}'s lines, and open it. Parlay Lab prices it with the same-fight tax.">+ LOAD</button></div>`;
+    }).join('');
+    bindStackSlipLoad();
+    return `
+    <div class="ssk-label ssk-label-slips" title="Each stack as the slip you would enter. Over stacks go on Pick6, which doesn't cut same-fight pairs; under stacks go on Underdog, which does (about 2.55x for a 2-pick). Each row shows what the app pays, the rate that needs, and how often that slip cashed on past cards with each app's own lines. Fewer than 30 cards each, so these are records to weigh, not a model.">▣ STACK SLIPS<span class="ssk-sub">each stack as a slip · pays · needs · past record (under 30 cards)</span></div>
+    <div class="ssk-slips">${html}</div>`;
+}
+/** 792: the fights left out because Line Watch has their lines pulled. */
+function sskSkippedHtml() {
+    return _sskSkipped.length ? `<div class="ssk-skipped" title="Line Watch: every book pulled every line for one corner of these fights, so they may be off. They are left out of the stacks and the next fights moved up.">⚠ LEFT OUT, LINES PULLED: ${_sskSkipped.map(x => x.replace(/</g, '&lt;')).join(' · ')}</div>` : '';
 }
 // 546d — STACK LOG + SCORECARD. Each card's top 3 stacks are saved as shown
 // (lines, books, finish risk, under leans, DK's distance price) until 15h into
@@ -2521,31 +3110,100 @@ function ssStacksHtml(fighters, bets = new Map()) {
 // distance price has no history before this, so this is how it gets tested.
 const SS_STACK_LOG_KEY = 'ss_stack_log_v1';
 let _ssStackLogSig = '';
-async function persistSsStackLog(list) {
+async function persistSsStackLog(list, ulist = []) {
     try {
         const cardTs = upcomingEventTs;
         const event = (upcomingEventName || '').trim();
-        if (!list.length || !event || !Number.isFinite(cardTs) || cardTs <= 0 || Date.now() > cardTs + PE_LIVE_FREEZE_MS)
+        if ((!list.length && !ulist.length) || !event || !Number.isFinite(cardTs) || cardTs <= 0 || Date.now() > cardTs + PE_LIVE_FREEZE_MS)
             return;
         const stacks = list.filter(s => isUpcomingCardFighter(s.a.f.name) && isUpcomingCardFighter(s.b.f.name)).slice(0, 3).map(s => ({
             rank: s.rank, a: s.a.f.name, b: s.b.f.name, la: s.a.line, lb: s.b.line, ba: s.a.book, bb: s.b.book,
             finMax: Math.round(s.finMax * 1000) / 1000, unders: s.unders, pDist: s.pDist == null ? null : Math.round(s.pDist * 1000) / 1000,
         }));
-        if (!stacks.length)
+        const under = ulist.filter(s => isUpcomingCardFighter(s.a.f.name) && isUpcomingCardFighter(s.b.f.name)).slice(0, 3).map(s => {
+            const b = s.books[0];
+            return { rank: s.rank, a: s.a.f.name, b: s.b.f.name, book: b.book, la: b.la, lb: b.lb, mult: b.mult, finMax: Math.round(s.finMax * 1000) / 1000 };
+        });
+        if (!stacks.length && !under.length)
             return;
-        const sig = `${event}|${cardTs}|${JSON.stringify(stacks)}`;
+        const sig = `${event}|${cardTs}|${JSON.stringify(stacks)}|${JSON.stringify(under)}`;
         if (sig === _ssStackLogSig)
             return;
         _ssStackLogSig = sig;
         const payload = await storageGet([SS_STACK_LOG_KEY]);
         const cur = Array.isArray(payload[SS_STACK_LOG_KEY]) ? payload[SS_STACK_LOG_KEY] : [];
-        const next = [{ event, cardTs, at: Date.now(), stacks }, ...cur.filter(e => !(e && e.event === event && e.cardTs === cardTs))]
+        const next = [{ event, cardTs, at: Date.now(), stacks, under }, ...cur.filter(e => !(e && e.event === event && e.cardTs === cardTs))]
             .sort((x, y) => y.cardTs - x.cardTs).slice(0, 80);
         await storageSet({ [SS_STACK_LOG_KEY]: next });
     }
     catch (e) {
         debugLog(`SS stack log save failed: ${e.message}`);
     }
+}
+let _ssLive = null;
+function gradeSsStackLog(log, rows) {
+    const norm = (n) => (normalizeName(String(n || '')) || String(n || '')).toLowerCase();
+    const evNorm = (n) => String(n || '').replace(/[.\-]/g, ' ').replace(/\s+/g, ' ').trim().toLowerCase();
+    const ss = rows.filter(r => r && String(r.propType) === 'SS' && !r.dismissed && Number.isFinite(Number(r.result)));
+    const out = { cards: 0, r1: [0, 0], top: [0, 0] };
+    for (const e of log) {
+        if (!e || !Array.isArray(e.stacks))
+            continue;
+        const full = evNorm(e.event), key = full.slice(0, 20);
+        if (!key)
+            continue;
+        // Same event name first; a near name (UFC 333 vs "UFC 333: ...") only within 3 days of the card.
+        let mine = ss.filter(r => evNorm(r.event) === full);
+        if (!mine.length)
+            mine = ss.filter(r => evNorm(r.event).includes(key) && Math.abs(Date.parse(String(r.date || '')) - e.cardTs) < 3 * 86400000);
+        const res = (f) => { const n = norm(f); const m = mine.find(r => norm(r.fighter) === n); return m ? Number(m.result) : null; };
+        let any = false;
+        const byRank = new Map(), uByRank = new Map();
+        for (const st of e.stacks) {
+            const ra = res(st.a), rb = res(st.b);
+            if (ra == null || rb == null || ra === st.la || rb === st.lb)
+                continue;
+            const hit = ra > st.la && rb > st.lb ? 1 : 0;
+            any = true;
+            byRank.set(st.rank, hit);
+            out.top[0] += hit;
+            out.top[1]++;
+            if (st.rank === 1) {
+                out.r1[0] += hit;
+                out.r1[1]++;
+            }
+        }
+        if (byRank.has(1) && byRank.has(2)) {
+            out.pair = out.pair || [0, 0];
+            out.pair[0] += byRank.get(1) && byRank.get(2) ? 1 : 0;
+            out.pair[1]++;
+        }
+        // 786: the under stacks, graded at the lines saved with them.
+        for (const st of e.under || []) {
+            const ra = res(st.a), rb = res(st.b);
+            if (ra == null || rb == null || ra === st.la || rb === st.lb)
+                continue;
+            out.under = out.under || [0, 0];
+            const uh = ra < st.la && rb < st.lb ? 1 : 0;
+            out.under[0] += uh;
+            out.under[1]++;
+            uByRank.set(st.rank, uh);
+            if (st.rank === 1) {
+                out.ur1 = out.ur1 || [0, 0];
+                out.ur1[0] += uh;
+                out.ur1[1]++;
+            }
+            any = true;
+        }
+        if (uByRank.has(1) && uByRank.has(2)) {
+            out.upair = out.upair || [0, 0];
+            out.upair[0] += uByRank.get(1) && uByRank.get(2) ? 1 : 0;
+            out.upair[1]++;
+        }
+        if (any)
+            out.cards++;
+    }
+    return out.cards ? out : null;
 }
 function ssStackScorecardHtml(log, rowsForEvent, keyOf) {
     const nowTs = Date.now();
@@ -2570,10 +3228,26 @@ function ssStackScorecardHtml(log, rowsForEvent, keyOf) {
             graded.push({ event: e.event, rank: s.rank, label: `${sur(s.a)} vs ${sur(s.b)}`, hit: ra > s.la && rb > s.lb, pDist: s.pDist, finMax: s.finMax, unders: s.unders, detail: `${sur(s.a)} ${ra} vs ${s.la} · ${sur(s.b)} ${rb} vs ${s.lb}` });
         }
     }
+    // 786: the under stacks, graded at the app's lines saved with them.
+    const gU = [];
+    for (const e of log) {
+        if (!e || !Array.isArray(e.under))
+            continue;
+        const ek = keyOf(e.event);
+        if (!ek)
+            continue;
+        for (const s of e.under) {
+            const ra = ssResult(ek, s.a), rb = ssResult(ek, s.b);
+            if (ra == null || rb == null || ra === s.la || rb === s.lb)
+                continue;
+            const sur = (n) => prettyName(n).split(' ').slice(-1)[0];
+            gU.push({ event: e.event, rank: s.rank, label: `${sur(s.a)} vs ${sur(s.b)}`, hit: ra < s.la && rb < s.lb, pDist: null, finMax: s.finMax, unders: 0, detail: `${sur(s.a)} ${ra} vs ${s.la} · ${sur(s.b)} ${rb} vs ${s.lb} (${s.book === 'underdog' ? 'UD' : 'PP'} ${s.mult}x)` });
+        }
+    }
     const tally = (xs) => (xs.length ? `${xs.filter(x => x.hit).length}/${xs.length}` : '—');
     const rank = (r) => graded.filter(g => g.rank === r);
-    const summary = graded.length ? `#1 ${tally(rank(1))} · top 3 ${tally(graded)} · replay promised #1 ${SS_STACK_STATS.r1}, top 3 ${SS_STACK_STATS.top3}` : 'nothing graded yet';
-    if (!graded.length)
+    const summary = graded.length || gU.length ? `${graded.length ? `#1 ${tally(rank(1))} · top 3 ${tally(graded)} · replay promised #1 ${SS_STACK_STATS.r1}, top 3 ${SS_STACK_STATS.top3}` : 'overs: nothing graded yet'}${gU.length ? ` · under stacks ${tally(gU)} (past ${SS_UNDER_STATS.top3})` : ''}` : 'nothing graded yet';
+    if (!graded.length && !gU.length)
         return { summary, html: '<div class="dke-empty">Each card\'s top 3 SS stacks are saved when Best Picks shows them and graded here once the card settles. The first card logged is the next one you open Best Picks for.</div>' };
     const withD = graded.filter(g => g.pDist != null);
     const hiD = withD.filter(g => g.pDist >= 0.6), loD = withD.filter(g => g.pDist < 0.6);
@@ -2583,8 +3257,9 @@ function ssStackScorecardHtml(log, rowsForEvent, keyOf) {
         ['#3', tally(rank(3)), `replay ${SS_STACK_STATS.r3}`],
         ['DK distance 60%+', tally(hiD), 'stacks DK expects to go the distance'],
         ['DK distance under 60%', tally(loD), withD.length < 15 ? `${withD.length} of ~15 needed to compare` : 'if 60%+ wins clearly, DK distance joins the ranking'],
+        ['UNDER STACKS', tally(gU), `past top 3 ${SS_UNDER_STATS.top3}; UD needs 39%, PP 50%`],
     ].map(([k, v, n], i) => { const m = /^(\d+)\/(\d+)$/.exec(v); return `<div class="ssc-col${i === 0 ? ' top' : ''}"><span class="ssc-k">${k}</span><b>${v}</b><i>${n}</i>${m ? `<span class="ssc-meter"><i style="width:${Math.round(100 * Number(m[1]) / Number(m[2]))}%"></i></span>` : ''}</div>`; }).join('');
-    const rows = graded.slice(0, 15).map(g => `<div class="ssc-row ${g.hit ? 'hit' : 'miss'}"><span class="ssc-rk">#${g.rank}</span><span class="ssc-lab" title="${g.event.replace(/"/g, '&quot;')}">${g.label}</span><span class="ssc-det">${g.detail}</span><span>${g.pDist != null ? `DK dist ${Math.round(g.pDist * 100)}%` : ''}</span><span class="${g.hit ? 'pos' : 'neg'}">${g.hit ? '✓ both over' : '✗ missed'}</span></div>`).join('');
+    const rows = [...graded.slice(0, 15), ...gU.slice(0, 9).map(g => ({ ...g, label: `▼ ${g.label}` }))].map(g => `<div class="ssc-row ${g.hit ? 'hit' : 'miss'}"><span class="ssc-rk">#${g.rank}</span><span class="ssc-lab" title="${g.event.replace(/"/g, '&quot;')}">${g.label}</span><span class="ssc-det">${g.detail}</span><span>${g.pDist != null ? `DK dist ${Math.round(g.pDist * 100)}%` : ''}</span><span class="${g.hit ? 'pos' : 'neg'}">${g.hit ? (g.label.startsWith('▼') ? '✓ both under' : '✓ both over') : '✗ missed'}</span></div>`).join('');
     return { summary, html: `<div class="ssc-head">${cols}</div><div class="ssc-list">${rows}</div><div class="bt-foot">Graded on the lines shown when the stack was saved (the ACTIVE book's). DK's goes-the-distance price is logged with each stack. When ~15 graded stacks have it, compare the two DK rows: if the 60%+ row clearly wins, it is worth adding to the ranking.</div>` };
 }
 // ── GLOW-UP 544e · CAREER TREND TIMELINE ─────────────────────────────────────
@@ -3674,6 +4349,12 @@ function getScheduledRoundsContext(fighterName) {
     if (headliner && (headliner.f1 === normalizedName || headliner.f2 === normalizedName)) {
         return { rounds: 5, source: 'inferred_main_event' };
     }
+    // MODEL v83 (GLOW-UP 757): rounds the card knows rather than guesses: a title fight
+    // (UFCStats' belt icon) or his own 3R / 5R choice on the fight card. These win over
+    // the book-line reads below.
+    const known = trustedRoundsMap.get(normalizedName);
+    if (known)
+        return { rounds: known, source: trustedRoundsBy.get(normalizedName) === 'override' ? 'override' : 'title' };
     // MODEL v66 — a co-main title fight is 5R too. A 3R fight lasts at most 15
     // minutes, so a fight-time line above 15 on any book for either fighter means
     // the books are pricing five rounds (UFC 333: Yan vs. Dvalishvili posted FT
@@ -3682,6 +4363,11 @@ function getScheduledRoundsContext(fighterName) {
     const opp = f?.opponent ? allFighters.find((x) => areSameFighter(x.name, String(f.opponent))) : null;
     const ftLines = [f, opp].flatMap((x) => (x ? [x.line_ud_ft, x.line_pp_ft, x.line_p6_ft, x.line_betr_ft, x.line_dk_ft] : []));
     if (ftLines.some((v) => typeof v === 'number' && Number.isFinite(v) && v > 15)) {
+        return { rounds: 5, source: 'inferred_co_main' };
+    }
+    // 757: a Total Rounds line above 3 (DK or BetOnline) only exists for a five-round
+    // fight. The fight cards and predictions already read it; now the leans do too.
+    if (totalsSayFiveRounds(fighterName, opp?.name ?? (f?.opponent ? String(f.opponent) : null))) {
         return { rounds: 5, source: 'inferred_co_main' };
     }
     // Other non-main-event fights default to 3R. Don't trust scraped 5R — UFCStats
@@ -3834,7 +4520,9 @@ const PICKEM_UNDER_FORBIDDEN_PLATFORMS = new Set(['pick6', 'betr']);
 // ── Side availability per book (shared by Best Picks and MY POSITIONS) ──────
 // SS UNDER per book: pick-em books post one side for one role.
 //  • Pick6 — SS UNDER only for FAVORITES (underdogs are More/OVER-only).
-//  • Underdog — SS UNDER only for UNDERDOGS (favorites are Higher/OVER-only).
+//  • Underdog — 785: both sides for favourites and underdogs (Abdi, 11-13: it took
+//    Gane's and Hokit's SS unders on one slip). Read from the side flag its feed
+//    records, like TD; false = the line without the under. It used to say underdogs only.
 //  • Betr — reports the offered sides per prop (allowedOptions); trust the flag,
 //    permissive only for lines captured before the flags existed.
 //  • DK / PrizePicks — both sides.
@@ -3843,10 +4531,9 @@ function ssUnderBookOffered(f, book) {
         return (f.betr_ss_under_avail ?? null) !== false;
     if (book === 'draftkings_sportsbook' || book === 'prizepicks')
         return true;
-    const dog = isMoneylineUnderdog(f);
     if (book === 'underdog')
-        return dog;
-    return !dog; // pick6 → favorites only
+        return (f.ud_ss_under_avail ?? null) !== false;
+    return !isMoneylineUnderdog(f); // pick6 → favorites only
 }
 // TD UNDER per book — mirrors the gating in isCandidateUsable so nothing can
 // surface an unplaceable line:
@@ -4475,9 +5162,8 @@ async function loadConfidenceMemoryEngine(force = false) {
     const archiveRows = Array.isArray(payload[STORAGE_PROP_ARCHIVE_KEY])
         ? payload[STORAGE_PROP_ARCHIVE_KEY]
         : [];
-    const aiSnapshots = Array.isArray(payload[STORAGE_AI_LEAN_SNAPSHOT_KEY])
-        ? payload[STORAGE_AI_LEAN_SNAPSHOT_KEY]
-        : [];
+    // 676: saves made after a card started are not the read that stood at the first bell.
+    const aiSnapshots = preCardSnaps(payload[STORAGE_AI_LEAN_SNAPSHOT_KEY], buildEventDedupeKey, archiveCardDays(archiveRows, buildEventDedupeKey));
     const londonTs = Date.parse(UFC_LONDON_CUTOFF_ISO);
     const resolvedRows = archiveRows.filter((row) => {
         const rowTs = Date.parse(row.date);
@@ -5090,7 +5776,7 @@ function calcEnhancedFPConfidence(fighterName, lean, score, db, history, line, s
             : 'form volatile';
     const roundText = roundContext.rounds == null
         ? 'rounds unknown'
-        : `${roundContext.rounds}R ${roundContext.source === 'card' ? 'confirmed' : 'inferred'}`;
+        : `${roundContext.rounds}R ${roundContext.source === 'override' ? 'set by you' : roundContext.source === 'card' || roundContext.source === 'title' ? 'confirmed' : 'inferred'}`;
     const rivalryText = rivalry.consensusLean === 'push'
         ? 'rivalry split'
         : rivalry.strongDissent
@@ -7615,14 +8301,11 @@ function calcTDLean(name, db, line_td, oppDB, dkLine, availableLines = [], money
         score -= 0.5;
         reasons.push({ icon: 'neg', text: `Striker style — TDs not primary weapon` });
     }
-    if (db.tdDef != null && db.tdDef > 75) {
-        score -= 0.5;
-        reasons.push({ icon: 'neg', text: `Opponent has strong TD defense — may limit attempts` });
-    }
-    else if (db.tdDef != null && db.tdDef < 50) {
-        score += 0.5;
-        reasons.push({ icon: 'pos', text: `Opponent has weak TD defense — good target for takedowns` });
-    }
+    // MODEL v81 (pass 698): a ±0.5 "opponent TD defence" term used to sit here, but it
+    // read db.tdDef, the fighter's OWN takedown defence. His own defence says nothing
+    // about how many takedowns he lands: on 427 posted TD lines (Apr-Oct 2026) the over
+    // hit 29% with own TDD above 75, 30% at 50-75 and 34% below 50, against 31% for all.
+    // The opponent's real TD defence is already scored in calcMatchupPatternEdge below.
     if (oppDB?.loaded) {
         const { tdScore: patTD, reasons: patReasons } = calcMatchupPatternEdge(db, oppDB, null, line_td, null, statsCache);
         score += patTD;
@@ -8182,14 +8865,6 @@ function engineModel(f, opp, withFp = true) {
             rows.push({ market, books, line, mean: c.mean, pOver: c.pOver, note, at: k => calc(line, k).pOver, atS: (k, sd) => calc(line, k, sd).pOver });
         }
     };
-    addLines('SS', [['P6', f.line_p6_ss], ['UD', f.line_ud_ss], ['PP', f.line_pp_ss], ['BT', f.line_betr_ss], ['DK', f.line_dk_ss]], (line, k = 1, sd = 1) => (ssSplitR1 ? probOverVolume(d, peScale(ssSplitR1, k), line, false, sd, peScale(r.ssLate, k)) : probOverVolume(d, peScale(r.ss, k), line, false, sd)));
-    addLines('R1 SS', [['UD', f.line_ud_ss_r1], ['PP', f.line_pp_ss_r1], ['DK', f.line_dk_ss_r1]], (line, k = 1, sd = 1) => probOverVolume(d, peScale(r.ssR1, k), line, true, sd));
-    addLines('TD', [['P6', f.line_p6_td], ['UD', f.line_ud_td], ['PP', f.line_pp_td], ['BT', f.line_betr_td], ['DK', f.line_dk_td]], (line, k = 1) => { const x = probAtLeastCount(d, peScale(r.td, k), Math.floor(line) + 1); return { pOver: x.p, mean: x.mean }; });
-    addLines('KD', [['PP', f.line_pp_kd]], (line, k = 1) => { const x = probAtLeastCount(d, peScale(r.kd, k), Math.floor(line) + 1); return { pOver: x.p, mean: x.mean }; });
-    // FP: one simulation, scored per book.
-    const fpLines = [['pick6', f.line_p6], ['underdog', f.line_ud], ['prizepicks', f.line_pp], ['betr', f.line_betr]]
-        .filter((x) => typeof x[1] === 'number' && Number.isFinite(x[1]) && x[1] > 0)
-        .map(([platform, line]) => ({ platform, line }));
     const tp = resolveFromDkMap(dkTrueProbByName, f.name);
     const ml = f.moneyline ?? null, oml = opp?.moneyline ?? null;
     const imp = (a) => (a < 0 ? -a / (-a + 100) : 100 / (a + 100));
@@ -8199,11 +8874,50 @@ function engineModel(f, opp, withFp = true) {
     const koShare = (ko + 1.4) / (ko + sub + 2);
     // 528 — his past win share: the simulation's pace follows the result around it.
     const hw = (wins.length + 1) / (db.history.filter(h => /win|loss/i.test(String(h.result || ''))).length + 2);
+    addLines('SS', [['P6', f.line_p6_ss], ['UD', f.line_ud_ss], ['PP', f.line_pp_ss], ['BT', f.line_betr_ss], ['DK', f.line_dk_ss]], (line, k = 1, sd = 1) => (ssSplitR1 ? probOverVolume(d, peScale(ssSplitR1, k), line, false, sd, peScale(r.ssLate, k)) : probOverVolume(d, peScale(r.ss, k), line, false, sd)));
+    // 770 — R1 SS and TD follow the result: his pace in the fights he wins and the
+    // fights he loses (WIN_PACE, centred on his record), mixed by the win chance.
+    // On past lines with real closing odds, held out a card at a time: R1 SS edge
+    // over the base rate 2.3% -> 3.4% (both halves of the season), TD 3.9% -> 4.0%.
+    // SS stays on one pace (no gain).
+    const [ssWin, ssLoss] = winLossPace(WIN_PACE.ss, hw), [tdWin, tdLoss] = winLossPace(WIN_PACE.td, hw);
+    const byResult = (calc, mWin, mLoss) => {
+        const a = calc(mWin), b = calc(mLoss);
+        return { pOver: pWin * a.pOver + (1 - pWin) * b.pOver, mean: pWin * a.mean + (1 - pWin) * b.mean };
+    };
+    addLines('R1 SS', [['UD', f.line_ud_ss_r1], ['PP', f.line_pp_ss_r1], ['DK', f.line_dk_ss_r1]], (line, k = 1, sd = 1) => byResult(mul => probOverVolume(d, peScale(r.ssR1, k * mul), line, true, sd), ssWin, ssLoss));
+    addLines('TD', [['P6', f.line_p6_td], ['UD', f.line_ud_td], ['PP', f.line_pp_td], ['BT', f.line_betr_td], ['DK', f.line_dk_td]], (line, k = 1) => byResult(mul => { const x = probAtLeastCount(d, peScale(r.td, k * mul), Math.floor(line) + 1); return { pOver: x.p, mean: x.mean }; }, tdWin, tdLoss));
+    addLines('KD', [['PP', f.line_pp_kd]], (line, k = 1) => { const x = probAtLeastCount(d, peScale(r.kd, k), Math.floor(line) + 1); return { pOver: x.p, mean: x.mean }; });
+    // FP: the fantasy line predictor's chance per book (770), else one simulation.
+    const fpLines = [['pick6', f.line_p6], ['underdog', f.line_ud], ['prizepicks', f.line_pp], ['betr', f.line_betr]]
+        .filter((x) => typeof x[1] === 'number' && Number.isFinite(x[1]) && x[1] > 0)
+        .map(([platform, line]) => ({ platform, line }));
     if (withFp && fpLines.length) {
-        const sims = simulateFP({ d, r: rFp, pWin, koShare, lines: fpLines, seed: seedOf(`${f.name}|${d.source}`), hw });
         const ab = { pick6: 'P6', underdog: 'UD', prizepicks: 'PP', betr: 'BT' };
-        for (const sm of sims)
-            rows.push({ market: 'FP', books: [ab[sm.platform]], line: sm.line, mean: sm.median, pOver: sm.pOver, spread: (sm.p90 - sm.p10) / 2.563, note: `middle 80% of simulated fights: ${fmt(sm.p10)}–${fmt(sm.p90)} · win ${pct(pWin)}` });
+        // 770 — FP reads come from the 🧮 fantasy line predictor (his SS / TD / CTRL
+        // prop lines, DK's method and round prices, his decision history) instead of
+        // this panel's own simulation. On 586 past FP lines with real closing odds it
+        // called 61.6% of sides right against 59.9%, and ranked them better (63.9% vs
+        // 60.7%). The old simulation stays as the fallback.
+        let fm = null;
+        try {
+            fm = fpxModel(f, opp);
+        }
+        catch {
+            fm = null;
+        }
+        const fx = fm ? fpLines.map(l => fm.posted.find(x => x.platform === l.platform && x.line === l.line) ?? null) : [];
+        if (fm && fx.length && fx.every(x => x != null)) {
+            for (const x of fx) {
+                const sm = x.sim;
+                rows.push({ market: 'FP', books: [ab[x.platform]], line: x.line, mean: sm.median, pOver: x.pOver, spread: (sm.p90 - sm.p10) / 2.563, src: 'fpx', note: `🧮 fantasy line predictor · middle 80% of simulated fights: ${fmt(sm.p10)}–${fmt(sm.p90)} · win ${pct(fm.res.pWin)}` });
+            }
+        }
+        else {
+            const sims = simulateFP({ d, r: rFp, pWin, koShare, lines: fpLines, seed: seedOf(`${f.name}|${d.source}`), hw });
+            for (const sm of sims)
+                rows.push({ market: 'FP', books: [ab[sm.platform]], line: sm.line, mean: sm.median, pOver: sm.pOver, spread: (sm.p90 - sm.p10) / 2.563, note: `middle 80% of simulated fights: ${fmt(sm.p10)}–${fmt(sm.p90)} · win ${pct(pWin)}` });
+        }
     }
     void loadPeCalib();
     // 511 — calibrated chances (when the backtest has fitted this stat) and trust.
@@ -8429,7 +9143,7 @@ async function persistPeLiveLog(fighters) {
                 const plat = x.market === 'FP' ? PE_LIVE_PLAT[x.books[0]] : undefined;
                 if (x.market === 'FP' && !plat)
                     continue;
-                fresh.push({ k: `${fk}|${cardTs}|${x.market}|${x.line}|${plat ?? ''}`, fighter: f.name, opponent: opp?.name ?? (typeof f.opponent === 'string' ? f.opponent : null), event, cardTs, market: x.market, line: x.line, plat, feats: x.feats.map(v => Math.round(v * 1e4) / 1e4), rawP: Math.round((x.raw ?? x.pOver) * 1e4) / 1e4, at: Date.now() });
+                fresh.push({ k: `${fk}|${cardTs}|${x.market}|${x.line}|${plat ?? ''}`, fighter: f.name, opponent: opp?.name ?? (typeof f.opponent === 'string' ? f.opponent : null), event, cardTs, market: x.market, line: x.line, plat, feats: x.feats.map(v => Math.round(v * 1e4) / 1e4), rawP: Math.round((x.raw ?? x.pOver) * 1e4) / 1e4, at: Date.now(), ...(x.src ? { src: x.src } : {}) });
             }
         }
         if (!fresh.length)
@@ -8464,9 +9178,15 @@ function buildProbEngineHtml(f, opp) {
     const pct = (p) => `${Math.round(p * 100)}%`;
     const fmt = (v) => (Math.abs(v) >= 10 ? v.toFixed(0) : v.toFixed(1));
     const sc = peScale, solveScale = peSolveScale;
-    const tdNo = probAtLeastCount(d, r.td, 1), td2 = probAtLeastCount(d, r.td, 2), kd1 = probAtLeastCount(d, r.kd, 1);
+    // 770: takedowns follow the result here too (his pace in wins and in losses, mixed by the win chance), as the TD rows do.
+    const [tdW, tdL] = winLossPace(WIN_PACE.td, m.hw);
+    const tdAtLeast = (n, k = 1) => {
+        const a = probAtLeastCount(d, sc(r.td, k * tdW), n), b = probAtLeastCount(d, sc(r.td, k * tdL), n);
+        return { p: m.pWin * a.p + (1 - m.pWin) * b.p, mean: m.pWin * a.mean + (1 - m.pWin) * b.mean };
+    };
+    const tdNo = tdAtLeast(1), td2 = tdAtLeast(2), kd1 = probAtLeastCount(d, r.kd, 1);
     const tdC = peCalibrate('TD', tdNo.p), td2C = peCalibrate('TD', td2.p), kdC = peCalibrate('KD', kd1.p);
-    const tdExp = tdC.trusted != null ? tdNo.mean * solveScale(k => probAtLeastCount(d, sc(r.td, k), 1).p, tdC.p) : tdNo.mean;
+    const tdExp = tdC.trusted != null ? tdNo.mean * solveScale(k => tdAtLeast(1, k).p, tdC.p) : tdNo.mean;
     const kdExp = kdC.trusted != null ? kd1.mean * solveScale(k => probAtLeastCount(d, sc(r.kd, k), 1).p, kdC.p) : kd1.mean;
     const anyCal = !!_peCalib && Object.keys(_peCalib).length > 0;
     const srcLabel = d.source === 'dk-markets' ? (() => { const parts = []; if (resolveRoundStartFromMap(f.name))
@@ -8503,7 +9223,7 @@ function buildProbEngineHtml(f, opp) {
     <div class="pe-counts"><span title="Poisson on the takedown rate (opponent-adjusted) over the fight-length distribution${tdC.trusted != null ? ', corrected by the backtest calibration' : ''}">TD ≥1 <b>${pct(tdC.p)}</b> · ≥2 <b>${pct(td2C.p)}</b> <i>exp ${tdExp.toFixed(2)}</i></span><span title="Poisson on the knockdown rate (opponent-adjusted) over the fight-length distribution${kdC.trusted != null ? ', corrected by the backtest calibration' : ''}">KD ≥1 <b>${pct(kdC.p)}</b> <i>exp ${kdExp.toFixed(2)}</i></span><span title="Opponent-adjusted per-minute pace">pace ${r.ss.perMin.toFixed(1)} SS/min · R1 ${r.ssR1.perMin.toFixed(1)}/min</span></div>
     ${rows.length ? `<div class="pe-table"><div class="pe-row head"><span>stat</span><span>book</span><span>line · read · exp</span><span>chance</span><span></span><span>over</span><span>under</span><span>read</span></div>${body}</div>` : '<div class="pe-empty">No SS / R1 SS / TD / KD / FP lines posted for this fighter yet.</div>'}
     ${(() => { const es = rows.map(x => dkEdgeFor(f, x)).filter((e) => !!e); return es.length ? `<div class="dke-strip"><span class="dke-lab" title="DraftKings' price on this fighter's SS / R1 SS / TD lines, de-vigged, against the engine's calibrated chance">vs DK</span>${es.map(dkEdgeChip).join('')}</div>` : ''; })()}
-    <div class="pe-foot">A second opinion beside the leans, not part of them: the model's chance each line goes over, from pace × the fight-length distribution (FP: 4,000 simulated fights per book's scoring). ▲ / ▼ at 56% / 44%. ${anyCal ? `Every line gets a side: over when the engine's chance clears that stat's cutoff from the Engine Backtest, which is set so the share of overs matches how often that stat's lines go over. The % beside each read is how often that stat's calls on that side hit on held-out settled lines; ✓ marks stats that beat their base rate overall.` : 'Not yet calibrated — run Archive → Engine Backtest to fit and apply the correction.'}</div>
+    <div class="pe-foot">A second opinion beside the leans, not part of them: the model's chance each line goes over, from pace × the fight-length distribution. FP is the 🧮 fantasy line predictor's chance at each book (else 4,000 simulated fights per book's scoring); R1 SS and TD mix his pace in the fights he wins and the fights he loses by the win chance. ▲ / ▼ at 56% / 44%. ${anyCal ? `Every line gets a side: over when the engine's chance clears that stat's cutoff from the Engine Backtest, which is set so the share of overs matches how often that stat's lines go over. The % beside each read is how often that stat's calls on that side hit on held-out settled lines; ✓ marks stats that beat their base rate overall.` : 'Not yet calibrated — run Archive → Engine Backtest to fit and apply the correction.'}</div>
   </div>`;
 }
 // ── GLOW-UP 619 · FANTASY LINE PREDICTOR ────────────────────────────────────
@@ -8670,10 +9390,892 @@ function fpxModel(f, opp) {
         const res = predictFantasy({ d: lf?.d ?? m.d, r: m.r, lines, pWin: m.pWin, koShare: m.koShare, oppKoShare: fpxKoShare(opp?.db), fpLines, seed: seedOf(`${f.name}|fpx|${m.d.source}`), tune: { ns: nonSigFit(f.db?.history), revPerMin: fpxRevPace(f.db), ctrlMatch: ctrlMatchPace(m.r.ctrlSecPerMin, opp?.db?.history).pace, ctrlCapSec: cap.sec, ctrlCapShare: cap.share, decHist: dh, fin, decLine: { own: f.db?.history, opp: opp?.db?.history } }, mov, rmov });
         const posted = posted0.map((x, i) => ({ ...x, pOver: res.sims[i].pOver, sim: res.sims[i] }));
         res.sims = res.sims.slice(posted0.length);
-        v = { m, lines, res, posted, cap, dh, len: lf ? { how: lf.how, ft: lf.how === 'ft-line' ? ftLine : null } : null };
+        v = { m, d: lf?.d ?? m.d, lines, res, posted, cap, dh, len: lf ? { how: lf.how, ft: lf.how === 'ft-line' ? ftLine : null } : null };
     }
     _fpxMemo.set(f.name, { sig, at: Date.now(), v });
     return v;
+}
+const _sgpMemo = new Map();
+/** Prices he typed, by fight and row, so a redraw keeps them. */
+const _sgpPrices = new Map();
+const _sgpCheck = new Map();
+function sgpFightOf(a, b) {
+    const fmA = fpxModel(a, b), fmB = fpxModel(b, a);
+    if (!fmA || !fmB)
+        return null;
+    const key = [normalizeName(a.name) || a.name, normalizeName(b.name) || b.name].join('|');
+    const hit = _sgpMemo.get(key);
+    if (hit && hit.fmA === fmA && hit.fmB === fmB)
+        return hit;
+    const cv = (fm) => Math.max(0.15, Math.min(1.2, (fm.m.r.ss.cv || 0.45) * FPX_CV_MUL));
+    const sims = simulateSgp({ res: fmA.res, cv: cv(fmA) }, { res: fmB.res, cv: cv(fmB) }, fmA.d, { seed: seedOf(`${a.name}|${b.name}|sgp`) });
+    if (!sims)
+        return null;
+    const v = { key, a, b, fmA, fmB, sims };
+    _sgpMemo.set(key, v);
+    return v;
+}
+/** The card's fights, favourite first in each, in board order. Nothing is
+ *  simulated here: a fight plays out when its row is opened (first row open). */
+function sgpCardPairs() {
+    const seen = new Set(), out = [];
+    for (const f of allFighters) {
+        const o = opponentEntryOf(f);
+        if (!o || !f.db?.history?.length || !o.db?.history?.length)
+            continue;
+        const k = [normalizeName(f.name) || f.name, normalizeName(o.name) || o.name].sort().join('|');
+        if (seen.has(k))
+            continue;
+        seen.add(k);
+        const fav = (f.moneyline ?? 0) <= (o.moneyline ?? 0) ? f : o, dog = fav === f ? o : f;
+        out.push({ key: [normalizeName(fav.name) || fav.name, normalizeName(dog.name) || dog.name].join('|'), a: fav, b: dog });
+    }
+    return out;
+}
+/** Which fights he has opened, so a redraw keeps them open. */
+const _sgpOpen = new Set();
+let _sgpOpenInit = false;
+const sgpSur = (n) => prettyName(n).split(' ').filter(t => !/^(jr|sr|ii|iii|iv|v)\.?$/i.test(t)).slice(-1)[0] || prettyName(n);
+const sgpAttr = (v) => v.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+function sgpLegChips(x, L) {
+    const A = sgpSur(x.a.name), B = sgpSur(x.b.name);
+    const meth = { 'KO/TKO': 'KO/TKO/DQ', SUB: 'Submission', DEC: 'Decision' };
+    const chips = [];
+    if (L.winner)
+        chips.push(`${L.winner === 'A' ? A : B} ML`);
+    if (L.method)
+        chips.push(meth[L.method]);
+    if (L.distance === true)
+        chips.push('Goes the distance');
+    if (L.distance === false)
+        chips.push("Doesn't go the distance");
+    if (L.roundsOver != null)
+        chips.push(`Over ${L.roundsOver} rounds`);
+    if (L.roundsUnder != null)
+        chips.push(`Under ${L.roundsUnder} rounds`);
+    if (L.aMin != null)
+        chips.push(`${A} ${L.aMin}+ SS`);
+    if (L.bMin != null)
+        chips.push(`${B} ${L.bMin}+ SS`);
+    if (L.most)
+        chips.push(`${L.most === 'A' ? A : B} most SS`);
+    return chips.map(c => `<span class="sgp-leg">${c}</span>`).join('');
+}
+function sgpFitText(x, L) {
+    const h = sgpHistoryFit(L, x.a.db?.history, x.b.db?.history);
+    const one = (name, r) => (r ? `${sgpSur(name)}'s fights <b>${r.fit}/${r.of}</b>` : `${sgpSur(name)}: no UFC record`);
+    return `fit this slip: ${one(x.a.name, h.a)} · ${one(x.b.name, h.b)}`;
+}
+const sgpPct = (p) => (p < 0.005 ? '<1%' : `${Math.round(p * 100)}%`);
+/** The edge chip for a typed DraftKings price. */
+function sgpEvChip(p, raw) {
+    const a = Number(String(raw || '').replace(/[^\d+-]/g, ''));
+    const ev = raw && Number.isFinite(a) ? sgpEv(p, a) : null;
+    if (ev == null)
+        return '<span class="sgp-ev none">type DK’s price</span>';
+    const cls = ev >= 0.05 ? 'pos' : ev <= -0.05 ? 'neg' : 'flat';
+    return `<span class="sgp-ev ${cls}">${ev >= 0 ? '+' : ''}${Math.round(ev * 100)}% EV at ${a > 0 ? '+' : ''}${a}</span>`;
+}
+function sgpIdeaHtml(x, key, title, L, p) {
+    const pk = `${x.key}|${key}`, raw = _sgpPrices.get(pk) ?? '';
+    const fair = americanFair(p);
+    // 800: DraftKings' own price for these legs when the extension has it; one he types wins.
+    const dk = dkAutoFor(x, L);
+    const auto = dk.am != null ? fmtAmerican(dk.am) : '';
+    const shown = raw || auto;
+    return `<div class="sgp-idea" data-sgp-p="${p.toFixed(5)}" data-sgp-auto="${sgpAttr(auto)}">
+      <div class="sgp-legs">${sgpLegChips(x, L)}</div>
+      <div class="sgp-nums"><span class="sgp-title">${title}</span><span class="sgp-p"><b>${sgpPct(p)}</b> to hit</span><span class="sgp-fair">fair <b>${fmtAmerican(fair)}</b></span>
+        <label class="sgp-price${!raw && auto ? ' auto' : ''}">DK <input type="text" inputmode="numeric" data-sgp-price="${sgpAttr(pk)}" value="${sgpAttr(shown)}" placeholder="+${Math.max(100, fair)}" aria-label="DraftKings price for this parlay"></label>${sgpEvChip(p, shown)}${dkTagHtml(dk, !!raw)}</div>
+      <div class="sgp-fit">${sgpFitText(x, L)}</div>
+    </div>`;
+}
+/** His own slip: legs from the form. */
+function sgpLegsFromForm(v) {
+    const L = {};
+    if (v.winner === 'A' || v.winner === 'B')
+        L.winner = v.winner;
+    if (v.method === 'KO/TKO' || v.method === 'SUB' || v.method === 'DEC')
+        L.method = v.method;
+    const r = /^(over|under)-(\d\.5)$/.exec(v.rounds || '');
+    if (r) {
+        if (r[1] === 'over')
+            L.roundsOver = Number(r[2]);
+        else
+            L.roundsUnder = Number(r[2]);
+    }
+    if (v.distance === 'yes')
+        L.distance = true;
+    else if (v.distance === 'no')
+        L.distance = false;
+    const aMin = Number(v.aMin), bMin = Number(v.bMin);
+    if (v.aMin && Number.isFinite(aMin) && aMin > 0)
+        L.aMin = Math.round(aMin);
+    if (v.bMin && Number.isFinite(bMin) && bMin > 0)
+        L.bMin = Math.round(bMin);
+    if (v.most === 'A' || v.most === 'B')
+        L.most = v.most;
+    return L;
+}
+function sgpCheckResultHtml(x, v) {
+    const L = sgpLegsFromForm(v);
+    if (!Object.keys(L).length)
+        return '<div class="sgp-check-out none">Pick the legs on your DraftKings slip.</div>';
+    const p = sgpChance(x.sims, L);
+    const dk = dkAutoFor(x, L);
+    if (dk.key && dk.key.includes(',') && !dk.px)
+        dkPriceSoon(dk.key.split(','));
+    const shown = v.price || (dk.am != null ? fmtAmerican(dk.am) : '');
+    return `<div class="sgp-check-out"><div class="sgp-legs">${sgpLegChips(x, L)}</div><div class="sgp-nums"><span class="sgp-p"><b>${sgpPct(p)}</b> to hit</span><span class="sgp-fair">fair <b>${fmtAmerican(americanFair(p))}</b></span>${sgpEvChip(p, shown)}${dkTagHtml(dk, !!v.price)}</div><div class="sgp-fit">${sgpFitText(x, L)}</div></div>`;
+}
+function sgpCheckHtml(x) {
+    const v = _sgpCheck.get(x.key) || {};
+    const A = sgpSur(x.a.name), B = sgpSur(x.b.name);
+    const sel = (name, opts) => `<select data-sgp-f="${name}">${opts.map(([val, lab]) => `<option value="${val}"${(v[name] ?? '') === val ? ' selected' : ''}>${lab}</option>`).join('')}</select>`;
+    const rOpts = [['', 'Rounds: any']];
+    for (let r = 0; r < x.sims.rounds; r++)
+        rOpts.push([`over-${r}.5`, `Over ${r}.5 rounds`], [`under-${r}.5`, `Under ${r}.5 rounds`]);
+    const num = (name, ph) => `<input type="text" inputmode="numeric" data-sgp-f="${name}" value="${sgpAttr(v[name] ?? '')}" placeholder="${ph}" aria-label="${ph}">`;
+    return `<div class="sgp-check" data-sgp-fight="${sgpAttr(x.key)}">
+      <div class="sgp-check-h">CHECK YOUR SLIP</div>
+      <div class="sgp-check-form">
+        ${sel('winner', [['', 'Winner: any'], ['A', `${A} ML`], ['B', `${B} ML`]])}
+        ${sel('method', [['', 'Method: any'], ['KO/TKO', 'KO/TKO/DQ'], ['SUB', 'Submission'], ['DEC', 'Decision']])}
+        ${sel('rounds', rOpts)}
+        ${sel('distance', [['', 'Distance: any'], ['yes', 'Goes the distance'], ['no', "Doesn't go the distance"]])}
+        ${num('aMin', `${A} SS rung`)}
+        ${num('bMin', `${B} SS rung`)}
+        ${sel('most', [['', 'Most SS: any'], ['A', `${A} most SS`], ['B', `${B} most SS`]])}
+        ${num('price', 'DK price')}
+      </div>
+      <div class="sgp-check-res">${sgpCheckResultHtml(x, v)}</div>
+    </div>`;
+}
+/** Worked out once per simulation, not on every redraw. */
+function sgpEnsureView(x) {
+    const s = x.sims;
+    x.view ?? (x.view = { pA: sgpChance(s, { winner: 'A' }), pDist: sgpChance(s, { distance: true }), pU15: sgpChance(s, { roundsUnder: 1.5 }), ideas: sgpIdeas(s) });
+    return x.view;
+}
+function sgpFightBodyHtml(x) {
+    const A = sgpSur(x.a.name);
+    const s = x.sims;
+    const { pA, pDist, pU15 } = sgpEnsureView(x);
+    const ideas = dkIdeasOf(x);
+    const src = x.fmA.res.rmov ? 'DK round & method prices' : x.fmA.res.mov ? 'DK method prices' : 'records + moneyline';
+    return `<div class="sgp-src">${A} wins ${sgpPct(pA)} · goes the distance ${sgpPct(pDist)} · over before 7:30 ${sgpPct(pU15)}. How it ends: ${src}; strikes: each man's line pace, the winner's edge and the finishing burst, scaled to what landed on past cards; ${s.n.toLocaleString()} fights played.</div>
+      ${ideas.length ? ideas.map(i => sgpIdeaHtml(x, i.key, i.title, i.legs, i.p)).join('') : '<div class="sgp-none">No shape here whose legs win together often enough (6%+).</div>'}
+      ${sgpCheckHtml(x)}`;
+}
+function sgpFightHtml(pr) {
+    const open = _sgpOpen.has(pr.key);
+    const x = open ? sgpFightOf(pr.a, pr.b) : null;
+    const body = open ? (x ? sgpFightBodyHtml(x) : '<div class="sgp-none">Not enough to play this fight out (no record or no lines).</div>') : '';
+    return `<details class="sgp-fight" data-sgp-key="${sgpAttr(pr.key)}"${open ? ' open' : ''}>
+      <summary><span class="sgp-fh">${prettyName(pr.a.name)} <i>vs</i> ${prettyName(pr.b.name)}</span><span class="sgp-fm">${fmtAmerican(pr.a.moneyline ?? null) || '—'} / ${fmtAmerican(pr.b.moneyline ?? null) || '—'}</span></summary>
+      <div class="sgp-body">${body}</div>
+    </details>`;
+}
+let _dkProbe;
+let _dkProbeAsked = false;
+function dkProbeStatusHtml() {
+    const auto = dkAutoStatusHtml();
+    if (auto)
+        return auto;
+    const p = _dkProbe;
+    if (p === undefined)
+        return '';
+    const when = (t) => (t ? new Date(t).toLocaleString([], { weekday: 'short', hour: 'numeric', minute: '2-digit' }) : '');
+    if (p === null)
+        return 'DK prices: the extension learns how DraftKings prices a slip on its own, in a background tab two minutes after an update. Until then, type the price.';
+    if (p.ok)
+        return `DK prices: learned ${when(p.at)} on ${(p.event?.names || []).join(' vs ')}. Automatic prices come with the next update; until then, type the price.`;
+    return `DK prices: the last try (${when(p.at)}) didn't get a price back${p.err ? ` (${p.err})` : ''}. ${(p.fails || 0) >= 6 ? 'Stopped after six tries; the next update tries again.' : 'It tries again every hour.'} <button type="button" class="sgp-dk-try" data-sgp-dk-try>Try now</button>`;
+}
+function refreshDkProbeStatus() {
+    try {
+        if (typeof chrome === 'undefined' || !chrome.runtime?.sendMessage)
+            return;
+        chrome.runtime.sendMessage({ type: 'DK_SGP_PROBE', status: true }, (r) => {
+            void chrome.runtime.lastError;
+            _dkProbe = r?.probe ?? null;
+            const el = document.getElementById('sgpDkStatus');
+            if (el)
+                el.innerHTML = dkProbeStatusHtml();
+        });
+    }
+    catch { /* not the extension (phone site) */ }
+}
+function sgpFinderSectionHtml() {
+    const fights = sgpCardPairs();
+    if (!fights.length)
+        return '';
+    if (!_sgpOpenInit) {
+        _sgpOpenInit = true;
+        _sgpOpen.add(fights[0].key);
+    }
+    bindSgpFinder();
+    if (!_dkProbeAsked) {
+        _dkProbeAsked = true;
+        setTimeout(refreshDkProbeStatus, 0);
+        setTimeout(dkSgpLoad, 0);
+    }
+    setTimeout(() => dkSgpEnsure(false), 400);
+    sgpBestSoon();
+    setTimeout(() => sgpGradeRefresh(false), 600);
+    return `<div class="synergy-pairs-section sgp-section">
+      <div class="synergy-pairs-title">🎯 DK SGP FINDER</div>
+      <div class="synergy-pairs-subtitle">DraftKings same-game parlays whose legs win the same way, priced by playing both fighters through the same fights. Open a fight to play it out; type DraftKings' price to see the edge. Each slip shows how many of both fighters' own UFC fights fit it. ${fights.length} fights.</div>
+      <div class="sgp-dk" id="sgpDkStatus">${dkProbeStatusHtml()}</div>
+      <div id="sgpBest">${sgpBestHtml()}</div>
+      <div id="sgpGrade">${_sgpGradeHtml}</div>
+      ${fights.map(x => sgpFightHtml(x)).join('')}
+    </div>`;
+}
+let _sgpBound = false;
+function bindSgpFinder() {
+    if (_sgpBound)
+        return;
+    _sgpBound = true;
+    document.addEventListener('input', (e) => {
+        const el = e.target;
+        if (!el || !el.closest('.sgp-section'))
+            return;
+        const pk = el.getAttribute('data-sgp-price');
+        if (pk != null) {
+            const val = el.value;
+            _sgpPrices.set(pk, val);
+            const row = el.closest('.sgp-idea');
+            const p = Number(row?.dataset.sgpP);
+            const chip = row?.querySelector('.sgp-ev');
+            if (row && chip && Number.isFinite(p))
+                chip.outerHTML = sgpEvChip(p, val || row.dataset.sgpAuto || '');
+            el.closest('.sgp-price')?.classList.remove('auto');
+            return;
+        }
+        sgpFormChanged(el);
+    });
+    document.addEventListener('change', (e) => {
+        const el = e.target;
+        if (el && el.closest('.sgp-section') && el.hasAttribute('data-sgp-f'))
+            sgpFormChanged(el);
+    });
+    document.addEventListener('click', (e) => {
+        const st = e.target?.closest('[data-sgp-dk-start]');
+        if (st) {
+            st.disabled = true;
+            st.textContent = 'Starting\u2026';
+            try {
+                chrome.runtime.sendMessage({ type: 'DK_SGP_START_NOW' }, (r) => {
+                    void chrome.runtime.lastError;
+                    if (r?.window)
+                        _dkWin = r.window;
+                    dkSgpEnsure(true);
+                    dkRefreshOpen();
+                });
+            }
+            catch { /* no extension */ }
+            return;
+        }
+        const ba = e.target?.closest('[data-sgp-best-all]');
+        if (ba) {
+            _sgpBestAll = !_sgpBestAll;
+            const el = document.getElementById('sgpBest');
+            if (el)
+                el.innerHTML = sgpBestHtml();
+            return;
+        }
+        const go = e.target?.closest('.sgp-best-fight')?.closest('[data-sgp-goto]');
+        if (go) {
+            const d = Array.from(document.querySelectorAll('details.sgp-fight')).find(x => x.dataset.sgpKey === go.dataset.sgpGoto);
+            if (d) {
+                d.open = true;
+                d.scrollIntoView({ block: 'start', behavior: 'smooth' });
+            }
+            return;
+        }
+        const rf = e.target?.closest('[data-sgp-dk-refresh]');
+        if (rf) {
+            rf.disabled = true;
+            rf.textContent = 'Asking DraftKings…';
+            dkSgpEnsure(true);
+            return;
+        }
+        const b = e.target?.closest('[data-sgp-dk-try]');
+        if (!b)
+            return;
+        b.disabled = true;
+        b.textContent = 'Learning…';
+        try {
+            chrome.runtime.sendMessage({ type: 'DK_SGP_PROBE', force: true }, () => { void chrome.runtime.lastError; refreshDkProbeStatus(); });
+        }
+        catch { /* not the extension */ }
+    });
+    // toggle doesn't bubble: listen in the capture phase.
+    document.addEventListener('toggle', (e) => {
+        const d = e.target;
+        if (!d || !d.classList?.contains('sgp-fight'))
+            return;
+        const key = d.dataset.sgpKey || '';
+        if (!d.open) {
+            _sgpOpen.delete(key);
+            return;
+        }
+        _sgpOpen.add(key);
+        const body = d.querySelector('.sgp-body');
+        if (!body || body.childElementCount)
+            return;
+        const pr = sgpCardPairs().find(p => p.key === key);
+        if (!pr)
+            return;
+        body.innerHTML = '<div class="sgp-none">Playing the fight out…</div>';
+        // Let the row open first, then simulate.
+        setTimeout(() => {
+            const x = sgpFightOf(pr.a, pr.b);
+            body.innerHTML = x ? sgpFightBodyHtml(x) : '<div class="sgp-none">Not enough to play this fight out (no record or no lines).</div>';
+        }, 0);
+    }, true);
+}
+function sgpFormChanged(el) {
+    const box = el.closest('.sgp-check');
+    const name = el.getAttribute('data-sgp-f');
+    if (!box || !name)
+        return;
+    const key = box.dataset.sgpFight || '';
+    const x = _sgpMemo.get(key);
+    if (!x)
+        return;
+    const v = { ...(_sgpCheck.get(key) || {}), [name]: el.value };
+    _sgpCheck.set(key, v);
+    const res = box.querySelector('.sgp-check-res');
+    if (res)
+        res.innerHTML = sgpCheckResultHtml(x, v);
+}
+const DK_CAT_KEY = 'dk_sgp_catalog_v1', DK_PX_KEY = 'dk_sgp_prices_v1', DK_WIN_KEY = 'dk_sgp_window_v1';
+/** 804: the background's fight-week window (DK SGPs are looked for from the Friday before the card). */
+let _dkWin = null;
+let _dkCat = null;
+let _dkPx = { byIds: {} };
+let _dkEnsureAt = 0, _dkEnsuring = false, _dkAsking = false;
+const dkIsExt = () => { try {
+    return typeof chrome !== 'undefined' && !!chrome.runtime?.sendMessage && chrome.runtime.id !== 'ufc-phone';
+}
+catch {
+    return false;
+} };
+const dkFold = (n) => String(n || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z ]/g, ' ').replace(/\s+/g, ' ').trim();
+const dkSurOf = (n) => dkFold(sgpSur(n));
+function dkCatOf(x) {
+    if (!_dkCat?.fights?.length)
+        return null;
+    const A = dkSurOf(x.a.name), B = dkSurOf(x.b.name);
+    return _dkCat.fights.find(f => { const w = dkFold((f.names || []).join(' ')).split(' '); return w.includes(A) && w.includes(B); }) ?? null;
+}
+/** The key in one of DK's per-fighter maps that names this fighter. */
+function dkKeyFor(map, name) {
+    const full = dkFold(prettyName(name)), sur = dkSurOf(name), ks = Object.keys(map || {});
+    return ks.find(k => dkFold(k) === full) ?? ks.find(k => dkFold(k).split(' ').includes(sur));
+}
+function dkLadder(cat, name) {
+    const k = dkKeyFor(cat.ss, name);
+    return k ? Object.keys(cat.ss[k] || {}).map(Number).filter(Number.isFinite).sort((p, q) => p - q) : [];
+}
+/** A slip's legs as DK SGP leg ids, or what DK's SGP menu is missing. */
+function dkIdsFor(cat, x, L) {
+    const ids = [];
+    if (L.winner) {
+        const n = L.winner === 'A' ? x.a.name : x.b.name, k = dkKeyFor(cat.ml, n);
+        if (!k)
+            return { miss: `no ${sgpSur(n)} moneyline` };
+        ids.push(cat.ml[k]);
+    }
+    if (L.method) {
+        const id = cat.method[L.method];
+        if (!id)
+            return { miss: 'no method of victory' };
+        ids.push(id);
+    }
+    if (L.distance === true && L.method !== 'DEC') {
+        const id = cat.dist.yes ?? cat.method.DEC;
+        if (!id)
+            return { miss: 'no distance leg' };
+        ids.push(id);
+    }
+    if (L.distance === false) {
+        const id = cat.dist.no;
+        if (!id)
+            return { miss: "no doesn't-go-the-distance leg" };
+        ids.push(id);
+    }
+    if (L.roundsOver != null) {
+        const m = L.roundsOver * 5, id = cat.mins[`o${m}`];
+        if (!id)
+            return { miss: `no over ${m} minutes` };
+        ids.push(id);
+    }
+    if (L.roundsUnder != null) {
+        const m = L.roundsUnder * 5, id = cat.mins[`u${m}`];
+        if (!id)
+            return { miss: `no under ${m} minutes` };
+        ids.push(id);
+    }
+    for (const [n, rung] of [[x.a.name, L.aMin], [x.b.name, L.bMin]]) {
+        if (rung == null)
+            continue;
+        const k = dkKeyFor(cat.ss, n), id = k ? cat.ss[k]?.[String(rung)] : undefined;
+        if (!id) {
+            const lad = dkLadder(cat, n);
+            return { miss: lad.length ? `${sgpSur(n)}'s ladder runs ${lad[0]}+ to ${lad[lad.length - 1]}+` : `no ${sgpSur(n)} strikes ladder` };
+        }
+        ids.push(id);
+    }
+    if (L.most) {
+        const n = L.most === 'A' ? x.a.name : x.b.name, k = dkKeyFor(cat.most, n);
+        if (!k)
+            return { miss: 'no most strikes leg' };
+        ids.push(cat.most[k]);
+    }
+    return { ids: [...new Set(ids)] };
+}
+/** The suggested slips, with each ladder rung on one DK posts. */
+function dkIdeasOf(x) {
+    const base = sgpEnsureView(x).ideas;
+    const cat = dkCatOf(x);
+    if (!cat || !_dkCat)
+        return base;
+    const memo = x.dkIdeas;
+    if (memo && memo.at === _dkCat.at)
+        return memo.v;
+    const v = base.map(i => {
+        const L = { ...i.legs };
+        let moved = false;
+        for (const [key, n] of [['aMin', x.a.name], ['bMin', x.b.name]]) {
+            const r = L[key];
+            if (r == null)
+                continue;
+            const lad = dkLadder(cat, n);
+            if (!lad.length || lad.includes(r))
+                continue;
+            const lo = lad.filter(k => k <= r);
+            L[key] = lo.length ? lo[lo.length - 1] : lad[0];
+            moved = true;
+        }
+        if (!moved)
+            return i;
+        const p = sgpChance(x.sims, L);
+        return { ...i, legs: L, p, fair: americanFair(p) };
+    });
+    x.dkIdeas = { at: _dkCat.at, v };
+    return v;
+}
+function dkAutoFor(x, L) {
+    const cat = dkCatOf(x);
+    if (!cat || !Object.keys(L).length)
+        return {};
+    const m = dkIdsFor(cat, x, L);
+    if (!m.ids)
+        return { miss: m.miss };
+    if (m.ids.length === 1) {
+        const o = Number(cat.odds[m.ids[0]]);
+        return { key: m.ids[0], am: Number.isFinite(o) && Math.abs(o) >= 100 ? o : undefined, single: true };
+    }
+    const key = [...m.ids].sort().join(',');
+    const px = _dkPx.byIds?.[key];
+    return { key, px, am: px?.am ?? undefined };
+}
+const dkWhen = (t) => (t ? new Date(t).toLocaleString([], { weekday: 'short', hour: 'numeric', minute: '2-digit' }) : '');
+function dkTagHtml(a, typed) {
+    if (!_dkCat)
+        return '';
+    if (a.miss)
+        return `<span class="sgp-dkt off">not on DK's SGP menu: ${sgpAttr(a.miss)}</span>`;
+    if (!a.key)
+        return '<span class="sgp-dkt off">not in DK\u2019s SGP builder yet</span>';
+    if (a.am != null)
+        return `<span class="sgp-dkt${typed ? '' : ' on'}">DK ${fmtAmerican(a.am)}${a.single ? ' (one leg)' : ''} \u00b7 ${dkWhen(a.px?.at ?? _dkCat.at)}${typed ? ', yours used' : ''}</span>`;
+    if (a.px?.state)
+        return `<span class="sgp-dkt off">${/incorrect|cannotbecombined|noncombinable/i.test(a.px.state) ? 'DK won\u2019t put these legs together' : `DK gave no price (${sgpAttr(a.px.state)})`}</span>`;
+    if (a.px?.err)
+        return `<span class="sgp-dkt off">DK price failed (${sgpAttr(a.px.err)})</span>`;
+    return dkIsExt() ? '<span class="sgp-dkt">asking DK\u2026</span>' : '<span class="sgp-dkt">no DK price yet (the laptop asks)</span>';
+}
+function dkAutoStatusHtml() {
+    if (_dkWin && !_dkWin.open && _dkWin.opensAt) {
+        const when = new Date(_dkWin.opensAt).toLocaleDateString([], { weekday: 'long', month: 'numeric', day: 'numeric' });
+        const btn = dkIsExt() ? ' <button type="button" class="sgp-dk-try" data-sgp-dk-start>DK props are up: start now</button>' : '';
+        return `DK prices: start on their own ${when}, the Friday of fight week, when every fight has DraftKings' SGP builder and fight props. If you see them up for every fight sooner, start them now. Until then, type DraftKings' price.${btn}`;
+    }
+    const n = Object.values(_dkPx.byIds || {}).filter(p => p?.am != null).length;
+    const btn = dkIsExt() ? ' <button type="button" class="sgp-dk-try" data-sgp-dk-refresh>Refresh</button>' : '';
+    const waitTxt = (_dkPx.pausedUntil || 0) > Date.now()
+        ? (_dkPx.pauseWhy === 'refused' ? ` DraftKings is limiting price checks; next try about ${dkWhen(_dkPx.pausedUntil)}.` : ` ${_dkPx.left || 'More'} slips wait for the next batch, about ${dkWhen(_dkPx.pausedUntil)}.`)
+        : '';
+    if (n && _dkPx.at)
+        return `DK prices: automatic, from DraftKings' SGP builder and bet slip, last asked ${dkWhen(_dkPx.at)}, ${n} slips priced (five at a time, DraftKings allows only a few checks at once).${waitTxt} A price you type wins.${btn}`;
+    if (_dkPx.at) {
+        const errs = Object.values(_dkPx.byIds || {}).map(p => p?.err || p?.state).filter(Boolean);
+        return `DK prices: DraftKings didn't price the last ask (${dkWhen(_dkPx.at)}${errs.length ? `: ${sgpAttr(String(errs[0]))}` : ''}).${waitTxt} Type the price for now.${btn}`;
+    }
+    if (_dkCat?.fights?.length && dkIsExt())
+        return `DK prices: DK's SGP legs read for ${_dkCat.fights.length} fights; asking DraftKings for prices\u2026`;
+    return '';
+}
+/** Reads what the extension stored (also what the phone got in its snapshot). */
+function dkSgpLoad() {
+    try {
+        if (typeof chrome === 'undefined' || !chrome.storage?.local)
+            return;
+        // The same call shape as the rest of the page (the laptop's chrome types reject a typed callback).
+        void new Promise(res => chrome.storage.local.get([DK_CAT_KEY, DK_PX_KEY, DK_WIN_KEY], res)).then((r) => {
+            if (r?.[DK_WIN_KEY])
+                _dkWin = r[DK_WIN_KEY];
+            const c = r?.[DK_CAT_KEY];
+            const p = r?.[DK_PX_KEY];
+            if (c?.fights)
+                _dkCat = c;
+            if (p?.byIds)
+                _dkPx = p;
+            dkRefreshOpen();
+        });
+    }
+    catch { /* no storage */ }
+}
+/** Redraws open fights (not one he's typing in) and the status line. */
+function dkRefreshOpen() {
+    document.querySelectorAll('details.sgp-fight[open]').forEach(d => {
+        const x = _sgpMemo.get(d.dataset.sgpKey || '');
+        const body = d.querySelector('.sgp-body');
+        if (!x || !body || !body.childElementCount)
+            return;
+        const ae = document.activeElement;
+        if (ae && body.contains(ae) && /^(INPUT|SELECT|TEXTAREA)$/.test(ae.tagName)) {
+            const res = body.querySelector('.sgp-check-res');
+            const v = _sgpCheck.get(x.key);
+            if (res && v && !res.contains(ae))
+                res.innerHTML = sgpCheckResultHtml(x, v);
+            return;
+        }
+        body.innerHTML = sgpFightBodyHtml(x);
+    });
+    const el = document.getElementById('sgpDkStatus');
+    if (el)
+        el.innerHTML = dkProbeStatusHtml();
+    sgpBestSoon();
+}
+/** Laptop only: refresh DK's legs, play every card fight out, and ask DK to price
+ *  each suggested slip (and any slip in Check your slip). At most every 10 minutes. */
+function dkSgpEnsure(force) {
+    if (!dkIsExt() || _dkEnsuring)
+        return;
+    if (!force && Date.now() - _dkEnsureAt < 10 * 60 * 1000)
+        return;
+    _dkEnsuring = true;
+    _dkEnsureAt = Date.now();
+    const done = () => { _dkEnsuring = false; dkSgpLoad(); };
+    try {
+        chrome.runtime.sendMessage({ type: 'DK_SGP_CATALOG', force }, (r) => {
+            void chrome.runtime.lastError;
+            if (r?.window)
+                _dkWin = r.window;
+            if (r?.window && !r.window.open) {
+                done();
+                return;
+            } // 804: before fight week's Friday
+            if (r?.catalog?.fights)
+                _dkCat = r.catalog;
+            if (!_dkCat?.fights?.length) {
+                done();
+                return;
+            }
+            const pairs = sgpCardPairs();
+            const sets = [];
+            const checks = [], perFight = [];
+            let i = 0;
+            const step = () => {
+                const t0 = performance.now();
+                while (i < pairs.length && performance.now() - t0 < 40) {
+                    const pr = pairs[i++];
+                    const x = sgpFightOf(pr.a, pr.b);
+                    const cat = x ? dkCatOf(x) : null;
+                    if (!x || !cat)
+                        continue;
+                    const mine = [];
+                    for (const idea of dkIdeasOf(x)) {
+                        const m = dkIdsFor(cat, x, idea.legs);
+                        if (m.ids && m.ids.length >= 2)
+                            mine.push(m.ids);
+                    }
+                    perFight.push(mine);
+                    const v = _sgpCheck.get(x.key);
+                    if (v) {
+                        const m = dkIdsFor(cat, x, sgpLegsFromForm(v));
+                        if (m.ids && m.ids.length >= 2)
+                            checks.push(m.ids);
+                    }
+                }
+                if (i < pairs.length) {
+                    setTimeout(step, 30);
+                    return;
+                }
+                // DraftKings prices a few at a time: his own slips first, then every fight's first idea, then the seconds...
+                sets.push(...checks);
+                for (let r = 0; perFight.some(l => l.length > r); r++)
+                    for (const l of perFight)
+                        if (l[r])
+                            sets.push(l[r]);
+                dkRefreshOpen();
+                if (!sets.length) {
+                    done();
+                    return;
+                }
+                chrome.runtime.sendMessage({ type: 'DK_SGP_PRICE', sets, wanted: true, force, why: 'finder' }, () => { void chrome.runtime.lastError; done(); });
+            };
+            setTimeout(step, 30);
+        });
+    }
+    catch {
+        done();
+    }
+}
+let _dkOneTimer = null;
+/** Check your slip: ask DK for this slip's price shortly after he stops changing it. */
+function dkPriceSoon(ids, tries = 0) {
+    if (!dkIsExt() || _dkAsking)
+        return;
+    if (_dkOneTimer)
+        clearTimeout(_dkOneTimer);
+    _dkOneTimer = setTimeout(() => {
+        _dkAsking = true;
+        try {
+            chrome.runtime.sendMessage({ type: 'DK_SGP_PRICE', sets: [ids], why: 'check' }, (r) => {
+                void chrome.runtime.lastError;
+                _dkAsking = false;
+                if (r?.note === 'already pricing' && tries < 8) {
+                    setTimeout(() => dkPriceSoon(ids, tries + 1), 4000);
+                    return;
+                }
+                dkSgpLoad();
+            });
+        }
+        catch {
+            _dkAsking = false;
+        }
+    }, tries ? 0 : 700);
+}
+const SGP_BOOK_KEY = 'dk_sgp_book_v1';
+const SGP_BOOK_KEEP_MS = 12 * 24 * 60 * 60 * 1000;
+let _sgpBestTimer = null;
+let _sgpBestRows = [];
+let _sgpBestAll = false, _sgpBookSavedAt = 0, _sgpBookSig = '';
+/** Redraws the shortlist soon (after a price load or a redraw). */
+function sgpBestSoon() {
+    if (_sgpBestTimer)
+        clearTimeout(_sgpBestTimer);
+    _sgpBestTimer = setTimeout(sgpBestRefresh, 250);
+}
+function sgpBestHtml() {
+    const rows = _sgpBestRows;
+    if (!_dkCat?.fights?.length)
+        return '';
+    if (!rows.length)
+        return '<div class="sgp-best"><div class="sgp-best-h">BEST DK SGPS TONIGHT</div><div class="sgp-best-empty">No slip has a DraftKings price yet; they fill in five at a time.</div></div>';
+    const shown = _sgpBestAll ? rows : rows.slice(0, 8);
+    const pos = rows.filter(r => r.ev >= 0.05).length;
+    return `<div class="sgp-best"><div class="sgp-best-h">BEST DK SGPS TONIGHT <span>${rows.length} priced · ${pos} at +5% edge or better · sorted by edge</span></div>
+    ${shown.map(r => `<div class="sgp-best-row" data-sgp-goto="${sgpAttr(r.x.key)}">
+      <div class="sgp-best-fight">${sgpAttr(sgpSur(r.x.a.name))} v ${sgpAttr(sgpSur(r.x.b.name))}${r.mine ? ' <i>your slip</i>' : ''}</div>
+      <div class="sgp-legs">${sgpLegChips(r.x, r.legs)}</div>
+      <div class="sgp-nums"><span class="sgp-p"><b>${sgpPct(r.p)}</b> to hit</span><span class="sgp-fair">fair <b>${fmtAmerican(americanFair(r.p))}</b></span><span class="sgp-fair">DK <b>${fmtAmerican(r.am)}</b></span>${sgpEvChip(r.p, fmtAmerican(r.am))}</div>
+      <div class="sgp-fit">${sgpFitText(r.x, r.legs)}</div>
+    </div>`).join('')}
+    ${rows.length > 8 ? `<button type="button" class="sgp-dk-try" data-sgp-best-all>${_sgpBestAll ? 'Show the top 8' : `Show all ${rows.length}`}</button>` : ''}
+    <div class="sgp-best-note">Edge is the model's chance against DraftKings' price. The model's SGP chances haven't been graded on DK prices yet; the first grading comes the morning after this card.</div>
+  </div>`;
+}
+/** Plays every card fight out (in small steps), lists the priced slips by edge,
+ *  and (laptop) saves the book of every suggested slip before each fight starts. */
+function sgpBestRefresh() {
+    const el = document.getElementById('sgpBest');
+    if (!el || !_dkCat?.fights?.length)
+        return;
+    const pairs = sgpCardPairs();
+    const rows = [];
+    const book = [];
+    const now = Date.now();
+    let i = 0;
+    const step = () => {
+        const t0 = performance.now();
+        while (i < pairs.length && performance.now() - t0 < 40) {
+            const pr = pairs[i++];
+            const x = sgpFightOf(pr.a, pr.b);
+            const cat = x ? dkCatOf(x) : null;
+            if (!x || !cat)
+                continue;
+            const startMs = cat.start ? Date.parse(cat.start) : NaN;
+            const open = !(startMs <= now);
+            const day = (cat.start && Number.isFinite(startMs) ? new Date(startMs) : new Date()).toISOString().slice(0, 10);
+            const slips = dkIdeasOf(x).map(d => ({ title: d.title, legs: d.legs, p: d.p, mine: false }));
+            const v = _sgpCheck.get(x.key);
+            if (v) {
+                const L = sgpLegsFromForm(v);
+                if (Object.keys(L).length >= 2)
+                    slips.push({ title: 'Your slip', legs: L, p: sgpChance(x.sims, L), mine: true });
+            }
+            for (const s of slips) {
+                const a = dkAutoFor(x, s.legs);
+                if (a.am != null && !a.single) {
+                    const ev = sgpEv(s.p, a.am);
+                    if (ev != null)
+                        rows.push({ x, title: s.title, legs: s.legs, p: s.p, am: a.am, ev, mine: s.mine });
+                }
+                if (open)
+                    book.push({ fight: x.key, a: x.a.name, b: x.b.name, start: cat.start ?? null, day, title: s.title, legs: s.legs, p: Math.round(s.p * 10000) / 10000, fair: americanFair(s.p), am: a.single ? null : a.am ?? null, pricedAt: a.px?.at ?? null, savedAt: now, ...(s.mine ? { mine: true } : {}) });
+            }
+        }
+        if (i < pairs.length) {
+            setTimeout(step, 30);
+            return;
+        }
+        rows.sort((p, q) => q.ev - p.ev);
+        _sgpBestRows = rows;
+        const cur = document.getElementById('sgpBest');
+        if (cur)
+            cur.innerHTML = sgpBestHtml();
+        if (dkIsExt() && book.length)
+            sgpBookSave(book);
+    };
+    setTimeout(step, 0);
+}
+/** Laptop: merges this pass's slips into the book (a fight that started keeps
+ *  its last saved rows), at most every two minutes unless something changed. */
+function sgpBookSave(rows) {
+    const sig = rows.map(r => `${r.fight}|${JSON.stringify(r.legs)}|${r.p}|${r.am}`).join(';');
+    if (sig === _sgpBookSig && Date.now() - _sgpBookSavedAt < 2 * 60 * 1000)
+        return;
+    _sgpBookSig = sig;
+    _sgpBookSavedAt = Date.now();
+    try {
+        void new Promise(res => chrome.storage.local.get([SGP_BOOK_KEY], res)).then((r) => {
+            const prev = (r?.[SGP_BOOK_KEY]?.rows || []);
+            const key = (x) => `${x.day}|${x.fight}|${JSON.stringify(x.legs)}`;
+            const fresh = new Set(rows.map(key));
+            const openFights = new Set(rows.map(x => `${x.day}|${x.fight}`));
+            // A fight still open is replaced whole (its ideas can change with the lines); others stay as saved.
+            const kept = prev.filter(x => Date.now() - (x.savedAt || 0) < SGP_BOOK_KEEP_MS && !openFights.has(`${x.day}|${x.fight}`) && !fresh.has(key(x)));
+            void chrome.storage.local.set({ [SGP_BOOK_KEY]: { v: 1, at: Date.now(), rows: [...kept, ...rows] } });
+        });
+    }
+    catch { /* no storage */ }
+}
+// ── PASS 803 · SGP FINDER REPORT CARD ──────────────────────────────────────
+// Settles the SGP book (802) against the archive: each saved slip hit, missed,
+// void (no contest) or still pending, then called vs landed by chance band, the
+// Brier score against a flat call, and one unit on every slip DK priced at DK's
+// price. Shows the newest card in the book, and on the phone too. Display only.
+let _sgpGradeAt = 0, _sgpGradeHtml = '', _sgpGradeBusy = false;
+const sgpCardDay = (r) => new Date((Date.parse(r.start || r.day) || Date.parse(r.day)) - 10 * 3600 * 1000).toISOString().slice(0, 10);
+function sgpLegsText(r) {
+    const A = sgpSur(r.a), B = sgpSur(r.b), L = r.legs, out = [];
+    if (L.winner)
+        out.push(`${L.winner === 'A' ? A : B} ML`);
+    if (L.method)
+        out.push(L.method === 'KO/TKO' ? 'KO/TKO/DQ' : L.method === 'SUB' ? 'Submission' : 'Decision');
+    if (L.distance != null)
+        out.push(L.distance ? 'Goes the distance' : "Doesn't go the distance");
+    if (L.roundsOver != null)
+        out.push(`Over ${L.roundsOver} rounds`);
+    if (L.roundsUnder != null)
+        out.push(`Under ${L.roundsUnder} rounds`);
+    if (L.aMin != null)
+        out.push(`${A} ${L.aMin}+ SS`);
+    if (L.bMin != null)
+        out.push(`${B} ${L.bMin}+ SS`);
+    if (L.most)
+        out.push(`${L.most === 'A' ? A : B} most SS`);
+    return out.join(' · ');
+}
+/** Reads the book (and, once a fight in it has started, the archive) and redraws #sgpGrade. */
+function sgpGradeRefresh(force = false) {
+    const el = document.getElementById('sgpGrade');
+    if (!el || _sgpGradeBusy)
+        return;
+    if (!force && _sgpGradeHtml && Date.now() - _sgpGradeAt < 2 * 60 * 1000) {
+        el.innerHTML = _sgpGradeHtml;
+        return;
+    }
+    _sgpGradeBusy = true;
+    const done = (html) => { _sgpGradeHtml = html; _sgpGradeAt = Date.now(); _sgpGradeBusy = false; const cur = document.getElementById('sgpGrade'); if (cur)
+        cur.innerHTML = html; };
+    void storageGet([SGP_BOOK_KEY]).then(async (r) => {
+        const rows = (r?.[SGP_BOOK_KEY]?.rows || []).filter(x => x && x.legs && Number.isFinite(x.p));
+        if (!rows.length) {
+            done('');
+            return;
+        }
+        const days = [...new Set(rows.map(sgpCardDay))].sort();
+        const day = days[days.length - 1];
+        let card = rows.filter(x => sgpCardDay(x) === day);
+        const started = card.some(x => x.start && Date.parse(x.start) <= Date.now());
+        // Before the newest card starts, report the card before it (if any) and say tonight is saved.
+        let note = '';
+        if (!started) {
+            note = `${card.length} slips saved for ${day}; they grade as the fights settle.`;
+            const prevDay = days[days.length - 2];
+            if (!prevDay) {
+                done(`<div class="sgp-grade"><div class="sgp-best-h">SGP FINDER REPORT CARD <span>${note}</span></div></div>`);
+                return;
+            }
+            card = rows.filter(x => sgpCardDay(x) === prevDay);
+        }
+        const payload = await storageGet([STORAGE_PROP_ARCHIVE_KEY]);
+        const arch = (Array.isArray(payload[STORAGE_PROP_ARCHIVE_KEY]) ? payload[STORAGE_PROP_ARCHIVE_KEY] : []);
+        const want = new Set(card.flatMap(x => [normalizeName(x.a)?.toLowerCase() || x.a.toLowerCase(), normalizeName(x.b)?.toLowerCase() || x.b.toLowerCase()]));
+        const dayTs = Date.parse(sgpCardDay(card[0]));
+        const idx = new Map();
+        for (const a of arch) {
+            if (!['WIN', 'MTH', 'FightTime', 'SS'].includes(String(a.propType)))
+                continue;
+            const f = normalizeName(a.fighter)?.toLowerCase() || '';
+            if (!want.has(f) || !Number.isFinite(Number(a.result)))
+                continue;
+            const ts = Date.parse(a.date);
+            if (!Number.isFinite(ts) || Math.abs(ts - dayTs) > 1.6 * 86400000)
+                continue;
+            const k = `${f}|${a.propType}`;
+            if (!idx.has(k))
+                idx.set(k, normalizeArchiveResult(String(a.propType), Number(a.result)));
+        }
+        const get = (n, pt) => { const v = idx.get(`${normalizeName(n)?.toLowerCase() || n.toLowerCase()}|${pt}`); return v == null ? null : v; };
+        const graded = card.map(x => {
+            const winA = get(x.a, 'WIN'), winB = get(x.b, 'WIN');
+            const aWon = winA != null ? winA : winB != null ? (winB === 0.5 ? 0.5 : 1 - winB) : null;
+            let t = get(x.a, 'FightTime') ?? get(x.b, 'FightTime');
+            if (t != null && t > 25)
+                t /= 60;
+            const out = sgpGradeActual(x.legs, { aWon, meth: get(x.a, 'MTH') ?? get(x.b, 'MTH'), t, ssA: get(x.a, 'SS'), ssB: get(x.b, 'SS') });
+            return { x, out };
+        });
+        const settled = graded.filter(g => g.out === 'hit' || g.out === 'miss');
+        const rep = sgpReport(settled.map(g => ({ p: g.x.p, am: g.x.am, out: g.out })));
+        const pend = graded.filter(g => g.out === 'pending').length, voids = graded.filter(g => g.out === 'void').length;
+        const pct = (v) => `${Math.round(v * 100)}%`;
+        const shownDay = sgpCardDay(card[0]);
+        const head = `${shownDay}: ${settled.length} of ${card.length} settled${pend ? `, ${pend} pending` : ''}${voids ? `, ${voids} void` : ''}`;
+        const summary = rep.n
+            ? `hit ${rep.hits} of ${rep.n} (${pct(rep.hits / rep.n)}) where it said ${pct(rep.said)}${rep.priced.n ? `; at DK's prices ${rep.priced.units >= 0 ? '+' : ''}${rep.priced.units} units on ${rep.priced.n} slips` : ''}`
+            : 'nothing settled yet';
+        const bands = rep.bands.map(b => `<tr><td>${pct(b.lo)}–${pct(b.hi)}</td><td>${b.n}</td><td>${pct(b.said)}</td><td><b>${pct(b.hit)}</b></td></tr>`).join('');
+        const list = graded.slice().sort((p, q) => (p.out === q.out ? q.x.p - p.x.p : p.out === 'hit' ? -1 : q.out === 'hit' ? 1 : p.out === 'miss' ? -1 : 1)).map(g => {
+            const mark = g.out === 'hit' ? '<b class="sgp-g-hit">✓</b>' : g.out === 'miss' ? '<b class="sgp-g-miss">✗</b>' : g.out === 'void' ? '<b>void</b>' : '<b class="sgp-g-pend">…</b>';
+            return `<div class="sgp-g-row">${mark}<span class="sgp-g-legs">${sgpAttr(sgpLegsText(g.x))}${g.x.mine ? ' <i>your slip</i>' : ''}</span><span class="sgp-g-num">${pct(g.x.p)} · ${g.x.am != null ? `DK ${fmtAmerican(g.x.am)}` : 'no DK price'}</span></div>`;
+        }).join('');
+        done(`<details class="sgp-grade"${rep.n ? ' open' : ''}><summary class="sgp-best-h">SGP FINDER REPORT CARD <span>${head} · ${summary}</span></summary>
+      ${note ? `<div class="sgp-best-note">${note} Showing the card before it.</div>` : ''}
+      ${rep.n ? `<div class="tw sgp-g-tw"><table class="sgp-g-t"><thead><tr><th>Said</th><th>Slips</th><th>Avg said</th><th>Landed</th></tr></thead><tbody>${bands}</tbody></table></div>
+      <div class="sgp-best-note">Brier ${rep.brier.toFixed(3)} (calling every slip at the night's own hit rate scores ${rep.brierFlat.toFixed(3)}; lower is better).${rep.priced.n ? ` One unit on each of the ${rep.priced.n} DK-priced slips: ${rep.priced.hits} won, ${rep.priced.units >= 0 ? '+' : ''}${rep.priced.units} units (${rep.priced.roi >= 0 ? '+' : ''}${Math.round(rep.priced.roi * 100)}% ROI).` : ''} One card is a small sample.</div>` : ''}
+      <div class="sgp-g-list">${list}</div>
+    </details>`);
+    }).catch(() => { _sgpGradeBusy = false; });
 }
 // ── 670b · SCENARIO DIAL ────────────────────────────────────────────────────
 // Pick how the fight ends and every prop redraws for that script. The 🎲 engine's
@@ -8696,10 +10298,164 @@ function fpxModel(f, opp) {
 // 2024-26) against his own rate alone. Display only: nothing here moves a lean.
 const SD_LEAGUE_CTRL = 11.2;
 const SD_N = 12000;
+// 694: inside a finishing win the winner bursts in the round he finishes in
+// (×1.6, the fantasy predictor's FPX_FIN_BOOST), a KO winner shoots half as
+// often and a sub winner lands 20% fewer strikes. On 274 past fights with posted
+// lines: KO-win SS 27.5 -> 35.3 (actual 41.2), KO-win TD over 30% -> 17% (19%),
+// SS chance inside the script that happened Brier .2235 -> .2189, both halves of
+// the season and every seed.
+const SD_FIN = { boost: 1.6, koTd: 0.5, subSs: 0.8 };
 const _sdSel = new Map();
 const _sdCache = new Map();
 const _sdBuilders = new Map();
 let _sdWired = false;
+let _sdBets = null;
+let _sdBetsBusy = false;
+let _sdBetsHooked = false;
+function sdBetsSig(st) {
+    if (!st)
+        return '';
+    return JSON.stringify([st.key, st.bouts.map(b => b.legs.map(l => [l.fighter, l.stat, l.dir, l.line, l.pick, l.outcome, l.stake])), st.slips.map(x => [x.id, x.state, x.legs?.length])]);
+}
+function sdRepaintAll() {
+    document.querySelectorAll('.sd-panel').forEach((p) => {
+        const build = _sdBuilders.get(`${p.dataset['scf']}|${p.dataset['scw']}`);
+        if (!build)
+            return;
+        const tmp = document.createElement('div');
+        tmp.innerHTML = build();
+        const fresh = tmp.firstElementChild;
+        if (fresh)
+            p.replaceWith(fresh);
+    });
+}
+function sdBetsLoad() {
+    if (!_sdBetsHooked) {
+        _sdBetsHooked = true;
+        try {
+            chrome.storage.onChanged.addListener((changes, area) => {
+                if (area === 'local' && (changes['best_picks_placed_v1'] || changes['parlay_placed_v1'])) {
+                    if (_sdBets)
+                        _sdBets.at = 0;
+                    sdBetsLoad();
+                }
+            });
+        }
+        catch { /* no storage events (preview) */ }
+    }
+    if (_sdBetsBusy || (_sdBets && Date.now() - _sdBets.at < 90000))
+        return;
+    _sdBetsBusy = true;
+    storageGet(FIGHT_NIGHT_KEYS).then((raw) => {
+        const st = buildFightNight(raw);
+        const changed = sdBetsSig(st) !== sdBetsSig(_sdBets?.st ?? null);
+        _sdBets = { at: Date.now(), st };
+        if (changed)
+            sdRepaintAll();
+    }).catch(() => { _sdBets = { at: Date.now(), st: null }; }).finally(() => { _sdBetsBusy = false; });
+}
+/** A ledger leg as a simulated leg, or null when the simulation can't grade it. */
+function sdBetLeg(l, who) {
+    const st = String(l.stat || '').toLowerCase();
+    const dir = l.dir === 'UNDER' ? 'under' : 'over';
+    const rounds = (p) => (p ? p.split(',').map(x => (x.trim().toUpperCase() === 'D' ? 0 : Number(x))).filter(x => Number.isFinite(x)) : undefined);
+    const res = (r) => ({ who, stat: 'res', dir, line: 0.5, res: r });
+    const bk = String(l.book || '').toLowerCase();
+    const plat = bk.includes('prize') ? 'prizepicks' : bk.includes('pick6') ? 'pick6' : bk.includes('betr') ? 'betr' : 'underdog';
+    const statOf = { fp: 'fp', ss: 'ss', ss_r1: 'ss_r1', td: 'td', kd: 'kd', ctrl: 'ctrl', ft: 'ft' };
+    if (statOf[st])
+        return l.line == null ? null : { who, stat: statOf[st], dir, line: l.line, ...(st === 'fp' ? { platform: plat } : {}) };
+    switch (st) {
+        case 'ml': return res({ kind: 'win' });
+        case 'itd': return res({ kind: 'itd' });
+        case 'udec':
+        case 'sdec':
+        case 'dec': return res({ kind: 'dec' });
+        case 'rnd':
+        case 'altrnd': return res({ kind: 'win', rounds: rounds(l.pick) });
+        case 'kornd': return res({ kind: 'ko', rounds: rounds(l.pick) });
+        case 'wrnd': {
+            const w = winRoundsPick(l.pick);
+            return w ? res({ kind: 'win', ...(w.under ? { tMax: w.mins } : { tMin: w.mins }) }) : null;
+        }
+        case 'subrnd': return res({ kind: 'sub', rounds: rounds(l.pick) });
+        case 'ko': return res({ kind: 'ko' });
+        case 'sub': return res({ kind: 'sub' });
+        case 'g60': return res({ kind: 'g60' });
+        case 'fg60': return res({ kind: 'fg60' });
+        case 'frnd': {
+            const r = Number(l.pick);
+            return r >= 1 ? res({ kind: 'fend', rounds: [r] }) : null;
+        }
+        case 'frndm': {
+            const f = fightRoundMethodPick(l.pick);
+            return f ? res({ kind: 'fend', rounds: [f.round], how: f.how }) : null;
+        }
+        case 'gtd': return res({ kind: 'gtd' });
+        // 801: the fight reaching round X is the fight running past (X-1) x 5 minutes.
+        case 'fsr': {
+            const r = Number(l.pick);
+            return r >= 2 ? { who, stat: 'ft', dir, line: (r - 1) * 5 } : null;
+        }
+        case 'ss_most': return res({ kind: 'most_ss' });
+        case 'td_most': return res({ kind: 'most_td' });
+        default: return null;
+    }
+}
+/** His bets on the fight A vs B, their simulated legs and one group per bet. */
+function sdFightBets(A, B) {
+    const st = _sdBets?.st;
+    const none = { legs: [], groups: [], bets: [], sig: '' };
+    if (!st)
+        return none;
+    const nA = fnNormName(A.name), nB = fnNormName(B.name);
+    const whoOf = (name) => { const n = fnNormName(name); return fnSameFighter(n, nA) ? 0 : fnSameFighter(n, nB) ? 1 : null; };
+    const bout = st.bouts.find(b => { const p = fnNormName(b.f1), q = fnNormName(b.f2); return (fnSameFighter(p, nA) && fnSameFighter(q, nB)) || (fnSameFighter(p, nB) && fnSameFighter(q, nA)); });
+    const legs = [], idx = new Map();
+    const sur = (n) => displaySurname(prettyName(n));
+    const add = (l) => {
+        const who = whoOf(l.fighter);
+        if (who == null)
+            return null;
+        const kind = outcomeKind(String(l.stat || '').toLowerCase()) || mostProp(String(l.stat || '').toLowerCase());
+        const numeric = ['fp', 'ss', 'ss_r1', 'td', 'kd', 'ctrl', 'ft'].includes(String(l.stat || '').toLowerCase());
+        const txt = `${sur(l.fighter)} ${l.label}${kind || !numeric ? (l.dir === 'UNDER' ? ' (NO)' : '') : ` ${l.dir === 'UNDER' ? '▼' : '▲'}${l.line ?? ''}`}`;
+        if (l.void)
+            return { txt: `${txt} (void)`, sim: false, outcome: l.outcome, i: null };
+        const jl = l.outcome === 'pending' ? sdBetLeg(l, who) : null;
+        if (!jl)
+            return { txt, sim: false, outcome: l.outcome, i: null };
+        const k = JSON.stringify(jl);
+        let i = idx.get(k);
+        if (i == null) {
+            i = legs.length;
+            legs.push(jl);
+            idx.set(k, i);
+        }
+        return { txt, sim: true, outcome: l.outcome, i };
+    };
+    const groups = [], bets = [];
+    const money = (v) => (v == null ? '' : v === 0 ? ' · BONUS' : ` · $${Math.round(v * 100) / 100}`);
+    for (const l of bout?.legs ?? []) {
+        if (l.stake == null)
+            continue;
+        const x = add(l);
+        if (!x)
+            continue;
+        bets.push({ slip: false, head: `STRAIGHT${money(l.stake)}`, legs: [x], elsewhere: 0, group: x.i == null ? null : (groups.push([x.i]), groups.length - 1) });
+    }
+    for (const sl of st.slips) {
+        if ((sl.state !== 'alive' && sl.state !== 'open') || !sl.legs)
+            continue;
+        const here = sl.legs.map(l => ({ l, x: add(l) })).filter((y) => y.x != null);
+        if (!here.length)
+            continue;
+        const g = here.map(y => y.x.i).filter((i) => i != null);
+        const book = sl.book === 'draftkings_sportsbook' ? 'DK' : (sl.bookLabel || sl.book || '').split(' ')[0];
+        bets.push({ slip: true, head: `${sl.n}-LEG ${book.toUpperCase()} SLIP${money(sl.stake)}`, legs: here.map(y => y.x), elsewhere: sl.legs.filter(l => !l.void).length - here.length, group: g.length ? (groups.push(g), groups.length - 1) : null });
+    }
+    return { legs, groups, bets, sig: JSON.stringify([legs, groups, bets.map(b => [b.head, b.legs.map(x => x.txt + x.outcome), b.elsewhere])]) };
+}
 function sdMatchupCtrl(own, oppDb) {
     let m = 0, c = 0;
     for (const x of oppDb?.oppHistory ?? []) {
@@ -8719,7 +10475,19 @@ function sdSimulate(f, opp) {
     const fk = sdFightKey(f.name, opp.name);
     const [A, B] = (normalizeName(f.name) || f.name).toLowerCase() === fk.split('|')[0] ? [f, opp] : [opp, f];
     const lineSig = [A, B].map(x => [x.line_p6, x.line_ud, x.line_pp, x.line_betr, x.line_p6_ss, x.line_ud_ss, x.line_pp_ss, x.line_betr_ss, x.line_dk_ss, x.line_ud_ss_r1, x.line_pp_ss_r1, x.line_dk_ss_r1, x.line_p6_td, x.line_ud_td, x.line_pp_td, x.line_betr_td, x.line_dk_td, x.line_pp_kd, x.line_p6_ctrl, x.line_ud_ctrl, x.line_pp_ctrl, x.line_betr_ctrl, x.line_dk_ctrl, x.line_p6_ft, x.line_ud_ft, x.line_pp_ft, x.line_betr_ft, x.line_dk_ft, x.moneyline].join(',')).join('/');
-    const sig = `${lineSig}|${A.db?.history?.length ?? 0}|${B.db?.history?.length ?? 0}`;
+    // 694: the endings come from the fantasy predictor's table for A (DK round and
+    // method prices, else DK's method prices, else the fight-time line / record),
+    // so the dial and the FP panel play the same odds.
+    let fm = null;
+    try {
+        fm = fpxModel(A, B);
+    }
+    catch {
+        fm = null;
+    }
+    const endsSig = fm ? fm.res.scenarios.map(x => x.p.toFixed(3)).join(',') : '';
+    const fb = sdFightBets(A, B);
+    const sig = `${lineSig}|${A.db?.history?.length ?? 0}|${B.db?.history?.length ?? 0}|${endsSig}|${fb.sig}`;
     const hit = _sdCache.get(fk);
     if (hit && hit.sig === sig)
         return hit.out;
@@ -8728,6 +10496,25 @@ function sdSimulate(f, opp) {
         _sdCache.set(fk, { sig, out: null });
         return null;
     }
+    // 770: in the script where a fighter wins by decision his FP chance is the
+    // fantasy predictor's decision-win ending (it leans on his decision history and
+    // what this opponent gave up in decision losses). On 81 past FP lines the
+    // joint simulation scored Brier .2365 / .2217 there (older / newer half of the
+    // season) and the predictor .1850 / .2119.
+    let fmB = null;
+    try {
+        fmB = fpxModel(B, A);
+    }
+    catch {
+        fmB = null;
+    }
+    const decWinP = (m, platform, line) => {
+        if (!m || !platform)
+            return null;
+        const x = m.posted.find(y => y.platform === platform && y.line === line);
+        const e = x?.sim.ends[`W-DEC-${m.res.rounds}`];
+        return e && e.n > 0 && Number.isFinite(e.pOver) ? e.pOver : null;
+    };
     const statOf = { 'SS': 'ss', 'R1 SS': 'ss_r1', 'TD': 'td', 'KD': 'kd', 'FP': 'fp' };
     const platOf = { P6: 'pick6', UD: 'underdog', PP: 'prizepicks', BT: 'betr' };
     const legs = [];
@@ -8736,7 +10523,7 @@ function sdSimulate(f, opp) {
             const stat = statOf[x.market];
             if (!stat)
                 continue;
-            legs.push({ leg: { who, stat, dir: 'over', line: x.line, platform: stat === 'fp' ? platOf[x.books[0]] : undefined }, market: x.market, books: x.books, cal: x.pOver });
+            legs.push({ leg: { who, stat, dir: 'over', line: x.line, platform: stat === 'fp' ? platOf[x.books[0]] : undefined }, market: x.market, books: x.books, cal: x.pOver, ...(stat === 'fp' ? { fxDec: decWinP(who === 0 ? fm : fmB, platOf[x.books[0]], x.line) } : {}) });
         }
     });
     const addRaw = (who, x, stat, market, entries) => {
@@ -8753,8 +10540,19 @@ function sdSimulate(f, opp) {
     });
     const rA = { ...mA.r, ctrlSecPerMin: sdMatchupCtrl(mA.r, B.db) };
     const rB = { ...mB.r, ctrlSecPerMin: sdMatchupCtrl(mB.r, A.db) };
-    const outs = simulateScenarios({ d: mA.d, r: [rA, rB], pWinA: mA.pWin, koShare: [mA.koShare, mB.koShare], hw: [mA.hw, mB.hw], legs: legs.map(l => l.leg), seed: seedOf(`${fk}|scenario`), n: SD_N });
-    const out = { A, B, legs, sc: new Map(outs.map(o => [o.key, o])), minutes: expectedMinutes(mA.d), rounds: Math.max(1, Math.round(mA.d.maxMin / 5)) };
+    const ends = fm && fm.d.maxMin === mA.d.maxMin ? fm.res.scenarios.filter(x => x.p > 0).map(x => ({ winner: x.won ? 0 : 1, method: x.method, round: x.round, p: x.p })) : undefined;
+    const d = ends ? fm.d : mA.d;
+    const src = !ends ? 'his record and the moneyline' : fm.res.rmov ? "DK's round and method prices" : fm.res.mov ? "DK's method prices" : fm.len ? (fm.len.how === 'distance' ? "DK's distance price" : 'the fight-time line') : fm.d.source === 'history' ? 'past fight times and the moneyline' : "DK's length markets and the moneyline";
+    const outs = simulateScenarios({ d, r: [rA, rB], pWinA: mA.pWin, koShare: [mA.koShare, mB.koShare], hw: [mA.hw, mB.hw], legs: [...legs.map(l => l.leg), ...fb.legs], groups: fb.groups.map(g => g.map(i => i + legs.length)), seed: seedOf(`${fk}|scenario`), n: SD_N, fin: SD_FIN, ends });
+    const all = outs.find(o => o.key === 'all');
+    // 700: the same endings by the records alone, to flag where DK's prices part from them.
+    let rec = null;
+    if (ends && (fm.res.mov || fm.res.rmov)) {
+        const one = (x, pw, ko) => { const fr = finishRate(x.db?.history); return [pw * fr * ko, pw * fr * (1 - ko), pw * (1 - fr)]; };
+        const [aKo, aSub, aDec] = one(A, mA.pWin, mA.koShare), [bKo, bSub, bDec] = one(B, 1 - mA.pWin, mB.koShare);
+        rec = { 'a-ko': aKo, 'a-sub': aSub, 'a-dec': aDec, 'b-ko': bKo, 'b-sub': bSub, 'b-dec': bDec, 'dist': aDec + bDec };
+    }
+    const out = { A, B, legs, sc: new Map(outs.map(o => [o.key, o])), minutes: all ? all.minutes : expectedMinutes(d), rounds: Math.max(1, Math.round(d.maxMin / 5)), src, bets: fb.bets, rec };
     _sdCache.set(fk, { sig, out });
     return out;
 }
@@ -8762,6 +10560,17 @@ function sdWire() {
     if (_sdWired)
         return;
     _sdWired = true;
+    // 717: ▶ PLAY in the Fight Theater steps the meters a round at a time.
+    document.addEventListener('click', (e) => {
+        const btn = e.target?.closest?.('[data-th-play]');
+        if (!btn)
+            return;
+        const th = btn.closest('.sd-theater');
+        if (!th)
+            return;
+        e.stopPropagation();
+        sdTheaterPlay(th);
+    }, true);
     document.addEventListener('click', (e) => {
         const b = e.target?.closest?.('[data-scen]');
         if (!b)
@@ -8786,6 +10595,48 @@ function sdWire() {
         });
     }, true);
 }
+function sdTheaterPlay(th) {
+    const rounds = Number(th.dataset['thRounds']) || 0;
+    if (!rounds || th.classList.contains('playing'))
+        return;
+    const rows = Array.from(th.querySelectorAll('.th-row'));
+    const clock = th.querySelector('.th-clock');
+    const what = clock?.textContent?.split(' · ')[0] ?? '';
+    th.classList.remove('done');
+    th.classList.add('playing');
+    const show = (k) => {
+        rows.forEach(r => {
+            const cum = (r.dataset['thCum'] || '').split(',').map(Number);
+            const top = Number(r.dataset['thTop']) || 1;
+            const v = k < 0 ? 0 : cum[Math.min(k, cum.length - 1)] || 0;
+            r.querySelector('.th-fill')?.style.setProperty('--w', String(Math.min(1, v / top)));
+            const out = r.querySelector('.th-v');
+            if (out)
+                out.textContent = r.dataset['thDec'] === '1' ? v.toFixed(1) : String(Math.round(v));
+        });
+        if (clock)
+            clock.textContent = `${what} · ${k < 0 ? 'ready' : `end of R${k + 1}`}`;
+    };
+    const finish = () => { show(rounds - 1); th.classList.remove('playing'); th.classList.add('done'); if (clock)
+        clock.textContent = `${what} · final bell`; };
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        finish();
+        return;
+    }
+    show(-1);
+    let k = 0;
+    const step = () => {
+        if (!th.isConnected)
+            return;
+        if (k >= rounds) {
+            finish();
+            return;
+        }
+        show(k++);
+        window.setTimeout(step, 750);
+    };
+    window.setTimeout(step, 120);
+}
 function buildScenarioDialHtml(f, opp) {
     if (!opp)
         return '';
@@ -8799,10 +10650,16 @@ function buildScenarioDialHtml(f, opp) {
     if (!sim)
         return '';
     sdWire();
+    sdBetsLoad();
     const fk = sdFightKey(f.name, opp.name);
     const w = sim.A === f ? 0 : 1;
     const build = () => {
-        const S = sim;
+        // 699: re-read so his bets show once the ledgers load (cached by signature).
+        let S = sim;
+        try {
+            S = sdSimulate(f, opp) ?? S;
+        }
+        catch { /* keep the first run */ }
         const key = _sdSel.get(fk) || 'all';
         const all = S.sc.get('all'), cur = S.sc.get(key) || all;
         const sur = (x) => displaySurname(prettyName(x.name)).toUpperCase();
@@ -8820,17 +10677,75 @@ function buildScenarioDialHtml(f, opp) {
                 return '';
             const rare = o.n < 120;
             const side = k.startsWith('a-') ? ' sd-a' : k.startsWith('b-') ? ' sd-b' : '';
-            return `<button type="button" class="sd-chip${side}${k === key ? ' on' : ''}${rare ? ' rare' : ''}" data-scen="${k}" aria-pressed="${k === key}" title="${rare ? 'Rare in the simulation (fewer than 120 of 12,000 fights), so its numbers are rough. ' : ''}${k === 'all' ? 'Every simulated fight' : `${label[k]}: ${pct(o.p)} of simulated fights end this way`}"><b>${label[k]}</b><i>${k === 'all' ? '' : pct(o.p)}</i></button>`;
+            // 700: market vs record: DK's price for this ending 10+ points off what the records say.
+            const rp = S.rec?.[k];
+            const gap = rp != null && Math.abs(o.p - rp) >= 0.1 ? Math.round((o.p - rp) * 100) : 0;
+            const gapTxt = gap ? ` DK's prices make it ${pct(o.p)}; the records alone say ${pct(rp)} (${gap > 0 ? 'the market likes it more' : 'the market likes it less'}).` : '';
+            return `<button type="button" class="sd-chip${side}${k === key ? ' on' : ''}${rare ? ' rare' : ''}" data-scen="${k}" aria-pressed="${k === key}" title="${rare ? 'Rare in the simulation (fewer than 120 of 12,000 fights), so its numbers are rough. ' : ''}${k === 'all' ? 'Every simulated fight' : `${label[k]}: ${pct(o.p)} of simulated fights end this way.`}${gapTxt}"><b>${label[k]}</b><i>${k === 'all' ? '' : pct(o.p)}</i>${gap ? `<s class="sd-gap ${gap > 0 ? 'up' : 'dn'}">${gap > 0 ? '▲' : '▼'}${Math.abs(gap)}</s>` : ''}</button>`;
         }).join('');
         // The story for the picked script.
         const ends = key === 'dist'
             ? `goes the full ${clock(S.rounds * 5)}`
-            : cur.endRound.slice(1).map((p, i) => ({ p, r: i + 1 })).filter(x => x.p >= 0.01).map(x => `R${x.r} <b>${pct(x.p)}</b>`).join(' · ') + (cur.endRound[0] >= 0.01 ? ` · decision <b>${pct(cur.endRound[0])}</b>` : '') + ` · avg <b>${clock(cur.minutes)}</b>`;
+            : [...cur.endRound.slice(1).map((p, i) => ({ p, r: i + 1 })).filter(x => x.p >= 0.01).map(x => `R${x.r} <b>${pct(x.p)}</b>`), ...(cur.endRound[0] >= 0.01 ? [`decision <b>${pct(cur.endRound[0])}</b>`] : []), `avg <b>${clock(cur.minutes)}</b>`].join(' · ');
         const sideTxt = (x, s) => `<span class="sd-who"><b>${ctEsc(sur(x))}</b> ${Math.round(s.ss)} SS · R1 ${Math.round(s.ssR1)} · ${s.td.toFixed(1)} TD · ${clock(s.ctrlMin)} CTRL${s.kd >= 0.15 ? ` · ${s.kd.toFixed(1)} KD` : ''}</span>`;
-        const story = `<div class="sd-story"><span class="sd-ends">${key === 'all' ? 'ends' : 'this script'} · ${ends}</span>${sideTxt(S.A, cur.side[0])}${sideTxt(S.B, cur.side[1])}</div>`;
+        // 742: when it ends, as columns: one per round, then the decision (laptop)
+        const erCols = key === 'dist' ? [] : [...cur.endRound.slice(1).map((p, i) => ({ p, l: `R${i + 1}` })), { p: cur.endRound[0], l: 'DEC' }].filter(x => Number.isFinite(x.p));
+        const erMax = Math.max(0.01, ...erCols.map(x => x.p));
+        const erHist = erCols.length > 1 ? `<div class="sd-hist" aria-hidden="true">${erCols.map(x => `<i class="${x.l === 'DEC' ? 'dec' : ''}" style="--h:${(x.p / erMax).toFixed(3)}"><em>${pct(x.p)}</em><b>${x.l}</b></i>`).join('')}</div>` : '';
+        const story = `<div class="sd-story"><span class="sd-ends">${key === 'all' ? 'ends' : 'this script'} · ${ends}</span>${sideTxt(S.A, cur.side[0])}${sideTxt(S.B, cur.side[1])}${erHist}</div>`;
+        // 700: round by round: each fighter's SS and TD per round in this script
+        // (a round the fight never reaches counts 0, so later rounds read lower in a finish script).
+        const nR = cur.side[0].ssByR?.length ?? 0;
+        const roundsHtml = nR > 1 ? `<div class="sd-rounds" style="--r:${nR}" title="Average strikes and takedowns in each round over this script's fights. A round the fight never reaches counts 0. R1 is his own R1 count; later rounds share the rest by minutes fought, with the finishing round at the winner's burst."><span class="sd-rh"></span>${Array.from({ length: nR }, (_, k) => `<span class="sd-rh">R${k + 1}</span>`).join('')}${[0, 1].map(wi => {
+            const sd = cur.side[wi], mx = Math.max(1, ...cur.side[0].ssByR, ...cur.side[1].ssByR);
+            return `<span class="sd-rn${wi ? ' b' : ''}">${ctEsc(sur(wi ? S.B : S.A))}</span>${sd.ssByR.map((v, k) => `<span class="sd-rc${wi ? ' b' : ''}${v < 0.05 && !(sd.tdByR[k] >= 0.05) ? ' z' : ''}" style="--v:${(v / mx).toFixed(3)}"><b>${v < 0.05 ? '—' : v < 9.5 ? v.toFixed(1) : Math.round(v)}</b>${sd.tdByR[k] >= 0.05 ? `<em>${sd.tdByR[k].toFixed(1)} TD</em>` : ''}</span>`).join('')}`;
+        }).join('')}</div>` : '';
         // This fighter's lines (and the fight's FT lines, shown once in the left column).
         const lo = (p) => logit(p);
-        const rows = S.legs.map((l, i) => ({ l, i })).filter(({ l }) => l.leg.who === w && (l.leg.stat !== 'ft' || w === 0)).map(({ l, i }) => {
+        /** A posted line's chance of OVER in a script: the 🎲 panel's corrected chance moved by the script's shift. */
+        const pIn = (i, o) => {
+            const l = S.legs[i], qAll = all.pOver[i], base = l.cal ?? qAll;
+            if (o === all)
+                return base;
+            if (l.fxDec != null && o.key === (l.leg.who === 0 ? 'a-dec' : 'b-dec'))
+                return l.fxDec;
+            const q = o.pOver[i];
+            return !Number.isFinite(q) ? NaN : l.cal == null ? q : sigmoid(lo(q) + lo(base) - lo(qAll));
+        };
+        // 717 · FIGHT THEATER: the picked script played round by round. Each fighter's SS,
+        // R1 SS and TD meters fill by the script's average per round (a round it never
+        // reaches adds 0) toward the lowest posted line, then show the share of this
+        // script's simulated fights that cleared it. Same numbers as the table; display only.
+        const thRows = [0, 1].flatMap((who) => ['ss', 'ss_r1', 'td'].map((stat) => {
+            const cand = S.legs.map((l, i) => ({ l, i })).filter(({ l }) => l.leg.who === who && l.leg.stat === stat && l.cal != null);
+            if (!cand.length || nR < 1)
+                return '';
+            const { l, i } = cand.reduce((a, b) => (b.l.leg.line < a.l.leg.line ? b : a));
+            const sd = cur.side[who];
+            const per = stat === 'td' ? sd.tdByR : stat === 'ss_r1' ? sd.ssByR.map((v, k) => (k === 0 ? v : 0)) : sd.ssByR;
+            let run = 0;
+            const raw = per.map(v => (run += v));
+            const p = pIn(i, cur);
+            // Put the path on the corrected scale the chance uses: the raw simulation runs hot or
+            // cold for some stats, so its average can sit over the line while the corrected chance
+            // is under 50%. Move the script's median by the same log-odds shift (center = line +
+            // (median - line) * logit(corrected) / logit(raw)) and scale the path to end there.
+            const qRaw = cur.pOver[i], med = cur.median[i], end = raw[raw.length - 1] || 0;
+            const lr = Number.isFinite(qRaw) ? logit(Math.min(0.995, Math.max(0.005, qRaw))) : NaN;
+            const center = !Number.isFinite(med) ? end
+                : Number.isFinite(lr) && Math.abs(lr) > 0.08 && Number.isFinite(p)
+                    ? Math.max(0, l.leg.line + (med - l.leg.line) * logit(Math.min(0.995, Math.max(0.005, p))) / lr) : med;
+            const k = end > 0 ? center / end : 1;
+            const cum = raw.map(v => v * k);
+            const top = Math.max(l.leg.line * 1.5, (cum[cum.length - 1] || 0) * 1.1, 1);
+            const tone = !Number.isFinite(p) ? '' : p >= 0.5 ? ' over' : ' under';
+            return `<div class="th-row${who ? ' b' : ''}" data-th-cum="${cum.map(v => v.toFixed(2)).join(',')}" data-th-top="${top.toFixed(2)}" data-th-dec="${stat === 'td' ? 1 : 0}"><span class="th-name">${ctEsc(sur(who ? S.B : S.A))} <em>${l.market}</em></span><span class="th-track"><i class="th-fill"></i><s class="th-line" style="--x:${(l.leg.line / top).toFixed(3)}" title="${l.books.join('/')} line ${l.leg.line}"></s></span><span class="th-v">0</span><span class="th-p${tone}" title="Share of this script's simulated fights where he went over ${l.leg.line} (the 🎲 panel's corrected scale)">${pct(p)} clear ${l.leg.line}</span></div>`;
+        })).join('');
+        const theaterHtml = thRows ? `<div class="sd-theater" data-th-rounds="${nR}"><div class="th-head"><button type="button" class="th-play" data-th-play="1" title="Play this script round by round">▶ PLAY</button><b>🎭 FIGHT THEATER</b><span class="th-clock">${key === 'all' ? 'all fights' : ctEsc(label[key].toLowerCase())} · ready</span></div>${thRows}<div class="th-note">The script's typical fight (its median, on the 🎲 panel's corrected scale), round by round, against each lowest posted line. When the bell goes, the right column shows how many of this script's ${cur.n.toLocaleString()} simulated fights cleared it. Display only.</div></div>` : '';
+        // 701: the phone shows the dial once, across both columns, so its table carries
+        // both fighters' lines (a name row over each); the laptop keeps one fighter per column.
+        const bothSides = document.documentElement.classList.contains('is-phone-web') && window.matchMedia('(max-width: 700px)').matches;
+        const rowsFor = (who) => S.legs.map((l, i) => ({ l, i })).filter(({ l }) => l.leg.who === who && (l.leg.stat !== 'ft' || who === 0)).map(({ l, i }) => {
             const qAll = all.pOver[i], qCur = cur.pOver[i];
             const base = l.cal ?? qAll;
             const p = !Number.isFinite(qCur) ? NaN : key === 'all' ? base : l.cal == null ? qCur : sigmoid(lo(qCur) + lo(base) - lo(qAll));
@@ -8840,12 +10755,116 @@ function buildScenarioDialHtml(f, opp) {
             const raw = l.cal == null ? ' <em class="sd-raw" title="No backtest correction for this stat: the simulation\'s own chance">sim</em>' : '';
             return `<div class="sd-row ${side}"><span class="sd-mk">${l.market}${raw}</span><span class="sd-bk">${l.books.join('/')}</span><span class="sd-ln">${ln}</span><span class="sd-all" title="Chance of OVER across every simulated fight">${pct(base)}</span><span class="sd-bar" style="--p:${Number.isFinite(p) ? p.toFixed(3) : 0}"><i></i></span><span class="sd-p" title="Chance of OVER when the fight goes this way">${pct(p)}</span><span class="sd-d ${d > 0 ? 'up' : d < 0 ? 'dn' : ''}">${key === 'all' || !Number.isFinite(p) ? '' : `${d > 0 ? '+' : ''}${d}`}</span><span class="sd-side">${side === 'over' ? '▲ OVER' : side === 'under' ? '▼ UNDER' : '—'}</span></div>`;
         }).join('');
+        const rows = bothSides
+            ? [0, 1].map((who) => { const r = rowsFor(who); return r ? `<div class="sd-row sd-grp${who ? ' b' : ''}"><span>${ctEsc(sur(who ? S.B : S.A))}</span></div>${r}` : ''; }).join('')
+            : rowsFor(w);
+        // 699: his bets on this fight, this script vs all fights.
+        const betsHtml = S.bets.length ? `<div class="sd-bets"><div class="sd-bets-h"><b>YOUR BETS</b><em>chance it cashes · all fights → ${key === 'all' ? 'all fights' : 'this way'}</em></div>${S.bets.map(b => {
+            const gAll = b.group != null ? all.groupHit[b.group] : NaN, gCur = b.group != null ? cur.groupHit[b.group] : NaN;
+            const p = key === 'all' ? gAll : gCur;
+            const tone = !Number.isFinite(p) ? '' : p >= 0.6 ? ' over' : p <= 0.4 ? ' under' : '';
+            const d = Number.isFinite(p) && Number.isFinite(gAll) && key !== 'all' ? Math.round((p - gAll) * 100) : null;
+            const legsTxt = b.legs.map(x => `<span class="sd-bleg${x.outcome === 'hit' ? ' hit' : x.outcome === 'miss' ? ' miss' : ''}${x.sim ? '' : ' nosim'}" title="${x.sim ? 'Played in the simulation' : x.outcome !== 'pending' ? 'Already graded' : 'The simulation cannot grade this kind of bet, so it is left out of the chance'}">${x.outcome === 'hit' ? '✓ ' : x.outcome === 'miss' ? '✗ ' : ''}${ctEsc(x.txt)}</span>`).join('');
+            const more = b.elsewhere > 0 ? `<i class="sd-bmore" title="The chance is for this fight's legs only; ${b.elsewhere} more leg${b.elsewhere > 1 ? 's' : ''} on other fights still have to land">+${b.elsewhere} on other fights</i>` : '';
+            return `<div class="sd-bet${tone}"><div class="sd-bwhat"><span class="sd-bhead">${ctEsc(b.head)}</span>${more}<div class="sd-blegs">${legsTxt}</div></div><span class="sd-all">${b.group == null ? '—' : pct(gAll)}</span><span class="sd-p">${b.group == null ? '—' : pct(p)}</span><span class="sd-d ${d != null && d > 0 ? 'up' : d != null && d < 0 ? 'dn' : ''}">${d == null ? '' : `${d > 0 ? '+' : ''}${d}`}</span></div>`;
+        }).join('')}</div>` : '';
+        // 700: script parlay builder: if he believes this script, the same-book pairs and
+        // trios of posted lines most likely to all land in it (joint, from the same fights).
+        let buildHtml = '';
+        if (key !== 'all' && cur.n >= 120 && cur.over?.length) {
+            const mlA = S.A.moneyline, mlB = S.B.moneyline;
+            const fav = (who) => mlA != null && mlB != null && (who === 0 ? mlA < mlB : mlB < mlA);
+            const cands = [];
+            S.legs.forEach((l, i) => {
+                if (l.cal == null || l.leg.stat === 'ft' || l.leg.stat === 'ctrl')
+                    return;
+                const p = pIn(i, cur);
+                if (!Number.isFinite(p))
+                    return;
+                if (p < 0.6 && p > 0.4)
+                    return;
+                const want = p >= 0.6 ? 1 : 0;
+                if (want === 0 && l.leg.stat === 'fp' && !fav(l.leg.who))
+                    return; // FP unders only on the favourite
+                const pa = pIn(i, all);
+                cands.push({ i, want, p: want ? p : 1 - p, pAll: want ? pa : 1 - pa, books: l.books, txt: `${sur(l.leg.who ? S.B : S.A)} ${l.market} ${want ? '▲' : '▼'}${l.leg.line}` });
+            });
+            const joint = (cs, o, corr) => {
+                const arrs = cs.map(c => o.over[c.i]);
+                const len = arrs[0]?.length ?? 0;
+                if (!len)
+                    return NaN;
+                let both = 0;
+                const one = cs.map(() => 0);
+                for (let k = 0; k < len; k++) {
+                    let ok = true;
+                    for (let j = 0; j < cs.length; j++) {
+                        if (arrs[j][k] === cs[j].want)
+                            one[j]++;
+                        else
+                            ok = false;
+                    }
+                    if (ok)
+                        both++;
+                }
+                if (one.some(x => x === 0))
+                    return NaN;
+                // keep the simulation's lift (how much the legs move together), on the corrected singles
+                const lift = (both / len) / one.reduce((a, x) => a * (x / len), 1);
+                const ps = cs.map(corr);
+                return Math.min(Math.min(...ps), lift * ps.reduce((a, x) => a * x, 1));
+            };
+            const combos = [];
+            const books = [...new Set(cands.flatMap(c => c.books))];
+            const seen = new Set();
+            for (const bk of books) {
+                const cs = cands.filter(c => c.books.includes(bk));
+                const clash = (xs) => new Set(xs.map(c => `${S.legs[c.i].leg.who}|${S.legs[c.i].leg.stat}`)).size < xs.length;
+                const push = (xs) => {
+                    if (clash(xs))
+                        return;
+                    const id = xs.map(c => c.i).join(',');
+                    if (seen.has(id))
+                        return;
+                    seen.add(id);
+                    const p = joint(xs, cur, c => c.p);
+                    if (Number.isFinite(p))
+                        combos.push({ cs: xs, book: bk, p, pAll: NaN });
+                };
+                for (let a = 0; a < cs.length; a++)
+                    for (let b = a + 1; b < cs.length; b++) {
+                        push([cs[a], cs[b]]);
+                        for (let c = b + 1; c < cs.length; c++)
+                            push([cs[a], cs[b], cs[c]]);
+                    }
+            }
+            const pairs = combos.filter(c => c.cs.length === 2).sort((x, y) => y.p - x.p).slice(0, 2);
+            const trio = combos.filter(c => c.cs.length === 3).sort((x, y) => y.p - x.p)[0];
+            const pick = [...pairs, ...(trio ? [trio] : [])];
+            pick.forEach(c => { c.pAll = joint(c.cs, all, x => x.pAll); });
+            buildHtml = `<div class="sd-build"><div class="sd-bets-h"><b>BUILD FOR THIS SCRIPT</b><em>same-book legs most likely to all land if it ends ${ctEsc(label[key].toLowerCase())} · all fights → this way</em></div>${pick.length ? pick.map(c => {
+                const d = Number.isFinite(c.pAll) ? Math.round((c.p - c.pAll) * 100) : null;
+                return `<div class="sd-bet${c.p >= 0.5 ? ' over' : ''}"><div class="sd-bwhat"><span class="sd-bhead">${c.cs.length}-LEG ${ctEsc(c.book)}</span><div class="sd-blegs">${c.cs.map(x => `<span class="sd-bleg">${ctEsc(x.txt)}</span>`).join('')}</div></div><span class="sd-all">${pct(c.pAll)}</span><span class="sd-p">${pct(c.p)}</span><span class="sd-d ${d != null && d > 0 ? 'up' : d != null && d < 0 ? 'dn' : ''}">${d == null ? '' : `${d > 0 ? '+' : ''}${d}`}</span></div>`;
+            }).join('') : '<div class="pe-empty">No two posted lines on one book lean 60% or more the same way in this script.</div>'}<div class="sd-bnote">Legs at 60%+ in this script, joint chance from the same simulated fights. Parlay Lab builds its own combos; place one of these through ＋ Add bet. Display only.</div></div>`;
+        }
         return `<div class="pe-panel sd-panel" data-scf="${ctEsc(fk)}" data-scw="${w}">
-      <div class="pe-head"><b>🎬 SCENARIO DIAL</b><em>pick how it ends</em><span class="pe-src" title="Same joint simulation the 🎲 engine and Parlay Lab use: one length, one winner, one method and tied paces per fight, ${SD_N.toLocaleString()} fights.">${SD_N.toLocaleString()} simulated fights · ~${S.minutes.toFixed(1)} min expected</span></div>
+      <div class="pe-head"><b>🎬 SCENARIO DIAL</b><em>pick how it ends</em><span class="pe-src" title="Same joint simulation the 🎲 engine and Parlay Lab use: one length, one winner, one method and tied paces per fight, ${SD_N.toLocaleString()} fights. How it ends comes from ${S.src}, the same table as the fantasy predictor.">${SD_N.toLocaleString()} simulated fights · ~${S.minutes.toFixed(1)} min expected · endings: ${S.src}</span></div>
+      ${(() => {
+            const ks = ['a-ko', 'a-sub', 'a-dec', 'b-dec', 'b-sub', 'b-ko'];
+            const segs = ks.map(k => ({ k, p: S.sc.get(k)?.p ?? 0 })).filter(x => x.p > 0.004);
+            const tot = segs.reduce((t, x) => t + x.p, 0);
+            if (segs.length < 2 || !(tot > 0))
+                return '';
+            return `<div class="sd-spec" aria-hidden="true">${segs.map(x => { const w = Math.round((x.p / tot) * 1000) / 10; const how = x.k.slice(2).toUpperCase(); return `<i class="${x.k.startsWith('a-') ? 'sd-a' : 'sd-b'} sp-${x.k.slice(2)}" style="--w:${w}" title="${label[x.k]}: ${pct(x.p)}">${w >= 22 ? `${label[x.k]} ${pct(x.p)}` : w >= 9 ? `${how} ${pct(x.p)}` : ''}</i>`; }).join('')}</div>`;
+        })()}
       <div class="sd-chips" role="group" aria-label="Fight script">${chips}</div>
       ${story}
+      ${roundsHtml}
+      ${theaterHtml}
+      ${betsHtml}
+      ${buildHtml}
       ${rows ? `<div class="sd-table"><div class="sd-row head"><span>stat</span><span>book</span><span>line</span><span>all</span><span></span><span>${key === 'all' ? 'over' : 'this way'}</span><span>±</span><span>side</span></div>${rows}</div>` : '<div class="pe-empty">No lines posted for this fighter yet.</div>'}
-      <div class="pe-foot">Tap a script: every line shows its chance of going over when the fight ends that way, next to its chance across all fights. SS, R1 SS, TD, KD and FP start from the 🎲 panel's corrected chances; CTRL and FT (marked sim) are the simulation's own. Control comes from the matchup: his control rate against what this opponent gives up, which beat his own rate alone on 4,227 past fights. Display only: nothing here moves a lean.</div>
+      <div class="pe-foot">Tap a script: every line shows its chance of going over when the fight ends that way, next to its chance across all fights. SS, R1 SS, TD, KD and FP start from the 🎲 panel's corrected chances; CTRL and FT (marked sim) are the simulation's own. Control comes from the matchup: his control rate against what this opponent gives up, which beat his own rate alone on 4,227 past fights. How often each script happens matches the fantasy predictor (DK's method and round prices when posted), and a finishing win carries the winner's burst in the round he finishes in. Display only: nothing here moves a lean.</div>
     </div>`;
     };
     _sdBuilders.set(`${fk}|${w}`, build);
@@ -8882,6 +10901,13 @@ function buildFantasyPredictorHtml(f, opp) {
         return `<div class="fpx-card">
       <div class="fpx-card-h"><b>${label}</b><span>${pl === 'pp' ? 'SS 0.5 · no CTRL · sub att 4 · win 50/40/30/20/10' : 'SS 0.4 · non-sig 0.2 · CTRL · win 90/70/45/40/30'}</span></div>
       <div class="fpx-fair" title="The middle of 4,000 simulated fights at the paces his prop lines imply${sim ? ` (middle 80%: ${f1(sim.p10)}–${f1(sim.p90)})` : ''}"><em>LINE FROM HIS PROPS</em><strong>${f1(fair)}</strong>${books || '<i class="fpx-none">no FP line posted</i>'}</div>
+      ${(() => {
+            const top = Number(s.ceiling);
+            if (!(top > 0))
+                return '';
+            const at = (v) => Math.max(0, Math.min(100, Math.round((Number(v) / top) * 1000) / 10));
+            return `<div class="fpx-range" style="--l:${at(s.loss)};--f:${at(fair)};--w:${at(s.win)}" aria-hidden="true"><i class="rl"></i><i class="rw"></i><i class="rf"></i></div>`;
+        })()}
       <div class="fpx-split">
         <span class="fpx-w" title="Average fantasy score over every way he wins, weighted by how likely each one is${ps ? `. ${pct(1 - ps.pOverWin)} of his simulated wins still score under ${post[0].book} ${ps.line}: slow decisions and quiet finishes` : ''}"><em>IN A WIN</em><b>${f1(s.win)}</b>${ps ? `<i class="fpx-odd">${pct(1 - ps.pOverWin)} of wins under</i>` : ''}</span>
         <span class="fpx-l" title="Average fantasy score over every way he loses${ps ? `. ${pct(ps.pOverLoss)} of his simulated losses still score over ${post[0].book} ${ps.line}: busy decision losses` : ''}"><em>IN A LOSS</em><b>${f1(s.loss)}</b>${ps ? `<i class="fpx-odd">${pct(ps.pOverLoss)} of losses over</i>` : ''}</span>
@@ -8940,7 +10966,7 @@ function buildFantasyPredictorHtml(f, opp) {
         return `<span class="fpx-need${n.gap > 0 ? ' ok' : !n.reach ? ' no' : ''}" title="${e && e.n ? `${pct(e.pOver)} of simulated fights that end this way clear the line (middle 80%: ${f1(e.p10)}–${f1(e.p90)} FP). ` : ''}What this ending needs on average to clear the posted line, at its other stats: ${tip}. SS is his total; TD is extra takedowns at the SS shown.">${txt}</span>`;
     };
     const row = (s) => `<div class="fpx-row ${s.won ? 'w' : 'l'}${s === top ? ' top' : ''}" data-fpx-load="${s.key}" title="Load this ending into WHAT IF. Ends around minute ${f1(s.t)}.">
-      <span class="fpx-end"><i>${s.won ? 'WIN' : 'LOSS'}</i> ${mLab(s)}</span><span class="fpx-p">${pct(s.p)}</span>
+      <span class="fpx-end"><i>${s.won ? 'WIN' : 'LOSS'}</i> ${mLab(s)}</span><span class="fpx-p" style="--p:${Math.max(0, Math.min(100, Math.round((Number(s.p) || 0) * 100)))}">${pct(s.p)}</span>
       <span>${Math.round(s.stats.ss)}</span><span>${f1(s.stats.td)}</span><span>${f1(s.stats.ctrlSec / 60)}</span><span>${f1(s.stats.kd)}</span>
       ${fpCell(s.fp.ud, udLine, udPost[0], s.key)}${fpCell(s.fp.pp, ppLine, ppPost[0], s.key)}${needCell(s)}</div>`;
     const tR = Array.from({ length: res.rounds }, (_, k) => res.scenarios.find(s => s.won && s.method === 'KO/TKO' && s.round === k + 1)?.t ?? k * 5 + 2.5);
@@ -8971,6 +10997,23 @@ function buildFantasyPredictorHtml(f, opp) {
     <div class="pe-foot">Each ending is scored at the pace his posted SS, TD and CTRL lines imply over the fight-length markets, with more output in his wins and less in his losses (the same split the engine's FP simulation uses), so the endings together average back to his lines. The line from his props is the middle of 4,000 simulated fights at those paces. ▲ / ▼ colours show which endings clear the posted FP line. A KO/TKO win carries a knockdown half the time; in WHAT IF the stats start at that ending's expected numbers, and you can type your own. Reversals count at his own rate. On 749 past FP lines the in-a-win and in-a-loss numbers landed within about 3 points of what fighters scored, but the % over runs hot: lines called 58%+ went their way about 55% of the time (${FPX_RECORD.baseUnder} of all FP lines went under). 621: each ending is now a spread, not one number. The % in the last column is how often fights that end that way clear the line once pace, the minute inside the round and the counts swing, so a slow decision win can sit under the line and a busy decision loss over it (on PrizePicks most of all, where SS carry the score). On ${FPX_SPREAD_RECORD.n} past FP lines: wins went under ${FPX_SPREAD_RECORD.winUnder} (decision wins ${FPX_SPREAD_RECORD.decWinUnder}), losses went over ${FPX_SPREAD_RECORD.lossOver} (PrizePicks ${FPX_SPREAD_RECORD.ppLossOver}), and the spread matched those within a few points. Finishing wins now score at a burst pace above the line pace, which tightened the whole-line read on both halves of the backtest. 622/623: control comes from the matchup, not the CTRL line: his own control per minute in past fights, scaled by how much control this opponent has given up per minute against the league's 12 seconds. On the same 610 lines that beat the CTRL line on both halves of the backtest (pick'em CTRL lines run high), while blending his SS or TD history into those lines, or using his own win-vs-loss split, did not. 624: a finishing win runs hot only in the round it ends, so a round 3 knockout no longer outscores a decision; control is capped by the most this matchup has shown, in total and as a share of the minutes fought; every ending gets at least 200 simulated fights, so rare endings' % over holds steady; and when DK posts Round and Method betting, every ending's chance comes straight from those prices (header shows DK rounds). The ENDING REPORT CARD above shows how each ending's numbers did on past fights. 625: the decision-win row's SS and TD are pulled toward this fight's decision history (his decision wins and what this opponent gave up in his decision losses, newer fights counting more), shrunk toward the lines when there are few such fights; the 📜 DECISION HISTORY strip lists them. On 384 past fights that cut decision-win FP misses from 16.4 to 14.6 a fight and read better on both halves; pulling the decision-loss row the same way read worse, so it is shown, not used. 626: with no DK round markets the fight length leans on DK's distance price or the pick'em fight-time line (header shows length: ...), which took the side it favours from 51% to 55% right on 610 past lines; with no DK method prices a finisher owns more of the finishes; a decision win's % over also weighs how often this fight's full-length decision wins cleared that exact line; and each ending's FP is coloured by its % over at that book (40-60% stays plain as a coin flip). 626b: each ending's FP is the middle of its simulated fights at that book, so it sits over the line when the % does, and a decision win's number moves toward what this fight's full-length decision wins scored there (newer fights counting more); on 124 past decision wins that cut the miss from 16.6 to 14.0 FP a fight, better on both halves, and from 12.4 to 11.2 over every ending. Display only: nothing here moves a pick.</div>
   </div>`;
 }
+// ── GLOW-UP 619b · FP TARGETS ───────────────────────────────────────────────
+// The FP lines on this card that sit furthest from the line his own props imply,
+// like the SS stacks strip: the best three overs and best three unders, each at
+// the book (and that book's scoring) where the gap is widest, only on sides the
+// book takes. Graded in FPX_RECORD; shown beside the picks, it moves none of them.
+// 708: no FP unders on big FP favourites. On Underdog / Pick6 / Betr lines a
+// fighter whose FP line sat 25%+ above his opponent's at the same book went
+// under 64/143 (45%; halves 29% and 53%) against 59% for any FP line, while
+// favourites 2-25% above went under 35/56 (62%; halves 61% and 63%). PrizePicks
+// had too few paired lines to test, so it is left alone.
+const FPT_BIG_FAV = 1.25;
+function fpBigFavAt(f, bk, line) {
+    const field = CFP_FP_BOOKS.find(x => x[0] === bk)?.[1];
+    const o = opponentEntryOf(f);
+    const ol = field && o ? o[field] : null;
+    return typeof ol === 'number' && ol > 0 && line >= FPT_BIG_FAV * ol;
+}
 function fpTargetsOnCard(fighters) {
     const best = new Map();
     for (const f of fighters) {
@@ -8989,6 +11032,8 @@ function fpTargetsOnCard(fighters) {
             const side = x.pOver >= 0.5 ? 'over' : 'under';
             const p = side === 'over' ? x.pOver : 1 - x.pOver;
             if (p < 0.58 || !sideOfferedOnBook(f, 'fp', side, x.key))
+                continue;
+            if (side === 'under' && fpBigFavAt(f, x.key, x.line))
                 continue;
             const pp = x.platform === 'prizepicks';
             const sum = pp ? fm.res.pp : fm.res.ud;
@@ -9068,7 +11113,7 @@ function fpTargetsHtml(fighters) {
         + `<b class="ssk-dir">${t.side === 'over' ? '▲' : '▼'}</b> <span class="fpt-rank">#${i + 1}</span> ${last(t.f.name)} <span class="ssk-line">${t.line}</span><i>${t.book}</i><span class="fpt-fair">props ${f1(t.fair)}</span><span class="ssk-lean on">${Math.round(t.p * 100)}%</span><span class="ssk-fin">W ${Math.round(t.win)} · L ${Math.round(t.loss)}</span></button>`, [targetSlatePick(t.f, 'fp', t.side, t.bk, t.line)]);
     const col = (label, xs) => (xs.length ? `<div class="ssk-fight fpt-col"><div class="ssk-head"><span class="ssk-name">${label}</span></div><div class="ssk-legs">${xs.map(leg).join('')}</div></div>` : '');
     return `<div class="bp-ss-stacks bp-fp-targets">
-    <div class="ssk-label" title="Every posted FP line priced against the line his own SS, TD and CTRL props imply (🧮 FANTASY LINE PREDICTOR), each book under its own scoring: Underdog, Pick6 and Betr share one, PrizePicks has its own. The best three overs and unders, 58%+ simulated, on sides the book takes. Graded on 749 past FP lines: unders called at 58%+ hit ${FPX_RECORD.under58}, overs ${FPX_RECORD.over58}, against ${FPX_RECORD.baseUnder} of all FP lines going under. That is close to the base rate, so treat these as targets to check, not picks.">◆ FP TARGETS <i>${c.over.length + c.under.length}</i><span class="ssk-sub">FP lines furthest from what his props imply · past: unders ${FPX_RECORD.under58}, overs ${FPX_RECORD.over58}</span></div>
+    <div class="ssk-label" title="Every posted FP line priced against the line his own SS, TD and CTRL props imply (🧮 FANTASY LINE PREDICTOR), each book under its own scoring: Underdog, Pick6 and Betr share one, PrizePicks has its own. The best three overs and unders, 58%+ simulated, on sides the book takes. Graded on 749 past FP lines: unders called at 58%+ hit ${FPX_RECORD.under58}, overs ${FPX_RECORD.over58}, against ${FPX_RECORD.baseUnder} of all FP lines going under. That is close to the base rate, so treat these as targets to check, not picks. 708: no unders on big FP favourites (his FP line 25%+ above his opponent's at the same Underdog / Pick6 / Betr book): those went under only 64/143 (45%) against 59% for any FP line, while favourites 2-25% above went under 35/56 (62%).">◆ FP TARGETS <i>${c.over.length + c.under.length}</i><span class="ssk-sub">FP lines furthest from what his props imply · past: unders ${FPX_RECORD.under58}, overs ${FPX_RECORD.over58}</span></div>
     <div class="ssk-grid">${col('OVERS', c.over)}${col('UNDERS', c.under)}</div>
   </div>`;
 }
@@ -9086,6 +11131,7 @@ function statTargetsOnCard(fighters, stat) {
         const pred = projectionForLeg(f.name, stat, null);
         if (pred == null)
             continue;
+        const rounds = scheduledRoundsMap.get(normalizeName(f.name) || f.name);
         for (const e of getSourceLineEntries(f, stat)) {
             if (!Number.isFinite(e.value) || e.value <= 0)
                 continue;
@@ -9093,6 +11139,7 @@ function statTargetsOnCard(fighters, stat) {
                 book: e.platform, line: e.value,
                 overOk: sideOfferedOnBook(f, stat, 'over', e.platform),
                 underOk: sideOfferedOnBook(f, stat, 'under', e.platform),
+                ...(rounds ? { rounds } : {}),
             });
             if (t)
                 cands.push(t);
@@ -9121,10 +11168,32 @@ async function loadStatTargetRecords() {
         const d = await storageGet([STORAGE_PROP_ARCHIVE_KEY]);
         const rows = Array.isArray(d[STORAGE_PROP_ARCHIVE_KEY]) ? d[STORAGE_PROP_ARCHIVE_KEY] : [];
         const next = { ss_r1: replayTargets(preds, rows, 'ss_r1'), td: replayTargets(preds, rows, 'td') };
-        const sig = JSON.stringify(next);
+        let live = null;
+        try {
+            const lg = await storageGet([SS_STACK_LOG_KEY]);
+            live = gradeSsStackLog(Array.isArray(lg[SS_STACK_LOG_KEY]) ? lg[SS_STACK_LOG_KEY] : [], rows);
+        }
+        catch {
+            live = null;
+        }
+        try {
+            _moveStats = measureMoveStats(rows);
+        }
+        catch { /* keeps the 11-13 table */ }
+        let dog = null;
+        try {
+            const lg = await storageGet([DOG_PAIR_LOG_KEY]);
+            dog = gradeDogPairLog(Array.isArray(lg[DOG_PAIR_LOG_KEY]) ? lg[DOG_PAIR_LOG_KEY] : [], rows);
+        }
+        catch {
+            dog = null;
+        }
+        const sig = JSON.stringify([next, live, dog]);
         if (sig !== _stRecSig) {
             _stRecSig = sig;
             _stRec = next;
+            _ssLive = live;
+            _dogLive = dog;
             if (currentView === 'bestpicks')
                 renderFighters();
         }
@@ -9192,10 +11261,20 @@ function statTargetsHtml(fighters, stat) {
         const checks = stat === 'td' && t.side === 'over' && f ? tdUnderChecks(f, opponentEntryOf(f), t.line) : [];
         const flag = checks.length ? `<span class="stt-flag" title="TD under checks that apply here: ${checks.join('; ').replace(/"/g, '&quot;')}.">⚑${checks.length}</span>` : '';
         const html = `<button class="ssk-leg fpt-leg stt-leg ${t.side}" data-jump="${t.name.replace(/"/g, '&quot;')}" title="${`${stWhy(t)}${lside ? ` The board leans ${lside.toUpperCase()}${lside === t.side ? ' too' : ''}.` : ''} Click to open the card.`.replace(/"/g, '&quot;')}">`
-            + `<b class="ssk-dir">${t.side === 'over' ? '▲' : '▼'}</b> <span class="fpt-rank">#${i + 1}</span> ${last(t.name)} <span class="ssk-line">${t.line}</span><i>${ST_BOOK[t.book] || t.book}</i><span class="fpt-fair">pred ${t.pred}</span><span class="stt-gap">${stGapText(t)}</span>${flag}${model}</button>`;
+            + `<b class="ssk-dir">${t.side === 'over' ? '▲' : '▼'}</b> <span class="fpt-rank">#${i + 1}</span> ${last(t.name)} <span class="ssk-line">${t.line}</span><i>${ST_BOOK[t.book] || t.book}</i><span class="fpt-fair">pred ${t.pred}</span><span class="stt-gap">${stGapText(t)}</span>${t.boost ? `<span class="stt-5r" title="Five-round fight: round one runs slower in main events. On your past cards 5-round R1 lines went over only 37%, so these unders rank first.">5R</span>` : ''}${flag}${model}</button>`;
         return targetRowHtml(html, f ? [targetSlatePick(f, stat, t.side, t.book, t.line)] : []);
     };
-    const col = (label, xs) => (xs.length ? `<div class="ssk-fight fpt-col"><div class="ssk-head"><span class="ssk-name">${label}</span></div><div class="ssk-legs">${xs.map(leg).join('')}</div></div>` : '');
+    // 708: a side whose replayed record is no better than any line of the stat
+    // is shown muted with a "no edge yet" note instead of looking like a pick.
+    const col = (label, xs, side) => {
+        if (!xs.length)
+            return '';
+        const flat = sideHasNoEdge(rec, side);
+        const c = rec ? (side === 'over' ? rec.over : rec.under) : null;
+        const baseSide = rec && rec.base.n ? Math.round(((side === 'over' ? rec.base.over : rec.base.n - rec.base.over) / rec.base.n) * 100) : 0;
+        const note = flat && c ? `<span class="stt-noedge" title="On your past cards these ${side}s hit ${fmtRec(c)}, against ${baseSide}% for any ${r.label} line going ${side}: no edge yet. Shown for reference; they light up again once the record pulls clear.">no edge yet · ${fmtRec(c)} vs ${baseSide}%</span>` : '';
+        return `<div class="ssk-fight fpt-col${flat ? ' stt-flat' : ''}"><div class="ssk-head"><span class="ssk-name">${label}</span>${note}</div><div class="ssk-legs">${xs.map(leg).join('')}</div></div>`;
+    };
     const base = rec && rec.base.n ? `${Math.round((rec.base.over / rec.base.n) * 100)}%` : '';
     const past = !rec ? 'past: replaying your cards…'
         : rec.cards ? `past ${rec.cards} card${rec.cards === 1 ? '' : 's'}: overs ${fmtRec(rec.over)}, unders ${fmtRec(rec.under)}${base ? ` · any ${r.label} line over ${base}` : ''}`
@@ -9204,7 +11283,7 @@ function statTargetsHtml(fighters, stat) {
     const tip = `Every posted ${r.label} line against the line predictor's number for the fighter (Generate Predictions), where the two sit ${band} apart, on sides the book takes. One per fighter, at the book where the gap is widest; the best three overs and unders. ${rec && rec.cards ? `The same rule replayed on ${rec.cards} past card${rec.cards === 1 ? '' : 's'} from your stored predictions and settled lines: overs ${fmtRec(rec.over)}, unders ${fmtRec(rec.under)}, against ${base} of all ${r.label} lines going over. Which sides a book offered isn't kept, so the past record counts every side.` : 'Past cards are replayed from your stored predictions and settled lines once they load.'} Targets to check, not picks: nothing here moves a lean.`;
     return `<div class="bp-ss-stacks bp-fp-targets bp-stat-targets">
     <div class="ssk-label" title="${tip.replace(/"/g, '&quot;')}">${ST_ICON[stat]} ${r.label} TARGETS <i>${c.over.length + c.under.length}</i><span class="ssk-sub">lines furthest from the line predictor · ${past}</span></div>
-    <div class="ssk-grid">${col('OVERS', c.over)}${col('UNDERS', c.under)}</div>
+    <div class="ssk-grid">${col('OVERS', c.over, 'over')}${col('UNDERS', c.under, 'under')}</div>
   </div>`;
 }
 // ── GLOW-UP 620 · CORRELATED FP PAIRS ──────────────────────────────────────
@@ -9233,6 +11312,25 @@ function statTargetsHtml(fighters, stat) {
 // vs 23.2% (every fight 32% vs 27%, 38% vs 23%).
 const CFP_RECORD = { fights: 290, tdUnderIfOver: 0.75, tdUnderIfNot: 0.49, ssUnderIfOver: 0.65, ssUnderIfNot: 0.50, tdOver: 0.28, ssOver: 0.40, tdBoth: '21%', ssBoth: '26%', fpFights: 427, fpUnderIfOver: 0.97, fpBoth: '34%' };
 const CFP_FP_FIT = { b0: -2.008, b1: 1.950, under: 0.95 };
+// 708: which FP pairs to keep, from 234 fights with FP lines on both fighters at
+// one of Pick6 / Underdog / Betr (11-06 backup). With the two lines within 10%,
+// the under on the HIGHER line + the over on the lower one both hit 25/44 (57%;
+// halves 7/11, 18/33); further apart that pair hit only 28%. With the lines 10%+
+// apart the under on the LOWER line + the over on the higher one both hit 98/188
+// (52%; halves 59%, 48%), but 9/44 (20%) when close. So a pair shows only in
+// those two shapes, and its chance leans on those records. The SS and TD partner
+// legs are dropped: with the favourite's FP under they hit 56/232 (24%; halves
+// 30%, 21%) and 29/153 (19%; 20%, 18%), below the 33% a 3x two-pick needs.
+const CFP_SHAPE = { close: 0.9, closeBoth: 0.57, closeRec: '25/44', apartBoth: 0.52, apartRec: '98/188', fights: 234, ssBoth: '24%', tdBoth: '19%' };
+const CFP_STAT_PARTNERS = false;
+/** The pair's record-based chance from the two FP lines (opponent ÷ under side), or null when the shape lost. */
+function cfpShapeBoth(ratio) {
+    if (ratio >= CFP_SHAPE.close && ratio <= 1)
+        return CFP_SHAPE.closeBoth;
+    if (ratio >= 1 / CFP_SHAPE.close)
+        return CFP_SHAPE.apartBoth;
+    return null;
+}
 const cfpCalibrate = (raw) => 0.2 + 0.3 * (raw - 0.2);
 const CFP_FP_BOOKS = [['pick6', 'line_p6', 'P6'], ['underdog', 'line_ud', 'UD'], ['betr', 'line_betr', 'BETR']];
 const CFP_LEG_BOOKS = [['pick6', 'p6', 'P6'], ['underdog', 'ud', 'UD'], ['betr', 'betr', 'BETR'], ['prizepicks', 'pp', 'PP'], ['draftkings_sportsbook', 'dk', 'DK']];
@@ -9291,6 +11389,9 @@ function cfpPairsOnCard(fighters) {
             if (line == null || line <= 0 || fpu.line <= 0 || !sideOfferedOnBook(o, 'fp', 'over', fpu.bk))
                 continue;
             const ratio = line / fpu.line;
+            const shape = cfpShapeBoth(ratio);
+            if (shape == null)
+                continue;
             const pOver = 1 / (1 + Math.exp(-(CFP_FP_FIT.b0 + CFP_FP_FIT.b1 * ratio)));
             const oFp = (h) => calcFPForPlatform('pick6', h.sigStr, h.totStr, h.ctrlSecs, h.timeSecs, h.kd, h.td, h.rev, h.sub, h.result === 'win', h.method, h.round);
             const oOver = oHist.filter(h => (h.result === 'win' || h.result === 'loss') && oFp(h) > line).length;
@@ -9299,50 +11400,51 @@ function cfpPairsOnCard(fighters) {
             const under = (xs) => xs.filter(h => fpOf(h) < fpu.line).length;
             const oWins = oHist.filter(h => h.result === 'win');
             const finishWins = [oWins.filter(h => !/DEC/i.test(h.method || '')).length, oWins.length];
-            consider({ stat: 'fp', book: fpu.book, line, pOver, src: `FP lines ${line} vs ${fpu.line}`, oppOver: [oOver, oN], underWhen: [under(losses), losses.length], underElse: [under(wins), wins.length], pUnder: CFP_FP_FIT.under, pBoth: pOver * CFP_FP_FIT.under, finishWins }, fpu);
+            consider({ stat: 'fp', book: fpu.book, line, pOver, src: `FP lines ${line} vs ${fpu.line}`, oppOver: [oOver, oN], underWhen: [under(losses), losses.length], underElse: [under(wins), wins.length], pUnder: CFP_FP_FIT.under, pBoth: 0.7 * shape + 0.3 * pOver * CFP_FP_FIT.under, finishWins }, fpu);
         }
         // 624: both legs on the SAME book, at a line that book posts (a Pick6 FP
         // under can't be paired with a DK-only TD 0.5).
-        for (const fpu of underOn(u))
-            for (const stat of ['td', 'ss']) {
-                const pre = CFP_LEG_BOOKS.find(x => x[0] === fpu.bk)?.[1];
-                const line = pre ? num(o[`line_${pre}_${stat}`]) : null;
-                if (line == null || !sideOfferedOnBook(o, stat, 'over', fpu.bk))
-                    continue;
-                const pick = { book: fpu.book, line };
-                const oppVal = (h) => Number((stat === 'td' ? h.oppStats?.td : h.oppStats?.sigStr) ?? 0);
-                const when = hist.filter(h => h.oppStats && oppVal(h) > line), other = hist.filter(h => h.oppStats && oppVal(h) <= line);
-                const under = (xs) => xs.filter(h => fpOf(h) < fpu.line).length;
-                const ownVal = (h) => Number((stat === 'td' ? h.td : h.sigStr) ?? 0);
-                const oOver = oHist.filter(h => ownVal(h) > line).length;
-                const baseOver = stat === 'td' ? CFP_RECORD.tdOver : CFP_RECORD.ssOver;
-                const baseUnder = stat === 'td' ? CFP_RECORD.tdUnderIfOver : CFP_RECORD.ssUnderIfOver;
-                // DK's no-vig price when DK posts the same line; otherwise his record pulled to the market rate.
-                const dkLine = num(o[`line_dk_${stat}`]);
-                // Underdog writes its multipliers (1.05) into the same fields, so only American prices count.
-                const am = (v) => (v != null && Math.abs(v) >= 100 ? v : null);
-                const ov = americanToImplied(am(stat === 'td' ? o.td_over_odds : o.ss_over_odds)), un = americanToImplied(am(stat === 'td' ? o.td_under_odds : o.ss_under_odds));
-                let pOver, src;
-                if (dkLine === line && ov != null && un != null) {
-                    pOver = ov / (ov + un);
-                    src = `DK ${fmtAmerican(stat === 'td' ? o.td_over_odds : o.ss_over_odds)}`;
+        if (CFP_STAT_PARTNERS)
+            for (const fpu of underOn(u))
+                for (const stat of ['td', 'ss']) {
+                    const pre = CFP_LEG_BOOKS.find(x => x[0] === fpu.bk)?.[1];
+                    const line = pre ? num(o[`line_${pre}_${stat}`]) : null;
+                    if (line == null || !sideOfferedOnBook(o, stat, 'over', fpu.bk))
+                        continue;
+                    const pick = { book: fpu.book, line };
+                    const oppVal = (h) => Number((stat === 'td' ? h.oppStats?.td : h.oppStats?.sigStr) ?? 0);
+                    const when = hist.filter(h => h.oppStats && oppVal(h) > line), other = hist.filter(h => h.oppStats && oppVal(h) <= line);
+                    const under = (xs) => xs.filter(h => fpOf(h) < fpu.line).length;
+                    const ownVal = (h) => Number((stat === 'td' ? h.td : h.sigStr) ?? 0);
+                    const oOver = oHist.filter(h => ownVal(h) > line).length;
+                    const baseOver = stat === 'td' ? CFP_RECORD.tdOver : CFP_RECORD.ssOver;
+                    const baseUnder = stat === 'td' ? CFP_RECORD.tdUnderIfOver : CFP_RECORD.ssUnderIfOver;
+                    // DK's no-vig price when DK posts the same line; otherwise his record pulled to the market rate.
+                    const dkLine = num(o[`line_dk_${stat}`]);
+                    // Underdog writes its multipliers (1.05) into the same fields, so only American prices count.
+                    const am = (v) => (v != null && Math.abs(v) >= 100 ? v : null);
+                    const ov = americanToImplied(am(stat === 'td' ? o.td_over_odds : o.ss_over_odds)), un = americanToImplied(am(stat === 'td' ? o.td_under_odds : o.ss_under_odds));
+                    let pOver, src;
+                    if (dkLine === line && ov != null && un != null) {
+                        pOver = ov / (ov + un);
+                        src = `DK ${fmtAmerican(stat === 'td' ? o.td_over_odds : o.ss_over_odds)}`;
+                    }
+                    else if (dkLine === line && ov != null) {
+                        pOver = ov * 0.95;
+                        src = `DK ${fmtAmerican(stat === 'td' ? o.td_over_odds : o.ss_over_odds)}`;
+                    }
+                    else {
+                        pOver = (oOver + baseOver * 10) / (oHist.length + 10);
+                        src = dkLine != null ? `DK line ${dkLine}` : 'his record';
+                    }
+                    // The prior is the market rate scaled by how often he goes under this line at all.
+                    const ownRate = (under(hist) + 0.56 * 5) / (hist.length + 5);
+                    const prior = Math.min(0.9, baseUnder * ownRate / 0.56);
+                    const pUnder = (under(when) + prior * 5) / (when.length + 5);
+                    // 668: pulled toward 20%, where these pairs actually landed once the raw number passed ~30%.
+                    const leg = { stat, book: pick.book, line, pOver, src, oppOver: [oOver, oHist.length], underWhen: [under(when), when.length], underElse: [under(other), other.length], pUnder, pBoth: cfpCalibrate(pOver * pUnder) };
+                    consider(leg, fpu);
                 }
-                else if (dkLine === line && ov != null) {
-                    pOver = ov * 0.95;
-                    src = `DK ${fmtAmerican(stat === 'td' ? o.td_over_odds : o.ss_over_odds)}`;
-                }
-                else {
-                    pOver = (oOver + baseOver * 10) / (oHist.length + 10);
-                    src = dkLine != null ? `DK line ${dkLine}` : 'his record';
-                }
-                // The prior is the market rate scaled by how often he goes under this line at all.
-                const ownRate = (under(hist) + 0.56 * 5) / (hist.length + 5);
-                const prior = Math.min(0.9, baseUnder * ownRate / 0.56);
-                const pUnder = (under(when) + prior * 5) / (when.length + 5);
-                // 668: pulled toward 20%, where these pairs actually landed once the raw number passed ~30%.
-                const leg = { stat, book: pick.book, line, pOver, src, oppOver: [oOver, oHist.length], underWhen: [under(when), when.length], underElse: [under(other), other.length], pUnder, pBoth: cfpCalibrate(pOver * pUnder) };
-                consider(leg, fpu);
-            }
         const won = best;
         if (won)
             out.push({ u, o, book: won.fpu.book, bk: won.fpu.bk, fpLine: won.fpu.line, leg: won.leg, alts: (legsBy.get(won.fpu.book) ?? []).filter(l => l !== won.leg).sort((x, y) => y.pBoth - x.pBoth) });
@@ -9351,6 +11453,161 @@ function cfpPairsOnCard(fighters) {
 }
 function fmtAmerican(a) {
     return a == null ? '' : a > 0 ? `+${a}` : String(a);
+}
+// ── PASS 791 · DOG PAIRS ON PICK6 ───────────────────────────────────────────
+// Backing an underdog through Pick6's fantasy lines: the favourite's FP under plus
+// the underdog's FP over, a 2-pick at 2.7x (+170) with no same-fight tax. Pick6 is
+// the only book that posts FP lines for both fighters (Abdi, 11-13). When the dog
+// wins, the favourite's FP almost never clears its line (2 of 116 on Pick6 lines
+// since April), but the dog's own FP can stay under in a fast finish or a quiet
+// decision (9 of 116), so the pair cashed in 105 of 116 dog wins (91%): it pays like
+// the dog at about +144. Against the moneyline: shorter than +144 the pair pays
+// more; up to +165 (his line) it's close; past that the moneyline pays more. Blind,
+// the pair hit 111/334 (33%); with the two FP lines within 15 points 47/118 (40%).
+// Each card's pairs are saved and graded on Pick6's FP results. Display only.
+const DOG_PAIR_STATS = { all: [111, 334], dogWins: [105, 116], favOverInLoss: 2, dogUnderInWin: 9, close: [47, 118] };
+const DOG_PAIR_CLOSE_ML = 165;
+const DOG_PAIR_LOG_KEY = 'dog_pair_log_v1';
+let _dogLive = null;
+function dogPairsOnCard(fighters) {
+    const seen = new Set(), out = [];
+    const mult = PICKEM_PAYOUTS['pick6']?.byLegs[2]?.[2] ?? 2.7;
+    const real = mult * DOG_PAIR_STATS.dogWins[0] / DOG_PAIR_STATS.dogWins[1];
+    const realAm = (real - 1) * 100;
+    const doc = (() => { try {
+        return bdDoc();
+    }
+    catch {
+        return null;
+    } })();
+    for (const a of fighters) {
+        const b = opponentEntryOf(a);
+        if (!b || b === a || !isUpcomingCardFighter(a.name))
+            continue;
+        const key = [a.name, b.name].sort().join('|');
+        if (seen.has(key))
+            continue;
+        seen.add(key);
+        const mla = a.moneyline ?? resolveMoneylineFromMap(a.name), mlb = b.moneyline ?? resolveMoneylineFromMap(b.name);
+        if (mla == null || mlb == null || mla === mlb)
+            continue;
+        const [dog, fav, ml, favMl] = mla > mlb ? [a, b, mla, mlb] : [b, a, mlb, mla];
+        if (!(ml >= 100) || ml > 250)
+            continue;
+        // 793: the 792 safety: a fight with its lines pulled is left out, a shaky one flagged.
+        const risk = sskRisk(dog, fav);
+        if (risk === 'risk')
+            continue;
+        const dl = dog.line_p6 ?? null, fl = fav.line_p6 ?? null;
+        if (dl == null || fl == null)
+            continue;
+        if (!sideOfferedOnBook(fav, 'fp', 'under', 'pick6') || fav.fp_under_available === false || !sideOfferedOnBook(dog, 'fp', 'over', 'pick6'))
+            continue;
+        const id = americanToImplied(ml), ifv = americanToImplied(favMl);
+        const pDog = id != null && ifv != null ? id / (id + ifv) : 0.4;
+        const flag = ml < realAm ? 'beats' : ml <= DOG_PAIR_CLOSE_ML ? 'close' : 'ml';
+        const picks = [];
+        try {
+            const f = bdFightFor(doc, dog.name);
+            if (f?.consensus && (normalizeName(f.consensus) || f.consensus).toLowerCase() === (normalizeName(dog.name) || dog.name).toLowerCase())
+                picks.push(`breakdowns ${f.agree ?? ''}${f.of ? `/${f.of}` : ''}`.trim());
+            const sd = bdScoutFor(doc, dog.name, 'fp'), sf = bdScoutFor(doc, fav.name, 'fp');
+            if (sd?.dir === 'over' || sf?.dir === 'under')
+                picks.push('scout');
+        }
+        catch { /* notes are optional */ }
+        if (dog.lean?.lean === 'over' || fav.lean?.lean === 'under')
+            picks.push(`model ${dog.lean?.lean === 'over' ? '▲' : ''}${fav.lean?.lean === 'under' ? '▼' : ''}`.trim());
+        out.push({ dog, fav, dl, fl, ml, favMl, pDog, flag, edge: pDog * real - 1, picks, ...(risk === 'shaky' ? { risk } : {}) });
+    }
+    const rank = { beats: 0, close: 1, ml: 2 };
+    return out.sort((x, y) => (rank[x.flag] - rank[y.flag]) || (x.ml - y.ml));
+}
+async function persistDogPairLog(list) {
+    try {
+        const cardTs = upcomingEventTs;
+        const event = (upcomingEventName || '').trim();
+        if (!list.length || !event || !Number.isFinite(cardTs) || cardTs <= 0 || Date.now() > cardTs + PE_LIVE_FREEZE_MS)
+            return;
+        const pairs = list.map(p => ({ dog: p.dog.name, fav: p.fav.name, dl: p.dl, fl: p.fl, ml: p.ml, flag: p.flag }));
+        const payload = await storageGet([DOG_PAIR_LOG_KEY]);
+        const cur = Array.isArray(payload[DOG_PAIR_LOG_KEY]) ? payload[DOG_PAIR_LOG_KEY] : [];
+        const mine = cur.find(e => e && e.event === event && e.cardTs === cardTs);
+        if (mine && JSON.stringify(mine.pairs) === JSON.stringify(pairs))
+            return;
+        const next = [{ event, cardTs, at: Date.now(), pairs }, ...cur.filter(e => !(e && e.event === event && e.cardTs === cardTs))].sort((x, y) => y.cardTs - x.cardTs).slice(0, 80);
+        await storageSet({ [DOG_PAIR_LOG_KEY]: next });
+    }
+    catch (e) {
+        debugLog(`Dog pair log save failed: ${e.message}`);
+    }
+}
+function gradeDogPairLog(log, rows) {
+    const norm = (n) => (normalizeName(String(n || '')) || String(n || '')).toLowerCase();
+    const evNorm = (n) => String(n || '').replace(/[.\-]/g, ' ').replace(/\s+/g, ' ').trim().toLowerCase();
+    const fp = rows.filter(r => r && String(r.propType) === 'Fantasy' && String(r.platform || '') === 'pick6' && !r.dismissed && Number.isFinite(Number(r.result)));
+    const out = { all: [0, 0], beats: [0, 0] };
+    for (const e of log) {
+        if (!e || !Array.isArray(e.pairs))
+            continue;
+        const full = evNorm(e.event), key = full.slice(0, 20);
+        let mine = fp.filter(r => evNorm(r.event) === full);
+        if (!mine.length)
+            mine = fp.filter(r => evNorm(r.event).includes(key) && Math.abs(Date.parse(String(r.date || '')) - e.cardTs) < 3 * 86400000);
+        const res = (f) => { const n = norm(f); const m = mine.find(r => norm(r.fighter) === n); return m ? Number(m.result) : null; };
+        for (const p of e.pairs) {
+            const rd = res(p.dog), rf = res(p.fav);
+            if (rd == null || rf == null || rd === p.dl || rf === p.fl)
+                continue;
+            const hit = rd > p.dl && rf < p.fl ? 1 : 0;
+            out.all[0] += hit;
+            out.all[1]++;
+            if (p.flag === 'beats') {
+                out.beats[0] += hit;
+                out.beats[1]++;
+            }
+        }
+    }
+    return out.all[1] ? out : null;
+}
+function dogPairsHtml(fighters) {
+    let list = [];
+    try {
+        list = dogPairsOnCard(fighters).slice(0, 6);
+    }
+    catch {
+        list = [];
+    }
+    if (!list.length)
+        return '';
+    void persistDogPairLog(list);
+    bindStackSlipLoad();
+    const mult = PICKEM_PAYOUTS['pick6']?.byLegs[2]?.[2] ?? 2.7;
+    const real = mult * DOG_PAIR_STATS.dogWins[0] / DOG_PAIR_STATS.dogWins[1];
+    const am = (d) => `+${Math.round((d - 1) * 100)}`;
+    const last = (n) => prettyName(n).split(' ').slice(-1)[0];
+    const pct = (v) => `${Math.round(v * 100)}%`;
+    const need = 1 / real;
+    const FLAG = { beats: ['BEATS ML', 'pos'], close: ['CLOSE', 'mid'], ml: ['ML PAYS MORE', 'neg'] };
+    const rows = list.map(p => {
+        const [txt, cls] = FLAG[p.flag];
+        const vsMl = Math.round((real / (1 + p.ml / 100) - 1) * 100);
+        const keys = [parlayLegKey(p.fav.name, 'fp', 'under', 'pick6'), parlayLegKey(p.dog.name, 'fp', 'over', 'pick6')];
+        const tip = `Backing ${prettyName(p.dog.name)} (+${p.ml}) through Pick6: ${prettyName(p.fav.name)} FP UNDER ${p.fl} + ${prettyName(p.dog.name)} FP OVER ${p.dl}, a 2-pick at ${mult}x (${am(mult)} if both hit; Pick6 doesn't cut same-fight pairs). When the underdog won on past Pick6 cards, both legs hit ${DOG_PAIR_STATS.dogWins[0]} of ${DOG_PAIR_STATS.dogWins[1]}: the favourite's FP went over in a loss only ${DOG_PAIR_STATS.favOverInLoss} times, the dog's own FP stayed under ${DOG_PAIR_STATS.dogUnderInWin} times (fast finishes, quiet decisions). So it pays like the dog at about ${am(real)}, ${vsMl >= 0 ? `${vsMl}% more than` : `${-vsMl}% less than`} his +${p.ml} moneyline on a win. It needs him to win about ${pct(need)}; the moneylines say ${pct(p.pDog)} (no vig). ${p.picks.length ? `Picking ${last(p.dog.name)}: ${p.picks.join(', ')}.` : 'No source here picks the underdog.'} Check the app before entering.`;
+        return `<div class="dgp-row ${cls}" title="${tip.replace(/"/g, '&quot;')}">`
+            + `<span class="dgp-dog"><b>${last(p.dog.name)}</b> <i>+${p.ml}</i></span>`
+            + `<span class="dgp-legs">▼ ${last(p.fav.name)} FP ${p.fl}${sskMoveHtml(p.fav, 'pick6', 'fp', p.fl, 'under')} + ▲ ${last(p.dog.name)} FP ${p.dl}${sskMoveHtml(p.dog, 'pick6', 'fp', p.dl, 'over')}${p.risk ? ` ${scratchRiskChipHtml(p.dog.name, p.fav.name)}` : ''}</span>`
+            + `<span class="dgp-pay"><b>${am(real)}</b> <i>real · ${am(mult)} if both hit</i></span>`
+            + `<span class="dgp-need">needs ${pct(need)} · mkt ${pct(p.pDog)}</span>`
+            + `<span class="dgp-flag ${cls}">${txt}</span>`
+            + `${p.picks.length ? `<span class="dgp-picks">${p.picks.map(x => `<em>${x}</em>`).join('')}</span>` : '<span class="dgp-picks"></span>'}`
+            + `<button type="button" class="ssk-sload" data-ssk-load="${keys.map(x => x.replace(/"/g, '&quot;')).join(',')}" title="Load these two legs into Parlay Lab on Pick6's lines and open it.">+ LOAD</button></div>`;
+    }).join('');
+    const live = _dogLive ? ` · live ${_dogLive.all[0]}/${_dogLive.all[1]}${_dogLive.beats[1] ? `, beats-ML rows ${_dogLive.beats[0]}/${_dogLive.beats[1]}` : ''}` : '';
+    return `<div class="bp-ss-stacks bp-dgp">
+    <div class="ssk-label dgp-label" title="Each underdog from +100 to +250 with Pick6 FP lines on both fighters: the favourite's FP under plus the underdog's FP over, a Pick6 2-pick at ${mult}x with no same-fight tax. It cashed in ${DOG_PAIR_STATS.dogWins[0]} of ${DOG_PAIR_STATS.dogWins[1]} underdog wins on Pick6 lines since April, so it pays like the underdog at about ${am(real)}. BEATS ML: the moneyline is shorter than that, so the pair pays more for the same win. CLOSE: up to +${DOG_PAIR_CLOSE_ML}. ML PAYS MORE: past that. Blind, the pair hit ${DOG_PAIR_STATS.all[0]}/${DOG_PAIR_STATS.all[1]} (33%); with the two FP lines within 15 points ${DOG_PAIR_STATS.close[0]}/${DOG_PAIR_STATS.close[1]} (40%). Use it when you think the underdog wins.">🐾 DOG PAIRS · PICK6 <i>${list.length}</i><span class="ssk-sub">fav FP ▼ + dog FP ▲ at ${mult}x · real about ${am(real)} (${DOG_PAIR_STATS.dogWins[0]}/${DOG_PAIR_STATS.dogWins[1]} of dog wins)${live}</span></div>
+    <div class="dgp-rows">${rows}</div>
+  </div>`;
 }
 function correlatedFpPairsHtml(fighters) {
     let pairs = [];
@@ -9371,7 +11628,7 @@ function correlatedFpPairsHtml(fighters) {
         const altTip = p.alts.length ? ` Other partner legs on ${p.book}: ${p.alts.map(l => `${prettyName(p.o.name)} ${l.stat.toUpperCase()} over ${l.line} about ${pct(l.pBoth)}`).join('; ')}.` : '';
         if (g.stat === 'fp') {
             const fw = g.finishWins && g.finishWins[1] ? ` · ${nm(p.o.name)} finishes ${kn(g.finishWins)} wins` : '';
-            const tipFp = `${prettyName(p.u.name)} FP UNDER ${p.fpLine} (${p.book}) + ${prettyName(p.o.name)} FP OVER ${g.line} (${g.book}). The FP over pays on a win or a big night, and a finish clears it without volume (Erosa KO'd Lee in round one with 16 SS: his SS over missed, his FP over hit). On ${CFP_RECORD.fpFights} Pick6 fights the favourite's FP under hit ${pct(CFP_RECORD.fpUnderIfOver)} when the underdog's FP over hit, and both legs hit ${CFP_RECORD.fpBoth} (SS pair ${CFP_RECORD.ssBoth}, TD ${CFP_RECORD.tdBoth}). The over chance comes from the gap between the two FP lines, which already prices his win and finish chance. ${prettyName(p.u.name)} scored under ${p.fpLine} in ${kn(g.underWhen)} of his losses; ${prettyName(p.o.name)} has gone over ${g.line} in ${kn(g.oppOver)}${g.finishWins && g.finishWins[1] ? ` and won ${kn(g.finishWins)} of his wins by finish` : ''}. Both legs about ${pct(g.pBoth)}.${altTip} Check the book takes both legs on one slip. Click to open the card.`;
+            const tipFp = `${prettyName(p.u.name)} FP UNDER ${p.fpLine} (${p.book}) + ${prettyName(p.o.name)} FP OVER ${g.line} (${g.book}). The FP over pays on a win or a big night, and a finish clears it without volume (Erosa KO'd Lee in round one with 16 SS: his SS over missed, his FP over hit). On ${CFP_RECORD.fpFights} Pick6 fights the favourite's FP under hit ${pct(CFP_RECORD.fpUnderIfOver)} when the underdog's FP over hit, and both legs hit ${CFP_RECORD.fpBoth} (SS pair ${CFP_RECORD.ssBoth}, TD ${CFP_RECORD.tdBoth}). The over chance comes from the gap between the two FP lines, which already prices his win and finish chance. ${prettyName(p.u.name)} scored under ${p.fpLine} in ${kn(g.underWhen)} of his losses; ${prettyName(p.o.name)} has gone over ${g.line} in ${kn(g.oppOver)}${g.finishWins && g.finishWins[1] ? ` and won ${kn(g.finishWins)} of his wins by finish` : ''}. Both legs about ${pct(g.pBoth)}: ${g.line <= p.fpLine ? `the two FP lines sit within 10%, a shape that hit ${CFP_SHAPE.closeRec} on past fights` : `the under sits on the lower FP line, 10%+ below, a shape that hit ${CFP_SHAPE.apartRec} on past fights`}.${altTip} Check the book takes both legs on one slip. Click to open the card.`;
             const htmlFp = `<button class="ssk-leg cfp-leg cfp-fp" data-jump="${p.u.name.replace(/"/g, '&quot;')}" title="${tipFp.replace(/"/g, '&quot;')}">`
                 + `<span class="fpt-rank">#${i + 1}</span><b class="cfp-u">▼</b> ${nm(p.u.name)} FP <span class="cfp-ul">${p.fpLine}</span><i>${p.book}</i><span class="cfp-plus">+</span><b class="cfp-o">▲</b> ${nm(p.o.name)} FP <span class="cfp-ol">${g.line}</span><i>${g.book}</i>`
                 + `<span class="cfp-why">rides on ${nm(p.o.name)} winning${g.underWhen[1] ? ` · under ${kn(g.underWhen)} in his losses` : ''}${fw}${alts}</span><span class="ssk-lean on">both ${pct(g.pBoth)}</span></button>`;
@@ -9384,7 +11641,7 @@ function correlatedFpPairsHtml(fighters) {
         return targetRowHtml(html, [targetSlatePick(p.u, 'fp', 'under', p.bk, p.fpLine), targetSlatePick(p.o, g.stat, 'over', p.bk, g.line)]);
     };
     return `<div class="bp-ss-stacks bp-cfp">
-    <div class="ssk-label" title="The favourite's FP under (or the pick'em fighter the book put the under on) paired with the opponent's best over on the same book: FP, SS or TD. The FP over wins when the underdog wins, finishes included, without needing volume; on ${CFP_RECORD.fpFights} Pick6 fights it paired up ${CFP_RECORD.fpBoth} of the time against ${CFP_RECORD.ssBoth} for SS and ${CFP_RECORD.tdBoth} for TD, and picking the best of the three per fight beat SS/TD alone in both halves of the cards (top 5: 38-42% vs 23-32%). On ${CFP_RECORD.fights} settled fights the favourite's FP under hit ${pct(CFP_RECORD.tdUnderIfNot)} when the underdog's TD over missed and ${pct(CFP_RECORD.tdUnderIfOver)} when it hit (SS: ${pct(CFP_RECORD.ssUnderIfNot)} → ${pct(CFP_RECORD.ssUnderIfOver)}). Both legs hit ${CFP_RECORD.tdBoth} of the time with a TD over and ${CFP_RECORD.ssBoth} with an SS over, so pick pairs where the over is live on its own: a 2-pick at 3x needs 33%, at 2.7x about 37%. Career TD rates did not pick the TD overs that hit, so lean on DK's price. Both legs sit on the same book at lines that book posts, so each pair can go on one slip. Display only.">⛓ CORRELATED PAIRS <i>${pairs.length}</i><span class="ssk-sub">fav FP under + opponent's best over (FP/SS/TD) · past both hit: FP ${CFP_RECORD.fpBoth}, SS ${CFP_RECORD.ssBoth}, TD ${CFP_RECORD.tdBoth}</span></div>
+    <div class="ssk-label" title="The favourite's FP under (or the pick'em fighter the book put the under on) paired with the opponent's FP over on the same book, so both legs fit one slip. 708: only two shapes show, the ones that paid on ${CFP_SHAPE.fights} past fights with FP lines on both fighters at Pick6, Underdog or Betr. Lines within 10% of each other with the under on the higher line: both hit ${CFP_SHAPE.closeRec} (57%), against 28% for that pair once the lines are further apart. Lines 10%+ apart with the under on the lower line: both hit ${CFP_SHAPE.apartRec} (52%). The SS and TD partner legs are gone: with the FP under they hit ${CFP_SHAPE.ssBoth} and ${CFP_SHAPE.tdBoth}, below the 33% a 3x two-pick needs. A card can show fewer pairs, or none. The chance shown leans on the shape's record. Display only.">⛓ CORRELATED PAIRS <i>${pairs.length}</i><span class="ssk-sub">FP under + opponent's FP over, only where the two lines line up · past both hit: within 10% ${CFP_SHAPE.closeRec} (57%), 10%+ apart ${CFP_SHAPE.apartRec} (52%)</span></div>
     <div class="ssk-legs cfp-legs">${pairs.map(row).join('')}</div>
   </div>`;
 }
@@ -9707,6 +11964,11 @@ function engineVsDkHtml() {
     return { n: out.length, hot, html: `<div class="dke-list">${rows}</div><div class="bt-foot">DraftKings' price on each line with the bookmaker's cut removed (both sides posted: proportional; one side: a 4.5% hold assumed), against the 🎲 engine's calibrated chance at the same line. Sorted by the gap on the better side; highlighted at +5 points with positive EV at DK's actual price. NO EDGE stats sink to the bottom. The engine is a second opinion — a big gap can also mean it is missing something the market knows (injury, camp, weight cut).</div>` };
 }
 function structP(g, k, sd) {
+    if (g.kind === 'vol' && g.mix) {
+        const [pw, mw, ml] = g.mix;
+        const one = (m) => probOverVolume(g.d, { ...g.r, perMin: g.r.perMin * k * m }, g.line, g.r1, sd, g.late ? { ...g.late, perMin: g.late.perMin * k * m } : undefined).pOver;
+        return pw * one(mw) + (1 - pw) * one(ml);
+    }
     if (g.kind === 'vol')
         return probOverVolume(g.d, { ...g.r, perMin: g.r.perMin * k }, g.line, g.r1, sd, g.late ? { ...g.late, perMin: g.late.perMin * k } : undefined).pOver;
     return 1 - normCdf((g.line - k * g.med) / (sd * Math.max(1, g.spread)));
@@ -10020,7 +12282,8 @@ async function runEngineBacktest(rows) {
     }
     const liveUsed = new Set();
     const liveFeats = (fk, stat, line, at, plat, fallback) => {
-        const hit = (liveIdx.get(`${fk}|${stat}|${line}|${stat === 'FP' ? plat ?? '' : ''}`) || []).find(lr => Math.abs(lr.cardTs - at) <= 2 * 86400000);
+        // 770: FP trains only on live rows read from the fantasy line predictor.
+        const hit = (liveIdx.get(`${fk}|${stat}|${line}|${stat === 'FP' ? plat ?? '' : ''}`) || []).find(lr => Math.abs(lr.cardTs - at) <= 2 * 86400000 && (stat !== 'FP' || lr.src === 'fpx'));
         if (!hit)
             return fallback;
         liveUsed.add(hit.k);
@@ -10046,6 +12309,74 @@ async function runEngineBacktest(rows) {
     const marketWin = (r, fk, ok, line) => {
         const o = (fpByCard.get(`${dayKey(r.date)}|${r.propType}|${String(r.platform || '')}`) || []).find(x => x.fk !== fk && (surname(x.fk) === surname(ok) || surname(x.ok) === surname(fk)));
         return o ? 1 / (1 + Math.pow(o.line / line, 2)) : null;
+    };
+    // 770 — the same FP-line win chance for any stat's line (first book with both
+    // fighters' FP lines), so R1 SS and TD can follow the result.
+    const fightWin = (day, fk, ok) => {
+        for (const [pt, pl] of [['Fantasy', 'underdog'], ['Fantasy', 'pick6'], ['Fantasy', 'betr'], ['Fantasy_PP', 'prizepicks']]) {
+            const xs = fpByCard.get(`${day}|${pt}|${pl}`) || [];
+            const mine = xs.find(x => x.fk === fk), o = mine ? xs.find(x => x.fk !== fk && (surname(x.fk) === surname(ok) || surname(x.ok) === surname(fk))) : null;
+            if (mine && o)
+                return 1 / (1 + Math.pow(o.line / mine.line, 2));
+        }
+        return null;
+    };
+    // 770 — FP lines are priced by the 🧮 fantasy line predictor, as the panel now
+    // reads them: that card's SS / TD / CTRL lines (DK first), the fight-time line
+    // for length, the FP-line win chance, finish rates and decision history.
+    const btLines = new Map();
+    const fpOnDay = new Map();
+    const fpPlatOf = (r) => (r.propType === 'Fantasy_PP' ? 'prizepicks' : (['pick6', 'underdog', 'betr'].includes(String(r.platform)) ? String(r.platform) : 'underdog'));
+    for (const r of rows) {
+        if (isDismissedRow(r))
+            continue;
+        const line = Number(r.line);
+        if (!(line > 0))
+            continue;
+        const k0 = `${(normalizeName(r.fighter) || r.fighter || '').toLowerCase()}|${dayKey(r.date)}`;
+        const pt = String(r.propType);
+        if (pt === 'Fantasy' || pt === 'Fantasy_PP') {
+            const l = { platform: fpPlatOf(r), line }, xs = fpOnDay.get(k0) || [];
+            if (!xs.some(x => x.platform === l.platform && x.line === l.line))
+                fpOnDay.set(k0, [...xs, l]);
+            continue;
+        }
+        if (pt !== 'SS' && pt !== 'TD' && pt !== 'ctrl' && pt !== 'FightTime')
+            continue;
+        const m = btLines.get(`${k0}|${pt}`) || {};
+        m[String(r.platform || '')] = line;
+        btLines.set(`${k0}|${pt}`, m);
+    }
+    const fxMemo = new Map();
+    const fxPrice = (fk, ok, day, own, opp, oppA, d, pWin, at, plat, line) => {
+        const key = `${fk}|${day}`;
+        if (!fxMemo.has(key)) {
+            let out = null;
+            try {
+                const L = (who, pt) => btLines.get(`${who}|${day}|${pt}`);
+                const pick = (m, order) => { if (!m)
+                    return null; for (const b of order)
+                    if (m[b] != null)
+                        return { line: m[b], book: b, pOver: null }; return null; };
+                const ORD = ['draftkings_sportsbook', 'underdog', 'prizepicks', 'pick6', 'betr'];
+                const lines = { ss: pick(L(fk, 'SS'), ORD), td: pick(L(fk, 'TD'), ORD), ctrl: pick(L(fk, 'ctrl'), ['pick6', 'underdog', 'prizepicks', 'betr']) };
+                const ftV = [...Object.values(L(fk, 'FightTime') || {}), ...Object.values(L(ok, 'FightTime') || {})].filter(v => v > 0);
+                const lf = ftV.length ? fpxLenFallback(d, { ftLine: ftV.reduce((a, v) => a + v, 0) / ftV.length }) : null;
+                const rates = ratesFor(own, oppA, league);
+                const winsOf = (hs) => hs.filter(h => /win/i.test(String(h.result || '')));
+                const koOf = (hs) => { const w = winsOf(hs); const ko = w.filter(h => /KO|TKO/i.test(String(h.method || ''))).length, sb = w.filter(h => /SUB/i.test(String(h.method || ''))).length; return (ko + 1.4) / (ko + sb + 2); };
+                const mins = own.reduce((a, h) => a + (Number(h.timeSecs) > 0 ? Number(h.timeSecs) / 60 : 0), 0);
+                const fls = fpOnDay.get(key) || [{ platform: plat, line }];
+                const res = predictFantasy({ d: lf?.d ?? d, r: rates, lines, pWin, koShare: koOf(own), oppKoShare: koOf(opp), fpLines: fls, seed: seedOf(`${key}|fpx`), n: 1500,
+                    tune: { ns: nonSigFit(own), revPerMin: mins > 0 ? own.reduce((a, h) => a + (Number(h.rev) || 0), 0) / mins : 0, ctrlMatch: ctrlMatchPace(rates.ctrlSecPerMin, opp).pace, ctrlCapSec: ctrlCapSec(own, opp), ctrlCapShare: ctrlCapShare(own, opp), decHist: decisionHistory(own, opp, at), fin: [finishRate(own), finishRate(opp)], decLine: { own, opp, now: at } } });
+                out = new Map(fls.map((x, i) => [`${x.platform}|${x.line}`, { p: res.sims[i].pOver, med: res.sims[i].median, spread: (res.sims[i].p90 - res.sims[i].p10) / 2.563 }]));
+            }
+            catch {
+                out = null;
+            }
+            fxMemo.set(key, out);
+        }
+        return fxMemo.get(key)?.get(`${plat}|${line}`) ?? null;
     };
     const stats = new Map();
     const seen = new Set();
@@ -10105,9 +12436,15 @@ async function runEngineBacktest(rows) {
         }
         const oppA = oppAllowed.length ? oppAllowed : null;
         const y = res > line ? 1 : 0;
+        const hwOwn = (own.filter(h => /win/i.test(h.result)).length + 1) / (own.filter(h => /win|loss/i.test(h.result)).length + 2);
         if (stat === 'TD' || stat === 'KD') {
             const rates = ratesFor(own, oppA, league);
-            const pTk = probAtLeastCount(d, (stat === 'TD' ? rates.td : rates.kd), Math.floor(line) + 1).p;
+            // 770 — TD follows the result (pace in his wins vs his losses, by the win chance).
+            const pwTd = stat === 'TD' ? fightWin(dayKey(r.date), fk, ok) : null;
+            const rk = (stat === 'TD' ? rates.td : rates.kd);
+            const pAt = (m) => probAtLeastCount(d, { ...rk, perMin: rk.perMin * m }, Math.floor(line) + 1).p;
+            const [tdWin, tdLoss] = winLossPace(WIN_PACE.td, hwOwn);
+            const pTk = pwTd != null ? pwTd * pAt(tdWin) + (1 - pwTd) * pAt(tdLoss) : pAt(1);
             const ownF = own;
             addPair(stat, pTk, y, null, histFeatureFights(ownF, stat, line).x, at, liveFeats(fk, stat, line, at, undefined, peFeatures(stat, pTk, d, ownF, line, rates, standingFactor(ownF, opp.length ? opp : null))));
         }
@@ -10119,8 +12456,10 @@ async function runEngineBacktest(rows) {
                 const wins = own.filter(h => /win/i.test(h.result));
                 const ko = wins.filter(h => /KO|TKO/i.test(h.method)).length, sb = wins.filter(h => /SUB/i.test(h.method)).length;
                 fp = { pWin: marketWin(r, fk, ok, line) ?? (a * (1 - b)) / (a * (1 - b) + b * (1 - a)), koShare: (ko + 1.4) / (ko + sb + 2), plat: r.propType === 'Fantasy_PP' ? 'prizepicks' : (['pick6', 'underdog', 'betr'].includes(String(r.platform)) ? String(r.platform) : 'underdog'), seed: seedOf(dedupe), hw: (wins.length + 1) / (own.filter(h => /win|loss/i.test(h.result)).length + 2) };
+                fp.fx = fxPrice(fk, ok, dayKey(r.date), own, opp, oppA, d, fp.pWin, at, fp.plat, line);
             }
-            cases.push({ stat, fk, own: own, oppA, oppOwn: opp.length ? opp : null, d, line, y, at, fp, hx: histFeatureFights(own, stat, line, r.propType === 'Fantasy_PP' ? 'prizepicks' : String(r.platform || '')).x });
+            const pwR1 = stat === 'R1 SS' ? fightWin(dayKey(r.date), fk, ok) : null;
+            cases.push({ stat, fk, own: own, oppA, oppOwn: opp.length ? opp : null, d, line, y, at, fp, ...(pwR1 != null ? { win: { pWin: pwR1, hw: hwOwn } } : {}), hx: histFeatureFights(own, stat, line, r.propType === 'Fantasy_PP' ? 'prizepicks' : String(r.platform || '')).x });
         }
         fightersUsed.add(fk);
         tested++;
@@ -10136,8 +12475,16 @@ async function runEngineBacktest(rows) {
             return { p: probOverVolume(c.d, rates.ssR1, c.line, false, 1, rates.ssLate).pOver, ing: { kind: 'vol', d: c.d, r: rates.ssR1, line: c.line, r1: false, late: rates.ssLate } };
         if (c.stat === 'SS')
             return { p: probOverVolume(c.d, rates.ss, c.line).pOver, ing: { kind: 'vol', d: c.d, r: rates.ss, line: c.line, r1: false } };
+        if (c.stat === 'R1 SS' && c.win) {
+            // 770 — R1 SS follows the result too.
+            const [mw, ml] = winLossPace(WIN_PACE.ss, c.win.hw);
+            const ing = { kind: 'vol', d: c.d, r: rates.ssR1, line: c.line, r1: true, mix: [c.win.pWin, mw, ml] };
+            return { p: structP(ing, 1, 1), ing };
+        }
         if (c.stat === 'R1 SS')
             return { p: probOverVolume(c.d, rates.ssR1, c.line, true).pOver, ing: { kind: 'vol', d: c.d, r: rates.ssR1, line: c.line, r1: true } };
+        if (c.fp?.fx)
+            return { p: c.fp.fx.p, ing: { kind: 'fp', med: c.fp.fx.med, spread: c.fp.fx.spread, line: c.line } };
         const sm = simulateFP({ d: c.d, r: rates, pWin: c.fp.pWin, koShare: c.fp.koShare, lines: [{ platform: c.fp.plat, line: c.line }], seed: c.fp.seed, n: 500, hw: c.fp.hw })[0];
         return { p: sm.pOver, ing: { kind: 'fp', med: sm.median, spread: (sm.p90 - sm.p10) / 2.563, line: c.line } };
     };
@@ -10444,7 +12791,7 @@ function engineBacktestHtml(rep) {
     }).join('');
     return `<div class="bt-sum"><b>${rep.tested}</b> settled lines replayed of ${rep.rows} (${rep.skipped} skipped: under 3 prior timed fights in the cache) · ${rep.fighters} fighters<span title="Live log: before each card every posted line's eight learner factors are saved as the live engine saw them (DK fight-length markets, moneyline). Once a line settles, the learner trains on those live factors instead of the backtest's rebuild of that line."> · live log ${rep.liveUsed ?? 0} of ${rep.liveLogged ?? 0} logged lines graded</span> · ran ${new Date(rep.ran).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}<button class="bt-run" data-engine-bt="1">↻ RE-RUN</button></div>
     <div class="bt-table"><div class="bt-row head"><span>stat</span><span>lines</span><span>raw skill</span><span>edge over base rate (held-out)</span><span>calibrated reads hit</span><span>calibrated: said → went over</span><span class="bt-raw">raw reads · raw calibration</span></div>${rows}</div>
-    <div class="bt-foot">Read it as a floor: past cards have no DK fight-length markets, so length comes from both fighters' prior fight lengths, every fight is treated as 3 rounds, and FP's win chance is a log5 of prior win rates — the live engine uses DK's markets and moneyline. Skill above 0 means the engine's probabilities beat always saying 50%; a calibration cell is green when what went over sits within 7 points of what the engine said. Each run refits a per-stat correction and saves it. A stat is TRUSTED only when its corrected chances beat always guessing its own over-rate on held-out lines by more than 1% — only those are corrected and get a ▲ / ▼ read on the live 🎲 panel; NO EDGE stats show the engine's uncorrected number.</div>`;
+    <div class="bt-foot">Read it as a floor: past cards have no DK fight-length markets, so length comes from both fighters' prior fight lengths, every fight is treated as 3 rounds, and the win chance comes from the two fighters' FP lines (else a log5 of prior win rates) — the live engine uses DK's markets and moneyline. FP lines are priced by the 🧮 fantasy line predictor from that card's SS / TD / CTRL lines (770); R1 SS and TD follow the win chance. Skill above 0 means the engine's probabilities beat always saying 50%; a calibration cell is green when what went over sits within 7 points of what the engine said. Each run refits a per-stat correction and saves it. A stat is TRUSTED only when its corrected chances beat always guessing its own over-rate on held-out lines by more than 1% — only those are corrected and get a ▲ / ▼ read on the live 🎲 panel; NO EDGE stats show the engine's uncorrected number.</div>`;
 }
 document.addEventListener('click', (e) => {
     const btn = e.target?.closest?.('[data-engine-bt]');
@@ -11213,6 +13560,62 @@ function ensureLineLeans() {
         f.lean = { lean, conf, reasons, verdict };
     });
 }
+// ── MODEL v79 · the headline stat by its record ────────────────────────────
+// FP led every fighter whose FP side was placeable, whatever its record: over the
+// 14 cards to 10-31, FP headlines hit 100/204 (49%) while SS/TD/FT unders that got
+// the headline hit 37/46. Now an SS, TD or FT lean on FP's own side (never the other
+// side: the model's read stays) leads when its v68 WIN % cell beats FP's and its stat
+// and side have HEADLINE_MIN_N graded leans behind them. Held out a card at a time on
+// the 6 cards that save every stat's lean (102 fighters): 59 -> 62 hits (57.8% ->
+// 60.8%), 4 cards better, 1 the same, 1 worse; 23 headlines moved. Best Picks already
+// ranks every stat, so it is unchanged; this moves the fighter card's lean, the lean
+// lists and what the lean snapshots (and so the calibration) learn from.
+const HEADLINE_MIN_N = 15;
+const HEADLINE_ALTS = [
+    ['ss', ' (SS)', f => f.lean_ss], ['td', ' (TD)', f => f.lean_td], ['ft', ' (FT)', f => f.lean_ft],
+];
+// ── MODEL v82 · a TD under can lead an FP over ─────────────────────────────
+// v79 only let a stat on FP's own side lead. But the weakest headline left is the FP
+// over (23 of them, 7 hits, on the 6 cards that save every stat's lean), and many of
+// those fighters carry a TD under with the best record on the board. So a TD under
+// may lead an FP over on the same test (its WIN % cell beats FP's, 15+ graded leans,
+// a book takes the under). Held out a card at a time on those 6 cards (125 fighters):
+// 77 -> 81 hits (61.6% -> 64.8%), 15 headlines moved (8 hits before, 12 after), 3 cards
+// better, 2 the same, 1 worse. Thin, and the gate says so. SS unders were tried in the
+// same seat and went 2 of 5, so only TD crosses. The FP over stays on the board and in
+// Best Picks: this moves the fighter card's lean, never a side.
+function headlineByRecord(f, dir, placeable) {
+    if (!_winCells || !f.lean)
+        return null;
+    const fpPct = winCellPct(f.lean.conf, 'fp', dir);
+    if (fpPct == null)
+        return null;
+    let best = null;
+    for (const [src, label, get] of HEADLINE_ALTS) {
+        const l = get(f);
+        if (!l)
+            continue;
+        const cross = dir === 'over' && src === 'td' && l.lean === 'under';
+        if (l.lean !== dir && !cross)
+            continue;
+        const side = cross ? 'under' : dir;
+        if ((_winCells.sideN.get(`${src}|${side}`) || 0) < HEADLINE_MIN_N)
+            continue;
+        const pct = winCellPct(l.conf, src, side);
+        if (pct == null || pct <= (best?.pct ?? fpPct))
+            continue;
+        if (!placeable(src, side))
+            continue;
+        best = { l, src, label, pct, side };
+    }
+    if (!best)
+        return null;
+    const stat = best.src.toUpperCase();
+    const why = best.side === dir
+        ? { icon: 'pos', text: `Leads with ${stat}: ${stat} ${dir}s like this have hit ${Math.round(best.pct)}%, FP ${dir}s like this ${Math.round(fpPct)}% (model v79)` }
+        : { icon: 'pos', text: `Leads with ${stat} under: ${stat} unders like this have hit ${Math.round(best.pct)}%, FP overs like this ${Math.round(fpPct)}%. His FP over is still on the board (model v82)` };
+    return { ...best.l, reasons: [why, ...(best.l.reasons || [])], _source: best.src, _label: best.label };
+}
 function _computeEffectiveLean(f) {
     // Sub-leans are pre-adjusted by applyWeightMissToFighter during primeCaches,
     // so this just picks priority and tags with _source/_label.
@@ -11234,6 +13637,9 @@ function _computeEffectiveLean(f) {
         // placeable FP under declared dead and fell through to a sub-lean. A dog's FP
         // under is blocked on exactly Pick6 and Betr; Underdog and PrizePicks post it.
         if (fpDir === 'push' || _pl('fp')) {
+            const lead = fpDir === 'push' ? null : headlineByRecord(f, fpDir, (src, side) => leanBestBook(f, src, side).book != null);
+            if (lead)
+                return lead;
             return { ...f.lean, _source: 'fp', _label: '' };
         }
         if (f.lean_ss?.lean === fpDir && _pl('ss'))
@@ -11371,6 +13777,82 @@ function _getOppPace(fighter) {
         return { oppPaceHigh: false, oppPaceTotal: 0 };
     const total = slpm + sapm;
     return { oppPaceHigh: total >= 8.5, oppPaceTotal: total };
+}
+// ── MODEL v85 · an FP over the learned model rates 65%+ under is called under ──────────
+// The learned confidence (761, services/lean-trust.ts) was shipped to order the Locks
+// only, because as a side picker over every line it just ties always-under. But where it
+// is sure, it is right: on 28 real cards it had never seen its 65-70% sides hit 65%, 70-80
+// 72% and 80%+ 78%. FP is the board's weakest stat (114 of 236, 48%, on 13 graded cards)
+// and its overs are the weak half (35 of 81). The FP overs it rates 65%+ under hit 5 of
+// 24 on those cards, so the under went 19 of 24 (10 of the 11 cards with one had the under
+// ahead or level); FP leans 114 -> 128 of 236, every graded leg 276 -> 290 of 476. Four
+// of the 24 were v62's flips to the over (1 of 4). TD overs it rated the same way hit 3
+// of 5 and R1 SS overs 0 of 4: too few, so they keep their side. The model in the app is
+// trained through 11-07 and has seen those 13 cards' fights (on rebuilt lines), so this
+// record is optimistic; its bands on those cards (65-70: 65%, 70-80: 76%) sit close to
+// the unseen-card ones, and the rule switch below grades it live and turns it off at
+// 50% or less over 20 legs. Not a removal: the fighter keeps an FP pick, and 57 of 236
+// FP leans stay overs. PrizePicks FP lines and debutants are untouched (the model does
+// not speak there).
+const TRUST_VETO_AT = 65;
+const TRUST_VETO_CONF = 62;
+function undoTrustVeto(fighter) {
+    const lean = fighter.lean;
+    const o = lean?._tvOrig;
+    if (!lean || !o)
+        return;
+    lean.lean = o.lean;
+    lean.conf = o.conf;
+    lean.rule = o.rule;
+    lean.ruleShadow = o.ruleShadow;
+    if (lean.reasons) {
+        const i = lean.reasons.indexOf(o.reason);
+        if (i >= 0)
+            lean.reasons.splice(i, 1);
+    }
+    delete lean._tvOrig;
+}
+function applyTrustVetoToFighter(fighter) {
+    const lean = fighter.lean;
+    if (!lean || lean.lean !== 'over' || lean._tvOrig)
+        return;
+    const line = getSourceActiveLine(fighter, 'fp');
+    const book = getSourceActivePlatformKey(fighter, 'fp');
+    const under = leanTrustPct(fighter, 'fp', 'under', line, book);
+    if (under == null || under < TRUST_VETO_AT)
+        return;
+    const off = _rulesOff.has('v85');
+    const reason = off
+        ? { icon: 'neu', text: `The learned model gives the under ${under}% on ${line}, but the v85 check is switched off: its unders stopped beating the over on recent cards` }
+        : { icon: 'neg', text: `Under, not over: the learned model gives the under ${under}% on ${line}. FP overs it rated 65%+ under have hit 5 of 24 (model v85)` };
+    lean._tvOrig = { lean: lean.lean, conf: lean.conf, rule: lean.rule, ruleShadow: lean.ruleShadow, reason };
+    if (!lean.reasons)
+        lean.reasons = [];
+    if (off) {
+        lean.ruleShadow = 'v85';
+        lean.reasons.push(reason);
+        return;
+    }
+    lean.lean = 'under';
+    lean.conf = TRUST_VETO_CONF;
+    lean.rule = 'v85';
+    lean.ruleShadow = undefined;
+    lean.reasons.unshift(reason);
+}
+/** MODEL v86: the v85 check on one book's FP lean, for Best Picks. Best Picks re-runs
+ *  calcLean per book (PrizePicks scores FP on its own scale), so the check
+ *  applyTrustVetoToFighter makes on the board's FP lean never reached its FP rows: on
+ *  11-13 Bilal Hasan's card read FP UNDER 108.5 (the learned model gave the under 79%)
+ *  while Best Picks listed the over. Here a vetoed over is dropped as a candidate (the
+ *  book's own line and book, same 65% bar) and no FP under is added in its place: an FP
+ *  candidate holds its fight in a column, and adding one moved other fights' picks
+ *  (Thompson's new FP under at 62 pushed Radtke's SS under, the unders' #2, off the
+ *  board). The card keeps the full v85 lean; Best Picks just never lists that over. */
+function trustVetoFpLean(f, book, line, lean) {
+    if (!lean || lean.lean !== 'over' || _rulesOff.has('v85'))
+        return lean;
+    const under = leanTrustPct(f, 'fp', 'under', line, book);
+    return under != null && under >= TRUST_VETO_AT ? null : lean;
 }
 function applyWeightMissToFighter(fighter) {
     const sig = _weightMissSignals.get(fighter.name.toLowerCase());
@@ -11538,6 +14020,41 @@ async function setPromotion(id, on, rec) {
     if (allFighters.length)
         renderFighters();
 }
+/** 685: a promoted Challenger whose last PROMO_SWITCH_CARDS cards hit 50% or less
+ *  comes out of the model by itself (marked auto); one that came out that way goes
+ *  back in at PROMO_SWITCH_ON_AT%. One he took out by hand stays out. */
+async function checkPromoSwitches(diff) {
+    await loadPromotions();
+    const notes = [];
+    for (const spec of SHADOW_CHALLENGERS) {
+        const st = _promos[spec.id];
+        if (!st)
+            continue;
+        const w = promoWindow(diff.get(spec.id) || []);
+        const move = promoSwitch(st, w);
+        if (!move)
+            continue;
+        const rec = `${w.h}/${w.n}`;
+        let raw;
+        try {
+            raw = (await storageGet([PROMO_KEY]))[PROMO_KEY];
+        }
+        catch {
+            raw = null;
+        }
+        const cur = raw && typeof raw === 'object' && !Array.isArray(raw) ? { ...raw } : {};
+        cur[spec.id] = { on: move === 'on', at: Date.now(), rec, auto: true };
+        await storageSet({ [PROMO_KEY]: cur });
+        _promos = cur;
+        notes.push(`${spec.title} switched itself ${move === 'on' ? 'back on' : 'off'}: ${rec} on its last ${w.cards} cards`);
+    }
+    if (notes.length) {
+        debugLog(`promo switch: ${notes.join(' · ')}`);
+        showToast(`⚙ ${notes.join(' · ')}`);
+        if (allFighters.length)
+            renderFighters();
+    }
+}
 function applyPromotionsToFighter(fighter, doc) {
     const calls = new Map();
     const add = (stat, side, label, id) => { const l = calls.get(stat) || []; l.push({ side, label, id }); calls.set(stat, l); };
@@ -11545,7 +14062,7 @@ function applyPromotionsToFighter(fighter, doc) {
     if (ids.length) {
         const opp = fighter.opponent ? (_fighterByNorm?.get((normalizeName(fighter.opponent) || fighter.opponent).toLowerCase()) ?? null) : null;
         for (const spec of SHADOW_CHALLENGERS) {
-            if (!ids.includes(spec.id))
+            if (!ids.includes(spec.id) || spec.trackOnly)
                 continue;
             let drafts = [];
             try {
@@ -11863,6 +14380,9 @@ function primeCaches() {
         const norm = (normalizeName(f.name) || f.name).toLowerCase();
         _fighterByNorm.set(norm, f);
     }
+    // v85: take the learned-confidence check off first, so the passes below see the leans they left.
+    for (const f of allFighters)
+        undoTrustVeto(f);
     // 643: UFC.com's official weigh-ins into the miss signals first (idempotent).
     applyOfficialWeighIns();
     // Apply weight-miss adjustments to all sub-leans (mutates in place; idempotent).
@@ -11875,6 +14395,10 @@ function primeCaches() {
     // 649: then whatever he has promoted on the promotion board (same shape; never flips a lean).
     for (const f of allFighters)
         applyPromotionsToFighter(f, scDoc);
+    // v85: last, an FP over the learned model rates 65%+ under is called under (waits for the trees to load; the load repaints).
+    ensureLeanTrust();
+    for (const f of allFighters)
+        applyTrustVetoToFighter(f);
     // Compute effective leans now that sub-leans are adjusted.
     _leanCache = new Map();
     for (const f of allFighters) {
@@ -13366,7 +15890,11 @@ function buildLeanFactorBlock(reasons, leanDir, chipClass = 'lean-factor', rs) {
     if (factors.length < 2)
         return `<div class="lean-reason">${proseRows}</div>`;
     const chips = factors.map(r => factorChipHtml(r, leanDir, chipClass)).join('');
-    return `<div class="lean-factors">${chips}</div>
+    // 742: the same factors as a row of pips, for and against (laptop, leans with a side)
+    const pols = leanDir === 'over' || leanDir === 'under' ? factors.map(r => factorPolarity(r.icon, leanDir)) : [];
+    const nSup = pols.filter(x => x === 'sup').length;
+    const meter = pols.length ? `<span class="lf-meter" title="${nSup} of ${pols.length} factors support this lean" aria-hidden="true">${pols.slice().sort((x, y) => (x === 'sup' ? 0 : x === 'neu' ? 1 : 2) - (y === 'sup' ? 0 : y === 'neu' ? 1 : 2)).map(x => `<i class="${x}"></i>`).join('')}<b>${nSup}/${pols.length}</b></span>` : '';
+    return `<div class="lean-factors">${chips}${meter}</div>
     <details class="lean-prose"><summary>Full rationale · ${all.length} point${all.length === 1 ? '' : 's'}</summary><div class="lean-reason">${proseRows}</div></details>`;
 }
 const HISTORY_READ = {
@@ -13458,11 +15986,15 @@ function historyReadHtml(f, stat, lean) {
     const statLbl = EFFECTIVE_LEAN_STAT_LABEL[stat] || stat.toUpperCase();
     const chips = steps.map(s => `<span class="hr-chip ${w[s.k] > 0 ? 'up' : 'down'}" title="${HISTORY_READ_LABEL[s.k]}: ${statLbl} lines with this went ${w[s.k] > 0 ? 'over' : 'under'} more often since March">${HISTORY_READ_LABEL[s.k]} <b>${s.d > 0 ? '+' : ''}${s.d}</b></span>`).join('');
     const lo = Math.min(p0, pEnd), hi = Math.max(p0, pEnd);
+    // 714: name a weak over on the fight panel too (the lean keeps its side).
+    const weakWhy = dir === 'over' ? weakOverReasons(f, stat, line, null) : [];
+    const weakOverPanel = weakWhy.length ? `<div class="hr-weak" title="Overs with any of these hit 36% on real 2026 lines against 46% without, 38% vs 45% on past fights since 2017. The lean keeps its side."><span class="bp-weakover">⚠ WEAK OVER</span> ${weakWhy.join(' · ')}</div>` : '';
     const tip = `History read: ${statLbl} posted lines with none of these signals went over ${p0}% since March. Each signal that applies to this fighter moves that by what it was worth on settled lines, ending at ${pEnd}%. It tied the model when tested as a pick on its own, so read it as a check on the lean, not a pick.`;
     return `<div class="hr-read ${tag.cls}" title="${tip}">
       <div class="hr-head"><span class="hr-k">HISTORY READ</span><span class="hr-v">lines like this went over <b>${pEnd}%</b></span><span class="hr-tag">${tag.txt}</span></div>
       <div class="hr-track"><span class="hr-mid"></span><i class="hr-fill ${pEnd >= p0 ? 'up' : 'down'}" style="left:${lo}%;width:${hi - lo}%"></i><i class="hr-base" style="left:${p0}%" title="No signals: ${p0}% over"></i><i class="hr-end" style="left:${pEnd}%"></i></div>
       ${chips ? `<div class="hr-chips"><span class="hr-from" title="${statLbl} lines with none of these signals went over ${p0}%">no signals ${p0}%</span>${chips}</div>` : ''}
+      ${weakOverPanel}
     </div>`;
 }
 {
@@ -13543,8 +16075,73 @@ function historyReadHtml(f, stat, lean) {
 const LOCKS_LOG_KEY = 'locks_log_v1';
 const LOCKS_LOG_MAX = 60;
 let _lockCache = null;
+/** 765c: every graded lean that carried a TRUST (cards since 761), for the TRUST CHECK. */
+let _trustLegs = [];
 /** Every placeable lean on the live card, at the line a book will take it on. */
+// ── 761 · LEARNED CONFIDENCE (services/lean-trust.ts) ────────────────────────
+// The chance a lean's side hits, from a model trained on ~40-70 thousand rebuilt past
+// lines per stat. It never picks a side (it only ties "always under" there); it ORDERS
+// leans: on 28 real cards the legs it rated 80%+ hit 78% and those under 60 about 54%,
+// while the hand-set confidence barely sorted (top third 68%, bottom third 65% on the
+// board's own leans). R1 SS, TD and FP only; SS did not sort and FT / CTRL have no model.
+let _trustFeatCache = { sig: '', m: new Map() };
+let _trustLoadAsked = false;
+/** Loads the trees once; the first load repaints so the locks pick up the new order. */
+function ensureLeanTrust() {
+    if (_trustLoadAsked)
+        return;
+    _trustLoadAsked = true;
+    // v85: prime at once, so no lean snapshot is taken between the load and the repaint with the check still off.
+    void loadLeanTrust().then((ok) => { if (ok && allFighters.length) {
+        primeCaches();
+        renderFighters();
+    } }).catch(() => { });
+}
+/** The record features the model reads for this fighter on the upcoming card. */
+function leanTrustFeats(f) {
+    const sig = `${upcomingEventName}|${upcomingEventTs}|${allFighters.length}`;
+    if (_trustFeatCache.sig !== sig)
+        _trustFeatCache = { sig, m: new Map() };
+    const opp = f.opponent ? allFighters.find(x => areSameFighter(x.name, String(f.opponent))) : null;
+    const ml = f.moneyline ?? resolveMoneylineFromMap(f.name);
+    const oml = opp ? (opp.moneyline ?? resolveMoneylineFromMap(opp.name)) : null;
+    const hist = f.db?.history, ohist = opp?.db?.history;
+    const k = `${f.name}|${hist?.length ?? -1}|${ohist?.length ?? -1}|${ml ?? ''}|${oml ?? ''}`;
+    if (_trustFeatCache.m.has(k))
+        return _trustFeatCache.m.get(k) ?? null;
+    let feats = null;
+    if (Array.isArray(hist) && hist.length) {
+        const cardMs = upcomingEventTs > Date.now() - 2 * 864e5 ? upcomingEventTs : Date.now();
+        const iw = (m) => PropLinePredictorService.impliedWinProb(m);
+        const okMl = (m) => m != null && Number.isFinite(m) && m !== 0;
+        const pw = okMl(ml) ? (okMl(oml) ? iw(ml) / (iw(ml) + iw(oml)) : iw(ml)) : null;
+        feats = tmFeatures(hist, ohist, cardMs, getScheduledRoundsContext(f.name).rounds ?? 3, pw);
+    }
+    _trustFeatCache.m.set(k, feats);
+    return feats;
+}
+/** The learned chance (percent) that this lean's side hits on this line, or null when
+ *  the model can't speak (not loaded, SS / FT / CTRL, a PrizePicks FP line, a debut). */
+function leanTrustPct(f, stat, dir, line, book) {
+    if (!isTrustStat(stat) || line == null || !leanTrustReady())
+        return null;
+    try {
+        return trustSidePct(stat, dir, leanTrustFeats(f), line, book);
+    }
+    catch {
+        return null;
+    }
+}
+/** What a lean is ranked by among the locks: the learned confidence where there is one,
+ *  else the stat-and-side WIN % (v68), else the raw confidence. All three read as a
+ *  chance to hit, so they sit on one scale. */
+function lockScoreFor(stat, dir, conf, trust) {
+    if (trust != null)
+        return trust;
+    return getRecalibratedConfidence(conf, stat, dir) ?? conf;
+}
 function liveLockCands(fighters) {
+    ensureLeanTrust();
     const out = [];
     for (const f of fighters) {
         for (const st of SNAPSHOT_LEAN_STATS) {
@@ -13575,7 +16172,8 @@ function liveLockCands(fighters) {
             }
             if (!ok(book, line) || book == null || line == null)
                 continue;
-            out.push({ fighter: f.name, opp: f.opponent || '', stat: st, dir, line, book, conf, f });
+            const trust = leanTrustPct(f, st, dir, line, book);
+            out.push({ fighter: f.name, opp: f.opponent || '', stat: st, dir, line, book, conf, score: lockScoreFor(st, dir, conf, trust), trust, f });
         }
     }
     return out;
@@ -13605,9 +16203,14 @@ async function loadLockReceipts(rows) {
     }
     const cards = [];
     const graded = [];
+    const trustLegs = [];
     let logChanged = false;
+    // 676: the card's day, not the save day. Snapshots' eventDate is the day each was saved,
+    // so the cutoff only landed on the card's Saturday when the newest save happened to.
+    const cardDays = archiveCardDays(rows, ruleSwitchEventKey);
     for (const [ek, list] of byEvent) {
-        const cutoff = lockCutoffMs(String(list[0]?.eventDate || ''));
+        const day = cardDayOf(list.find(s => s?.cardDate)?.cardDate) || cardDays.get(ek) || String(list[0]?.eventDate || '').slice(0, 10);
+        const cutoff = lockCutoffMs(day);
         if (cutoff == null)
             continue;
         const pre = list.filter(s => Date.parse(String(s?.capturedAt || '')) <= cutoff)
@@ -13636,6 +16239,13 @@ async function loadLockReceipts(rows) {
                         continue;
                     seen.add(k);
                     let book = String(l?.platform || '').toLowerCase().split(/\s+/)[0];
+                    // 765c: TRUST CHECK grades the lean on the line its TRUST was read at.
+                    const tr0 = Number(l?.trust);
+                    if (Number.isFinite(tr0) && tr0 > 0) {
+                        const h0 = gradeLeg(ek, fighter, stat, book, dir, line);
+                        if (h0 != null)
+                            trustLegs.push({ ek, date: day, stat, trust: tr0, hit: h0 });
+                    }
                     if (dir === 'under' && snapUnderBlocked(stat, book, dog)) {
                         const lines = (pk?.lines || {});
                         const alt = ['underdog', 'prizepicks', 'betr', 'draftkings_sportsbook', 'pick6']
@@ -13651,18 +16261,21 @@ async function loadLockReceipts(rows) {
                         continue;
                     const conf = Number(l?.conf) || 0;
                     graded.push({ stat, dir, conf, hit });
-                    cands.push({ fighter, opp: String(pk?.opponent || ''), stat, dir, line, book, conf, hit });
+                    // 761: leans saved since the learned confidence carry the number the locks were ranked by.
+                    const lk = Number(l?.lk);
+                    const tr = Number(l?.trust);
+                    cands.push({ fighter, opp: String(pk?.opponent || ''), stat, dir, line, book, conf, hit, ...(Number.isFinite(lk) && lk > 0 ? { score: lk } : {}), ...(Number.isFinite(tr) && tr > 0 ? { trust: tr } : {}) });
                 }
             }
         }
         const locks = pickLocks(cands);
         if (!locks.length)
             continue;
-        const date = String(list[0]?.eventDate || '').slice(0, 10);
+        const date = day;
         const event = String(list[0]?.event || ek);
         cards.push({ key: ek, event, date, locks });
         const legs = locks.map(x => ({ f: x.fighter, o: x.opp, s: x.stat, d: x.dir, l: x.line, b: x.book, c: x.conf, h: x.hit }));
-        if (JSON.stringify(log[ek]?.locks || null) !== JSON.stringify(legs)) {
+        if (JSON.stringify(log[ek]?.locks || null) !== JSON.stringify(legs) || log[ek]?.date !== date) {
             log[ek] = { event, date, locks: legs };
             logChanged = true;
         }
@@ -13681,8 +16294,47 @@ async function loadLockReceipts(rows) {
     // The live card's results as fights finish, for the strip's result column.
     const live = (fighter, stat, book) => (curEk ? resultFor(curEk, fighter, stat, book) : null);
     const r = buildLockReceipts(cards, graded);
+    _trustLegs = trustLegs;
     _lockCache = { sig, r, live };
     return { r, live };
+}
+// PASS 681 — 📊 STAT RECORD (audit S5): one line under the locks, the model's calls on the
+// last 10 graded cards by stat and side, from the same rows the v68 WIN % cells fit on.
+function statRecordStripHtml() {
+    const st = statRecordStrip(_winRows);
+    if (!st || !st.cells.length)
+        return '';
+    const esc = tpEsc;
+    const md = (d) => `${Number(d.slice(5, 7))}/${Number(d.slice(8, 10))}`;
+    const cells = st.cells.map(c => {
+        const lbl = EFFECTIVE_LEAN_STAT_LABEL[c.source] || c.source.toUpperCase();
+        const side = c.lean === 'over' ? 'OVER' : 'UNDER';
+        const why = c.tier === 'thin'
+            ? `Only ${c.n} call${c.n === 1 ? '' : 's'}: under ${STAT_RECORD_MIN_N}, too few to read.`
+            : c.tier === 'trust' ? `Gold: ${STAT_RECORD_TRUST}%+ on ${STAT_RECORD_MIN_N} or more calls.`
+                : c.tier === 'weak' ? `Grey: under ${STAT_RECORD_WEAK}%, these calls have lost more than they won.`
+                    : 'Plain: won a little more than lost.';
+        return `<span class="sr-cell ${c.tier}" title="${lbl} ${side} leans on the last ${st.cards} cards: ${c.hit} of ${c.n} hit${c.tier === 'thin' ? '' : ` (${c.pct}%)`}. ${why}"><b>${lbl}</b> <i class="${c.lean === 'over' ? 'ov' : 'un'}">${c.lean === 'over' ? '▲' : '▼'}</i> ${c.hit}/${c.n}${c.tier === 'thin' ? '' : ` <em>${c.pct}%</em>`}</span>`;
+    }).join('');
+    const all = Math.round(st.hit / Math.max(1, st.n) * 100);
+    return `<section class="sr-strip" aria-label="Stat record, last ${st.cards} cards" title="The model's leans on the last ${st.cards} graded cards (${esc(md(st.from))} to ${esc(md(st.to))}): each fighter's lead stat as it stood before the card, and any stat that led for him earlier that week, graded on its line: ${st.hit} of ${st.n} (${all}%). These are the records behind the WIN % on each pick. Checked on 9 past cards: board picks in a gold cell hit 62% (29 of 47) on the next card, in a grey cell 43% (15 of 35). Display only, it moves no pick."><span class="sr-title">📊 STAT RECORD</span><span class="sr-sub">LAST ${st.cards} CARDS</span>${cells}</section>`;
+}
+// PASS 709 — BASE-RATE ALARM: one amber line over Best Picks for each stat whose leans
+// did worse than taking the under on the same legs, on each of the last 2 graded cards
+// (services/base-bench.ts benchAlarms). Gone once a card brings it level. Display only.
+function baseAlarmStripHtml() {
+    if (!_benchAlarms.length)
+        return '';
+    const day = (d) => { const t = Date.parse(d + 'T12:00:00Z'); return Number.isFinite(t) ? new Date(t).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' }).toUpperCase() : d; };
+    const rows = _benchAlarms.map((a) => {
+        const lbl = BENCH_LABEL[a.stat];
+        // 724: two thin meters under each card (leans vs always under, same legs).
+        const fr = (x) => (x.n ? x.h / x.n : 0).toFixed(3);
+        const cards = a.cards.map(c => `<span class="bra-card" title="${tpEsc(c.ek)}"><em>${day(c.date)}</em> leans&nbsp;<b>${c.model.h}/${c.model.n}</b> · always&nbsp;under&nbsp;<b>${c.under.h}/${c.under.n}</b>${c.overs.n ? ` · overs&nbsp;${c.overs.h}/${c.overs.n}` : ''}<span class="bra-m" aria-hidden="true"><i class="m" style="--v:${fr(c.model)}"></i><i class="u" style="--v:${fr(c.under)}"></i></span></span>`).join('');
+        const tip = `${lbl} leans did worse than simply taking the under on the same legs on each of the last ${ALARM_RUN} graded cards. The two agree on every under lean, so the gap is its ${lbl} overs losing. Worth going lighter on ${lbl} overs until a card brings it level. Archive › Scoreboards › Base Rate Benchmark has the full table. Display only: no lean changes.`;
+        return `<div class="bra-row" title="${tpEsc(tip)}"><span class="bra-k">⚠ ${lbl}</span><span class="bra-t">leans behind always-under ${ALARM_RUN} cards running</span>${cards}</div>`;
+    }).join('');
+    return `<section class="bra-strip" aria-label="Base-rate alarm">${rows}</section>`;
 }
 function locksStripHtml(fighters, data) {
     const locks = pickLocks(liveLockCands(fighters));
@@ -13713,7 +16365,7 @@ function locksStripHtml(fighters, data) {
         const ml = f.moneyline ?? resolveMoneylineFromMap(f.name);
         const statLbl = EFFECTIVE_LEAN_STAT_LABEL[x.stat] || x.stat.toUpperCase();
         const bookLbl = LEAN_BOOK_LABEL[x.book] || x.book;
-        const on = Math.max(0, Math.min(10, Math.round(x.conf / 10)));
+        const on = Math.max(0, Math.min(10, Math.round((x.trust != null ? x.trust : x.conf) / 10)));
         const meter = Array.from({ length: 10 }, (_, k) => `<i${k < on ? ' class="on"' : ''}></i>`).join('');
         const band = lockConfBand(x.conf);
         const kindTxt = kind
@@ -13724,16 +16376,290 @@ function locksStripHtml(fighters, data) {
         const resTxt = res != null && res !== x.line
             ? (() => { const hit = x.dir === 'over' ? res > x.line : res < x.line; const sec = Math.round(res * 60); const v = x.stat === 'ft' ? `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}` : String(Math.round(res * 10) / 10); return `<div class="lk-res ${hit ? 'hit' : 'miss'}" title="Result: ${v} against ${x.line}">${v} ${hit ? '✓' : '✗'}</div>`; })()
             : '<div class="lk-res"></div>';
-        return `<div class="lk-row" data-jump="${esc(f.name)}" title="Open ${esc(prettyName(f.name))}'s fight">
-      <div class="lk-rank">${i + 1}${slot && slot.n ? `<small title="Lock #${i + 1} on past cards: ${slot.hit} of ${slot.n} hit">${slot.hit}–${slot.n - slot.hit}</small>` : ''}</div>
+        return `<div class="lk-row is-${x.dir === 'over' ? 'ov' : 'un'}${i === 0 ? ' is-top' : ''}" style="--c:${Math.max(0, Math.min(100, Math.round(x.conf)))}" data-jump="${esc(f.name)}" title="Open ${esc(prettyName(f.name))}'s fight">
+      <div class="lk-rank"><em>${i + 1}</em>${slot && slot.n ? `<small title="Lock #${i + 1} on past cards: ${slot.hit} of ${slot.n} hit">${slot.hit}–${slot.n - slot.hit}</small>` : ''}</div>
       <div class="lk-who"><b>${esc(prettyName(f.name))}</b><span>vs ${esc(prettyName(x.opp))}${ml != null && Number.isFinite(ml) ? ` · ${fmtOdds(ml)}` : ''}</span></div>
-      <div class="lk-prop"><span class="${x.dir === 'over' ? 'ov' : 'un'}">${statLbl} ${x.dir.toUpperCase()}</span> ${x.line}<span>${esc(bookLbl)}</span></div>
-      <div class="lk-cw"><div class="lk-conf">CONF <b>${Math.round(x.conf)}</b></div><div class="lk-meter">${meter}</div></div>
+      <div class="lk-prop"><span class="${x.dir === 'over' ? 'ov' : 'un'}">${statLbl} ${x.dir.toUpperCase()}</span> <b class="lk-line">${x.line}</b><span>${esc(bookLbl)}</span></div>
+      <div class="lk-cw"><div class="lk-conf" title="${x.trust != null ? `Learned confidence: a model trained on tens of thousands of past lines gives this side a ${Math.round(x.trust)}% chance. Legs it rated 80%+ hit 78% on 28 real cards, 70-80 hit 72%. The lean's own confidence is ${Math.round(x.conf)}.` : `No learned confidence for this stat or line, so the lock is ranked by the hit rate of leans on this stat and side (${Math.round(lockRank(x))}%). The lean's own confidence is ${Math.round(x.conf)}.`}">${x.trust != null ? 'TRUST' : 'CONF'} <b>${Math.round(x.trust != null ? x.trust : x.conf)}</b></div><div class="lk-meter">${meter}</div></div>
       <div class="lk-rcpt"><div class="lk-k">${statLbl} ${x.dir} · conf ${band} ${kindTxt}</div>${chips ? `<div class="lk-like">${chips}</div>` : ''}</div>
       ${resTxt}
     </div>`;
     }).join('');
-    return `<section class="lk-strip" aria-label="Locks">${head}${rowsHtml}<div class="lk-foot">The ${LOCK_COUNT} most confident leans a book will take, one per fight. Small number under each rank: that slot's record. Gold record: leans of that stat, side and confidence have won more than lost on past cards; grey: they haven't. Chips: the last locks on the same prop and side.</div></section>`;
+    return `<section class="lk-strip" aria-label="Locks">${head}<div class="lk-grid">${rowsHtml}</div><div class="lk-foot">The ${LOCK_COUNT} leans most likely to hit that a book will take, one per fight. TRUST is the learned confidence (R1 SS, TD, FP); other stats rank by their stat-and-side hit rate. Small number under each rank: that slot's record. Gold record: leans of that stat, side and confidence have won more than lost on past cards; grey: they haven't. Chips: the last locks on the same prop and side.</div></section>`;
+}
+// PASS 765 — 🎟 TRUST SLIPS (services/trust-slips.ts): for each pick'em book, the legs
+// the learned confidence (761) rates highest, one per fight, as a 2-, 3- and 4-pick
+// entry with what each pays and how often it should cash. The lean's own side only.
+// The entries as they stood before the prelims are saved (trust_slips_v1) and graded
+// after the card, so the strip carries its own record. Display only: no lean changes.
+const TRUST_SLIPS_KEY = 'trust_slips_v1';
+const TRUST_SLIPS_MAX = 40;
+let _tsCache = null;
+/** Every lean placeable on each pick'em book at that book's own line, with its TRUST.
+ *  765b: a fight Line Watch has AT RISK is left out (named in `skipped`); a SHAKY one is flagged. */
+let _tsSkipped = [];
+function trustSlipLegs(fighters) {
+    ensureLeanTrust();
+    const out = {};
+    _tsSkipped = [];
+    if (!leanTrustReady())
+        return out;
+    for (const f of fighters) {
+        const risk = fightScratchRisk(f.name, f.opponent);
+        if (risk?.level === 'risk') {
+            const m = f.opponent ? `${surnameOf(f.name)} vs ${surnameOf(f.opponent)}` : prettyName(f.name);
+            const alt = f.opponent ? `${surnameOf(f.opponent)} vs ${surnameOf(f.name)}` : '';
+            if (!_tsSkipped.includes(m) && !_tsSkipped.includes(alt))
+                _tsSkipped.push(m);
+            continue;
+        }
+        for (const st of ['ss_r1', 'td', 'fp']) {
+            const l = leanForStat(f, st);
+            const dir = l?.lean;
+            if (!l || (dir !== 'over' && dir !== 'under') || !(Number(l.conf) > 0))
+                continue;
+            for (const [bk] of LEAN_STAT_FIELDS[st] || []) {
+                if (!isPickemBook(bk))
+                    continue;
+                const line = lineForBook(f, st, bk);
+                if (line == null || !Number.isFinite(line) || !lsPlaceable(f, st, dir, bk))
+                    continue;
+                const trust = leanTrustPct(f, st, dir, line, bk);
+                if (trust == null)
+                    continue;
+                const mult = bk === 'underdog' ? (udSideMult(f, st, dir) ?? 1) : 1;
+                (out[bk] || (out[bk] = [])).push({ fighter: f.name, opp: f.opponent || '', stat: st, dir, line, book: bk, trust, mult, ...(risk?.level === 'shaky' ? { shaky: true } : {}) });
+            }
+        }
+    }
+    return out;
+}
+/** 765b: the best TRUST leg on `book` from a fight not in `fights` (slip fight keys) and not
+ *  shaky or at risk, for the Parlay Lab scratch swap. */
+function scratchSwapFor(book, fights) {
+    const nm = (x) => (normalizeName(x) || x).toLowerCase();
+    const key = (a, b) => [nm(a), nm(b)].sort().join('|');
+    const legs = (trustSlipLegs(allFighters)[book] || []).filter(l => !l.shaky && !fights.has(key(l.fighter, l.opp || '?')));
+    return rankTsLegs(legs)[0] ?? null;
+}
+/** Past cards' saved entries and their record, re-read only when results or the card change. */
+async function loadTrustSlipRecord(rows) {
+    const curEk = upcomingEventName ? ruleSwitchEventKey(upcomingEventName) : '';
+    const settledN = rows.reduce((n, r) => n + (Number.isFinite(Number(r.result)) ? 1 : 0), 0);
+    const sig = `${rows.length}|${settledN}|${curEk}`;
+    if (_tsCache && _tsCache.sig === sig)
+        return { log: _tsCache.log, rec: _tsCache.rec };
+    const p = await storageGet([TRUST_SLIPS_KEY]);
+    const log = p[TRUST_SLIPS_KEY] && typeof p[TRUST_SLIPS_KEY] === 'object' ? { ...p[TRUST_SLIPS_KEY] } : {};
+    const { gradeLeg } = makeLegGrader(makeRowsByEvent(rows, ruleSwitchEventKey));
+    const rec = tsRecord(log, curEk, (ek, l, bk) => gradeLeg(ek, l.f, l.s, bk, l.d, l.l));
+    _tsCache = { sig, log, rec };
+    return { log, rec };
+}
+/** Saves the live card's entries while it is still before the prelims (laptop only). */
+function saveTrustSlips(books, data) {
+    if (!data || fnIsPhone() || !upcomingEventName || !books.length)
+        return;
+    const day = upcomingEventTs > 0 ? new Date(upcomingEventTs).toISOString().slice(0, 10) : '';
+    const cutoff = day ? lockCutoffMs(day) : null;
+    if (cutoff == null || Date.now() > cutoff)
+        return;
+    const ek = ruleSwitchEventKey(upcomingEventName);
+    const card = { event: upcomingEventName, date: day, books: {} };
+    for (const b of books)
+        card.books[b.book] = b.legs.map(l => ({ f: l.fighter, o: l.opp, s: l.stat, d: l.dir, l: l.line, t: Math.round(l.trust), m: Math.round(l.mult * 100) / 100 }));
+    if (JSON.stringify(data.log[ek] || null) === JSON.stringify(card))
+        return;
+    data.log[ek] = card;
+    const keep = Object.entries(data.log).sort((a, b) => String(b[1]?.date || '').localeCompare(String(a[1]?.date || ''))).slice(0, TRUST_SLIPS_MAX);
+    void storageSet({ [TRUST_SLIPS_KEY]: Object.fromEntries(keep) }).catch(() => { });
+}
+function trustSlipsStripHtml(fighters, data) {
+    const books = buildTrustSlips(trustSlipLegs(fighters), _pickemProfile, PICKEM_PAYOUTS);
+    try {
+        saveTrustSlips(books, data);
+    }
+    catch { /* the record just skips this card */ }
+    if (!books.length)
+        return '';
+    const esc = tpEsc;
+    const pct = (x) => `${Math.round(x * 100)}%`;
+    const evTxt = (ev) => `${ev >= 0 ? '+' : '−'}${Math.abs(Math.round(ev * 100))}%`;
+    const rec = data?.rec;
+    const recTxt = rec && rec.legs.n
+        ? `<span class="ts-rec" title="The entries as they stood before the prelims on the last ${rec.cards} card${rec.cards === 1 ? '' : 's'}, every book, graded on their lines. A 2-pick is each book's first two legs, a 3-pick its first three.">LEGS <b>${rec.legs.hit}–${rec.legs.n - rec.legs.hit}</b> · ${TS_SIZES.map(n => { const c = rec.bySize[n]; return c.n ? `${n}-PICK <b>${c.cashed}/${c.n}</b>` : ''; }).filter(Boolean).join(' · ')}</span>`
+        : '<span class="ts-rec is-wait" title="Each card\'s entries are saved before the prelims and graded after the card."><b>—</b> RECORD · STARTS AFTER THE NEXT GRADED CARD</span>';
+    const cards = books.map(b => {
+        const bookLbl = LEAN_BOOK_LABEL[b.book] || b.book;
+        const legs = b.legs.map((l, i) => {
+            const statLbl = EFFECTIVE_LEAN_STAT_LABEL[l.stat] || l.stat.toUpperCase();
+            const multTxt = Math.abs(l.mult - 1) > 0.005 ? `<em class="ts-mult" title="Underdog pays ${Math.round(l.mult * 100) / 100}x on this side">×${Math.round(l.mult * 100) / 100}</em>` : '';
+            return `<div class="ts-leg is-${l.dir === 'over' ? 'ov' : 'un'}" data-jump="${esc(l.fighter)}" title="Open ${esc(prettyName(l.fighter))}'s fight. TRUST ${Math.round(l.trust)}% (the learned confidence); counted here as a ${pct(l.p)} chance, since TRUST runs a little high at the top.">
+        <i class="ts-n">${i + 1}</i><b class="ts-who">${esc(prettyName(l.fighter))}${l.shaky ? scratchRiskChipHtml(l.fighter, l.opp) : ''}</b>
+        <span class="ts-prop"><span class="${l.dir === 'over' ? 'ov' : 'un'}">${statLbl} ${l.dir === 'over' ? 'OVER' : 'UNDER'}</span> <b>${l.line}</b>${multTxt}</span>
+        <span class="ts-tr" style="--tr:${Math.round(l.trust)}">TRUST <b>${Math.round(l.trust)}</b></span>
+      </div>`;
+        }).join('');
+        const sizes = b.sizes.map(s => {
+            const be = tsBreakEven(s.tier, s.n);
+            const srcTxt = s.source === 'assumed' ? ` ${bookLbl}'s payouts aren't confirmed, so this uses the lower of Underdog's and PrizePicks Power's, an estimate.` : s.source === 'yours' ? ` ${s.label} is what your own ${bookLbl} ${s.n}-picks paid.` : '';
+            const tip = `Legs 1 to ${s.n} as a ${bookLbl} ${s.n}-pick${s.flex ? ' Flex' : ''} paying ${s.label}: every leg hits about ${pct(s.pAll)} of the time${be != null ? `, and each leg needs ${(be * 100).toFixed(1)}% to break even` : ''}. Expected ${evTxt(s.ev)} per entry over many cards.${srcTxt}${s.n === b.usual ? ' Your usual size on this book.' : ''}`;
+            return `<span class="ts-size${s.n === b.best ? ' is-best' : ''}${s.ev < 0 ? ' is-neg' : ''}${s.n === b.usual ? ' is-usual' : ''}" title="${esc(tip)}"><em>${s.n}-PICK${s.flex ? ' FLEX' : ''}</em><b>${s.source === 'assumed' ? '≈' : ''}${esc(s.label.split(' · ')[0])}</b><span>${pct(s.pAll)} cash</span><strong>${evTxt(s.ev)}</strong><u class="ts-cash" style="--p:${Math.round(s.pAll * 100)}" aria-hidden="true"></u></span>`;
+        }).join('');
+        // 765b: a shaky leg in the list gets the best safe leg past it as a swap.
+        const shaky = b.legs.find(l => l.shaky);
+        const swapHtml = shaky && b.bench
+            ? (() => { const x = b.bench; const st = EFFECTIVE_LEAN_STAT_LABEL[x.stat] || x.stat.toUpperCase(); return `<div class="ts-swap" data-jump="${esc(x.fighter)}" title="Books are pulling lines in ${esc(prettyName(shaky.fighter))}'s fight. If it falls through, this is the best leg on ${esc(bookLbl)} from a fight that isn't shaky. Tap to open its fight."><em>⇄ SWAP IN</em><b>${esc(prettyName(x.fighter))}</b><span class="ts-swp ${x.dir === 'over' ? 'ov' : 'un'}">${st} ${x.dir === 'over' ? 'OVER' : 'UNDER'} ${x.line}</span><span class="ts-tr" style="--tr:${Math.round(x.trust)}">TRUST <b>${Math.round(x.trust)}</b></span><small>for ${esc(surnameOf(shaky.fighter))}</small></div>`; })()
+            : '';
+        return `<div class="ts-book"><div class="ts-bh"><span class="ts-bk">${esc(bookLbl.toUpperCase())}</span>${b.best ? `<span class="ts-best" title="The size with the best expected return on this book">BEST ${b.best}-PICK</span>` : '<span class="ts-best is-none" title="No size on this book returns more than it costs at these chances">NO EDGE</span>'}</div><div class="ts-legs">${legs}</div>${swapHtml}<div class="ts-sizes">${sizes}</div></div>`;
+    }).join('');
+    return `<section class="lk-strip ts-strip" aria-label="Trust slips"><div class="lk-head"><span class="lk-title">🎟 TRUST SLIPS</span><span class="lk-ev">ONE LEG PER FIGHT · LEARNED CONFIDENCE</span>${recTxt}</div><div class="ts-grid">${cards}</div>${_tsSkipped.length ? `<div class="ts-skip" title="Line Watch: every book pulled every line for one corner of these fights, so they may be off. The next legs moved up.">⚠ LEFT OUT, LINES PULLED: ${_tsSkipped.map(esc).join(' · ')}</div>` : ''}<div class="lk-foot">Each book's legs ranked by TRUST, the learned confidence behind the locks (R1 SS, TD and FP; PrizePicks FP isn't on its scale), one leg per fight so no two ride on the same bout. A 2-pick is legs 1 and 2, a 3-pick legs 1 to 3. "Cash" is the chance every leg hits, with TRUST pulled a little toward 50% because it runs high at the top. Gold: the best size on that book. A fight whose lines every book pulled is left out; one where books are pulling some lines gets ⚠ SHAKY and a leg to swap in. The lean's own side only; check the line in the book before you enter.</div></section>`;
+}
+// 765c — 🧭 TRUST CHECK: the leans' TRUST graded card by card, by band, against what the
+// 761 test promised; a band whose last 3 cards fell 10+ points short is flagged ⚠ RETRAIN.
+function trustCheckStripHtml() {
+    const esc = tpEsc;
+    const chk = trustBandCheck(_trustLegs);
+    const promise = TRUST_BANDS.map(b => `${b.key} ${b.exp}%`).join(', ');
+    if (!chk.cards) {
+        const ghosts = TRUST_BANDS.map(b => `<span class="sr-cell thin tc-cell" style="--exp:${b.exp}" title="Leans with TRUST ${b.key}. The test promised ${b.exp}% on 28 unseen cards; the real rate fills in here once a card is graded."><b>${b.key}</b> <em>—</em> <small class="tc-exp">vs ${b.exp}</small><span class="tc-track" aria-hidden="true"><i class="tc-mark"></i></span></span>`).join('');
+        return `<section class="sr-strip tc-strip" aria-label="Trust check"><span class="sr-title">🧭 TRUST CHECK</span><span class="sr-sub">STARTS AFTER THE NEXT GRADED CARD</span>${ghosts}<span class="sr-cell thin tc-note" title="Every lean saved since 11-12 carries its TRUST. Once a card is graded, each band's hit rate shows here against what the test promised on 28 unseen cards (${promise}).">PROMISED ON 28 UNSEEN CARDS</span></section>`;
+    }
+    const pct = (c) => Math.round(c.hit / Math.max(1, c.n) * 100);
+    const cells = chk.bands.map(b => {
+        if (!b.all.n)
+            return `<span class="sr-cell thin" title="No graded leans with TRUST ${b.key} yet."><b>${b.key}</b> —</span>`;
+        const p = pct(b.all);
+        const tier = b.drift ? 'weak tc-drift' : b.all.n < TRUST_DRIFT_MIN_N ? 'thin' : p >= b.exp - 5 ? 'trust' : '';
+        const bars = b.cards.slice(-8).map(c => `<i style="height:${3 + Math.round(c.hit / Math.max(1, c.n) * 13)}px" title="${esc(c.ek)} (${esc(c.date)}): ${c.hit} of ${c.n}"></i>`).join('');
+        const tip = `Leans with TRUST ${b.key} on the ${chk.cards} graded card${chk.cards === 1 ? '' : 's'} since 11-12: ${b.all.hit} of ${b.all.n} hit (${p}%). The test promised ${b.exp}%. Last ${TRUST_DRIFT_CARDS} cards: ${b.recent.hit} of ${b.recent.n}${b.recent.n ? ` (${pct(b.recent)}%)` : ''}.${b.drift ? ` That is more than ${TRUST_DRIFT_PTS} points short on ${TRUST_DRIFT_MIN_N}+ legs: TRUST needs retraining.` : b.all.n < TRUST_DRIFT_MIN_N ? ` Under ${TRUST_DRIFT_MIN_N} legs, too few to read.` : ''}`;
+        return `<span class="sr-cell tc-cell ${tier}" style="--exp:${b.exp};--act:${p}" title="${esc(tip)}"><b>${b.key}</b> ${b.all.hit}/${b.all.n} <em>${p}%</em> <small class="tc-exp">vs ${b.exp}</small><span class="tc-bars" aria-hidden="true">${bars}</span>${b.drift ? ' <strong class="tc-warn">⚠ RETRAIN</strong>' : ''}<span class="tc-track" aria-hidden="true"><i class="tc-fill"></i><i class="tc-mark"></i></span></span>`;
+    }).join('');
+    return `<section class="sr-strip tc-strip" aria-label="Trust check"><span class="sr-title">🧭 TRUST CHECK</span><span class="sr-sub">${chk.cards} CARD${chk.cards === 1 ? '' : 'S'} SINCE 11-12</span>${cells}</section>`;
+}
+// PASS 766 — ≡ 100% AGREED (services/full-agree.ts): every prop where all of the analyzer's
+// other reads (695b's signal stack: the Challengers, the line predictor, the scout reads, the
+// breakdowns) side with the board's lean, two reads at least: the fight-card chips that show
+// 3/3 or 4/4, gathered in one list. The list as it stood before the prelims is saved
+// (full_agree_v1) and graded after the card, so it carries its own record. Display only.
+const FULL_AGREE_KEY = 'full_agree_v1';
+let _faCache = null;
+let _faOffBook = [];
+function fullAgreePicks(fighters) {
+    ensureLeanTrust();
+    const out = [];
+    _faOffBook = [];
+    const ftSeen = new Set();
+    const nm = (x) => (normalizeName(x) || x).toLowerCase();
+    for (const f of fighters) {
+        if (!f.db?.loaded)
+            continue;
+        let stacks = [];
+        try {
+            stacks = signalStacksFor(f, opponentEntryOf(f));
+        }
+        catch {
+            stacks = [];
+        }
+        for (const { st, s } of stacks) {
+            if (!isFullAgree(s.srcs))
+                continue;
+            // Fight time is one prop per fight: list it once.
+            if (st === 'ft') {
+                const k = [nm(f.name), nm(f.opponent || '?')].sort().join('|');
+                if (ftSeen.has(k))
+                    continue;
+                ftSeen.add(k);
+            }
+            // 766b: his rule, Pick6 fantasy unders only: no FP under on a fighter Pick6 doesn't have
+            // as the favourite (an FP over on that fighter is fine). If Pick6 doesn't take the under,
+            // use another book that does (same scale first, PrizePicks last); if none does, the prop
+            // stays off. Other stats and other books keep their leg.
+            let leg = shadowLeanLeg(f, st);
+            if (leg && st === 'fp' && s.side === 'under' && leg.book === 'pick6' && !lsPlaceable(f, st, s.side, leg.book)) {
+                const alts = getSourceLineEntries(f, st)
+                    .filter(e => Number.isFinite(e.value) && e.value > 0 && lsPlaceable(f, st, s.side, e.platform))
+                    .sort((a, b) => Number(st === 'fp' && a.platform === 'prizepicks') - Number(st === 'fp' && b.platform === 'prizepicks')
+                    || (s.side === 'under' ? b.value - a.value : a.value - b.value));
+                leg = alts[0] ? { line: alts[0].value, book: alts[0].platform } : null;
+                if (!leg) {
+                    _faOffBook.push(`${surnameOf(f.name)} ${EFFECTIVE_LEAN_STAT_LABEL[st] || st.toUpperCase()} ${s.side.toUpperCase()}`);
+                    continue;
+                }
+            }
+            const conf = Number(leanForStat(f, st)?.conf) || 0;
+            const trust = leg ? leanTrustPct(f, st, s.side, leg.line, leg.book) : null;
+            out.push({ fighter: f.name, opp: f.opponent || '', stat: st, side: s.side, line: leg?.line ?? null, book: leg?.book ?? '', srcs: s.srcs, conf, trust });
+        }
+    }
+    return rankFaPicks(out);
+}
+/** Past cards' saved lists and their record, re-read only when results or the card change. */
+async function loadFullAgreeRecord(rows) {
+    const curEk = upcomingEventName ? ruleSwitchEventKey(upcomingEventName) : '';
+    const settledN = rows.reduce((n, r) => n + (Number.isFinite(Number(r.result)) ? 1 : 0), 0);
+    const sig = `${rows.length}|${settledN}|${curEk}`;
+    if (_faCache && _faCache.sig === sig)
+        return { log: _faCache.log, rec: _faCache.rec };
+    const p = await storageGet([FULL_AGREE_KEY]);
+    const log = p[FULL_AGREE_KEY] && typeof p[FULL_AGREE_KEY] === 'object' ? { ...p[FULL_AGREE_KEY] } : {};
+    const { gradeLeg } = makeLegGrader(makeRowsByEvent(rows, ruleSwitchEventKey));
+    const rec = faRecord(log, curEk, (ek, l) => gradeLeg(ek, l.f, l.s, l.b, l.d, l.l));
+    _faCache = { sig, log, rec };
+    return { log, rec };
+}
+/** Saves the live card's list while it is still before the prelims (laptop only). */
+function saveFullAgree(picks, data) {
+    if (!data || fnIsPhone() || !upcomingEventName)
+        return;
+    const day = upcomingEventTs > 0 ? new Date(upcomingEventTs).toISOString().slice(0, 10) : '';
+    const cutoff = day ? lockCutoffMs(day) : null;
+    if (cutoff == null || Date.now() > cutoff)
+        return;
+    const legs = picks.filter(p => p.line != null).map(p => ({ f: p.fighter, o: p.opp, s: p.stat, d: p.side, l: p.line, b: p.book, n: p.srcs.length }));
+    if (!legs.length)
+        return;
+    const ek = ruleSwitchEventKey(upcomingEventName);
+    const card = { event: upcomingEventName, date: day, legs };
+    if (JSON.stringify(data.log[ek] || null) === JSON.stringify(card))
+        return;
+    data.log[ek] = card;
+    const keep = Object.entries(data.log).sort((a, b) => String(b[1]?.date || '').localeCompare(String(a[1]?.date || ''))).slice(0, FA_LOG_MAX);
+    void storageSet({ [FULL_AGREE_KEY]: Object.fromEntries(keep) }).catch(() => { });
+}
+function fullAgreeStripHtml(fighters, data) {
+    const picks = fullAgreePicks(fighters);
+    try {
+        saveFullAgree(picks, data);
+    }
+    catch { /* the record just skips this card */ }
+    const esc = tpEsc;
+    const rec = data?.rec;
+    const pct = (c) => `${Math.round(c.hit / Math.max(1, c.n) * 100)}%`;
+    const stk = _stackRec;
+    const proxy = stk && stk.agreeN ? ` Until then, the closest past check: on logged Challenger calls, when Challengers agreed with the board and none went against it, the board hit ${stk.agreeHit} of ${stk.agreeN}.` : '';
+    const recTxt = rec && rec.all.n
+        ? `<span class="ts-rec" title="The list as it stood before the prelims on the last ${rec.cards} card${rec.cards === 1 ? '' : 's'}, graded on the lean's line. By number of reads: ${['2', '3', '4+'].map(k => `${k} reads ${rec.byN[k].hit}/${rec.byN[k].n}`).join(', ')}.">RECORD <b>${rec.all.hit}–${rec.all.n - rec.all.hit}</b> · ${pct(rec.all)}${['3', '4+'].map(k => rec.byN[k].n ? ` · ${k} READS <b>${rec.byN[k].hit}/${rec.byN[k].n}</b>` : '').join('')}</span>`
+        : `<span class="ts-rec is-wait" title="Each card's list is saved before the prelims and graded after the card.${esc(proxy)}"><b>—</b> RECORD · STARTS AFTER THE NEXT GRADED CARD</span>`;
+    const rowsHtml = picks.map(p => {
+        const statLbl = EFFECTIVE_LEAN_STAT_LABEL[p.stat] || p.stat.toUpperCase();
+        const bookLbl = p.book ? (LEAN_BOOK_LABEL[p.book] || p.book) : '';
+        const cells = p.srcs.map(() => '<i class="stk-a"></i>').join('');
+        const reads = p.srcs.map(x => `  ✓ ${x.name} says ${x.side.toUpperCase()}`).join('\n');
+        const tip = `${prettyName(p.fighter)} ${statLbl} ${p.side.toUpperCase()}${p.line != null ? ` ${p.line}${bookLbl ? ` (${bookLbl})` : ''}` : ''}: all ${p.srcs.length} of the analyzer's other reads side with the board's lean.\n${reads}${p.trust != null ? `\nTRUST ${Math.round(p.trust)}% (the learned confidence).` : ''}\nTap to open the fight.`;
+        const tail = p.trust != null ? `<span class="ts-tr" style="--tr:${Math.round(p.trust)}">TRUST <b>${Math.round(p.trust)}</b></span>` : `<span class="ts-tr is-conf" style="--tr:${Math.round(p.conf)}">CONF <b>${Math.round(p.conf)}</b></span>`;
+        return `<div class="ts-leg fa-row is-${p.side === 'over' ? 'ov' : 'un'}${p.srcs.length >= 4 ? ' is-deep' : ''}" data-jump="${esc(p.fighter)}" title="${esc(tip)}">
+      <span class="fa-n"><b>${p.srcs.length}</b>/${p.srcs.length}<span class="stk-cells">${cells}</span></span>
+      <b class="ts-who">${esc(prettyName(p.fighter))}${scratchRiskChipHtml(p.fighter, p.opp)}</b>
+      <span class="ts-prop"><span class="${p.side === 'over' ? 'ov' : 'un'}">${statLbl} ${p.side === 'over' ? 'OVER' : 'UNDER'}</span>${p.line != null ? ` <b>${p.line}</b>` : ''}${bookLbl ? ` <em class="fa-bk">${esc(bookLbl)}</em>` : ''}</span>
+      ${tail}
+    </div>`;
+    }).join('');
+    const offTxt = _faOffBook.length ? `<div class="ts-skip fa-off" title="Every read agrees on these FP unders, but the fighter isn't Pick6's favourite, so Pick6 has no Less button, and no other book posting the line takes the under.">LEFT OFF, PICK6 HAS NO FP UNDER ON AN UNDERDOG: ${_faOffBook.map(esc).join(' · ')}</div>` : '';
+    const body = picks.length
+        ? `<div class="fa-grid">${rowsHtml}</div>${offTxt}`
+        : `<div class="fa-empty">No prop has every read agreeing with the lean right now. It fills in as lines, scout reads and breakdowns come in.</div>${offTxt}`;
+    return `<section class="lk-strip ts-strip fa-strip" aria-label="100% agreed"><div class="lk-head"><span class="lk-title">≡ 100% AGREED</span><span class="lk-ev">EVERY READ SIDES WITH THE LEAN · ${picks.length} PROP${picks.length === 1 ? '' : 'S'}</span>${recTxt}</div>${body}<div class="lk-foot">The props where every one of the analyzer's other reads (the Challengers, the line predictor, the scout reads and the breakdowns) sides with the board's lean, with at least ${FA_MIN_SRCS} of them: the fight cards' ≡ chips that read 2/2, 3/3 or 4/4, gathered in one place. Most reads first, then TRUST. A prop with only one read, or with one read against, stays off, and so does a Pick6 FP under on a fighter who isn't the favourite (Pick6 has no Less there; FP overs on them are fine). Hover a row for who agrees; tap it to open the fight. Check the line in the book before you bet.</div></section>`;
 }
 function renderBestPicks(container, renderSeq = 0) {
     return (async () => {
@@ -13762,14 +16688,82 @@ function renderBestPicks(container, renderSeq = 0) {
         }
         if (mySeq !== bestPicksRenderSeq)
             return;
+        // 765: the 🎟 TRUST SLIPS strip's saved entries and record.
+        let tsData = null;
+        try {
+            tsData = await loadTrustSlipRecord(Array.isArray(archivePayload[STORAGE_PROP_ARCHIVE_KEY]) ? archivePayload[STORAGE_PROP_ARCHIVE_KEY] : []);
+        }
+        catch {
+            tsData = null;
+        }
+        if (mySeq !== bestPicksRenderSeq)
+            return;
+        // 766: the ≡ 100% AGREED list's saved cards and record.
+        let faData = null;
+        try {
+            faData = await loadFullAgreeRecord(Array.isArray(archivePayload[STORAGE_PROP_ARCHIVE_KEY]) ? archivePayload[STORAGE_PROP_ARCHIVE_KEY] : []);
+        }
+        catch {
+            faData = null;
+        }
+        if (mySeq !== bestPicksRenderSeq)
+            return;
+        if (!_stackRec)
+            void loadStackRecord();
+        // 681: the STAT RECORD strip reads the WIN % rows; on a cold load wait for their first fit.
+        if (!_winRows.length) {
+            if (!_recalInitOnce)
+                _recalInitOnce = initRecalibrationMap().catch(() => { });
+            await _recalInitOnce;
+            if (mySeq !== bestPicksRenderSeq)
+                return;
+        }
         const locksHtml = (() => { try {
-            return locksStripHtml(allFighters, lockData);
+            return baseAlarmStripHtml();
         }
         catch {
             return '';
-        } })();
+        } })()
+            + (() => { try {
+                return locksStripHtml(allFighters, lockData);
+            }
+            catch {
+                return '';
+            } })()
+            + (() => { try {
+                return trustSlipsStripHtml(allFighters, tsData);
+            }
+            catch {
+                return '';
+            } })()
+            + (() => { try {
+                return fullAgreeStripHtml(allFighters, faData);
+            }
+            catch {
+                return '';
+            } })()
+            + (() => { try {
+                return trustCheckStripHtml();
+            }
+            catch {
+                return '';
+            } })()
+            + (() => { try {
+                return statRecordStripHtml();
+            }
+            catch {
+                return '';
+            } })();
         // MODEL v51 — fit (or reuse) the board's own calibration before any row is priced.
-        ensureBoardRecalibration(Array.isArray(archivePayload[STORAGE_PROP_ARCHIVE_KEY]) ? archivePayload[STORAGE_PROP_ARCHIVE_KEY] : [], Array.isArray(archivePayload[STORAGE_BEST_PICKS_SNAPSHOT_KEY]) ? archivePayload[STORAGE_BEST_PICKS_SNAPSHOT_KEY] : []);
+        {
+            const archiveRows = Array.isArray(archivePayload[STORAGE_PROP_ARCHIVE_KEY]) ? archivePayload[STORAGE_PROP_ARCHIVE_KEY] : [];
+            const boardSnaps = archivePayload[STORAGE_BEST_PICKS_SNAPSHOT_KEY];
+            // 676: graded on the board as it stood at the first bell; the archive scan for the
+            // card days runs only when the inputs change (ensureBoardRecalibration's own check).
+            const sig = boardRecalSig(archiveRows, boardSnaps);
+            if (sig !== _boardRecalSig)
+                ensureBoardRecalibration(archiveRows, preCardSnaps(boardSnaps, boardEventKey, archiveCardDays(archiveRows, boardEventKey)), sig);
+        }
         // GLOW-UP 170: hydrate placed records for the current event — storage is
         // the source of truth, rebuilt every render so a second analyzer tab or a
         // reload can never show stale placed state.
@@ -14007,7 +17001,7 @@ function renderBestPicks(container, renderSeq = 0) {
         //  • PrizePicks / Betr — both sides for EVERY fighter (favorite or underdog).
         //  • DraftKings — real sportsbook, both sides.
         //  • Pick6 — SS UNDER only for FAVORITES (underdogs are More/OVER-only).
-        //  • Underdog — SS UNDER only for UNDERDOGS (favorites are Higher/OVER-only).
+        //  • Underdog — both sides, per its side flag (785; it used to say underdogs only).
         // Hoisted to module level (ssUnderBookOffered) — MY POSITIONS' middle finder
         // needs the same answer, and a fact derived twice drifts.
         // TD UNDER side availability per book — mirrors the authoritative gating already in
@@ -14083,7 +17077,7 @@ function renderBestPicks(container, renderSeq = 0) {
             if (!f.db?.loaded)
                 return null;
             const opp = f.opponent ? allFighters.find(x => x.name === f.opponent) : null;
-            return calcLean(f.name, f.db, f.line_p6 ?? null, f.line_ud ?? null, f.line_pp ?? null, f.line_betr ?? null, f.moneyline ?? null, opp?.db ?? null, opp?.line_p6 ?? null, opp?.line_ud ?? null, opp?.line_pp ?? null, opp?.line_betr ?? null, opp?.moneyline ?? null, platform);
+            return trustVetoFpLean(f, platform, book, calcLean(f.name, f.db, f.line_p6 ?? null, f.line_ud ?? null, f.line_pp ?? null, f.line_betr ?? null, f.moneyline ?? null, opp?.db ?? null, opp?.line_p6 ?? null, opp?.line_ud ?? null, opp?.line_pp ?? null, opp?.line_betr ?? null, opp?.moneyline ?? null, platform));
         };
         // Chalk filter: reject sides priced > 0.667 implied probability (= worse than
         // -200 American or below 0.5x payout). User wants to avoid "to-end-inside-the-
@@ -14206,8 +17200,8 @@ function renderBestPicks(container, renderSeq = 0) {
                 return false;
             }
             // SS UNDER placeability is favorite-dependent and book-specific: keep the candidate
-            // only if SOME book offers the under side for this fighter (favorites → Pick6/PP/Betr,
-            // underdogs → Underdog, DK → either). Drops e.g. a non-favorite whose SS line sits only
+            // only if SOME book offers the under side for this fighter (favorites → Pick6/PP/Betr/UD,
+            // underdogs → Underdog/PP/Betr, DK → either; 785: Underdog takes both, per its flag). Drops e.g. a non-favorite whose SS line sits only
             // on Pick6 (OVER-only there); bestSideLineForPick then shows whichever book is valid.
             if (c._source === 'ss' && dir === 'under') {
                 const ssBooks = ['pick6', 'underdog', 'prizepicks', 'betr', 'draftkings_sportsbook'];
@@ -14765,6 +17759,7 @@ function renderBestPicks(container, renderSeq = 0) {
         //    going FP-OVER or FP-UNDER is contradictory.
         // Non-FP same-stat pairs (e.g. both SS-OVER) are allowed: positive
         // correlation in high-volume fights.
+        const BEST_PICK_FIGHT_LEVEL_SOURCES = new Set(['ft']);
         const dedupeNegCorrelatedSameFight = (sorted, dir, limit, minTarget = 0) => {
             const fightHasFpPick = new Set();
             for (const f of sorted) {
@@ -14779,6 +17774,10 @@ function renderBestPicks(container, renderSeq = 0) {
             const result = [];
             const fightFirstStat = new Map();
             const fightFpSeen = new Set();
+            // 707: fight-level props (fight time) are one bet per fight, carried on both
+            // fighters' rows. Show it once per fight per column (the higher-ranked row).
+            const fightSharedSeen = new Set();
+            const sharedKey = (fk, src) => (fk && BEST_PICK_FIGHT_LEVEL_SOURCES.has(src) ? fk + '|' + src : '');
             for (const f of sorted) {
                 if (result.length >= limit)
                     break;
@@ -14798,6 +17797,11 @@ function renderBestPicks(container, renderSeq = 0) {
                         continue;
                     if (source === 'fp')
                         fightFpSeen.add(fightKey);
+                    const sk = sharedKey(fightKey, source);
+                    if (sk && fightSharedSeen.has(sk))
+                        continue;
+                    if (sk)
+                        fightSharedSeen.add(sk);
                 }
                 result.push(f);
             }
@@ -14823,6 +17827,9 @@ function renderBestPicks(container, renderSeq = 0) {
                     }
                     if (fk && src2 === 'fp' && fightFpSeen.has(fk))
                         continue;
+                    const sk2 = sharedKey(fk, src2);
+                    if (sk2 && fightSharedSeen.has(sk2))
+                        continue;
                     if (fk && fightHasFpPick.has(fk) && src2 !== 'fp')
                         continue;
                     const ex = fk ? fightFirstStat.get(fk) : undefined;
@@ -14834,6 +17841,8 @@ function renderBestPicks(container, renderSeq = 0) {
                         fightFpSeen.add(fk);
                     if (fk && !fightFirstStat.has(fk))
                         fightFirstStat.set(fk, src2);
+                    if (sk2)
+                        fightSharedSeen.add(sk2);
                 }
             }
             return result;
@@ -15349,6 +18358,7 @@ function renderBestPicks(container, renderSeq = 0) {
             // this column, counted in characters (both chips are JetBrains Mono, so a
             // character count is a width) and handed to CSS as --bpt-ch / --bpp-ch.
             let bpTypeCh = 0, bpPlatCh = 0;
+            _bpChipRows[type] = []; // 703: this column's chips, as drawn below
             const rows = fighters.map((f, i) => {
                 const el = getBestPickLeanForDir(f, type) || getBestPickLean(f);
                 // For SS/TD/FT/CTRL: override the displayed line with the easiest one
@@ -15909,11 +18919,11 @@ function renderBestPicks(container, renderSeq = 0) {
                 bpTypeCh = Math.max(bpTypeCh, bpStatTxt.length);
                 bpPlatCh = Math.max(bpPlatCh, bpPlatShort.length);
                 // GLOW-UP 466 — an empty fx layer carries the row's hover sweep. Display only.
-                return `<div class="best-pick-row tier-${tier.label.toLowerCase()} ${typeClass}${evClass}${inSlate ? ' in-slate' : ''}${isPlaced ? ' placed' : ''}" data-jump="${f.name}"${fightAttr} title="Open fighter card">
+                const bpRowHtml = `<div class="best-pick-row tier-${tier.label.toLowerCase()} ${typeClass}${evClass}${inSlate ? ' in-slate' : ''}${isPlaced ? ' placed' : ''}" data-jump="${f.name}"${fightAttr} title="Open fighter card">
         <span class="bp-fx" aria-hidden="true"></span>
         <div class="best-pick-rank">#${i + 1}</div>
         <div class="bp-avatar"><span class="bp-avatar-flag">${f.db?.country || '🥊'}</span><img class="bp-avatar-img" data-name="${f.name}" alt="" /></div>
-        <div class="bp-main"><div class="best-pick-name"><span class="bp-name-txt">${prettyName(f.name)}</span>${topPickBadge}${vsTag}${comebackBadgeHtml(f.db?.history)}${(() => {
+        <div class="bp-main"><div class="best-pick-name"><span class="bp-name-txt">${prettyName(f.name)}</span>${topPickBadge}${vsTag}${scratchRiskChipHtml(f.name, f.opponent)}${comebackBadgeHtml(f.db?.history)}${(() => {
                     // ── GLOW-UP 309c · the badge stack was 74% of the row ────────────────
                     // MEASURED at 100% zoom on the live board: nameLine averaged 84px of a
                     // 114px row and wrapped on 16 of 16 rows. The earlier reading that said
@@ -15938,7 +18948,7 @@ function renderBestPicks(container, renderSeq = 0) {
         <div class="best-pick-meta">
           <span class="best-pick-type ${typeClass} bpt-${el._source || 'fp'}" title="${type.toUpperCase()} · ${bpStatTxt}"><span class="bpt-dir">${type.toUpperCase()}<b class="bpt-sep"> · </b></span><i class="bpt-stat">${bpStatTxt}</i></span>
           <span class="best-pick-tier ${tier.label.toLowerCase()}" title="${tier.label.toUpperCase()} tier — signal strength and sample depth, not price">${tier.label}</span>
-          <span class="best-pick-platform plat-${displayPlatform ?? getSourceActivePlatformKey(f, el._source) ?? 'none'}" title="${bpPlatFull}">${bpPlatShort}</span>${edgeChip}${edgeSuspectChip}${thinChip}${vintageChip}${timingChip}${highLineChip}${thinOverChip}${priceChip}${ageChip}${onlyBookTag}${placedTag}${youTag}${bdPickChipHtml(f, el._source || 'fp', String(el.lean || ''))}${scoutPickChipHtml(f, el._source || 'fp', String(el.lean || ''))}
+          <span class="best-pick-platform plat-${displayPlatform ?? getSourceActivePlatformKey(f, el._source) ?? 'none'}" title="${bpPlatFull}">${bpPlatShort}</span>${edgeChip}${edgeSuspectChip}${thinChip}${vintageChip}${timingChip}${highLineChip}${apexPickChipHtml(f, el._source || 'fp', String(el.lean || ''), line)}${thinOverChip}${weakOverChipHtml(f, el, el._source, line, displayPlatform ?? getSourceActivePlatformKey(f, el._source))}${priceChip}${ageChip}${onlyBookTag}${placedTag}${youTag}${bdPickChipHtml(f, el._source || 'fp', String(el.lean || ''))}${scoutPickChipHtml(f, el._source || 'fp', String(el.lean || ''))}
         </div>
         <div class="best-pick-line-wrap">
           ${evd ? `<div class="bp-hero-stats${i === 0 ? '' : ' bp-row-stats'}">
@@ -15954,6 +18964,11 @@ function renderBestPicks(container, renderSeq = 0) {
         </div>
         ${slateBtn}${copyBtn}
       </div>`;
+                // 703 — what this row showed, read off its own HTML, for the Chip Scorecard.
+                if (el.lean === 'over' || el.lean === 'under') {
+                    _bpChipRows[type].push({ f: f.name, d: el.lean, s: el._source || 'fp', l: line ?? null, b: displayPlatform ?? getSourceActivePlatformKey(f, el._source) ?? null, c: chipIdsFromRowHtml(bpRowHtml) });
+                }
+                return bpRowHtml;
             }).join('');
             const avgConf = confVals.length ? Math.round(confVals.reduce((a, b) => a + b, 0) / confVals.length) : null;
             // GLOW-UP 161: tier tallies + avg confidence live in the section header
@@ -16445,6 +19460,9 @@ function renderBestPicks(container, renderSeq = 0) {
             ? (() => {
                 const oversHtml = buildSection(displayOvers, 'over');
                 const undersHtml = buildSection(displayUnders, 'under');
+                // 703 — log the chips the full board showed (no filter hiding rows, MODEL order, so ★ TOP PICK is the board's).
+                if (displayOvers.length === overs.length && displayUnders.length === unders.length && bestPicksSortMode === 'model')
+                    void persistBpChipLog();
                 // GLOW-UP 488 — when every pick on the board has the same single
                 // placeable book, the per-row "⚑ UD ONLY" chip says nothing its
                 // neighbours don't and costs ~70px of each one-line rail. Say it once in
@@ -16454,7 +19472,7 @@ function renderBestPicks(container, renderSeq = 0) {
                 const verdict = onlyAll
                     ? verdictHtml.replace('<span class="bpv-sep"></span>', `<span class="bpv-only" title="Every pick on this board (${bpOnlyAbbrs.length}) is placeable only on ${onlyAll} — no second book to shop or fall back to on any leg. The per-row ⚑ ${onlyAll} ONLY chips are hidden while that holds.">⚑ all ${onlyAll} only</span><span class="bpv-sep"></span>`)
                     : verdictHtml;
-                return `${verdict}${sinceHtml}${exposureHtml}${fightRollupHtml}${ssStacksHtml(visibleFighters, ssUnderBets)}${fpTargetsHtml(visibleFighters)}${statTargetsHtml(visibleFighters, 'ss_r1')}${statTargetsHtml(visibleFighters, 'td')}${correlatedFpPairsHtml(visibleFighters)}${byBookHtml}<div class="best-picks-grid${onlyAll ? ' bp-only-all' : ''}">${oversHtml}${undersHtml}</div>${nearMissHtml}`;
+                return `${verdict}${sinceHtml}${exposureHtml}${fightRollupHtml}${ssStacksHtml(visibleFighters, ssUnderBets)}${fpTargetsHtml(visibleFighters)}${statTargetsHtml(visibleFighters, 'ss_r1')}${statTargetsHtml(visibleFighters, 'td')}${correlatedFpPairsHtml(visibleFighters)}${dogPairsHtml(visibleFighters)}${byBookHtml}<div class="best-picks-grid${onlyAll ? ' bp-only-all' : ''}">${oversHtml}${undersHtml}</div>${nearMissHtml}`;
             })()
             : hasAnyPicks
                 ? '<div class="bp-filter-empty">No picks match the current view — <button class="bpc-reset">reset filters</button></div>'
@@ -16593,7 +19611,7 @@ function renderBestPicks(container, renderSeq = 0) {
                 .catch(() => { });
         });
         // Click a pick (or a lock) to jump to that fighter's card
-        container.querySelectorAll('.lk-row[data-jump]').forEach(el => {
+        container.querySelectorAll('.lk-row[data-jump], .ts-leg[data-jump], .ts-swap[data-jump]').forEach(el => {
             el.addEventListener('click', () => jumpToFighterCard(el.dataset['jump'] || ''));
         });
         container.querySelectorAll('.best-pick-row[data-jump]').forEach(el => {
@@ -16968,6 +19986,17 @@ function memoryTagsForFighter(f, source, el) {
     });
 }
 const BOOK_LABELS = { pick6: 'Pick6', underdog: 'Underdog', prizepicks: 'PrizePicks', betr: 'Betr', draftkings_sportsbook: 'DK Sportsbook' };
+/** 676: the upcoming card's day (YYYY-MM-DD), '' while no card is loaded. */
+function upcomingCardDay() {
+    return Number.isFinite(upcomingEventTs) && upcomingEventTs > 0 ? localDay(upcomingEventTs) : '';
+}
+/** 676: what a snapshot keeps about its card: its day and, when the books gave one, the first bell. */
+function upcomingCardStamp(cardDate) {
+    return {
+        ...(cardDate ? { cardDate } : {}),
+        ...(cardDate && upcomingFirstBellTs > 0 ? { cardStart: new Date(upcomingFirstBellTs).toISOString() } : {}),
+    };
+}
 async function persistBestPicksSnapshot(overs, unders, candidates = []) {
     try {
         const resolveOpponentDb = resolveOpponentDbFor;
@@ -17046,6 +20075,11 @@ async function persistBestPicksSnapshot(overs, unders, candidates = []) {
         if (!picks.length)
             return;
         const eventName = (upcomingEventName || '').trim() || 'Unknown Event';
+        // 676: once the card starts the board is no longer a read anyone could bet, and a
+        // fight-day save would replace that day's pre-card one (same key). See snap-cutoff.ts.
+        const cardDate = upcomingCardDay();
+        if (cardDate && cardHasStarted(cardDate, upcomingFirstBellTs))
+            return;
         const date = new Date().toISOString();
         const key = `${eventName}|${date.slice(0, 10)}`;
         const payload = await storageGet([STORAGE_BEST_PICKS_SNAPSHOT_KEY]);
@@ -17056,6 +20090,7 @@ async function persistBestPicksSnapshot(overs, unders, candidates = []) {
             key,
             event: eventName,
             date,
+            ...upcomingCardStamp(cardDate),
             modelVersion: MODEL_VERSION,
             total: picks.length,
             overs: overs.length,
@@ -17070,6 +20105,34 @@ async function persistBestPicksSnapshot(overs, unders, candidates = []) {
         debugLog(`snapshot save failed: ${e.message}`);
     }
 }
+/** 703 — which chips each Best Picks row carried (bp_chip_log_v1, services/chip-score.ts):
+ *  one board per card, replaced on each render until the card starts, so the newest is
+ *  the board that stood at the first bell. The laptop writes; the phone only reads. An
+ *  unchanged board isn't rewritten. Logging only. */
+async function persistBpChipLog() {
+    try {
+        if (document.documentElement.classList.contains('is-phone-web'))
+            return;
+        const rows = [..._bpChipRows.over, ..._bpChipRows.under];
+        const eventName = (upcomingEventName || '').trim();
+        if (!rows.length || !eventName)
+            return;
+        const cardDate = upcomingCardDay();
+        if (cardDate && cardHasStarted(cardDate, upcomingFirstBellTs))
+            return;
+        const key = `${eventName}|${cardDate}`;
+        const sig = `${key}#${chipRowsSig(rows)}`;
+        if (sig === _bpChipSig)
+            return;
+        _bpChipSig = sig;
+        const entry = { key, event: eventName, ...(cardDate ? { cardDate } : {}), date: new Date().toISOString(), v: MODEL_VERSION, rows };
+        const cur = (await storageGet([CHIP_LOG_KEY]))[CHIP_LOG_KEY];
+        await storageSet({ [CHIP_LOG_KEY]: mergeChipLog(cur, entry) });
+    }
+    catch (e) {
+        debugLog(`chip log save failed: ${e.message}`);
+    }
+}
 /** Stats whose read every ai-lean snapshot pick carries in `leans` (parlay legs can be any of them). */
 const SNAPSHOT_LEAN_STATS = ['fp', 'ss', 'ss_r1', 'td', 'ft', 'ctrl', 'kd', 'ko', 'sub'];
 async function persistAiLeanSnapshot(fighters) {
@@ -17077,18 +20140,29 @@ async function persistAiLeanSnapshot(fighters) {
         if (!fighters.length)
             return;
         const eventName = (upcomingEventName || '').trim();
-        const eventDate = (document.getElementById('eventDate')?.textContent || '').trim();
         if (!eventName)
+            return;
+        // 676: the card's own day. This used to read the banner's date text, which is still
+        // empty when leans save, so every snapshot fell back to the day it was saved and
+        // nothing knew which saves came after the card began. `eventDate` stays the save
+        // day (each day's save is keyed on it); `cardDate`/`cardStart` say when the card is,
+        // and no save is made once it has started (see snap-cutoff.ts).
+        const cardDate = upcomingCardDay();
+        if (cardDate && cardHasStarted(cardDate, upcomingFirstBellTs))
             return;
         // 660: each lean's reasons, kept per card for the Reason Scorecard.
         if (!fnIsPhone())
-            void saveReasonCalls(fighters, eventName, eventDate).catch(() => { });
+            void saveReasonCalls(fighters, eventName, cardDate).catch(() => { });
         // The caller fires this and initRecalibrationMap as two un-awaited voids, so on a cold
         // load the map is still null here and every displayedConfidence would quietly fall back
         // to the un-recalibrated number — recalibrated on a warm re-render, not on a fresh load.
         // Awaiting makes the stored value deterministic; it early-returns once populated.
         await initRecalibrationMap();
         const recalReady = isRecalibrationReady();
+        // v85: the learned-confidence check changes FP sides, so the trees load and the leans
+        // are primed before they are read; a save at page load used to run ahead of both.
+        if (await loadLeanTrust())
+            primeCaches();
         const picks = fighters
             .map((f) => {
             const el = getEffectiveLean(f);
@@ -17183,14 +20257,19 @@ async function persistAiLeanSnapshot(fighters) {
                     const rule = l.rule && MODEL_RULE_SIDE[l.rule] === l.lean ? l.rule : undefined;
                     // 552f — a switched-off rule's call: the lean still sits on the side it would have flipped.
                     const ruleShadow = l.ruleShadow && (l.lean === 'over' || l.lean === 'under') && MODEL_RULE_SIDE[l.ruleShadow] !== l.lean ? l.ruleShadow : undefined;
-                    return [[st, { lean: l.lean, conf: l.conf || 0, line: getSourceActiveLine(f, st), platform: getSourceActivePlatformKey(f, st), ...(rule ? { rule } : {}), ...(ruleShadow ? { ruleShadow } : {}) }]];
+                    // 761: the learned confidence and the lock rank, as they stood at this read.
+                    const snapLine = getSourceActiveLine(f, st);
+                    const snapBook = getSourceActivePlatformKey(f, st);
+                    const snapTrust = l.lean === 'over' || l.lean === 'under' ? leanTrustPct(f, st, l.lean, snapLine, snapBook) : null;
+                    const snapLk = l.lean === 'over' || l.lean === 'under' ? lockScoreFor(st, l.lean, l.conf || 0, snapTrust) : null;
+                    return [[st, { lean: l.lean, conf: l.conf || 0, line: snapLine, platform: snapBook, ...(rule ? { rule } : {}), ...(ruleShadow ? { ruleShadow } : {}), ...(snapTrust != null ? { trust: snapTrust } : {}), ...(snapLk != null && leanTrustReady() ? { lk: Math.round(snapLk) } : {}) }]];
                 })),
             };
         })
             .filter((pick) => pick.lean !== 'none' && pick.lean !== 'push' && Number.isFinite(Number(pick.activeLine)));
         if (!picks.length)
             return;
-        const keyDate = eventDate || new Date().toISOString().slice(0, 10);
+        const keyDate = new Date().toISOString().slice(0, 10);
         const key = `${eventName}|${keyDate}`;
         const signature = JSON.stringify(picks
             .map((pick) => ({ fighter: pick.fighter, lean: pick.lean, source: pick.source, line: pick.activeLine, confidence: pick.confidence, leans: pick.leans }))
@@ -17206,6 +20285,7 @@ async function persistAiLeanSnapshot(fighters) {
             key,
             event: eventName,
             eventDate: keyDate,
+            ...upcomingCardStamp(cardDate),
             capturedAt: new Date().toISOString(),
             // GLOW-UP 544g — which model built these leans, so the Rule Scoreboard can split
             // each stat's record into before and since a rule shipped.
@@ -17237,6 +20317,9 @@ const parlaySelectedLegs = new Set(); // "fighter|stat|dir" keys
 // on a successful save; a duplicate rejection keeps them for the retry.
 let _parlayStake = null;
 let _parlayPayout = null;
+// 746: the slip is funded by a bonus bet (same as Add bet's Bonus bet): saved
+// with stake 0, so nothing counts as risked and the whole TO WIN is profit.
+let _parlayBonus = false;
 let parlayPoolSort = 'conf';
 let parlayPoolStat = 'all';
 let parlayPoolDir = 'all';
@@ -17801,6 +20884,72 @@ function buildRankedParlayLeg(f, lean, stat) {
             : (best.book ?? getSourceActivePlatformKey(f, stat) ?? null),
     };
 }
+/** 713: the Atlas matchup vector for a fight, favourite first: odds, weight class, rounds,
+ *  height and reach gaps, then each fighter's pace, damage taken, TD/15, control/min,
+ *  finish share and minutes per fight from his UFC history (as the offline data has it). */
+const ATLAS_WC = { womenStrawweight: -0.5, flyweight: 1, womenFlyweight: 0.5, bantamweight: 2, womenBantamweight: 1.5, featherweight: 3, womenFeatherweight: 2.5, lightweight: 4, welterweight: 5, middleweight: 6, lightHeavyweight: 7, heavyweight: 8 };
+function atlasSide(db) {
+    const h = (db?.history || []).filter(x => Number(x.timeSecs) > 0);
+    if (!h.length)
+        return [null, null, null, null, null, null];
+    const mins = h.reduce((a, x) => a + Number(x.timeSecs) / 60, 0);
+    const sum = (fn) => h.reduce((a, x) => a + (Number(fn(x)) || 0), 0);
+    return [sum(x => Number(x.sigStr)) / mins, sum(x => Number(x.oppStats?.sigStr)) / mins, sum(x => Number(x.td)) / mins * 15, sum(x => Number(x.ctrlSecs)) / mins, h.filter(x => isFinish(x.method)).length / h.length, mins / h.length];
+}
+function atlasVector(fav, dog, pFav) {
+    const key = (n) => (normalizeName(n) || n);
+    const pair = upcomingCardPairs.find(p => p.f1 === key(fav.name) || p.f2 === key(fav.name));
+    const wc = pair?.weightClass ? ATLAS_WC[pair.weightClass] ?? null : null;
+    const rounds = scheduledRoundsMap.get(key(fav.name)) ?? 3;
+    const gap = (a, b) => (Number(a) > 0 && Number(b) > 0 ? Number(a) - Number(b) : null);
+    return [pFav, wc, rounds, gap(fav.db?.heightIn, dog.db?.heightIn), gap(fav.db?.reachIn, dog.db?.reachIn), ...atlasSide(fav.db), ...atlasSide(dog.db)];
+}
+// ── 713 · CORRELATION ATLAS ──────────────────────────────────────────────────
+// Every pair of slip legs from one fight (one fighter twice, or both fighters), read
+// against ~14,800 past fights at Time Machine lines: how often both hit, and how often
+// they would if unrelated. History, not this card's numbers; it changes no price.
+function atlasSlipHtml(legs, fighterFor) {
+    const ok = (l) => {
+        if (l.stat === 'ss' || l.stat === 'ss_r1' || l.stat === 'td')
+            return l.stat;
+        if (l.stat === 'fp' && !/prize|\bpp\b/i.test(`${l.bookKey ?? ''} ${l.platform ?? ''}`))
+            return 'fp';
+        return null;
+    };
+    const nm = (f) => (normalizeName(f.name) || f.name).toLowerCase();
+    const items = legs.map(l => ({ l, f: fighterFor(l), st: ok(l) })).filter(x => x.f && x.st);
+    const chips = [];
+    const lab = (x) => `${prettyName(x.l.fighter).split(' ').slice(-1)[0]} ${x.st === 'ss_r1' ? 'R1 SS' : x.st.toUpperCase()} ${x.l.direction === 'over' ? '▲' : '▼'}`;
+    for (let i = 0; i < items.length; i++) {
+        for (let j = i + 1; j < items.length; j++) {
+            const A = items[i], B = items[j];
+            const same = nm(A.f) === nm(B.f);
+            const oppA = opponentEntryOf(A.f);
+            if (!same && !(oppA && nm(oppA) === nm(B.f)))
+                continue;
+            const opp = same ? oppA : B.f;
+            const pA = shadowWinChance(A.f, opp);
+            const h = atlasPair({ stat: A.st, dir: A.l.direction, who: 0 }, { stat: B.st, dir: B.l.direction, who: same ? 0 : 1 }, pA, !opp || nm(A.f) <= nm(opp));
+            if (!h)
+                continue;
+            // Matchup matching: the closest past fights to this one, blended with the band rate.
+            const aFav = pA == null ? nm(A.f) <= nm(opp ?? A.f) : pA >= 0.5;
+            const favF = aFav ? A.f : opp, dogF = aFav ? opp : A.f;
+            const m = favF && dogF ? atlasMatch(atlasVector(favF, dogF, pA == null ? null : Math.max(pA, 1 - pA)), { stat: A.st, dir: A.l.direction, fav: aFav }, { stat: B.st, dir: B.l.direction, fav: same ? aFav : !aFav }, h.both) : null;
+            const both = m ? m.both : h.both;
+            const lift = h.ind > 0 ? both / h.ind : h.lift;
+            const cls = lift >= 1.08 ? 'with' : lift <= 0.92 ? 'against' : 'flat';
+            const word = cls === 'with' ? 'move together' : cls === 'against' ? 'work against each other' : 'barely linked';
+            const tip = m
+                ? `In the ${ATLAS_K} past UFC fights closest to this one (odds, weight class, rounds, height and reach gaps, both fighters' pace, damage taken, wrestling, control, finishing and fight length), these two legs both hit ${m.k} times (${Math.round(m.k / ATLAS_K * 100)}%). Blended with all ${h.n.toLocaleString('en-US')} fights with this kind of favourite (${Math.round(h.both * 100)}%): ${Math.round(both * 100)}%, against ${Math.round(h.ind * 100)}% if the legs were unrelated.`
+                : `In ${h.n.toLocaleString('en-US')} past UFC fights with this kind of favourite, these two legs both hit ${Math.round(h.both * 100)}% of the time at rebuilt lines, against ${Math.round(h.ind * 100)}% if they were unrelated (×${h.lift.toFixed(2)}).`;
+            chips.push(`<span class="psf-chip ${cls}" title="${tip}${same ? ' Pick\'em apps won\'t take one fighter twice; this is for sportsbook same-game parlays.' : ''}">${lab(A)} + ${lab(B)}<b>${Math.round(both * 100)}%</b><span class="psf-bar" aria-hidden="true" style="--b:${Math.min(1, both).toFixed(3)};--i:${Math.min(1, h.ind).toFixed(3)}"></span><i>${m ? 'matchups' : 'favourite band'} · ${word}</i></span>`);
+        }
+    }
+    if (!chips.length)
+        return '';
+    return `<div class="psf-strip psf-atlas"><span class="psf-lab" title="Correlation Atlas: how often these same-fight pairs both hit across UFC fights since 2007 at lines the Time Machine rebuilt from real posted lines, from the 150 past matchups closest to this one blended with every fight with this kind of favourite. On your 2026 lines both fighters' SS unders hit together 48% of the time (332 fights). History only: the slip's prices don't use it.">📚 HISTORY</span>${chips.join('')}</div>`;
+}
 /** 563 — the engine's lift per listed pair, so a click in the Lab doesn't re-simulate. */
 const _sffCache = new Map();
 function sameFightEngineCheck(legs, fighterFor) {
@@ -17868,9 +21017,9 @@ function sameFightScorecardHtml(g) {
         ? `<span class="sfs-wait">${n} of ~8 groups needed before the comparison means much</span>`
         : Math.abs(bD - bE) < 0.005 ? '<span class="sfs-wait">dead heat so far — keep both</span>'
             : bE < bD ? '<span class="sfs-win eng">🎲 engine is closer — ready to price same-fight legs</span>' : '<span class="sfs-win deck">deck rule is closer — keep it</span>';
-    const col = (lab, p, b, cls) => `<div class="sfs-col ${cls}${b === best ? ' best' : ''}"><span class="sfs-k">${lab}</span><b>${pct(p)}</b><i title="Brier score: mean squared gap between the stated chance and what happened (1 hit, 0 miss). Lower is better.">brier ${b.toFixed(3)}</i></div>`;
-    const rows = g.slice(-12).reverse().map(x => `<div class="sfs-row"><span class="sfs-lab">${x.label}${x.late ? ' <i class="sfs-late" title="Placed before the scorecard existed — both chances were priced from the board afterwards, before the fight, not at the moment you placed it.">late</i>' : ''}</span><span>deck ${pct(x.deck)}</span><span>engine ${pct(x.engine)}</span><span class="${x.hit ? 'pos' : 'neg'}">${x.hit ? '✓ all hit' : '✗ missed'}</span></div>`).join('');
-    return { n, html: `<div class="sfs-head"><div class="sfs-col actual"><span class="sfs-k">actually hit</span><b>${pct(hits / n)}</b><i>${hits} of ${n} groups</i></div>${col('deck said', avg(x => x.deck), bD, 'deck')}${col('🎲 engine said', avg(x => x.engine), bE, 'eng')}${col('unrelated', avg(x => x.indep), bI, 'ind')}${verdict}</div><div class="sfs-list">${rows}</div><div class="bt-foot">Each row is one group of legs from the same fight inside a placed parlay, graded only when every leg in the group has settled. The deck prices those groups with a rule-based correlation; the engine plays the fight out. The lower Brier wins; with few groups one result swings it, so wait for ~8.</div>` };
+    const col = (lab, p, b, cls) => `<div class="sfs-col ${cls}${b === best ? ' best' : ''}" style="--p:${Math.round(p * 100)}"><span class="sfs-k">${lab}</span><b>${pct(p)}</b><i title="Brier score: mean squared gap between the stated chance and what happened (1 hit, 0 miss). Lower is better.">brier ${b.toFixed(3)}</i></div>`;
+    const rows = g.slice(-12).reverse().map(x => `<div class="sfs-row ${x.hit ? 'is-hit' : 'is-miss'}"><span class="sfs-lab">${x.label}${x.late ? ' <i class="sfs-late" title="Placed before the scorecard existed — both chances were priced from the board afterwards, before the fight, not at the moment you placed it.">late</i>' : ''}</span><span class="sfs-p" style="--p:${Math.round(x.deck * 100)}">deck ${pct(x.deck)}</span><span class="sfs-p" style="--p:${Math.round(x.engine * 100)}">engine ${pct(x.engine)}</span><span class="${x.hit ? 'pos' : 'neg'}">${x.hit ? '✓ all hit' : '✗ missed'}</span></div>`).join('');
+    return { n, html: `<div class="sfs-head"><div class="sfs-col actual" style="--p:${Math.round(hits / n * 100)}"><span class="sfs-k">actually hit</span><b>${pct(hits / n)}</b><i>${hits} of ${n} groups</i></div>${col('deck said', avg(x => x.deck), bD, 'deck')}${col('🎲 engine said', avg(x => x.engine), bE, 'eng')}${col('unrelated', avg(x => x.indep), bI, 'ind')}${verdict}</div><div class="sfs-list">${rows}</div><div class="bt-foot">Each row is one group of legs from the same fight inside a placed parlay, graded only when every leg in the group has settled. The deck prices those groups with a rule-based correlation; the engine plays the fight out. The lower Brier wins; with few groups one result swings it, so wait for ~8.</div>` };
 }
 // GLOW-UP 513b — slips placed BEFORE 513 carry no snapshot. On the live card,
 // price their same-fight groups once from the current board and save them,
@@ -17993,7 +21142,7 @@ function currentPredictionEvent() {
 function outcomeBetHtml(stat, dir, statLabel, fighter) {
     const label = shownOutcomeLabel(stat, String(statLabel || outcomeLabel(stat, null))).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
     const yes = String(dir).toUpperCase() === 'OVER';
-    const tip = `${prettyName(fighter)}: ${yes ? 'YES' : 'NO'} on ${label}${outcomeKind(stat)?.hand ? ' (graded by hand)' : ''}`.replace(/"/g, '&quot;');
+    const tip = `${prettyName(fighter)}: ${yes ? 'YES' : 'NO'} on ${label}${outcomeKind(stat)?.hand || stat === 'ptded' ? ' (graded by hand)' : ''}`.replace(/"/g, '&quot;');
     return `<b class="bps-dir ${yes ? 'ov' : 'un'}">${yes ? 'YES' : 'NO'}</b><i class="bps-stat st-outcome" title="${tip}">${label}</i>`;
 }
 function statCellHtml(stat, statLabel, fighter, book, heldLine, dir, live, actual) {
@@ -18025,19 +21174,22 @@ function statCellHtml(stat, statLabel, fighter, book, heldLine, dir, live, actua
     const agree = side && side !== 'on' ? ((String(dir).toLowerCase() === 'over') === (side === 'above')) : null;
     const tip = `Model projection for ${prettyName(fighter)} ${statLabel}: ${shown}`
         + (side ? ` — ${side} the ${heldLine} you hold${agree === null ? '' : agree ? ', on your side of it' : ', against your side'}.` : '.')
-        + ' From the Prop Line Predictor for this card; the same number the Predictions panel shows. Only SS, TD, R1 SS and shared-scoring FP carry one.';
+        + ' From the Prop Line Predictor for this card; the same number the Predictions panel shows. Only SS, TD, R1 SS, FP, PrizePicks FP and Control carry one (the last two from the Time Machine line model).';
     return `<i class="bps-stat st-${stat} has-proj" title="${tip.replace(/"/g, '&quot;')}">${statLabel}<small class="bps-proj">${shown}</small></i>`;
 }
 function projectionForLeg(fighter, stat, book) {
     const st = String(stat || '').toLowerCase();
-    if (st === 'fp' && String(book || '').toLowerCase() === 'prizepicks')
-        return null;
     const ev = currentPredictionEvent();
     if (!ev)
         return null;
     const pred = ev.predictions.find((p) => areSameFighter(p.fighter, fighter));
     if (!pred)
         return null;
+    // 720: PrizePicks FP and Control come from the Time Machine line model.
+    if (st === 'fp' && String(book || '').toLowerCase() === 'prizepicks')
+        return typeof pred.ppFp === 'number' && Number.isFinite(pred.ppFp) ? pred.ppFp : null;
+    if (st === 'ctrl')
+        return typeof pred.ctrl === 'number' && Number.isFinite(pred.ctrl) ? pred.ctrl : null;
     const sp = st === 'fp' ? pred.fantasy : st === 'ss' ? pred.ss : st === 'td' ? pred.td : st === 'ss_r1' ? pred.ss_r1 : undefined;
     const v = sp?.line;
     return typeof v === 'number' && Number.isFinite(v) ? v : null;
@@ -18238,6 +21390,58 @@ function eventCashBand(slips, legP, seed) {
     }
     return { expect, lo: q(0.10), hi: q(0.90), ev: priced ? ev : null, priced, unpriced };
 }
+// 714 · WEAK OVER. An FP / SS / TD over that has any of three marks: a big underdog
+// (35% or less to win, no-vig), a line 10%+ above his last-5 average, or a KO win
+// last time. Overs with one of these hit 36% on every real 2026 line (n1,367) against
+// 46% without (n786), 38% vs 45% on rebuilt lines in every era since 2017, and 41.5%
+// vs 59% on the board's own overs (6 cards, 73 legs). R1 SS didn't hold, so it's out.
+// A tag only: the lean keeps its side, confidence and rank.
+const WEAK_OVER_DOG = 0.35;
+const WEAK_OVER_STATS = new Set(['fp', 'ss', 'td']);
+function weakOverReasons(f, stat, line, platform) {
+    if (!stat || !WEAK_OVER_STATS.has(String(stat)) || line == null || !Number.isFinite(Number(line)))
+        return [];
+    const out = [];
+    const opp = opponentEntryOf(f);
+    const p = shadowWinChance(f, opp);
+    // 718 fan check: skip the marks where those overs hit about as often as any over
+    // (rebuilt lines 2017-26 in all three eras + real 2026 lines). TD: an opponent who
+    // gives up 1.5+ TD per 15; TD line mark: a favourite; FP line mark: a favourite or
+    // a grappler; FP KO-win mark: an opponent who finishes 60%+ of his last 5.
+    const me = shadowL5(f.db);
+    const them = shadowL5(opp?.db);
+    const fav = p != null && p >= 0.5;
+    const leakyTdd = stat === 'td' && !!them && them.tdcp15 >= 1.5;
+    if (p != null && p <= WEAK_OVER_DOG && !leakyTdd)
+        out.push(`Big underdog (${Math.round(p * 100)}% to win)`);
+    const h = [...(f.db?.history || [])]
+        .filter(x => Number.isFinite(Date.parse(String(x.date || ''))))
+        .sort((a, b) => Date.parse(String(b.date)) - Date.parse(String(a.date)));
+    const l5 = h.slice(0, 5);
+    if (l5.length >= 2) {
+        const book = String(platform || getSourceActivePlatformKey(f, stat) || 'pick6');
+        const fpBook = book === 'prizepicks' ? 'prizepicks' : (book === 'underdog' || book === 'betr') ? book : 'pick6';
+        const v = (x) => stat === 'ss' ? Number(x.sigStr) || 0
+            : stat === 'td' ? Number(x.td) || 0
+                : calcFPForPlatform(fpBook, x.sigStr, x.totStr, x.ctrlSecs, x.timeSecs, x.kd, x.td, x.rev, x.sub, x.result === 'win', x.method, x.round);
+        const avg = l5.reduce((a, x) => a + v(x), 0) / l5.length;
+        const lineSkip = stat === 'td' ? (leakyTdd || fav) : stat === 'fp' ? (fav || shadowGrappler(me)) : false;
+        if (Number(line) > avg * 1.1 && !lineSkip)
+            out.push(`Line ${avg > 0 ? `${Math.round((Number(line) / avg - 1) * 100)}% ` : ''}above his last-${l5.length} average (${avg.toFixed(stat === 'td' ? 1 : 0)})`);
+    }
+    const last = h[0];
+    if (last && last.result === 'win' && /ko/i.test(String(last.method || '')) && !(stat === 'fp' && !!them && them.fin >= 0.6))
+        out.push('KO win last time');
+    return out;
+}
+function weakOverChipHtml(f, lean, stat, line, platform) {
+    if (!lean || lean.lean !== 'over')
+        return '';
+    const why = weakOverReasons(f, stat, line, platform);
+    if (!why.length)
+        return '';
+    return `<span class="bp-weakover" title="Weak over: ${why.join('; ')}. Overs with any of these hit 30% on real 2026 lines against 46% without and 34-37% vs 40-44% on past fights since 2017 (style caveats from 718 applied). The lean keeps its side.">⚠ WEAK OVER</span>`;
+}
 // 627 · THIN OVER. FP, SS and TD overs below 62 confidence that no shipped rule
 // flipped hit 22 of 48 (46%) on the last 14 cards, against 17 of 29 at 62+ and 70%
 // for unders. They keep their side (both sides stay on the board) but are tagged
@@ -18355,6 +21559,12 @@ function renderParlayLab(container) {
         if (changed && currentView === 'parlaylab')
             renderParlayLab(container);
     });
+    // 713: the Atlas matchup data loads on first use (about 0.6 MB).
+    if (!atlasFightsReady())
+        void loadAtlasFights().then((changed) => {
+            if (changed && currentView === 'parlaylab')
+                renderParlayLab(container);
+        });
     // YOU n/m chip for a leg's stat + direction — informational only (house
     // rule: never mutates model confidence); needs 2+ settled legs.
     const parlayYouTag = (stat, dir) => {
@@ -18673,9 +21883,42 @@ function renderParlayLab(container) {
             const m = c ? udSideMult(c, l.stat, l.direction) : null;
             return acc * (m ?? 1);
         }, 1);
+        // 785: the apps cut the all-hit payout once per pair of SS legs on the two fighters of
+        // one fight that go the same way (SAME_FIGHT_TAX: UD 2.55x of 3.5x, PP 2x of 3x).
+        const taxLegs = legs.map(l => ({ fighter: l.fighter, opponent: l.opponent, direction: l.direction, stat: String(l.stat) }));
+        const taxPairs = sameFightSameSidePairs(taxLegs, legNorm);
+        const taxUnchecked = sameFightUncheckedPairs(taxLegs, legNorm);
+        // 790: the measured cut per book and size (Pick6 has none); taxGuess when a book's cut
+        // at this size or pair count wasn't seen in-app.
+        let taxGuess = false;
+        const tableFor = (key) => {
+            const t = PICKEM_PAYOUTS[key]?.byLegs[nn];
+            if (!t)
+                return undefined;
+            const tx = sameFightTaxFactor(SAME_FIGHT_TAX[key], nn, taxPairs);
+            if (taxPairs && !tx.measured && SAME_FIGHT_TAX[key])
+                taxGuess = true;
+            return taxedTier(t, nn, tx.factor);
+        };
+        // 790: legs a book won't take on this slip (no line there for that stat, or the side
+        // isn't offered, e.g. a Pick6 SS under on an underdog). Such a row is shown, dimmed,
+        // and never starred: the P6 row made it matter, since Pick6 pays most when it can.
+        const bookOfKey = (key) => (key === 'ud_standard' ? 'underdog' : key.startsWith('pp_') ? 'prizepicks' : key);
+        // 795: a fight's FT leg and an SS leg from that fight don't go in one slip on these
+        // apps at standard lines (alt SS lines only), so both legs count as not on the book.
+        const ftSsIdx = ftSsSameFightLegs(taxLegs, legNorm);
+        const offOn = (book) => legs.filter((l, i) => {
+            if (ftSsIdx.has(i) && FT_SS_BLOCKED_BOOKS.includes(book))
+                return true;
+            const f = fighterForLeg(l);
+            if (!f)
+                return false;
+            const src = l.stat;
+            return !getSourceLineEntries(f, src).some(e => e.platform === book) || !sideOfferedOnBook(f, src, l.direction, book);
+        }).length;
         const evRows = [];
         for (const key of Object.keys(PICKEM_PAYOUTS)) {
-            const table = PICKEM_PAYOUTS[key].byLegs[nn];
+            const table = tableFor(key);
             if (!table)
                 continue;
             const scale = key === 'ud_standard' ? udLegScale : 1;
@@ -18683,9 +21926,17 @@ function renderParlayLab(container) {
             for (const hitsStr of Object.keys(table))
                 ret += (byHits[Number(hitsStr)] || 0) * table[Number(hitsStr)] * scale;
             const topMult = Math.round((table[nn] ?? Math.max(...Object.values(table))) * scale * 100) / 100;
-            evRows.push({ label: PICKEM_PAYOUTS[key].label, mult: topMult, ev: Math.round((ret - 1) * 100), scaled: scale !== 1 ? scale : undefined });
+            const book = bookOfKey(key);
+            let off = 0;
+            try {
+                off = offOn(book);
+            }
+            catch {
+                off = 0;
+            }
+            evRows.push({ label: PICKEM_PAYOUTS[key].label, mult: topMult, ev: Math.round((ret - 1) * 100), scaled: scale !== 1 ? scale : undefined, off, book });
         }
-        evRows.sort((a, b) => b.ev - a.ev);
+        evRows.sort((a, b) => (Number(!!a.off) - Number(!!b.off)) || (b.ev - a.ev));
         // ── GLOW-UP 307 L3 · byHits was computed, spent, and thrown away ─────────
         // The hit-count distribution drives every EV number above and then vanished
         // inside this closure, so the UI could only ever describe the ALL-HIT case.
@@ -18695,7 +21946,7 @@ function renderParlayLab(container) {
         // break-even marker and P(profit) all read the SAME distribution the EV was
         // priced from and cannot drift from it.
         const ladderFor = (key) => {
-            const table = PICKEM_PAYOUTS[key]?.byLegs[nn];
+            const table = tableFor(key);
             if (!table)
                 return null;
             return Object.keys(table)
@@ -18736,7 +21987,7 @@ function renderParlayLab(container) {
         // 1, which makes P(profit) identical to the combined all-hit number — so the
         // tile is gated on this rather than duplicating the tile beside it.
         const payingTiers = ladder ? ladder.filter(r => r.mult > 1).length : 0;
-        return { n: nn, combined, evRows, best: evRows[0] || null, anyCorr, maxPosCorr: maxPos, anyRecal, measured, pairs,
+        return { n: nn, combined, evRows, best: evRows.find(r => !r.off) || evRows[0] || null, anyCorr, maxPosCorr: maxPos, anyRecal, measured, pairs, taxPairs, taxUnchecked, taxGuess, ftSs: ftSsIdx.size > 0,
             byHits, ladder, payingTiers, ladderLabel, ladderEv,
             pProfit: pProfit == null ? null : Math.round(pProfit * 100), breakEvenHits };
     };
@@ -19323,7 +22574,7 @@ function renderParlayLab(container) {
         const clip = parlayLegClip(l, lf);
         return `<div class="parlay-slip-leg${l.offBoard ? ' off-board' : ''}">
           <span class="parlay-slip-remove" data-parlay-remove="${key}" title="Remove leg">✕</span>
-          <span class="bp-avatar bp-avatar-sm"><span class="bp-avatar-flag">🥊</span><img class="bp-avatar-img" data-name="${l.fighter}" alt="" /></span><span class="parlay-leg-name" style="flex:1">${prettyName(l.fighter)}</span>${offTag}
+          <span class="bp-avatar bp-avatar-sm"><span class="bp-avatar-flag">🥊</span><img class="bp-avatar-img" data-name="${l.fighter}" alt="" /></span><span class="parlay-leg-name" style="flex:1">${prettyName(l.fighter)}</span>${scratchRiskChipHtml(l.fighter, l.opponent)}${scratchSwapBtnHtml(l, pk, key)}${offTag}
           <span class="parlay-leg-dir ${l.direction}">${l.direction.toUpperCase()}</span>
           <span class="parlay-leg-stat src-${l.stat}">${l.stat === 'ss_r1' ? 'R1 SS' : l.stat.toUpperCase()}</span>
           <span class="parlay-leg-line">${l.line}</span>
@@ -19331,6 +22582,18 @@ function renderParlayLab(container) {
           ${parlayYouTag(l.stat, l.direction)}
           <button class="parlay-slip-copy" data-parlay-clip="${clip.replace(/"/g, '&quot;')}" title="Copy slip line: ${clip.replace(/"/g, '&quot;')}">⧉</button>
         </div>`;
+    };
+    // 765b: the fights already in the slip, so a scratch swap never doubles one up.
+    const slipFights = new Set(selectedPairs.map(p => slipFightKey(p.leg)));
+    const scratchSwapBtnHtml = (l, pk, key) => {
+        if (!pk || !isPickemBook(pk) || !fightScratchRisk(l.fighter, l.opponent))
+            return '';
+        const x = scratchSwapFor(pk, slipFights);
+        if (!x)
+            return '';
+        const st = EFFECTIVE_LEAN_STAT_LABEL[x.stat] || x.stat.toUpperCase();
+        const label = `${prettyName(x.fighter)} ${st} ${x.dir.toUpperCase()} ${x.line}`;
+        return `<button class="parlay-scratch-swap" data-scratch-from="${key.replace(/"/g, '&quot;')}" data-scratch-to="${parlayLegKey(x.fighter, x.stat, x.dir, pk).replace(/"/g, '&quot;')}" data-scratch-label="${label.replace(/"/g, '&quot;')}" title="Books are pulling lines in this fight. Swap this leg for ${label.replace(/"/g, '&quot;')} on ${PL_BOOK_NAME[pk] || pk} (TRUST ${Math.round(x.trust)}), the best leg there by learned confidence from a fight that isn't in your slip or at risk.">⇄ ${tpEsc(surnameOf(x.fighter))} ${st}</button>`;
     };
     const slipRows = (() => {
         if (!selectedPairs.length)
@@ -19400,7 +22663,7 @@ function renderParlayLab(container) {
     // board re-renders on a timer and on every line refresh; a bare input would be
     // wiped mid-entry and the slip would save with no stake.
     const stakeInputs = selectedPairs.length >= 2
-        ? `<span class="parlay-stake-wrap"><label class="parlay-stake-lab" title="What you actually risked on this slip. Leave blank to record the slip without money tracking.">$<input type="number" class="parlay-stake-in" data-parlay-stake="1" min="0" step="any" placeholder="stake" value="${_parlayStake ?? ''}" /></label><label class="parlay-stake-lab" title="The slip's TO WIN figure — the TOTAL RETURN if it cashes, exactly as the book shows it ($150 at 2.7x reads $405, not $255). Profit on a cash is payout minus stake.">→<input type="number" class="parlay-stake-in" data-parlay-payout="1" min="0" step="any" placeholder="to win" value="${_parlayPayout ?? ''}" /></label></span>`
+        ? `<span class="parlay-stake-wrap"><label class="parlay-stake-lab" title="What you actually risked on this slip. Leave blank to record the slip without money tracking.">$<input type="number" class="parlay-stake-in" data-parlay-stake="1" min="0" step="any" placeholder="${_parlayBonus ? 'bonus' : 'stake'}" value="${_parlayBonus ? '' : (_parlayStake ?? '')}"${_parlayBonus ? ' disabled' : ''} /></label><label class="parlay-bonus-lab${_parlayBonus ? ' on' : ''}" title="Tick when a bonus bet (free bet) pays for this slip. It saves with no stake, like Add bet's Bonus bet: nothing of yours is risked, and TO WIN (what the book pays you, the bonus itself not returned) is all profit."><input type="checkbox" data-parlay-bonus="1"${_parlayBonus ? ' checked' : ''} /> BONUS</label><label class="parlay-stake-lab" title="The slip's TO WIN figure — the TOTAL RETURN if it cashes, exactly as the book shows it ($150 at 2.7x reads $405, not $255). Profit on a cash is payout minus stake.">→<input type="number" class="parlay-stake-in" data-parlay-payout="1" min="0" step="any" placeholder="to win" value="${_parlayPayout ?? ''}" /></label></span>`
         : '';
     const placeParlayBtn = selectedPairs.length >= 2
         ? `${stakeInputs}<button class="parlay-place-slip" data-parlay-place="1" title="Save this slip to your Parlay Ledger (Data view) for this event — records what you actually entered, graded against results after the event. Stake and TO WIN are saved with it when filled.">● PLACE PARLAY</button>`
@@ -19482,7 +22745,7 @@ function renderParlayLab(container) {
                 byFight.set(fk, cur);
             }
         }
-        const stake = _parlayStake && _parlayStake > 0 ? _parlayStake : 0;
+        const stake = !_parlayBonus && _parlayStake && _parlayStake > 0 ? _parlayStake : 0;
         const newTotal = pendingStake + stake;
         const seenNow = new Set();
         const chips = [];
@@ -19570,7 +22833,7 @@ function renderParlayLab(container) {
         // GLOW-UP 191 (L4): shared analysis — the suggestion cards run the exact
         // same function, so a suggestion's EV can't disagree with the slip's.
         const A = analyzeSlipLegs(selectedLegs);
-        const { n, combined, evRows, best, anyCorr, maxPosCorr, anyRecal, measured, pairs, ladder, pProfit, breakEvenHits, payingTiers, ladderLabel, ladderEv } = A;
+        const { n, combined, evRows, best, anyCorr, maxPosCorr, anyRecal, measured, pairs, taxPairs, taxUnchecked, taxGuess, ftSs, ladder, pProfit, breakEvenHits, payingTiers, ladderLabel, ladderEv } = A;
         const weakest = selectedLegs.reduce((w, l) => (l.confidence < w.confidence ? l : w), selectedLegs[0]);
         const weakestKey = parlayLegKeyOf(weakest);
         const slipContradiction = selectedLegs.map((l) => conflictsWithSlip(l)).find((m) => !!m) || null;
@@ -19632,7 +22895,7 @@ function renderParlayLab(container) {
         }
         let payoutHtml = '';
         if (!slipContradiction && evRows.length) {
-            payoutHtml = `<span class="pss-payouts" title="Stake-inclusive payout tables × ${anyRecal ? 'recalibrated' : 'model'} leg probabilities${anyCorr ? ', correlation-adjusted for same-fight legs (Gaussian copula)' : ' (independent)'}. Verify multipliers in-app — promos and boosts change them.">${evRows.map((r, idx) => `<span class="pss-ev ${idx === 0 ? 'best ' : ''}${r.ev >= 0 ? 'pos' : 'neg'}">${idx === 0 ? '★ ' : ''}${r.label} ${r.mult}x${r.scaled ? `<i class="pss-scaled" title="Underdog multiplies the entry by each priced leg's own multiplier — this slip's legs combine to ×${Math.round(r.scaled * 100) / 100}, so the table's ${PICKEM_PAYOUTS['ud_standard'].byLegs[n]?.[n] ?? '?'}x pays ${r.mult}x here.">×${Math.round(r.scaled * 100) / 100}</i>` : ''} <b>${r.ev >= 0 ? '+' : ''}${r.ev}%</b></span>`).join('')}</span>`;
+            payoutHtml = `<span class="pss-payouts" title="Stake-inclusive payout tables × ${anyRecal ? 'recalibrated' : 'model'} leg probabilities${anyCorr ? ', correlation-adjusted for same-fight legs (Gaussian copula)' : ' (independent)'}. Verify multipliers in-app — promos and boosts change them.">${evRows.map((r, idx) => `<span class="pss-ev ${idx === 0 && !r.off ? 'best ' : ''}${r.off ? 'off ' : ''}${r.ev >= 0 ? 'pos' : 'neg'}"${r.off ? ` title="${r.off} of these legs ${r.off === 1 ? 'isn\'t' : 'aren\'t'} on ${r.label.split(' ')[0]} (no line for that stat there, that side isn't offered${ftSs ? ', or Fight Time sits with an SS line from its own fight' : ''}), so this slip can't be entered there as built."` : ''}>${idx === 0 && !r.off ? '★ ' : ''}${r.label} ${r.mult}x${r.off ? ` <i class="pss-off">not on ${r.label.split(' ')[0]}</i>` : ''}${r.scaled ? `<i class="pss-scaled" title="Underdog multiplies the entry by each priced leg's own multiplier — this slip's legs combine to ×${Math.round(r.scaled * 100) / 100}, so the table's ${PICKEM_PAYOUTS['ud_standard'].byLegs[n]?.[n] ?? '?'}x pays ${r.mult}x here.">×${Math.round(r.scaled * 100) / 100}</i>` : ''} <b>${r.ev >= 0 ? '+' : ''}${r.ev}%</b></span>`).join('')}${taxPairs ? `<span class="pss-tax" title="${taxPairs === 1 ? 'Two SS legs here are' : `${taxPairs} pairs of SS legs here are`} on the two fighters of one fight going the same way (both over or both under). Underdog and PrizePicks cut the payout for that, because those legs land together, and the multipliers above are cut the way the apps cut them: Underdog about x0.73 per pair (2-pick 3.5x to 2.55x; 4-pick 12x to 8.76x, or 6.39x with two pairs), PrizePicks by slip size (2-pick 3x to 2x; 4-pick 10x to 8.75x, or 5.25x with two pairs). Pick6 doesn't cut: its row is the full payout.${taxGuess ? ' This slip size or pair count wasn\'t seen in-app, so at least one cut is the nearest measured one: check the app.' : ''} One SS over with the other under is not cut.">⚖ SAME-FIGHT TAX${taxPairs > 1 ? ` ×${taxPairs}` : ''}${taxGuess ? ' ≈' : ''}</span>` : ''}${taxUnchecked ? `<span class="pss-tax unchecked" title="${taxUnchecked === 1 ? 'Two legs here are' : `${taxUnchecked} pairs of legs here are`} on the two fighters of one fight going the same way with a prop other than SS. Underdog and PrizePicks cut the payout for both fighters' SS unders; whether they cut it for this kind of pair hasn't been checked, so these multipliers are the full ones. Check the payout in the app before trusting the EV.">⚖? TAX NOT CHECKED</span>` : ''}${ftSs ? `<span class="pss-tax ftss" title="This slip has a fight's Fight Time leg with an SS leg from the same fight. Underdog, PrizePicks and Betr won't take those two together at standard lines; only an alt SS line goes with Fight Time, and alt lines aren't in this app. Swap one of them out, or enter the SS leg as an alt line in the app (its own payout).">⛔ FT + SS: ALT LINES ONLY</span>` : ''}</span>`;
         }
         // GLOW-UP 191 (L2): the headline numbers become a deck, and the missing one
         // is the DOLLAR return — EV% and a multiplier don't answer "what does this
@@ -19642,7 +22905,7 @@ function renderParlayLab(container) {
             ? `<div class="pss-deck">
           <div class="pss-tile"><span class="pss-t-label">LEGS</span><b class="pss-t-val">${n}</b></div>
           <div class="pss-tile pss-hero" title="${anyCorr ? 'Joint P(all hit) — correlation-adjusted for same-fight legs via a duration copula, not the independent product' : 'Product of independent leg probabilities'} (clamped 35-85)"><i class="pss-ring" style="--p:${Math.max(0, Math.min(100, combined))}" aria-hidden="true"></i><span class="pss-t-label">COMBINED</span><b class="pss-t-val">~${combined}%</b></div>
-          <div class="pss-tile" title="Highest-EV book for this ${n}-leg slip at ${anyRecal ? 'recalibrated' : 'model'} leg probabilities${anyCorr ? ', correlation-adjusted for same-fight legs' : ' (independent)'}. Verify multipliers in-app — promos and boosts change them."><span class="pss-t-label">BEST BOOK</span><b class="pss-t-val">${best.label} <i class="pss-t-mult">${best.mult}x</i></b></div>
+          <div class="pss-tile" title="Highest-EV book for this ${n}-leg slip at ${anyRecal ? 'recalibrated' : 'model'} leg probabilities${anyCorr ? ', correlation-adjusted for same-fight legs' : ' (independent)'}. Verify multipliers in-app — promos and boosts change them."><span class="pss-t-label">BEST BOOK</span><b class="pss-t-val">${best.label} <i class="pss-t-mult">${best.mult}x</i>${best.off ? ` <i class="pss-off" title="No book takes this slip as built, so this is the best price if one did.">not on ${best.label.split(' ')[0]}</i>` : ''}</b></div>
           <div class="pss-tile" title="What a $${STAKE} stake returns if ALL ${n} legs hit, at ${best.label}'s ${best.mult}x. This is the payout, not the expected value — the EV tile prices how likely that is."><span class="pss-t-label">$${STAKE} RETURNS</span><b class="pss-t-val money">$${(STAKE * best.mult) % 1 === 0 ? (STAKE * best.mult).toFixed(0) : (STAKE * best.mult).toFixed(2)}</b></div>
           <div class="pss-tile pss-hero pss-hero-ev ${best.ev >= 0 ? 'pos' : 'neg'}" title="Expected value at the best book — the payout table weighted by the calibrated chance of each hit-count. Negative means the price doesn't clear the model's probability."><span class="pss-t-label">EV</span><b class="pss-t-val ${best.ev >= 0 ? 'pos' : 'neg'}">${best.ev >= 0 ? '+' : ''}${best.ev}%</b></div>
         </div>`
@@ -19686,9 +22949,15 @@ function renderParlayLab(container) {
                 sameFightHtml = `<div class="psf-strip"><span class="psf-lab" title="Same-fight legs simulated together by the Probability Engine">🎲 SAME FIGHT</span>${sf.groups.map(chip).join('')}<span class="psf-sum" title="All-hit chance: the slip's own leg probabilities multiplied as if unrelated, then × each fight's engine lift. The deck's COMBINED uses the older rule-based correlation; where the two disagree, this one comes from playing the fights out.">all-hit: unrelated <b>${Math.round(indep * 100)}%</b> → engine <b class="${engineAll < indep * 0.95 ? 'neg' : engineAll > indep * 1.05 ? 'pos' : ''}">${Math.round(engineAll * 100)}%</b> <i>deck ~${combined}%</i></span>${sf.skipped.length ? `<span class="psf-skip" title="${sf.skipped.join(' · ').replace(/"/g, '&quot;')}">${sf.skipped.length} leg${sf.skipped.length === 1 ? '' : 's'} not simulated</span>` : ''}</div>`;
             }
         }
+        let atlasHtml = '';
+        try {
+            atlasHtml = atlasSlipHtml(selectedLegs, fighterForLeg);
+        }
+        catch { /* history is optional */ }
         slipSummaryHtml = `<div class="parlay-slip-summary">
       ${deckHtml}
       ${sameFightHtml}
+      ${atlasHtml}
       ${ladderHtml}
       <div class="pss-strip">
         <span class="pss-weak" title="Lowest-confidence leg in the slip — the most likely one to sink it">WEAKEST <b>${prettyName(weakest.fighter)} ${weakest.stat === 'ss_r1' ? 'R1 SS' : weakest.stat.toUpperCase()} ${weakest.confidence}%</b><i class="pss-win" title="GLOW-UP 467: priced win % for this leg — what the combined % and EV use">win ${legWinPct(weakest)}%</i><button class="pss-weak-act" data-parlay-drop="${weakestKey}" title="Drop this leg from the slip">✕ drop</button>${swapPlan ? `<button class="pss-weak-act swap" data-parlay-swap="1" title="Swap it for ${swapPlan.toLabel.replace(/"/g, '&quot;')} — the highest-confidence available leg that doesn't conflict with the rest of your slip">⇄ swap</button>` : ''}</span>
@@ -19895,7 +23164,11 @@ function renderParlayLab(container) {
     // held out by card, types rated 40%+ hit 44% against 33% to break even at 3x).
     // The leg model's own chances aren't used: they sit near 56% for any side,
     // which is right for legs you pick and far too high for an over nobody leaned
-    // (SS overs land 41%). Valued at the standard 2-pick 3x; Underdog legs priced
+    // (SS overs land 41%). 785: valued at what that app pays the pair as a 2-pick:
+    // Underdog 3.5x and PrizePicks 3x, cut to 2.55x and 2x when both legs are SS going
+    // the same way (the same-fight tax); Pick6 at its table's 2.7x (790; it doesn't tax)
+    // and Betr at what your own 2-picks there paid (Betr's pick'em won't take both
+    // fighters' SS, so those are left out). It used to price every pair at 3x. Underdog legs priced
     // off standard are left out. The 🎲 engine plays each listed fight out once
     // more and its lift is shown as a check, not as the price. Display only.
     const sameFightFinderHtml = (() => {
@@ -19945,12 +23218,28 @@ function renderParlayLab(container) {
                 for (const b of lb) {
                     if (a.book !== b.book)
                         continue;
+                    // 795: FT with an SS line from its own fight isn't takeable at standard lines.
+                    if (FT_SS_BLOCKED_BOOKS.includes(a.book) && isFtSsPair(String(a.leg.stat), String(b.leg.stat)))
+                        continue;
+                    // 797 (his call, 11-13): a both-under pair has to make sense past R1. Each under must
+                    // hold over the full fight at that fighter's normal pace, or the only real way it cashes
+                    // is an early finish.
+                    if (a.leg.direction === 'under' && b.leg.direction === 'under') {
+                        const rounds = scheduledRoundsMap.get(normalizeName(a.f.name) || a.f.name) ?? 3;
+                        const holds = (c) => sfUnderHoldsFullFight(c.type, Number(c.leg.line), { slpm: c.f.db?.slpm ?? null, tdPer15: c.f.db?.avgTD ?? null }, rounds);
+                        if (!holds(a) || !holds(b))
+                            continue;
+                    }
                     const t = sfPairType(a.type, a.leg.direction === 'over' ? 'O' : 'U', b.type, b.leg.direction === 'over' ? 'O' : 'U');
                     const h = t ? sameFightRate(_sfRates, a.book, t) : null;
                     if (!h)
                         continue;
-                    const mult = 3;
-                    found.push({ fight: fk, a, b, p: h.p, n: h.n, cards: h.cards, ev: h.p * mult - 1, mult, lift: null });
+                    const pay = sameFightPairPayout(a.book, isTaxedPair(String(a.leg.stat), a.leg.direction, String(b.leg.stat), b.leg.direction), PICKEM_PAYOUTS, SAME_FIGHT_TAX, _pickemPaid2);
+                    if (!pay)
+                        continue;
+                    const mult = pay.mult;
+                    const unchecked = !pay.taxed && a.leg.direction === b.leg.direction && (a.book === 'underdog' || a.book === 'prizepicks');
+                    found.push({ fight: fk, a, b, p: h.p, n: h.n, cards: h.cards, ev: h.p * mult - 1, mult, taxed: pay.taxed, unchecked, multSrc: pay.source, lift: null });
                 }
         }
         if (!found.length)
@@ -20006,10 +23295,10 @@ function renderParlayLab(container) {
             const multTxt = `${Math.round(x.mult * 100) / 100}x`;
             const engTxt = x.lift == null ? 'The engine could not play this fight out (no history).'
                 : `The 🎲 engine, playing this fight out, has these two landing together ${x.lift.toFixed(2)}x as often as unrelated legs${x.lift < 1 ? ', so it disagrees with the history here' : ''}.`;
-            const tip = `On ${bookLbl}, this pair type (one fighter's ${st(x.a.leg.stat)} ${x.a.leg.direction}, the other's ${st(x.b.leg.stat)} ${x.b.leg.direction}) both landed ${Math.round(x.p * 100)}% of the time over ${x.n} past pairs on ${x.cards} cards. At ${multTxt} that is ${ev >= 0 ? '+' : ''}${ev}% per entry; you need 33% to break even at 3x. Fair payout ${(1 / x.p).toFixed(2)}x. ${engTxt} Check the multiplier in the app; promos change it.`.replace(/"/g, '&quot;');
+            const tip = `On ${bookLbl}, this pair type (one fighter's ${st(x.a.leg.stat)} ${x.a.leg.direction}, the other's ${st(x.b.leg.stat)} ${x.b.leg.direction}) both landed ${Math.round(x.p * 100)}% of the time over ${x.n} past pairs on ${x.cards} cards. ${bookLbl} pays this 2-pick ${multTxt}${x.taxed ? ' (cut from its usual 2-pick because both fighters\u2019 SS go the same way: the same-fight tax)' : x.unchecked ? ' (its full 2-pick: both legs go the same way, and whether the app cuts that for props other than SS has not been checked, so check the app)' : x.multSrc === 'yours' ? ' (what your own 2-picks there paid)' : x.multSrc === 'assumed' ? ' (assumed: no 2-picks there in your ledger yet)' : ''}, so that is ${ev >= 0 ? '+' : ''}${ev}% per entry; you need ${Math.round(100 / x.mult)}% to break even. Fair payout ${(1 / x.p).toFixed(2)}x. ${engTxt} Check the multiplier in the app; promos change it.`.replace(/"/g, '&quot;');
             return `<div class="synergy-pair-card sff-card${both ? ' synergy-active' : ''}" data-synergy-key1="${k1}" data-synergy-key2="${k2}" title="${tip}">
         <div class="synergy-pair-legs">${legHtml(x.a)}<span class="synergy-pair-plus">+</span>${legHtml(x.b)}<span class="synergy-pair-scope same-fight">${bookLbl.toUpperCase()}</span></div>
-        <div class="synergy-pair-meta"><span class="synergy-pair-conf">both ${Math.round(x.p * 100)}% <i class="sff-n">${x.n} past</i></span><span class="synergy-pair-ev ${ev >= 0 ? 'pos' : 'neg'}">${multTxt} <b>${ev >= 0 ? '+' : ''}${ev}%</b></span>${x.lift != null ? `<span class="sff-lift${x.lift >= 1.15 ? ' hot' : x.lift < 1 ? ' off' : ''}">🎲 ×${x.lift.toFixed(2)}</span>` : ''}<span class="sff-fair">fair ${(1 / x.p).toFixed(2)}x</span>${both ? '<span class="synergy-pair-added">IN SLIP</span>' : ''}</div>
+        <div class="synergy-pair-meta"><span class="synergy-pair-conf">both ${Math.round(x.p * 100)}% <i class="sff-n">${x.n} past</i></span><span class="synergy-pair-ev ${ev >= 0 ? 'pos' : 'neg'}">${x.taxed ? '<i class="sff-tax">⚖</i>' : x.unchecked ? '<i class="sff-tax" title="Tax not checked for this kind of pair">⚖?</i>' : ''}${multTxt} <b>${ev >= 0 ? '+' : ''}${ev}%</b></span>${x.lift != null ? `<span class="sff-lift${x.lift >= 1.15 ? ' hot' : x.lift < 1 ? ' off' : ''}">🎲 ×${x.lift.toFixed(2)}</span>` : ''}<span class="sff-fair">fair ${(1 / x.p).toFixed(2)}x</span>${both ? '<span class="synergy-pair-added">IN SLIP</span>' : ''}</div>
       </div>`;
         }).join('');
         const pos = top.filter(x => x.ev >= 0).length;
@@ -20078,12 +23367,14 @@ function renderParlayLab(container) {
           <div class="parlay-builder-title">YOUR PARLAY${selectedLegs.length ? ` <span class="parlay-count-pill">${selectedLegs.length}</span>` : ''}${copySlipBtn}${placeParlayBtn}</div>
           <div class="parlay-slip">${slipRows}</div>
           ${exposurePreviewHtml()}
+          ${slipSizeNoteHtml(selectedLegs.length)}
           ${slipSummaryHtml}
           ${healthHtml}
         </div>
         ${suggestHtml}
         ${synergyHtml}
         ${sameFightFinderHtml}
+        ${sgpFinderSectionHtml()}
       </div>
     </div>
   </div>`;
@@ -20159,6 +23450,19 @@ function renderParlayLab(container) {
             if (!key)
                 return;
             parlaySelectedLegs.delete(key);
+            renderParlayLab(container);
+        });
+    });
+    // 765b: scratch swap on a slip leg whose fight is at risk or shaky.
+    container.querySelectorAll('[data-scratch-from]').forEach(btn => {
+        btn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            const from = btn.dataset['scratchFrom'], to = btn.dataset['scratchTo'];
+            if (!from || !to)
+                return;
+            parlaySelectedLegs.delete(from);
+            parlaySelectedLegs.add(to);
+            showToast(`⇄ Swapped in ${btn.dataset['scratchLabel'] || 'the next leg'}`);
             renderParlayLab(container);
         });
     });
@@ -20292,24 +23596,32 @@ function renderParlayLab(container) {
             }
             const original = btn.textContent || '';
             btn.classList.add('placed');
-            const place = (repeat) => persistPlacedParlay(legs, _parlayStake, _parlayPayout, sfSnap, repeat).then((res) => {
+            const bonus = _parlayBonus;
+            if (bonus && !(_parlayPayout && _parlayPayout > 0)) {
+                showToast('Bonus bet: add the TO WIN amount the book shows first.');
+                return;
+            }
+            const stakeNow = bonus ? 0 : _parlayStake;
+            const moneyTxt = bonus ? `bonus → $${_parlayPayout}` : _parlayStake ? `$${_parlayStake}${_parlayPayout ? ` → $${_parlayPayout}` : ''}` : '';
+            const place = (repeat) => persistPlacedParlay(legs, stakeNow, _parlayPayout, sfSnap, repeat).then((res) => {
                 if (res !== 'dup' || repeat)
                     return res;
                 // GLOW-UP 553: the same slip is already in the ledger. A double-down is a
                 // real second entry, so offer to log it as its own slip.
-                const money = _parlayStake ? ` ($${_parlayStake}${_parlayPayout ? ` → $${_parlayPayout}` : ''})` : '';
+                const money = moneyTxt ? ` (${moneyTxt})` : '';
                 return confirm(`This exact slip is already in your Parlay Ledger.\n\nDid you enter it again (double down)? OK logs this${money} as a second entry, and both settle on their own. Cancel leaves the ledger as is.`)
                     ? place(true) : res;
             });
             void place(false).then((res) => {
                 btn.textContent = res === 'placed' ? '✓ PLACED' : res === 'dup' ? '✓ ALREADY PLACED' : '✕ FAILED';
                 if (res === 'placed') {
-                    const money = _parlayStake ? ` · $${_parlayStake}${_parlayPayout ? ` → $${_parlayPayout}` : ''}` : '';
+                    const money = moneyTxt ? ` · ${moneyTxt}` : '';
                     showToast(`✓ Parlay saved to your Parlay Ledger (Data view)${money}`);
                     // Clear only on a real save, so a duplicate rejection does not silently
                     // discard numbers the user still needs for the retry.
                     _parlayStake = null;
                     _parlayPayout = null;
+                    _parlayBonus = false;
                     // The slip just placed is now part of the card's exposure: refresh the
                     // preview's source and redraw once the button's feedback has shown.
                     void refreshPlacedParlaysForEvent().then((changed) => {
@@ -20320,6 +23632,11 @@ function renderParlayLab(container) {
                 setTimeout(() => { btn.textContent = original; btn.classList.remove('placed'); }, 1600);
             });
         });
+    });
+    // 746: BONUS tick. Redraw the lab so the stake box and exposure preview follow.
+    container.querySelectorAll('input[data-parlay-bonus]').forEach(inp => {
+        inp.addEventListener('click', (e) => e.stopPropagation());
+        inp.addEventListener('change', () => { _parlayBonus = inp.checked; renderParlayLab(container); });
     });
     container.querySelectorAll('input[data-parlay-stake], input[data-parlay-payout]').forEach(inp => {
         const isStake = inp.hasAttribute('data-parlay-stake');
@@ -20589,6 +23906,80 @@ function ledgerSpark(points, unit) {
 // GLOW-UP 375 L8 — the alphabet an attribute selector can carry safely. Row
 // attributes and the rewritten rule both go through this, so they cannot
 // disagree (same reason ledgerSearchKey is shared).
+// ── PASS 776 · HEDGE DESK ─────────────────────────────────────────────────────
+// A slip down to its last open leg, with every other leg landed, can be hedged:
+// bet h on the other side of that leg at decimal price d. If the leg hits the
+// slip returns P and the hedge loses h; if it misses the hedge returns h*d. Both
+// equal at h = P / d, which locks P - S - P/d whichever way it goes (S is the
+// slip's stake, already spent). It locks a profit only when d > P / (P - S).
+// The price is typed per slip and kept in this browser only (a convenience, not
+// a record); a winner leg on the live card is filled from DraftKings' moneyline
+// for the opponent. Nothing is placed or stored as a bet.
+const HEDGE_PRICE_KEY = 'hedge_price_v1';
+function hedgePrices() {
+    try {
+        const raw = localStorage.getItem(HEDGE_PRICE_KEY);
+        const o = raw ? JSON.parse(raw) : {};
+        return o && typeof o === 'object' ? o : {};
+    }
+    catch {
+        return {};
+    }
+}
+function setHedgePrice(key, american) {
+    try {
+        const o = hedgePrices();
+        if (american == null)
+            delete o[key];
+        else
+            o[key] = american;
+        localStorage.setItem(HEDGE_PRICE_KEY, JSON.stringify(o));
+    }
+    catch { /* the readout still works for this view */ }
+}
+function americanToDecimal(a) {
+    if (!Number.isFinite(a) || Math.abs(a) < 100)
+        return null;
+    return a > 0 ? 1 + a / 100 : 1 + 100 / -a;
+}
+function decimalToAmerican(d) {
+    if (!Number.isFinite(d) || d <= 1)
+        return '—';
+    return d >= 2 ? `+${Math.round((d - 1) * 100)}` : `${Math.round(-100 / (d - 1))}`;
+}
+function hedgeReadout(payout, stake, american) {
+    const breakEven = payout > stake ? payout / (payout - stake) : null;
+    const atLeast = breakEven != null ? `It locks a profit at <b>${decimalToAmerican(breakEven)}</b> or longer.` : '';
+    const d = american != null ? americanToDecimal(american) : null;
+    if (d == null)
+        return `<span class="hd-wait">Type the other side's price (American, like +150 or -120). ${atLeast}</span>`;
+    const h = payout / d;
+    const lock = payout - stake - h;
+    const ride = payout - stake;
+    const money = (x) => `${x >= 0 ? '+' : '−'}$${fmtMoney(Math.abs(x))}`;
+    return `<span class="hd-bet"><i>BET</i><b>$${fmtMoney(h)}</b><u>on the other side</u></span>`
+        + `<span class="hd-lock ${lock >= 0 ? 'pos' : 'neg'}"><i>${lock >= 0 ? 'LOCKS' : 'CUTS TO'}</i><b>${money(lock)}</b><u>either way</u></span>`
+        + `<span class="hd-ride"><i>RIDE IT</i><b>${money(ride)}</b><u>or ${money(-stake)} if it misses</u></span>`
+        + (lock < 0 ? `<span class="hd-note">That price is too short to lock a profit. ${atLeast}</span>` : '');
+}
+if (typeof document !== 'undefined') {
+    document.addEventListener('input', (ev) => {
+        const inp = ev.target;
+        if (!inp || !inp.matches || !inp.matches('.plp-hedge input'))
+            return;
+        const box = inp.closest('.plp-hedge');
+        if (!box)
+            return;
+        const raw = inp.value.replace(/[^0-9+\-]/g, '');
+        const a = /^[+-]?\d{3,5}$/.test(raw) ? Number(raw) : null;
+        const key = box.dataset['hedgeKey'] || '';
+        if (key)
+            setHedgePrice(key, a != null && Math.abs(a) >= 100 ? a : null);
+        const out = box.querySelector('.hd-out');
+        if (out)
+            out.innerHTML = hedgeReadout(Number(box.dataset['payout']), Number(box.dataset['stake']), a != null && Math.abs(a) >= 100 ? a : null);
+    });
+}
 function ledgerFacetKey(s) {
     return String(s || '').toLowerCase().replace(/[^a-z0-9_]/g, '');
 }
@@ -20650,7 +24041,7 @@ const DATA_SECTION_GROUPS = {
     // GLOW-UP 575 — the rule and engine report cards fell into 'Other', which
     // made a poor tab name once the groups became tabs. No colour rule is keyed
     // to it, so their headers keep the default gold.
-    'rule-scoreboard': 'Scoreboards', challengers: 'Scoreboards', promotion: 'Scoreboards', 'rule-miner': 'Scoreboards', 'lean-stability': 'Scoreboards', 'reason-score': 'Scoreboards', 'ss-stack-score': 'Scoreboards', 'fp-target-score': 'Scoreboards',
+    'base-bench': 'Scoreboards', 'division-grid': 'Scoreboards', 'rule-scoreboard': 'Scoreboards', challengers: 'Scoreboards', promotion: 'Scoreboards', 'rule-miner': 'Scoreboards', 'lean-stability': 'Scoreboards', 'reason-score': 'Scoreboards', 'ss-stack-score': 'Scoreboards', 'fp-target-score': 'Scoreboards', 'apex-unders': 'Scoreboards', 'chip-score': 'Scoreboards', 'version-league': 'Scoreboards',
     'engine-backtest': 'Scoreboards', 'miss-autopsy': 'Scoreboards',
     'cal-curve': 'Calibration', 'cal-diagnosis': 'Calibration', 'cal-trend': 'Calibration',
     'cal-recal': 'Calibration', 'cal-bias': 'Calibration',
@@ -20664,7 +24055,7 @@ const DATA_SECTION_LABELS = {
     'placed-ledger': 'Placed', 'parlay-ledger': 'Parlays', 'entry-clv': 'CLV', 'line-timing': 'Early/Late',
     'bet-check': 'Bet Check', 'card-exposure': 'Exposure', 'season-buckets': 'Season', 'vs-board': 'vs Board', 'vs-model': 'vs Model', 'why-tags': 'Why', 'same-fight-score': 'Same-Fight',
     'fp-hitrate': 'FP', 'ss-hitrate': 'SS', 'td-hitrate': 'TD',
-    calibration: 'Calibration', backtest: 'Backtest', bias: 'Platform Bias', promotion: 'Promotion', 'rule-miner': 'Miner', 'lean-stability': 'Stability', 'reason-score': 'Reasons',
+    calibration: 'Calibration', backtest: 'Backtest', bias: 'Platform Bias', promotion: 'Promotion', 'rule-miner': 'Miner', 'lean-stability': 'Stability', 'reason-score': 'Reasons', 'version-league': 'Versions', 'apex-unders': 'Apex Unders', 'chip-score': 'Chips', 'base-bench': 'Base Rate', 'division-grid': 'Divisions',
     'cal-curve': 'Curve', 'cal-diagnosis': 'Diagnosis', 'cal-trend': 'Trend',
     'cal-recal': 'Recalibration', 'cal-bias': 'Line Bias',
 };
@@ -20680,7 +24071,7 @@ const PALETTE_SECTIONS = [
     ['bet-check', 'Bet Check', 'mybets'], ['card-exposure', 'Card Exposure', 'mybets'], ['placed-ledger', 'My Placed Ledger', 'mybets'], ['parlay-ledger', 'My Parlay Ledger', 'mybets'],
     ['bankroll', 'Bankroll', 'mybets'], ['season-buckets', 'Season by Bucket', 'mybets'], ['vs-board', 'You vs the Board', 'mybets'], ['vs-model', 'You vs the Model', 'mybets'], ['why-tags', 'Why I Took It', 'mybets'],
     ['same-fight-score', 'Same-Fight Scorecard', 'mybets'],
-    ['rule-scoreboard', 'Rule Scoreboard', 'archive'], ['challengers', 'Challengers', 'archive'], ['promotion', 'Promotion Board', 'archive'], ['rule-miner', 'Rule Miner', 'archive'], ['lean-stability', 'Lean Stability', 'archive'], ['reason-score', 'Reason Scorecard', 'archive'], ['ss-stack-score', 'SS Stack Scorecard', 'archive'], ['fp-target-score', 'FP Target Scorecard', 'archive'],
+    ['base-bench', 'Base Rate Benchmark', 'archive'], ['division-grid', 'Division Heat Grid', 'archive'], ['rule-scoreboard', 'Rule Scoreboard', 'archive'], ['challengers', 'Challengers', 'archive'], ['promotion', 'Promotion Board', 'archive'], ['rule-miner', 'Rule Miner', 'archive'], ['lean-stability', 'Lean Stability', 'archive'], ['reason-score', 'Reason Scorecard', 'archive'], ['ss-stack-score', 'SS Stack Scorecard', 'archive'], ['fp-target-score', 'FP Target Scorecard', 'archive'], ['apex-unders', 'Apex Unders', 'archive'], ['chip-score', 'Chip Scorecard', 'archive'], ['version-league', 'Model Versions', 'archive'],
     ['predictions', 'Prop Line Predictions', 'archive'], ['line-accuracy', 'Predictor vs Posted Lines', 'archive'], ['engine-edges', 'Engine vs DraftKings', 'archive'],
     ['learning', 'Learning Summary', 'archive'], ['events', 'Per-Event Results', 'archive'], ['ai-accuracy', 'AI Pick Accuracy by Stat', 'archive'],
     ['entry-clv', 'Board CLV', 'archive'], ['line-timing', 'Bet Early or Late', 'archive'], ['engine-backtest', 'Engine Backtest', 'archive'], ['miss-autopsy', 'Miss Autopsy', 'archive'],
@@ -20835,6 +24226,17 @@ function buildDataSubNav(container) {
       <button class="dsn-action" data-dsn-action="collapse" type="button" title="Collapse every section">⊟ NONE</button>
     </div>`;
     container.prepend(nav);
+    // GLOW-UP 758 — the rail's "more" chevron (phone) goes once the rail is scrolled to its end, or when it never overflows.
+    {
+        const rail = nav.querySelector('.dsn-rail');
+        if (rail) {
+            let t = 0;
+            const atEnd = () => { t = 0; nav.classList.toggle('dsn-end', rail.scrollLeft + rail.clientWidth >= rail.scrollWidth - 4); };
+            rail.addEventListener('scroll', () => { if (!t)
+                t = requestAnimationFrame(atEnd); }, { passive: true });
+            requestAnimationFrame(atEnd);
+        }
+    }
     const sectionById = (id) => sections.find(s => s.dataset.sectionId === id) || null;
     // Expanding via the header's own click keeps the slide animation and the
     // _archiveCollapsedSections bookkeeping in one place.
@@ -20977,6 +24379,13 @@ function buildDataSubNav(container) {
         lastActive = activeId;
         for (const chip of chips)
             chip.classList.toggle('active', chip.dataset.target === activeId);
+        // GLOW-UP 758 — on the phone the rail scrolls so the active chip is in view (the rail only, never the page).
+        if (document.documentElement.classList.contains('is-phone-web')) {
+            const rail = nav.querySelector('.dsn-rail');
+            const on = chips.find(c => c.dataset.target === activeId);
+            if (rail && on && rail.scrollWidth > rail.clientWidth)
+                rail.scrollTo({ left: Math.max(0, on.offsetLeft - rail.clientWidth / 2 + on.offsetWidth / 2), behavior: 'smooth' });
+        }
     };
     _dataSubNavScrollHandler = () => {
         if (scheduled)
@@ -22288,6 +25697,8 @@ function predGenButtonLabel() {
     return st.total > 0 ? `⏳ ${st.label} ${st.done}/${st.total}` : `⏳ ${st.label}`;
 }
 function paintPredGenButtons() {
+    if (document.documentElement.classList.contains('is-phone-web'))
+        return; // 721: the phone's button asks the laptop
     const running = _predGenRun != null;
     document.querySelectorAll('#predictorGenerateBtn').forEach(btn => {
         btn.disabled = running;
@@ -22298,6 +25709,60 @@ function paintPredGenButtons() {
 function setPredGenState(label, done = 0, total = 0) {
     _predGenState = { label, done, total };
     paintPredGenButtons();
+}
+// 721 · GENERATE ON LAPTOP. The phone can't fetch UFCStats; its button asks the
+// laptop (outbox -> background -> this tab), and the run's progress goes to
+// phone_gen_pred_v1, which the next sync carries back to the phone.
+const PHONE_GEN_KEY = 'phone_gen_pred_v1';
+let _phoneGenRun = null;
+function runPredictionsForPhone() {
+    if (document.documentElement.classList.contains('is-phone-web'))
+        return Promise.resolve();
+    if (_phoneGenRun)
+        return _phoneGenRun;
+    const put = (state, msg) => storageSet({ [PHONE_GEN_KEY]: { at: Date.now(), state, msg } });
+    _phoneGenRun = (async () => {
+        await put('running', 'Waiting for the board to load on the laptop.');
+        await Promise.race([_firstDataLoad, new Promise(r => setTimeout(r, 5 * 60000))]);
+        const container = document.getElementById('cardContainer');
+        if (!container) {
+            await put('failed', 'The analyzer board did not load on the laptop.');
+            return;
+        }
+        if (!_predGenRun) {
+            await put('running', 'Generating predictions on the laptop.');
+            startGeneratePredictions(container);
+        }
+        const run = _predGenRun;
+        if (run)
+            await run;
+        const ev = currentPredictionEvent() ?? (await PropLinePredictorService.getPredictions().catch(() => [])).slice(-1)[0];
+        if (ev?.generatedAt && Date.now() - ev.generatedAt < 30 * 60000)
+            await put('done', `Done for ${ev.event}: ${ev.predictions.length} fighters.`);
+        else
+            await put('failed', 'The run ended without new predictions. Open the analyzer on the laptop to see why.');
+    })().catch(async (e) => { await put('failed', `Stopped: ${e instanceof Error ? e.message : String(e)}`); })
+        .finally(() => { _phoneGenRun = null; });
+    return _phoneGenRun;
+}
+/** The phone's button: send the request and say what happened last time. */
+async function askLaptopPredictions(btn) {
+    btn.disabled = true;
+    const res = await runtimeSendMessage({ type: 'RUN_PREDICTIONS' });
+    btn.textContent = res?.queued ? '✓ SENT TO LAPTOP' : '✕ NOT SENT, TRY AGAIN';
+    showToast(res?.queued
+        ? '⚡ Sent. Your laptop starts Generate Predictions on its next sync (about 2 minutes) if Chrome is open there; the new lines reach the phone on the sync after it finishes (tap 📱 Sync now to hurry it).'
+        : 'Could not send it. Check your connection and try again.', 9000);
+    setTimeout(() => { btn.disabled = false; btn.textContent = PHONE_GEN_LABEL; }, 20000);
+}
+const PHONE_GEN_LABEL = '⚡ GENERATE ON LAPTOP';
+async function phoneGenStatusLine() {
+    const raw = await storageGet([PHONE_GEN_KEY]).catch(() => ({}));
+    const s = raw[PHONE_GEN_KEY];
+    if (!s?.at)
+        return '';
+    const when = new Date(s.at).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
+    return `${s.state === 'done' ? '✓' : s.state === 'failed' ? '✕' : '⏳'} Laptop ${when}: ${s.msg}`;
 }
 function startGeneratePredictions(container) {
     if (_predGenRun)
@@ -22423,14 +25888,18 @@ async function generatePredictions(container) {
     catch {
         bolTotalsByPair = [];
     }
+    // 719: the Time Machine line model (lazy-loaded; the predictor runs without it if it fails).
+    const tmReady = await loadTmLines().catch(() => false);
+    const tmCardMs = upcomingEventTs > Date.now() - 2 * 864e5 ? upcomingEventTs : Date.now();
     const headliner = findHeadlinerPair();
     for (const pair of upcomingCardPairs) {
         const isMainEvent = headliner != null && headliner.f1 === pair.f1 && headliner.f2 === pair.f2;
         // 551b: the same scheduled-rounds read the board and leans use, so a co-main title
         // fight the board knows is 5R isn't projected as 3R here.
-        let rounds = getScheduledRoundsContext(pair.f1).rounds ?? (isMainEvent ? 5 : 3);
-        // 551c: a Total Rounds line above 3 only exists for a five-round fight.
-        if (rounds === 3 && totalsSayFiveRounds(pair.f1, pair.f2))
+        const pairRc = getScheduledRoundsContext(pair.f1);
+        let rounds = pairRc.rounds ?? (isMainEvent ? 5 : 3);
+        // 551c: a Total Rounds line above 3 only exists for a five-round fight (757: unless he set it).
+        if (rounds === 3 && pairRc.source !== 'override' && totalsSayFiveRounds(pair.f1, pair.f2))
             rounds = 5;
         // Loaded (and retried) above.
         const f1Stats = statsByName.get(pair.f1) ?? null;
@@ -22471,15 +25940,44 @@ async function generatePredictions(container) {
         // row further from the posted number than the cap allows.
         const ml1 = resolveMoneylineFromMap(pair.f1);
         const ml2 = resolveMoneylineFromMap(pair.f2);
-        p1 = PropLinePredictorService.applyMoneylineShade(p1, ml1, ml2, f1DB?.history?.length ?? 0);
-        p2 = PropLinePredictorService.applyMoneylineShade(p2, ml2, ml1, f2DB?.history?.length ?? 0);
+        p1 = PropLinePredictorService.stampAll(PropLinePredictorService.applyMoneylineShade(p1, ml1, ml2, f1DB?.history?.length ?? 0), 'Moneyline shade');
+        p2 = PropLinePredictorService.stampAll(PropLinePredictorService.applyMoneylineShade(p2, ml2, ml1, f2DB?.history?.length ?? 0), 'Moneyline shade');
+        // 719 · blend each line 50/50 with the Time Machine model, after the price shade and
+        // before the market anchor and the book calibration (which then de-bias the blend).
+        // SS / R1 SS / TD go in after the strike shape below; FP here. Fighters with no UFC
+        // fight keep the predictor's number (the debut split handles them).
+        const tmIw = (ml) => PropLinePredictorService.impliedWinProb(ml);
+        const tmPw = (ml, oppMl) => ml == null ? null : oppMl != null ? tmIw(ml) / (tmIw(ml) + tmIw(oppMl)) : tmIw(ml);
+        const tmF1 = tmReady ? tmFeatures(f1DB?.history, f2DB?.history, tmCardMs, rounds, tmPw(ml1, ml2)) : null;
+        const tmF2 = tmReady ? tmFeatures(f2DB?.history, f1DB?.history, tmCardMs, rounds, tmPw(ml2, ml1)) : null;
+        const tmBlend = (sp, stat, feats) => {
+            if (!sp || !feats || !Number.isFinite(sp.line))
+                return sp;
+            const tm = tmLine(stat, feats);
+            if (tm == null)
+                return sp;
+            const line = sp.line * (1 - TM_BLEND) + tm * TM_BLEND;
+            return { ...sp, line, steps: [...(sp.steps ?? []), ...(Math.abs(line - sp.line) >= 0.05 ? [{ k: `Time Machine blend (${tm.toFixed(stat === 'TD' ? 2 : 1)})`, v: Math.round(line * 100) / 100 }] : [])], reasons: [...(sp.reasons || []), `Time Machine line model ${tm.toFixed(stat === 'TD' ? 2 : 1)}, blended ${Math.round(TM_BLEND * 100)}%: ${sp.line.toFixed(stat === 'TD' ? 2 : 1)} → ${line.toFixed(stat === 'TD' ? 2 : 1)}`] };
+        };
+        p1.fantasy = tmBlend(p1.fantasy, 'FP', tmF1) ?? p1.fantasy;
+        p2.fantasy = tmBlend(p2.fantasy, 'FP', tmF2) ?? p2.fantasy;
+        // 720 · projections for Pick6 Control (minutes) and PrizePicks FP, straight from the model.
+        for (const [p, F] of [[p1, tmF1], [p2, tmF2]]) {
+            if (!F)
+                continue;
+            const c = tmLine('CTRL', F), pp = tmLine('PP FP', F);
+            if (c != null)
+                p.ctrl = Math.round(c * 100) / 100;
+            if (pp != null)
+                p.ppFp = Math.round(pp * 10) / 10;
+        }
         // MODEL v31: pull the fantasy number toward the fair line before it is stored.
         // Done HERE rather than inside the predictor because this is where the posted
         // lines live, and done BEFORE the save so that Best Picks, EV and the parlay
         // maths all read the anchored number — a cap that only trimmed the display
         // would leave the manufactured edge running underneath it.
-        p1.fantasy = PropLinePredictorService.applyMarketAnchor(p1.fantasy, postedFp(pair.f1), fpShift);
-        p2.fantasy = PropLinePredictorService.applyMarketAnchor(p2.fantasy, postedFp(pair.f2), fpShift);
+        p1.fantasy = PropLinePredictorService.stamp(PropLinePredictorService.applyMarketAnchor(p1.fantasy, postedFp(pair.f1), fpShift), 'Market anchor');
+        p2.fantasy = PropLinePredictorService.stamp(PropLinePredictorService.applyMarketAnchor(p2.fantasy, postedFp(pair.f2), fpShift), 'Market anchor');
         // ── MODEL v43 · SUGGESTION 2 — SS and TD get what FP has had since v22 ────────
         // The book prior (how books have priced THIS fighter historically) and the market
         // anchor (a cap on disagreement with the line actually posted) were FP-only. SS and
@@ -22499,27 +25997,31 @@ async function generatePredictions(container) {
         // below the posted line, and the two rows with the strongest historical OVER case
         // (Hooker 67%, Peek 100%) were pushed to the UNDER side.
         const anchorShift = (stat) => (bookCal?.global?.[stat] ?? 0);
-        for (const [p, name, ml, oppMl] of [[p1, pair.f1, ml1, ml2], [p2, pair.f2, ml2, ml1]]) {
+        for (const [p, name, ml, oppMl, tmF] of [[p1, pair.f1, ml1, ml2, tmF1], [p2, pair.f2, ml2, ml1, tmF2]]) {
             const entry = allFighters.find(x => namesMatch(normalizeName(x.name) || '', normalizeName(name) || ''));
-            p.ss = PropLinePredictorService.applyBookPrior(p.ss, PropLinePredictorService.computeBookPrior(propArchive, name, ['SS']), 'SS');
-            p.td = PropLinePredictorService.applyBookPrior(p.td, PropLinePredictorService.computeBookPrior(propArchive, name, ['TD']), 'TD');
+            p.ss = PropLinePredictorService.stamp(PropLinePredictorService.applyBookPrior(p.ss, PropLinePredictorService.computeBookPrior(propArchive, name, ['SS']), 'SS'), 'How books priced him');
+            p.td = PropLinePredictorService.stamp(PropLinePredictorService.applyBookPrior(p.td, PropLinePredictorService.computeBookPrior(propArchive, name, ['TD']), 'TD'), 'How books priced him');
             if (p.ss_r1)
-                p.ss_r1 = PropLinePredictorService.applyBookPrior(p.ss_r1, PropLinePredictorService.computeBookPrior(propArchive, name, ['SS_R1']), 'R1 SS');
+                p.ss_r1 = PropLinePredictorService.stamp(PropLinePredictorService.applyBookPrior(p.ss_r1, PropLinePredictorService.computeBookPrior(propArchive, name, ['SS_R1']), 'R1 SS'), 'How books priced him');
             // MODEL v60: price and fight length on SS / R1 SS, before the anchor bounds them.
             const shaped = PropLinePredictorService.applyStrikeShape(p, ml, oppMl, rounds);
-            p.ss = shaped.ss;
-            p.ss_r1 = shaped.ss_r1;
-            p.td = shaped.td; // MODEL v71: TD gets the 5-round scale too
-            p.ss = PropLinePredictorService.applyMarketAnchorFor(p.ss, entry ? getSourceActiveLine(entry, 'ss') : null, anchorShift('SS'), 'SS', 6);
-            p.td = PropLinePredictorService.applyMarketAnchorFor(p.td, entry ? getSourceActiveLine(entry, 'td') : null, anchorShift('TD'), 'TD', 0.5);
+            p.ss = PropLinePredictorService.stamp(shaped.ss, 'Win chance & rounds');
+            p.ss_r1 = PropLinePredictorService.stamp(shaped.ss_r1, 'Win chance & rounds');
+            p.td = PropLinePredictorService.stamp(shaped.td, 'Win chance & rounds'); // MODEL v71: TD gets the 5-round scale too
+            p.ss = tmBlend(p.ss, 'SS', tmF) ?? p.ss; // 719
+            p.td = tmBlend(p.td, 'TD', tmF) ?? p.td;
             if (p.ss_r1)
-                p.ss_r1 = PropLinePredictorService.applyMarketAnchorFor(p.ss_r1, entry ? getSourceActiveLine(entry, 'ss_r1') : null, anchorShift('R1 SS'), 'R1 SS', 3);
+                p.ss_r1 = tmBlend(p.ss_r1, 'R1 SS', tmF);
+            p.ss = PropLinePredictorService.stamp(PropLinePredictorService.applyMarketAnchorFor(p.ss, entry ? getSourceActiveLine(entry, 'ss') : null, anchorShift('SS'), 'SS', 6), 'Market anchor');
+            p.td = PropLinePredictorService.stamp(PropLinePredictorService.applyMarketAnchorFor(p.td, entry ? getSourceActiveLine(entry, 'td') : null, anchorShift('TD'), 'TD', 0.5), 'Market anchor');
+            if (p.ss_r1)
+                p.ss_r1 = PropLinePredictorService.stamp(PropLinePredictorService.applyMarketAnchorFor(p.ss_r1, entry ? getSourceActiveLine(entry, 'ss_r1') : null, anchorShift('R1 SS'), 'R1 SS', 3), 'Market anchor');
         }
         // ── MODEL v43 · SUGGESTION 4 — debut-vs-debut fights were perfect mirrors ─────
         // Applied LAST so it separates the final numbers rather than being washed out by
         // the anchor above. Only fires when the fighter has no history at all (SS / R1 SS).
-        p1 = PropLinePredictorService.applyDebutMoneylineSplit(p1, ml1, !!(f1DB?.history?.length));
-        p2 = PropLinePredictorService.applyDebutMoneylineSplit(p2, ml2, !!(f2DB?.history?.length));
+        p1 = PropLinePredictorService.stampAll(PropLinePredictorService.applyDebutMoneylineSplit(p1, ml1, !!(f1DB?.history?.length)), 'Debut split');
+        p2 = PropLinePredictorService.stampAll(PropLinePredictorService.applyDebutMoneylineSplit(p2, ml2, !!(f2DB?.history?.length)), 'Debut split');
         // ── GLOW-UP 564 — where DK should open (services/line-forecast.ts) ─────────────
         // Built from the pre-line number exactly as dev/replay_lines.js builds it, the
         // number the forecaster was fit on: no market length, no learned trends, no
@@ -23014,13 +26516,18 @@ placedLegs = []) {
             // 169, so the gesture transfers rather than being a second thing to learn.
             const fightKey = [p.fighter.toLowerCase(), (p.opponent || '').toLowerCase()].sort().join('|');
             return `<div class="pred-row pr-${p.fantasy.lean}" data-jump="${p.fighter}" data-fightkey="${fightKey.replace(/"/g, '&quot;')}" title="Open fighter card">
-        <div class="pred-fighter"><span class="pred-rank" title="${_predSort === 'card' ? 'Position on the card, main event first' : `Rank ${rowIdx + 1} of ${sorted.length} under the current sort`}">${rowIdx + 1}</span><span class="bp-avatar bp-avatar-sm"><span class="bp-avatar-flag">🥊</span><img class="bp-avatar-img" data-name="${p.fighter}" alt="" /></span><div style="min-width:0"><div class="pf-name">${prettyName(p.fighter)}</div><div class="pf-sub"><span class="pf-vs" title="vs ${prettyName(p.opponent).replace(/"/g, '&quot;')} · scheduled for ${p.scheduledRounds} rounds"><span class="pf-vs-name">vs ${prettyName(p.opponent)}</span><span class="pf-vs-r">· ${p.scheduledRounds}R</span></span>${evBadge}</div></div></div>
+        <div class="pred-fighter"><span class="pred-rank" title="${_predSort === 'card' ? 'Position on the card, main event first' : `Rank ${rowIdx + 1} of ${sorted.length} under the current sort`}">${rowIdx + 1}</span><span class="bp-avatar bp-avatar-sm"><span class="bp-avatar-flag">🥊</span><img class="bp-avatar-img" data-name="${p.fighter}" alt="" /></span><div style="min-width:0"><div class="pf-name">${prettyName(p.fighter)}</div><div class="pf-sub"><span class="pf-vs" title="vs ${prettyName(p.opponent).replace(/"/g, '&quot;')} · scheduled for ${p.scheduledRounds} rounds"><span class="pf-vs-name">vs ${prettyName(p.opponent)}</span><span class="pf-vs-r">· ${p.scheduledRounds}R</span></span>${evBadge}<button type="button" class="pbd-btn" title="How these lines were built: each stage of the predictor, with the posted line marked">≋ BUILD</button></div></div></div>
         ${statCell('SS', String(p.ss.line), ssColor, ssArrow, '', bookCell(p.fighter, 'ss', p.ss.line) + heldChip('ss'), '', splitMark('ss', p.ss.line, p.ss.lean), confTag(p.ss.confidence, 'SS'))}
         ${r1 ? statCell('R1 SS', String(r1.line), r1Color, r1Arrow, '', bookCell(p.fighter, 'ss_r1', r1.line) + heldChip('ss_r1'), '', splitMark('ss_r1', r1.line, r1.lean), confTag(r1.confidence, 'R1 SS')) : `<div class="pcell pcell-empty" title="Generated before MODEL v42, which added round-1 significant strikes. Regenerate to fill this in."><span class="pcell-lab">R1 SS</span><span class="pcell-val">—</span></div>`}
         ${statCell('TD', String(p.td.line), tdColor, tdArrow, '', bookCell(p.fighter, 'td', p.td.line) + heldChip('td'), '', splitMark('td', p.td.line, p.td.lean), confTag(p.td.confidence, 'TD'))}
         ${statCell('FP', String(p.fantasy.line), fpColor, fpArrow, ' pcell-fp' + (p.fantasy.anchoredFrom != null ? ' is-anchored' : ''), bookCell(p.fighter, 'fp', p.fantasy.line) + heldChip('fp'), thinCls, splitMark('fp', p.fantasy.line, p.fantasy.lean) + anchorMark(p.fantasy))}
         <div class="pconf pconf-${confTier}${confCapped ? ' is-capped' : ''}" title="${confTip.replace(/"/g, '&quot;')}"><span class="pcell-lab">CONF</span><span class="pconf-gauge">${confCells}</span><span class="pconf-n">${confWidth}<b>%</b></span></div>
         <div class="prail">${reasons}</div>
+        ${lineBreakdownHtml(prettyName(p.fighter), [['SS', p.ss, 'ss', 1], ['R1 SS', r1 ?? undefined, 'ss_r1', 1], ['TD', p.td, 'td', 2], ['FP', p.fantasy, 'fp', 1]].map(([lab, sp, src, digits]) => {
+                const f = predByName.get((normalizeName(p.fighter) || p.fighter).toLowerCase());
+                const k = f ? getSourceActivePlatformKey(f, src) : null;
+                return { lab, sp, book: bookLineOf(p.fighter, src), bookTag: k ? platformKeyShort(k) : 'BK', digits };
+            }))}
       </div>`;
         }).join('');
         // ── MODEL v30b — a board-wide offset is one fact, not twenty-four ───────
@@ -23410,6 +26917,40 @@ placedLegs = []) {
         <span class="learn-delta-total" style="color:${errColor}" title="Average error across this fighter's resolved stats, as a share of a typical performance in each. Stats with no market — so nothing to grade against — are left out rather than counted as perfect.${p.capped.length ? ` ${p.capped.join(' and ')} exceeded twice a typical performance and was capped at 200% before averaging, so the real miss on ${p.capped.length > 1 ? 'those stats' : 'that stat'} is larger than this figure implies.` : ''}">${p.capped.length ? `<i class="learn-capped" title="">▲${p.capped.join('/')}</i>` : ''}${Math.round(p.totalErr * 100)}%</span>
       </div>`;
         }).join('');
+        // 773b · LINE FIT. How far the predicted lines landed from where books opened, card
+        // by card (median opening line across books, from the learning log's marketTarget).
+        // The Time Machine line model now refits weekly; this is where to see if it helps.
+        const lineFitHtml = (() => {
+            const byEv = new Map();
+            for (const e of log)
+                byEv.set(e.event, e); // a re-learned card keeps its last run
+            const cards = [...byEv.values()].slice(-8);
+            const STATS = [['ss', 'SS', 1], ['td', 'TD', 2], ['fp', 'FP', 1]];
+            const miss = (e, k) => {
+                const v = e.predictions.flatMap(r => {
+                    const t = r.marketTarget?.[k], pr = r.predicted?.[k], kind = r.targetKind?.[k];
+                    return kind && kind.startsWith('line') && Number.isFinite(t) && Number.isFinite(pr) ? [Math.abs(pr - t)] : [];
+                });
+                return v.length >= 4 ? { m: v.reduce((a, b) => a + b, 0) / v.length, n: v.length } : null;
+            };
+            const rows = STATS.map(([k, label, dp]) => {
+                const vals = cards.map(e => ({ e, r: miss(e, k) }));
+                const got = vals.filter(v => v.r);
+                if (got.length < 2)
+                    return '';
+                const last = got[got.length - 1], prior = got.slice(0, -1);
+                const avg = prior.reduce((a, v) => a + v.r.m, 0) / prior.length;
+                const max = Math.max(...got.map(v => v.r.m));
+                const bars = vals.map(v => v.r
+                    ? `<i class="${v === last ? 'cur' : ''}" style="height:${Math.max(12, Math.round((v.r.m / max) * 100))}%" title="${ctEsc(v.e.event)}: predicted ${label} lines missed the opening line by ${v.r.m.toFixed(dp)} on average (${v.r.n} fighters)"></i>`
+                    : '<i class="none" title="No opening lines saved for this card"></i>').join('');
+                const better = last.r.m <= avg;
+                return `<div class="lfit-row"><span class="lfit-stat">${label}</span><span class="lfit-bars">${bars}</span>
+          <span class="lfit-now" title="Newest card against the average of the ${prior.length} before it">${last.r.m.toFixed(dp)} <em class="${better ? 'up' : 'down'}">${better ? '▼' : '▲'} avg ${avg.toFixed(dp)}</em></span></div>`;
+            }).filter(Boolean);
+            return rows.length ? `<div class="lfit" title="Average gap between the predicted line and the median line books opened at, per card (shorter bars = closer to the books)">
+        <div class="lfit-head"><span class="lfit-title">LINE FIT</span><span class="lfit-sub">predicted line vs books' opener · last ${cards.length} cards</span></div>${rows.join('')}</div>` : '';
+        })();
         learnBody = `${pendingBanner}
     <div class="learn-hero">
       <div class="learn-grade-ring" style="--grade-color:${overallColor}"><span class="learn-grade-letter">${overallGrade}</span></div>
@@ -23428,6 +26969,7 @@ placedLegs = []) {
       ${statChip('TD', s.avgAbsDeltaTD, prevS?.avgAbsDeltaTD)}
       ${statChip('FP', s.avgAbsDeltaFP, prevS?.avgAbsDeltaFP)}
     </div>
+    ${lineFitHtml}
     <div class="learn-meta-row">
       <details class="weights-details"><summary>Weights — click to expand</summary><div class="weights-body">${wAdj}</div></details>
       <span class="learn-trend-label"><span class="learn-trend-tag">Trends</span> ${s.trendUpdates}</span>
@@ -23469,6 +27011,8 @@ placedLegs = []) {
             learnBody = `<div class="inline-empty-msg" style="font-size:10px">No learning data yet — generate predictions, then settle an event</div>`;
         }
     }
+    // 723: grade the 720 Control / PrizePicks FP projections against settled lines.
+    learnBody += projScorecardHtml(preds, archiveRows);
     const learnCount = latestLearn ? `${latestLearn.event}` : '';
     // ── MODEL v40 · scored against what books POSTED ────────────────────────────
     // The panel above measures predicted-vs-RESULT, which is a noisier question than the
@@ -23623,6 +27167,9 @@ const RULE_SCOREBOARD = [
     { id: 'v62', version: 62, stat: 'fp', title: 'FP unders on favourites → over',
         what: 'An FP under on a −120 to −249 favourite below 62 confidence is called over',
         promise: 79, promiseNote: 'the over hit 19 of 24 on the 14 cards it was built on', replay: [53.1, 58.4], keepAt: 65, floor: 50 },
+    { id: 'v85', version: 85, stat: 'fp', title: 'FP overs the learned model rates 65%+ under → under',
+        what: 'An FP over is called under when the learned confidence (761) gives the under 65% or more on that line',
+        promise: 68, promiseNote: 'the learned model\'s 65%+ sides hit 65-78% on 28 unseen cards; these overs hit 5 of 24 on 13 cards', replay: [48.3, 54.2], keepAt: 60, floor: 50 },
     { id: 'v63', version: 63, stat: null, title: 'Parlay legs priced at 56%',
         what: 'Parlay Lab prices every leg 55–57%; v55 priced them about 52%',
         promise: 56, promiseNote: 'legs should hit about the price v63 puts on them', keepAt: 54, floor: 50 },
@@ -23630,6 +27177,8 @@ const RULE_SCOREBOARD = [
 const RULE_MIN_LEGS = 10;
 const RSB_PROP_TYPES = {
     ss: ['SS'], ss_r1: ['SS_R1'], td: ['TD'], ft: ['FightTime'], ctrl: ['ctrl', 'Control'], kd: ['KD'], ko: ['KO'], sub: ['SUB'],
+    // 733: body and leg strikes, from the per-fighter UFCStats result rows the settle writes.
+    ss_body: ['ss_body', 'ss body'], ss_leg: ['ss_leg', 'ss leg'],
 };
 /** The settled-leg grader the Rule Scoreboard and the Challengers board share:
  *  `gradeLeg` is true/false for a settled leg and null for a push or no result. */
@@ -23733,7 +27282,7 @@ const RULE_SWITCH_KEY = 'rule_switch_v1';
 const RULE_SWITCH_CARDS = 10;
 const RULE_SWITCH_MIN_LEGS = 20;
 const RULE_SWITCH_ON_AT = 55;
-const FLIP_RULE_IDS = ['v62', 'v64-ss', 'v64-td'];
+const FLIP_RULE_IDS = ['v62', 'v64-ss', 'v64-td', 'v85'];
 let _ruleSwitchLoad = null;
 let _ruleSwitchRun = null;
 function applyRuleSwitch(state) {
@@ -23776,7 +27325,7 @@ function decideRuleSwitch(prev, rec, nowIso) {
     }
     return { on, changedAt: on === was ? (prev?.changedAt ?? null) : nowIso, ...rec };
 }
-const RULE_SWITCH_NAME = { v62: 'v62 FP flip', 'v64-ss': 'v64 SS flip', 'v64-td': 'v64 TD flip' };
+const RULE_SWITCH_NAME = { v62: 'v62 FP flip', 'v64-ss': 'v64 SS flip', 'v64-td': 'v64 TD flip', v85: 'v85 FP over check' };
 /** Re-checks every flip rule on its settled record; saves the result, and toasts and
  *  rebuilds the leans when one switches. Runs when the analyzer first reads the
  *  settled record and on every Archive render (so a settle there is picked up). A
@@ -23846,7 +27395,7 @@ function recheckRuleSwitchesSoon() {
                     await _ruleSwitchRun; // a check already running read the record before this settle
                 const p = await storageGet([STORAGE_PROP_ARCHIVE_KEY, STORAGE_AI_LEAN_SNAPSHOT_KEY]);
                 const rows = Array.isArray(p[STORAGE_PROP_ARCHIVE_KEY]) ? p[STORAGE_PROP_ARCHIVE_KEY] : [];
-                const snaps = Array.isArray(p[STORAGE_AI_LEAN_SNAPSHOT_KEY]) ? p[STORAGE_AI_LEAN_SNAPSHOT_KEY] : [];
+                const snaps = preCardSnaps(p[STORAGE_AI_LEAN_SNAPSHOT_KEY], ruleSwitchEventKey, archiveCardDays(rows, ruleSwitchEventKey)); // 676
                 if (!rows.length || !snaps.length)
                     return;
                 await checkRuleSwitches(snaps, makeRowsByEvent(rows, ruleSwitchEventKey), ruleSwitchEventKey);
@@ -23935,7 +27484,7 @@ function ruleScoreboardHtml(snapshots, placed, rowsForEvent, keyOf, switchState 
             ? `<b>${L.p}<i>%</i></b><em>${L.h} of ${L.n} ${flipRule ? `${off ? 'legs on its side' : 'flipped legs'} hit${L.n - L.h ? ` · the old side would have hit ${L.n - L.h}` : ''}` : 'placed legs hit'}</em>`
             : `<b class="is-none">--<i>%</i></b><em>no settled ${flipRule ? 'flipped legs' : 'v63 slips'} yet</em>`;
         const fillW = L.n ? L.p : 0;
-        const meter = `<div class="rsb-meter" title="0 to 100%. Gold tick: what it promised (${r.promise}%). White tick: ${flipRule ? 'the 50% line where the old side would win as often' : 'v55’s ~52% price'}.">
+        const meter = `<div class="rsb-meter" style="--fl:${flipRule ? 50 : 52};--pr:${r.promise}" title="0 to 100%. Gold tick: what it promised (${r.promise}%). White tick: ${flipRule ? 'the 50% line where the old side would win as often' : 'v55’s ~52% price'}.">
         <div class="rsb-track"><i style="width:${fillW}%"></i></div>
         <span class="rsb-tick is-floor" style="left:${flipRule ? 50 : 52}%"><em>${flipRule ? 'OLD SIDE 50' : 'v55 52'}</em></span>
         <span class="rsb-tick is-promise" style="left:${r.promise}%"><em>${r.promise}</em></span>
@@ -24027,6 +27576,57 @@ function shadowLeanLeg(f, stat) {
     const at = entries.filter(e => e.value === line);
     return { line, book: (at.find(e => e.platform === active) ?? at[0])?.platform ?? active ?? '' };
 }
+/** 710: the fighter's chance to win from the moneylines, vig removed when both sides
+ *  are posted (one side alone gives its raw implied chance). */
+function shadowWinChance(f, opp) {
+    const imp = (ml) => (!Number.isFinite(ml) || ml === 0 ? null : ml < 0 ? -ml / (-ml + 100) : 100 / (ml + 100));
+    const p = imp(Number(f.moneyline ?? resolveMoneylineFromMap(f.name)));
+    const q = imp(Number(opp?.moneyline ?? (f.opponent ? resolveMoneylineFromMap(f.opponent) : null)));
+    if (p == null)
+        return null;
+    return q == null ? p : p / (p + q);
+}
+/** 711: an FP line at Pick6/UD/Betr scoring (the scale the FP history check was run on),
+ *  the active book when it is one of them. PrizePicks scores FP on its own scale. */
+function shadowStdFpLeg(f) {
+    const std = getSourceLineEntries(f, 'fp').filter(e => (e.platform === 'pick6' || e.platform === 'underdog' || e.platform === 'betr') && Number.isFinite(e.value));
+    if (!std.length)
+        return null;
+    const active = getSourceActivePlatformKey(f, 'fp');
+    const e = std.find(x => x.platform === active) ?? std[0];
+    return { line: e.value, book: e.platform };
+}
+/** 712: control seconds per fight minute over his UFC history, as the Rule Forge measured it. */
+function shadowCtrlPm(db) {
+    const h = (db?.history || []).filter(x => Number.isFinite(Number(x.ctrlSecs)) && Number(x.timeSecs) > 0);
+    if (h.length < 2)
+        return null;
+    const mins = h.reduce((a, x) => a + Number(x.timeSecs) / 60, 0);
+    return mins > 0 ? h.reduce((a, x) => a + Number(x.ctrlSecs), 0) / mins : null;
+}
+/** 716 (fan check): last-5 style numbers on the Time Machine's scale, for the Challenger
+ *  caveats: TD landed and conceded per 15, control s/min, SS landed and absorbed per minute,
+ *  and the share of fights that ended early. Null under 2 timed fights. */
+function shadowL5(db) {
+    const h = (db?.history || []).slice(0, 5).filter(x => Number(x.timeSecs) > 0);
+    const mins = h.reduce((a, x) => a + Number(x.timeSecs) / 60, 0);
+    if (h.length < 2 || !(mins > 0))
+        return null;
+    const sum = (fn) => h.reduce((a, x) => a + (Number(fn(x)) || 0), 0);
+    return {
+        tdp15: sum(x => x.td) / mins * 15, tdcp15: sum(x => x.oppStats?.td) / mins * 15,
+        ctrlpm: sum(x => x.ctrlSecs) / mins, sspm: sum(x => x.sigStr) / mins, abspm: sum(x => x.oppStats?.sigStr) / mins,
+        fin: h.filter(x => isFinish(x.method)).length / h.length,
+    };
+}
+const shadowGrappler = (x) => !!x && (x.tdp15 >= 2 || x.ctrlpm >= 30);
+/** 712: his average Pick6/UD/Betr FP over the last 5 fights without the win bonus. */
+function shadowFpNoWin(db) {
+    const h = (db?.history || []).slice(0, 5);
+    if (h.length < 2)
+        return null;
+    return h.reduce((a, x) => a + calcFPForPlatform('pick6', x.sigStr, x.totStr, x.ctrlSecs, x.timeSecs, x.kd, x.td, x.rev, x.sub, false, x.method, x.round), 0) / h.length;
+}
 // ── 558 · HIGH-LINE UNDER ───────────────────────────────────────────────────
 // When books disagree on a fighter's SS, R1 SS or TD line, the under on the highest
 // line hit 64% (571/898 since March), against about 59% for any under, and 70%
@@ -24045,6 +27645,27 @@ function highLineUnder(f, stat) {
     if (!top.length)
         return null;
     return { book: (top.find(e => e.platform === 'pick6') ?? top[0]).platform, line: hi, low };
+}
+// 737: raw-chance cut-offs for the pe-r1-side Challenger (62% / 38% after its Platt fit).
+const PE_R1_HI = 0.747;
+const PE_R1_LO = 0.348;
+const _peR1Memo = new Map();
+/** The engine's R1 SS row at a line (rows memoized 5 minutes per fight, no FP sim). */
+function peR1Row(f, opp, line) {
+    const k = `${f.name}|${opp?.name ?? ''}|${f.db?.history?.length ?? 0}|${f.line_ud_ss_r1 ?? ''}|${f.line_pp_ss_r1 ?? ''}|${f.line_dk_ss_r1 ?? ''}`;
+    let hit = _peR1Memo.get(k);
+    if (!hit || Date.now() - hit.at > 5 * 60000) {
+        let rows = null;
+        try {
+            rows = engineModel(f, opp, false)?.rows ?? null;
+        }
+        catch {
+            rows = null;
+        }
+        hit = { at: Date.now(), rows };
+        _peR1Memo.set(k, hit);
+    }
+    return hit.rows?.find(x => x.market === 'R1 SS' && Math.abs(x.line - line) < 1e-9) ?? null;
 }
 const SHADOW_CHALLENGERS = [
     { id: 'td-dk05', tag: 'TD', title: 'TD 1.5 under when DK posts 0.5',
@@ -24106,23 +27727,6 @@ const SHADOW_CHALLENGERS = [
                 return leg ? [{ stat, ...leg, side: live === 'over' ? 'under' : 'over', live, conf: l?.conf ?? null }] : [];
             });
         } },
-    // 555d. Wrestlers' ground strikes count as SS and their takedowns and control as FP,
-    // which books seem to under-price. Too few graded legs to ship as a rule: the model's
-    // FP unders on wrestlers hit 4/13, but its board overs on them hit 4/13 too.
-    { id: 'wrestler-over', tag: 'FP/SS', title: 'Wrestler unders → over',
-        what: 'An FP or SS under on a fighter averaging 3+ takedowns per 15 is called over',
-        built: 55, builtNote: 'posted lines on wrestlers went over SS 55% (44/80) and FP 53% (39/74) over 25 cards, vs 40% and 38% for everyone',
-        calls: (f) => {
-            if (!(Number(f.db?.avgTD) >= 3))
-                return [];
-            return ['fp', 'ss'].flatMap((stat) => {
-                const l = leanForStat(f, stat);
-                if (!l || shadowSide(l) !== 'under')
-                    return [];
-                const leg = shadowLeanLeg(f, stat);
-                return leg ? [{ stat, ...leg, side: 'over', live: 'under', conf: l.conf || 0 }] : [];
-            });
-        } },
     // 555e. Fights with a -250 or shorter favourite tend to end early, on both sides,
     // and SS lines don't price it. 12 cards of saved moneylines, so it stays a challenger.
     { id: 'lopsided-ss-under', tag: 'SS', title: 'Lopsided fight SS overs → under',
@@ -24152,21 +27756,8 @@ const SHADOW_CHALLENGERS = [
             const l = leanForStat(f, stat);
             return [{ stat, book: hl.book, line: hl.line, side: 'under', live: shadowSide(l), conf: l?.conf ?? null }];
         }) },
-    // 555f. Two playbook checks that caught the model's SS unders on 6 cards of saved leans.
+    // 555f. A playbook check (its win-streak twin retired in 710) that caught the model's SS unders on 6 cards of saved leans.
     // Found on the same cards they were scored on, so they stay challengers.
-    { id: 'streak-ss-over', tag: 'SS', title: 'Win-streak SS unders → over',
-        what: 'An SS under on a fighter who won their last 3 UFC fights is called over',
-        built: 78, builtNote: 'the model\'s SS unders on fighters who won their last 3 hit 7 of 32 lines over 6 cards; those fighters went over SS 49% vs about 40%',
-        calls: (f) => {
-            const h = f.db?.history || [];
-            if (h.length < 3 || !h.slice(0, 3).every(x => x.result === 'win'))
-                return [];
-            const l = leanForStat(f, 'ss');
-            if (!l || shadowSide(l) !== 'under')
-                return [];
-            const leg = shadowLeanLeg(f, 'ss');
-            return leg ? [{ stat: 'ss', ...leg, side: 'over', live: 'under', conf: l.conf || 0 }] : [];
-        } },
     { id: 'five-round-ss-over', tag: 'SS', title: '5-round SS unders → over',
         what: 'An SS under in a scheduled 5-round fight is called over',
         built: 74, builtNote: 'the model\'s SS unders in 5-round fights hit 5 of 19 lines over 6 cards; 5-round SS went over 55% (18/33) since March',
@@ -24297,7 +27888,492 @@ const SHADOW_CHALLENGERS = [
             const leg = shadowLeanLeg(f, 'ss');
             return leg ? [{ stat: 'ss', ...leg, side: 'under', live: 'over', conf: l?.conf || 0 }] : [];
         } },
+    // 678 (audit A3): the Pace Fade Index, services/pace-fade.ts. Volume that dies after
+    // round 1 runs under a 3-round SS line built on 15 minutes of it.
+    { id: 'pace-fade-ss-under', tag: 'SS', title: 'Pace fades after round 1 → SS under',
+        what: `An SS under in a 3-round fight when the fighter's strikes per minute after round 1 run below ${PACE_FADE_CUT}× his round-1 rate (his last ${PACE_FADE_FIGHTS} fights that reached round 3)`,
+        built: 70, builtNote: 'SS unders on those fighters hit 47 of 67 (70%) on 44 cards, against 59% for any SS under, and held in both halves (25/35, 22/32); where the model leaned over on them, 3 of 4 went under',
+        calls: (f) => {
+            if (getScheduledRoundsContext(f.name).rounds !== 3)
+                return [];
+            const pf = paceFadeIndex(f.db?.history);
+            if (!pf || pf.index >= PACE_FADE_CUT)
+                return [];
+            const leg = shadowLeanLeg(f, 'ss');
+            if (!leg || !statUnderBookOffered(f, 'ss', leg.book))
+                return [];
+            const l = leanForStat(f, 'ss');
+            return [{ stat: 'ss', ...leg, side: 'under', live: shadowSide(l), conf: l?.conf ?? null }];
+        } },
+    // 733: body and leg strike props (PrizePicks, sometimes Underdog) have no lean. Their
+    // lines sit near each fighter's median and finishes drag results under: on the 74
+    // posted lines since June (9 cards) leg went under 29/39 and body 21/35, while a lean
+    // from his last 6 fights lost to that (leg overs 5/22, body 9/19). Track only.
+    { id: 'leg-under', tag: 'LEG', title: 'Leg strikes → under',
+        what: 'Take the under on every posted leg strike line (PrizePicks first, else Underdog)',
+        built: 74, builtNote: '29 of 39 posted leg lines went under on 9 cards (Jun to Nov); a lean from his last 6 fights did worse (overs 5 of 22)',
+        trackOnly: true,
+        calls: (f) => {
+            const pp = Number(f.line_pp_ss_leg), ud = Number(f.line_ud_ss_leg);
+            const leg = pp > 0 ? { line: pp, book: 'prizepicks' } : ud > 0 ? { line: ud, book: 'underdog' } : null;
+            return leg ? [{ stat: 'ss_leg', ...leg, side: 'under', live: null, conf: null }] : [];
+        } },
+    { id: 'body-under', tag: 'BODY', title: 'Body strikes → under',
+        what: 'Take the under on every posted body strike line (PrizePicks first, else Underdog)',
+        built: 60, builtNote: '21 of 35 posted body lines went under on 9 cards (Jun to Nov); a lean from his last 6 fights did worse (overs 9 of 19)',
+        trackOnly: true,
+        calls: (f) => {
+            const pp = Number(f.line_pp_ss_body), ud = Number(f.line_ud_ss_body);
+            const leg = pp > 0 ? { line: pp, book: 'prizepicks' } : ud > 0 ? { line: ud, book: 'underdog' } : null;
+            return leg ? [{ stat: 'ss_body', ...leg, side: 'under', live: null, conf: null }] : [];
+        } },
+    // 705 (Base Rate Benchmark, 704): where the model has no lean, the under still won on
+    // pick'em lines: SS 38/62, FT 24/38, CTRL 27/37 on the 6 cards with per-stat reads
+    // (09-26 to 10-31, before the first bell). R1 SS (34/62, 55%) is below the 2-pick
+    // breakeven and TD had 8 legs, so they're left out. The under goes at the highest line
+    // a book takes it at; FT is the fight's, so one call a fight. Track only (see trackOnly).
+    { id: 'nolean-under', tag: 'BASE', title: 'No lean → under (SS, FT, CTRL)',
+        what: 'Where the model has no lean on SS, fight time or control, take the under at the highest line a book takes it at',
+        built: 65, builtNote: 'on 6 cards (Sep 26 to Oct 31) the legs with no lean went under 89 of 137: SS 38/62, FT 24/38, CTRL 27/37',
+        trackOnly: true,
+        calls: (f, opp) => {
+            const key = (x) => (normalizeName(x.name) || x.name).toLowerCase();
+            const out = [];
+            for (const stat of ['ss', 'ft', 'ctrl']) {
+                if (shadowSide(leanForStat(f, stat)))
+                    continue;
+                if (stat === 'ft' && opp && key(opp) < key(f) && getSourceLineEntries(opp, 'ft').some(e => Number.isFinite(e.value)))
+                    continue;
+                const entries = getSourceLineEntries(f, stat).filter(e => Number.isFinite(e.value) && statUnderBookOffered(f, stat, e.platform));
+                if (!entries.length)
+                    continue;
+                const hi = Math.max(...entries.map(e => e.value));
+                out.push({ stat, book: entries.find(e => e.value === hi).platform, line: hi, side: 'under', live: null, conf: null });
+            }
+            return out;
+        } },
+    // 679 (audit A5): the fight's chance of a KO/TKO from both fighters' Damage Debt against
+    // the other's KO power, services/chin.ts. Only on FT lines of 10+ minutes; shorter ones
+    // showed nothing.
+    { id: 'chin-low-ft-over', tag: 'FT', title: 'Low knockout risk → FT over',
+        what: `An FT over on a line of ${CHIN_MIN_FT_LINE}+ minutes when the fight's chance of a KO/TKO is under ${Math.round(CHIN_LOW_CUT * 100)}%: what each fighter has absorbed over 3 years (knockdowns, KO losses, head strikes, recent fights counting most) against the other's KO wins and knockdowns`,
+        built: 67, builtNote: 'FT overs on those fights hit 49 of 73 (67%) on 27 cards, against 52% for any FT over on lines of 10+, and held in both halves (25/34, 24/39)',
+        calls: (f, opp) => {
+            const r = chinFtRead(f, opp);
+            if (!r || r.ko >= CHIN_LOW_CUT)
+                return [];
+            const l = leanForStat(f, 'ft');
+            return [{ stat: 'ft', ...r.leg, side: 'over', live: shadowSide(l), conf: l?.conf ?? null }];
+        } },
+    { id: 'chin-high-ft-under', tag: 'FT', title: 'High knockout risk → FT under',
+        what: `An FT under on a line of ${CHIN_MIN_FT_LINE}+ minutes when the fight's chance of a KO/TKO, from the same Damage Debt read, is ${Math.round(CHIN_HIGH_CUT * 100)}% or more`,
+        built: 63, builtNote: 'FT unders on those fights hit 26 of 41 (63%) on 27 cards, against 48% for any FT under on lines of 10+, and held in both halves (14/23, 12/18)',
+        calls: (f, opp) => {
+            const r = chinFtRead(f, opp);
+            if (!r || r.ko < CHIN_HIGH_CUT)
+                return [];
+            const l = leanForStat(f, 'ft');
+            return [{ stat: 'ft', ...r.leg, side: 'under', live: shadowSide(l), conf: l?.conf ?? null }];
+        } },
+    // 710 (Time Machine, 11-07). Seven reads checked on ~14k rebuilt UFC lines since 2007
+    // with BestFightOdds closing moneylines, each against the base rate of the same years.
+    // They call their side on every fighter they fit, whatever the board leans, and earn a
+    // live record like the rest. Retired here on the same check, as luck: wrestler-over
+    // (555d), streak-ss-over (555f) and grappler-pair-ss-over (697).
+    { id: 'big-dog-ss-under', tag: 'SS', title: 'Big underdog → SS under',
+        what: 'A fighter the moneyline gives 29% or less (about +250 or longer, vig removed) is called under on SS',
+        built: 60, builtNote: 'Time Machine: big underdogs went under their rebuilt SS line 59.5% vs 52.5% for everyone in the same years; on real 2026 lines 73%',
+        calls: (f, opp) => {
+            const p = shadowWinChance(f, opp);
+            if (p == null || p > 0.286)
+                return [];
+            const leg = shadowLeanLeg(f, 'ss');
+            const l = leanForStat(f, 'ss');
+            return leg ? [{ stat: 'ss', ...leg, side: 'under', live: shadowSide(l), conf: l?.conf ?? null }] : [];
+        } },
+    { id: 'big-fav-td-over', tag: 'TD', title: 'Big favourite → TD over',
+        what: 'A fighter the moneyline gives 71% or more (about −250 or shorter, vig removed) is called over on TD (not a striker who rarely shoots, and not against a finisher)',
+        built: 35, builtNote: 'Time Machine: big favourites went over their rebuilt TD line 42.8% vs 34.4% for everyone (the under looked natural and was the wrong way); real 2026 lines 35% vs 31%. TD lines go under most of the time, so this one is judged against that',
+        calls: (f, opp) => {
+            const p = shadowWinChance(f, opp);
+            if (p == null || p < 0.714)
+                return [];
+            const me = shadowL5(f.db), them = shadowL5(opp?.db);
+            if (me && me.tdp15 < 1 && me.sspm >= 4)
+                return []; // 716: a striking favourite doesn't need takedowns
+            if (them && them.fin >= 0.6)
+                return []; // 716: a finisher opponent can end it before the takedowns come
+            const leg = shadowLeanLeg(f, 'td');
+            const l = leanForStat(f, 'td');
+            return leg ? [{ stat: 'td', ...leg, side: 'over', live: shadowSide(l), conf: l?.conf ?? null }] : [];
+        } },
+    { id: 'big-fav-r1-over', tag: 'R1 SS', title: 'Big favourite striker vs hittable opponent → R1 SS over',
+        what: 'A fighter the moneyline gives 71% or more (about −250 or shorter, vig removed) who is not a heavy grappler (under 2 takedowns per 15 and under 30 s of control a minute, last 5) against an opponent who absorbs 4+ SS a minute and is not a heavy grappler himself (last 5) is called over on round 1 SS',
+        built: 52, builtNote: 'Time Machine: these went over their rebuilt R1 SS line 50.3% (2017-20), 52.4% (2021-24) and 52.4% (2025-26) against 44% for everyone and 45-48% for all big favourites; real 2026 lines 52.8% (n36) vs 44%. With a grappling opponent it fell to 49/46% and 37.5% on 2026 lines (2025-26 history 58%, small samples), so those fights are left out. Grappling favourites went over only 37-45%. His own R1 average sitting above the line added nothing (books price it in)',
+        calls: (f, opp) => {
+            const p = shadowWinChance(f, opp);
+            if (p == null || p < 0.714)
+                return [];
+            const l5 = (db) => {
+                const h = (db?.history || []).slice(0, 5).filter(x => Number(x.timeSecs) > 0);
+                const mins = h.reduce((a, x) => a + Number(x.timeSecs) / 60, 0);
+                if (h.length < 2 || !(mins > 0))
+                    return null;
+                const sum = (fn) => h.reduce((a, x) => a + (Number(fn(x)) || 0), 0);
+                return { tdp15: sum(x => x.td) / mins * 15, ctrlpm: sum(x => x.ctrlSecs) / mins, abspm: sum(x => x.oppStats?.sigStr) / mins };
+            };
+            const me = l5(f.db), them = l5(opp?.db);
+            if (!me || !them)
+                return [];
+            if (me.tdp15 >= 2 || me.ctrlpm >= 30 || them.abspm < 4)
+                return [];
+            if (them.tdp15 >= 2 || them.ctrlpm >= 30)
+                return []; // the opponent's own wrestling can slow round 1
+            const leg = shadowLeanLeg(f, 'ss_r1');
+            const l = leanForStat(f, 'ss_r1');
+            return leg ? [{ stat: 'ss_r1', ...leg, side: 'over', live: shadowSide(l), conf: l?.conf ?? null }] : [];
+        } },
+    { id: 'short-reach-wrestler-td-over', tag: 'TD', title: 'Out-reached wrestler → TD over',
+        what: 'A fighter landing 1+ takedown per 15 minutes who gives up 4"+ of reach is called over on TD (not against a grappler or an opponent who rarely gets taken down)',
+        built: 40, builtNote: 'Time Machine: these fighters went over their rebuilt TD line 40.3% vs 34.4% for everyone in the same years',
+        calls: (f, opp) => {
+            const r = Number(f.db?.reachIn), or = Number(opp?.db?.reachIn);
+            if (!(r > 0 && or > 0 && or - r >= 4 && Number(f.db?.avgTD) >= 1))
+                return [];
+            const them = shadowL5(opp?.db);
+            if (shadowGrappler(them) || (them && them.tdcp15 < 0.5))
+                return []; // 716: a grappling or hard-to-take-down opponent
+            const leg = shadowLeanLeg(f, 'td');
+            const l = leanForStat(f, 'td');
+            return leg ? [{ stat: 'td', ...leg, side: 'over', live: shadowSide(l), conf: l?.conf ?? null }] : [];
+        } },
+    { id: 'td-intent-over', tag: 'TD', title: 'Keeps shooting, lands few → TD over',
+        what: 'A fighter attempting 5+ takedowns per 15 minutes but landing only 1 to 2.5 (3+ UFC fights) is called over on TD (not against an opponent who rarely gets taken down)',
+        built: 39, builtNote: 'Time Machine: these fighters went over their rebuilt TD line 39.0% vs 34.4% for everyone in the same years',
+        calls: (f, opp) => {
+            const td = Number(f.db?.avgTD), acc = Number(f.db?.tdAcc);
+            if ((f.db?.history?.length || 0) < 3 || !(acc > 0) || !(td >= 1 && td <= 2.5) || td / (acc / 100) < 5)
+                return [];
+            const them = shadowL5(opp?.db);
+            if (them && them.tdcp15 < 0.5)
+                return []; // 716: the shots won't land on strong takedown defence
+            const leg = shadowLeanLeg(f, 'td');
+            const l = leanForStat(f, 'td');
+            return leg ? [{ stat: 'td', ...leg, side: 'over', live: shadowSide(l), conf: l?.conf ?? null }] : [];
+        } },
+    { id: 'shorter-ss-under', tag: 'SS', title: '3"+ shorter → SS under',
+        what: 'A fighter 3 or more inches shorter than the opponent is called under on SS (not when he is the favourite)',
+        built: 57, builtNote: 'Time Machine: these fighters went under their rebuilt SS line 57.4% vs 52.5% for everyone in the same years',
+        calls: (f, opp) => {
+            const h = Number(f.db?.heightIn), oh = Number(opp?.db?.heightIn);
+            if (!(h > 0 && oh > 0 && oh - h >= 3))
+                return [];
+            if ((shadowWinChance(f, opp) ?? 0) >= 0.5)
+                return []; // 716: a shorter favourite still gets his work in
+            const leg = shadowLeanLeg(f, 'ss');
+            const l = leanForStat(f, 'ss');
+            return leg ? [{ stat: 'ss', ...leg, side: 'under', live: shadowSide(l), conf: l?.conf ?? null }] : [];
+        } },
+    { id: 'shorter-r1-under', tag: 'R1 SS', title: '3"+ shorter → R1 SS under',
+        what: 'A fighter 3 or more inches shorter than the opponent is called under on round 1 SS',
+        built: 62, builtNote: 'Time Machine: these fighters went under their rebuilt R1 SS line 61.8% vs 57.9% for everyone in the same years',
+        calls: (f, opp) => {
+            const h = Number(f.db?.heightIn), oh = Number(opp?.db?.heightIn);
+            if (!(h > 0 && oh > 0 && oh - h >= 3))
+                return [];
+            const leg = shadowLeanLeg(f, 'ss_r1');
+            const l = leanForStat(f, 'ss_r1');
+            return leg ? [{ stat: 'ss_r1', ...leg, side: 'under', live: shadowSide(l), conf: l?.conf ?? null }] : [];
+        } },
+    // 736: the top two fights' R1 SS lines run high. On 28 cards (Apr to Nov) of posted
+    // R1 SS lines matched to UFCStats bout order, unders hit 63% in main events (121
+    // lines, 54 fighters) and 71% in co-mains (116, 45) against 49% on prelims, both
+    // halves alike; SS, TD, FP, FT and CTRL showed no such slot effect. Track only.
+    { id: 'top-two-r1-under', tag: 'R1 SS', title: 'Main event or co-main → R1 SS under',
+        what: 'Round 1 SS under for both fighters in the main event (from the event title) and the co-main (the card\'s second fight, only when the card lists the main event first)',
+        built: 67, builtNote: 'R1 SS unders hit 63% in main events (121 lines) and 71% in co-mains (116) on 28 cards, against 49% on prelims (433), and held in both halves (62/63%, 69/71%)',
+        trackOnly: true,
+        calls: (f) => {
+            if (!topTwoFightSlot(f))
+                return [];
+            const leg = shadowLeanLeg(f, 'ss_r1');
+            if (!leg || !statUnderBookOffered(f, 'ss_r1', leg.book))
+                return [];
+            const l = leanForStat(f, 'ss_r1');
+            return [{ stat: 'ss_r1', ...leg, side: 'under', live: shadowSide(l), conf: l?.conf ?? null }];
+        } },
+    // 773 (fighter bias memory, 11-13): a fighter who stayed under the line in his last
+    // 3-5 fights keeps going under, even though the line already counts his averages.
+    // Lines for his past fights are the Time Machine's rebuilt ones (src/data/line-record.ts).
+    ...[['ss', 'SS', 65, 'SS unders on these fighters hit 39 of 60 (65%) on 28 cards against 57% for any SS under, 70% and 60% in the two halves; in history (2007-26) 3-4 points above the base in every era'],
+        ['ss_r1', 'R1 SS', 65, 'R1 SS unders on these fighters hit 51 of 79 (65%) on 25 cards against 57%, 71% and 62% in the two halves'],
+        ['td', 'TD', 78, 'TD unders on these fighters hit 96 of 123 (78%) on 28 cards against 69%, 80% and 75% in the two halves; in history 27% overs against 33% (2017-24)'],
+    ].map(([stat, label, built, note]) => ({
+        id: `cold-${stat === 'ss_r1' ? 'r1' : stat}-under`, tag: label === 'R1 SS' ? 'R1' : label, title: `Under his line in his last fights → ${label} under`,
+        what: `A fighter who went over his ${label} line in at most 1 of his last 5 UFC fights (0 of 3 or 4 when he has fewer), with each past line rebuilt by the Time Machine, is called under on ${label}`,
+        built, builtNote: note,
+        calls: (f) => {
+            const rec = LINE_RECORD[tdConcededKey(normalizeName(f.name) || f.name)]?.[stat === 'ss_r1' ? 'r1' : stat];
+            if (!rec || rec[1] < 3 || rec[0] / rec[1] > 0.2)
+                return [];
+            const leg = shadowLeanLeg(f, stat);
+            if (!leg || !statUnderBookOffered(f, stat, leg.book))
+                return [];
+            const l = leanForStat(f, stat);
+            return [{ stat, ...leg, side: 'under', live: shadowSide(l), conf: l?.conf ?? null }];
+        },
+    })),
+    { id: 'older-ss-under', tag: 'SS', title: '5+ years older → SS under',
+        what: 'A fighter 5 or more years older than the opponent is called under on SS',
+        built: 55, builtNote: 'Time Machine: these fighters went under their rebuilt SS line 55.1% vs 52.5% for everyone in the same years',
+        calls: (f, opp) => {
+            const b = Date.parse(String(f.db?.dob || '')), ob = Date.parse(String(opp?.db?.dob || ''));
+            if (!Number.isFinite(b) || !Number.isFinite(ob) || (ob - b) / (365.25 * 864e5) < 5)
+                return [];
+            const leg = shadowLeanLeg(f, 'ss');
+            const l = leanForStat(f, 'ss');
+            return leg ? [{ stat: 'ss', ...leg, side: 'under', live: shadowSide(l), conf: l?.conf ?? null }] : [];
+        } },
+    // 711 (FP history check, 11-07): FP lines rebuilt at Pick6/UD/Betr scoring for ~14.8k
+    // past fighter-fights, each read against the FP under rate of the same years (~64%).
+    { id: 'big-dog-fp-under', tag: 'FP', title: 'Big underdog → FP under',
+        what: 'A fighter the moneyline gives 29% or less (about +250 or longer, vig removed) is called under on FP (Pick6, Underdog or Betr line)',
+        built: 78, builtNote: 'Time Machine: big underdogs went under their rebuilt FP line 78.5% vs 64% for everyone in the same years; real 2026 lines 77% vs 61%. Books rarely post this under, so it only calls where one does',
+        calls: (f, opp) => {
+            const p = shadowWinChance(f, opp);
+            if (p == null || p > 0.286)
+                return [];
+            const leg = shadowStdFpLeg(f);
+            const l = leanForStat(f, 'fp');
+            return leg ? [{ stat: 'fp', ...leg, side: 'under', live: shadowSide(l), conf: l?.conf ?? null }] : [];
+        } },
+    { id: 'older-fp-under', tag: 'FP', title: '5+ years older → FP under',
+        what: 'A fighter 5 or more years older than the opponent is called under on FP (Pick6, Underdog or Betr line) (not when he is the favourite)',
+        built: 70, builtNote: 'Time Machine: these fighters went under their rebuilt FP line 69.9% vs 63.9% for everyone in the same years; real 2026 lines 67% vs 61%',
+        calls: (f, opp) => {
+            const b = Date.parse(String(f.db?.dob || '')), ob = Date.parse(String(opp?.db?.dob || ''));
+            if (!Number.isFinite(b) || !Number.isFinite(ob) || (ob - b) / (365.25 * 864e5) < 5)
+                return [];
+            if ((shadowWinChance(f, opp) ?? 0) >= 0.5)
+                return []; // 716: an older favourite still collects the win bonus
+            const leg = shadowStdFpLeg(f);
+            const l = leanForStat(f, 'fp');
+            return leg ? [{ stat: 'fp', ...leg, side: 'under', live: shadowSide(l), conf: l?.conf ?? null }] : [];
+        } },
+    { id: 'layoff-fp-under', tag: 'FP', title: 'A year or more out → FP under',
+        what: 'A fighter whose last UFC fight was 365+ days ago is called under on FP (Pick6, Underdog or Betr line) (not when he is the favourite or the opponent absorbs 4.5+ SS a minute)',
+        built: 67, builtNote: 'Time Machine: these fighters went under their rebuilt FP line 67.1% vs 63.9% for everyone in the same years; real 2026 lines 71% vs 61%',
+        calls: (f, opp) => {
+            const last = Date.parse(String(f.db?.history?.[0]?.date || ''));
+            if (!Number.isFinite(last) || (Date.now() - last) / 864e5 < 365)
+                return [];
+            if ((shadowWinChance(f, opp) ?? 0) >= 0.5)
+                return []; // 716: a returning favourite still collects the win bonus
+            const them = shadowL5(opp?.db);
+            if (them && them.abspm >= 4.5)
+                return []; // 716: a hittable opponent lets rust wear off fast
+            const leg = shadowStdFpLeg(f);
+            const l = leanForStat(f, 'fp');
+            return leg ? [{ stat: 'fp', ...leg, side: 'under', live: shadowSide(l), conf: l?.conf ?? null }] : [];
+        } },
+    // 712 (Rule Forge, 11-07): found on 2007-2020 rebuilt lines among 2,846 candidates, kept
+    // after a false-discovery gate, then beat the same-years base in 2021-24, 2025-26 and on
+    // real 2026 lines. Numbers below: 2025-26 hit vs base, then real 2026.
+    { id: 'big-opp-ss-under', tag: 'SS/R1', title: 'Opponent 6′3″+ or 77″+ reach → SS under',
+        what: 'A fighter facing an opponent 6′3″ or taller, or with a 77″+ reach, is called under on SS and R1 SS',
+        built: 63, builtNote: 'Rule Forge: SS under 63% vs 55.5% (real 2026 65% vs 58%), R1 SS under 64% vs 59% (real 67%)',
+        calls: (f, opp) => {
+            const oh = Number(opp?.db?.heightIn), orc = Number(opp?.db?.reachIn);
+            if (!(oh >= 75 || orc >= 77))
+                return [];
+            const out = [];
+            {
+                const leg = shadowLeanLeg(f, 'ss');
+                const l = leanForStat(f, 'ss');
+                if (leg)
+                    out.push({ stat: 'ss', ...leg, side: 'under', live: shadowSide(l), conf: l?.conf ?? null });
+            }
+            {
+                const leg = shadowLeanLeg(f, 'ss_r1');
+                const l = leanForStat(f, 'ss_r1');
+                if (leg)
+                    out.push({ stat: 'ss_r1', ...leg, side: 'under', live: shadowSide(l), conf: l?.conf ?? null });
+            }
+            return out;
+        } },
+    { id: 'tall-td-under', tag: 'TD', title: '6′3″+ → TD under',
+        what: 'A fighter 6′3″ or taller is called under on TD (not when he is a grappler himself)',
+        built: 81, builtNote: 'Rule Forge: TD under 81% vs 68% (real 2026 77% vs 69%). TD unders at 0.5 are often not offered',
+        calls: (f, opp) => {
+            if (!(Number(f.db?.heightIn) >= 75))
+                return [];
+            if (shadowGrappler(shadowL5(f.db)))
+                return []; // 716: a tall wrestler still shoots
+            const out = [];
+            {
+                const leg = shadowLeanLeg(f, 'td');
+                const l = leanForStat(f, 'td');
+                if (leg)
+                    out.push({ stat: 'td', ...leg, side: 'under', live: shadowSide(l), conf: l?.conf ?? null });
+            }
+            return out;
+        } },
+    { id: 'outgrappled-under', tag: 'TD/FP', title: 'Out-grappled → TD and FP under',
+        what: 'A fighter whose opponent averages 16.5+ more seconds of control per fight minute is called under on TD and FP (the FP under only when the opponent is not a finisher)',
+        built: 80, builtNote: 'Rule Forge: TD under 80% vs 68% (real 2026 91%, 32 lines), FP under 66% vs 64% (real 70%)',
+        calls: (f, opp) => {
+            const me = shadowCtrlPm(f.db), them = shadowCtrlPm(opp?.db);
+            if (me == null || them == null || them - me < 16.5)
+                return [];
+            const out = [];
+            {
+                const leg = shadowLeanLeg(f, 'td');
+                const l = leanForStat(f, 'td');
+                if (leg)
+                    out.push({ stat: 'td', ...leg, side: 'under', live: shadowSide(l), conf: l?.conf ?? null });
+            }
+            const oppL5 = shadowL5(opp?.db);
+            // 716: the FP under only when the opponent isn't a finisher (60%+ of his last 5 ended early)
+            if (!(oppL5 && oppL5.fin >= 0.6)) {
+                const leg = shadowStdFpLeg(f);
+                const l = leanForStat(f, 'fp');
+                if (leg)
+                    out.push({ stat: 'fp', ...leg, side: 'under', live: shadowSide(l), conf: l?.conf ?? null });
+            }
+            return out;
+        } },
+    { id: 'outwrestled-under', tag: 'TD/SS', title: 'Out-wrestled → TD and SS under',
+        what: 'A fighter whose opponent lands 1.6+ more takedowns per 15 minutes is called under on TD and SS',
+        built: 80, builtNote: 'Rule Forge: TD under 80% vs 68% (real 2026 82%), SS under 59% vs 55.5% (real 59%)',
+        calls: (f, opp) => {
+            const me = Number(f.db?.avgTD), them = Number(opp?.db?.avgTD);
+            if (!Number.isFinite(me) || !Number.isFinite(them) || them - me < 1.62)
+                return [];
+            const out = [];
+            {
+                const leg = shadowLeanLeg(f, 'td');
+                const l = leanForStat(f, 'td');
+                if (leg)
+                    out.push({ stat: 'td', ...leg, side: 'under', live: shadowSide(l), conf: l?.conf ?? null });
+            }
+            {
+                const leg = shadowLeanLeg(f, 'ss');
+                const l = leanForStat(f, 'ss');
+                if (leg)
+                    out.push({ stat: 'ss', ...leg, side: 'under', live: shadowSide(l), conf: l?.conf ?? null });
+            }
+            return out;
+        } },
+    { id: 'low-fp-line-under', tag: 'FP', title: 'FP line 51.5 or lower → under',
+        what: 'A Pick6, Underdog or Betr FP line of 51.5 or lower is called under',
+        built: 81, builtNote: 'Rule Forge: FP under 81% vs 64% (real 2026 75% vs 61%); overlaps big-dog-fp-under',
+        calls: (f, opp) => {
+            const sl = shadowStdFpLeg(f);
+            if (!sl || sl.line > 51.5)
+                return [];
+            const out = [];
+            {
+                const leg = shadowStdFpLeg(f);
+                const l = leanForStat(f, 'fp');
+                if (leg)
+                    out.push({ stat: 'fp', ...leg, side: 'under', live: shadowSide(l), conf: l?.conf ?? null });
+            }
+            return out;
+        } },
+    { id: 'low-base-fp-under', tag: 'FP', title: 'Little FP outside the win bonus → FP under',
+        what: 'A fighter averaging 10.8 FP or less over the last 5 fights before the win bonus (Pick6 scoring) is called under on FP (not when he is the favourite)',
+        built: 70, builtNote: 'Rule Forge: FP under 70% vs 64% (real 2026 78%, 41 lines)',
+        calls: (f, opp) => {
+            const nw = shadowFpNoWin(f.db);
+            if (nw == null || nw > 10.8)
+                return [];
+            if ((shadowWinChance(f, opp) ?? 0) >= 0.5)
+                return []; // 716: a favourite still collects the win bonus
+            const out = [];
+            {
+                const leg = shadowStdFpLeg(f);
+                const l = leanForStat(f, 'fp');
+                if (leg)
+                    out.push({ stat: 'fp', ...leg, side: 'under', live: shadowSide(l), conf: l?.conf ?? null });
+            }
+            return out;
+        } },
+    // 737 (promotion map P3b): the 🎲 probability engine's own round 1 SS chance, before
+    // its calibration, as a side. Platt-fitted on 621 settled R1 SS lines (28 cards):
+    // q = sigmoid(−0.130 + 0.573·logit(raw)), so q ≥ 62% is raw ≥ PE_R1_HI and q ≤ 38%
+    // is raw ≤ PE_R1_LO. Held out by card it called 100/150 (66.7%) vs 55.7% for the
+    // base under, 59.5% and 69.4% in the two halves, overs 7/9.
+    { id: 'pe-r1-side', tag: 'R1 SS', title: 'Probability engine\'s R1 SS side',
+        what: `The 🎲 probability engine's raw round 1 SS chance at the board's R1 line: over when it gives ${Math.round(PE_R1_HI * 100)}%+, under at ${Math.round(PE_R1_LO * 100)}% or less (62% either way once calibrated)`,
+        built: 67, builtNote: 'held out card by card on 621 settled R1 SS lines (28 cards, Apr–Nov 2026): 100 of 150 calls hit (66.7%) against 55.7% for always-under, 59.5% and 69.4% in the two halves; overs 7 of 9. Its FP and SS sides lost in the same test, so only R1 is used',
+        calls: (f, opp) => {
+            const leg = shadowLeanLeg(f, 'ss_r1');
+            if (!leg)
+                return [];
+            const row = peR1Row(f, opp, leg.line);
+            if (!row)
+                return [];
+            const raw = row.raw ?? row.pOver;
+            if (!(raw >= PE_R1_HI || raw <= PE_R1_LO))
+                return [];
+            const l = leanForStat(f, 'ss_r1');
+            return [{ stat: 'ss_r1', ...leg, side: raw >= PE_R1_HI ? 'over' : 'under', live: shadowSide(l), conf: l?.conf ?? null }];
+        } },
+    // 778 (11-13 test): matchup control. On 155 Pick6 CTRL lines (Apr to Oct 2026, each
+    // fighter's history cut before the card, the posted fight-time line as the fight's
+    // minutes) his control pace scaled by what this opponent has given up (ctrlMatchPace,
+    // the Scenario dial's matchup control) beat his own pace 31-15 where the two disagreed,
+    // in both halves (11-8, 20-7). When it sat 0.3+ minutes below the line the under hit
+    // 40 of 52 (77%) against 61% for any CTRL under. Against the live CTRL lean on 7 cards
+    // it would have moved only 3 sides (3-0), too few to call, so it is tracked first and
+    // never promoted from here. Pick6 posts CTRL as More only, so it calls only on a
+    // PrizePicks CTRL line, the book that takes the under (Abdi, 11-13).
+    { id: 'matchup-ctrl-under', tag: 'CTRL', title: 'Matchup control below the line → CTRL under',
+        what: 'His control seconds per minute, scaled by how much control this opponent has given up per minute (shrunk toward the league average of 12), over the posted fight-time line, comes out 0.3+ minutes below his PrizePicks CTRL line (3+ timed UFC fights each): called under on CTRL. Pick6 control lines are over only, so it waits for PrizePicks',
+        built: 77, builtNote: 'on 155 Pick6 CTRL lines (Apr–Oct 2026) these unders hit 40 of 52 (77%) against 61% for any CTRL under; where matchup control and his own pace disagreed, matchup control was right 31-15, in both halves (11-8, 20-7). Measured on Pick6 lines; its own record is on PrizePicks lines, where the under can be placed',
+        trackOnly: true,
+        calls: (f, opp) => {
+            // Only PrizePicks takes a CTRL under (Pick6 is More only).
+            const pp = getSourceLineEntries(f, 'ctrl').find(e => e.platform === 'prizepicks' && Number.isFinite(e.value));
+            if (!pp || !opp)
+                return [];
+            const leg = { line: pp.value, book: 'prizepicks' };
+            const timed = (db) => (db?.history || []).filter(x => Number(x.timeSecs) > 0);
+            const own = timed(f.db), theirs = timed(opp.db);
+            if (own.length < 3 || theirs.length < 3)
+                return [];
+            const ownMin = own.reduce((a, x) => a + Number(x.timeSecs) / 60, 0);
+            const ownPm = own.reduce((a, x) => a + (Number(x.ctrlSecs) || 0), 0) / ownMin;
+            // The fight's minutes: the median posted fight-time line (either fighter's entries).
+            const ft = [...getSourceLineEntries(f, 'ft'), ...getSourceLineEntries(opp, 'ft')].map(e => Number(e.value)).filter(v => Number.isFinite(v) && v > 0).sort((a, b) => a - b);
+            if (!ft.length)
+                return [];
+            const mid = ft.length >> 1;
+            const mins = ft.length % 2 ? ft[mid] : (ft[mid - 1] + ft[mid]) / 2;
+            const projMin = ctrlMatchPace(ownPm, theirs).pace * mins / 60;
+            if (!(projMin <= leg.line - 0.3))
+                return [];
+            const l = leanForStat(f, 'ctrl');
+            return [{ stat: 'ctrl', ...leg, side: 'under', live: shadowSide(l), conf: l?.conf ?? null }];
+        } },
 ];
+/** 679: the fight's KO/TKO chance and the FT line it reads, once per fight: FT is the
+ *  same prop on both fighters, so the call sits on the one carrying a 10+ line (the
+ *  first by name when both do), and a fight is never counted twice. */
+function chinFtRead(f, opp) {
+    if (!opp || !f.db?.loaded || !opp.db?.loaded)
+        return null;
+    const leg = shadowLeanLeg(f, 'ft');
+    if (!leg || leg.line < CHIN_MIN_FT_LINE)
+        return null;
+    const key = (x) => (normalizeName(x.name) || x.name).toLowerCase();
+    const oLeg = shadowLeanLeg(opp, 'ft');
+    if (oLeg && oLeg.line >= CHIN_MIN_FT_LINE && key(opp) < key(f))
+        return null;
+    // As of the card's day, so a bout that lands in his history after the fights never reads itself.
+    const q = fightKoChance(f.db.history, opp.db.history, upcomingEventTs > 0 ? upcomingEventTs : Date.now());
+    return q ? { ko: q.fight, leg } : null;
+}
 /**
  * 635 · His takedowns over the expected fight length (the fight-time line, else 12.5
  * or 19 minutes), plain and opponent-adjusted. Plain: 65% his tape TD per minute,
@@ -24491,7 +28567,7 @@ function betCheckSection(result, resolve, eventDedupeKey) {
         for (const p of Array.isArray(slipAll[evKey]) ? slipAll[evKey] : []) {
             if (!p || p.voidedAt || p.returned != null || !(p.legs || []).length)
                 continue;
-            const oc = p.legs.map(l => l.stat === 'td_most' ? 'pending' : resolve(evDk, l.fighter, l.stat, l.book, l.line, dirOf(l.dir), l.pick, l.result).outcome);
+            const oc = p.legs.map(l => resolve(evDk, l.fighter, l.stat, l.book, l.line, dirOf(l.dir), l.pick, l.result, l.opponent).outcome);
             if (oc.includes('miss') || oc.every(o => o === 'hit'))
                 continue;
             p.legs.forEach((l, i) => { if (oc[i] === 'pending')
@@ -24500,7 +28576,7 @@ function betCheckSection(result, resolve, eventDedupeKey) {
         for (const rec of Object.values(placedAll[evKey] || {})) {
             if (!rec || rec.outcome)
                 continue;
-            if (resolve(evDk, rec.name, rec.source, rec.book, rec.line, dirOf(rec.dir), rec.pick).outcome !== 'pending')
+            if (resolve(evDk, rec.name, rec.source, rec.book, rec.line, dirOf(rec.dir), rec.pick, undefined, rec.opponent).outcome !== 'pending')
                 continue;
             add(rec.name, rec.opponent, rec.source, rec.statLabel, dirOf(rec.dir), rec.line, rec.book, rec.bookLabel, rec.placedAt || 0, true, rec.atPlace);
         }
@@ -24525,17 +28601,27 @@ function betCheckSection(result, resolve, eventDedupeKey) {
     const n = (lv) => rows.filter(r => r.level === lv).length;
     const q = (v) => String(v ?? '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
     const LV = { red: 'LOOK AGAIN', amber: 'ONE AGAINST', green: 'BACKED', grey: 'NO READS' };
+    // GLOW-UP 772: rows sit under a divider per level, each with a ✓/✗ pip tally;
+    // the head is a readout with one lit cell per leg. Display only.
+    const LVWHY = { red: 'two or more sources now point the other way', amber: 'one source against, or a weight or news warning', green: 'backed, nothing against', grey: 'nothing reads this leg yet' };
+    const pips = (k) => Array.from({ length: Math.max(4, k) }, (_, i) => `<s${i < k ? ' class="on"' : ''}></s>`).join('');
+    let lastLv = null;
     const body = rows.map(({ leg, signals, level }) => {
         const c = bcCounts(signals);
         const held = [leg.straight ? 'straight' : '', leg.slips ? `${leg.slips} slip${leg.slips === 1 ? '' : 's'}` : ''].filter(Boolean).join(' + ');
-        const chips = signals.map(sg => `<span class="bc-s bc-${sg.tone}" title="${q(sg.tip)}">${sg.label}</span>`).join('');
-        return `<div class="bc-row bc-${level}">
-      <div class="bc-leg"><span class="bc-lv">${LV[level]}</span><b>${q(prettyName(leg.name))}</b> <span class="bc-bet">${q(leg.statLabel)} ${leg.dir === 'over' ? '▲' : '▼'}${leg.line != null ? ` ${leg.line}` : ''}</span><small>${q(leg.bookLabel || '—')} · ${q(held)}</small><em>${c.for}✓ ${c.against}✗</em></div>
+        const chips = signals.map(sg => `<span class="bc-s bc-${sg.tone}" data-src="${sg.src}" title="${q(sg.tip)}">${sg.label}</span>`).join('');
+        const grp = level !== lastLv ? `<div class="bc-grp bc-${level}"><span class="bc-gl">${LV[level]}</span><b>${n(level)}</b><small>${LVWHY[level]}</small></div>` : '';
+        lastLv = level;
+        return `${grp}<div class="bc-row bc-${level}">
+      <div class="bc-leg"><span class="bc-lv">${LV[level]}</span><span class="bc-id"><b>${q(prettyName(leg.name))}</b> <span class="bc-bet bc-${leg.dir}">${q(leg.statLabel)} <i>${leg.dir === 'over' ? '▲' : '▼'}</i>${leg.line != null ? ` <u>${leg.line}</u>` : ''}</span></span><small>${q(leg.bookLabel || '—')} · ${q(held)}</small></div>
       <div class="bc-sigs">${chips || '<span class="bc-s bc-info">no reads on this leg</span>'}</div>
+      <div class="bc-tally" title="${c.for} source${c.for === 1 ? '' : 's'} back this leg, ${c.against} against"><span class="bc-tf"><i>✓</i><b>${c.for}</b>${pips(c.for)}</span><span class="bc-ta"><i>✗</i><b>${c.against}</b>${pips(c.against)}</span></div>
     </div>`;
     }).join('');
     const red = n('red'), amber = n('amber');
-    const head = `<div class="bc-head"><b>${rows.length}</b> open leg${rows.length === 1 ? '' : 's'} on ${q(cardWeekKey(upcomingEventName || '') === wk ? upcomingEventName : evKey.replace(/\b\w/g, ch => ch.toUpperCase()).replace(/\bUfc\b/g, 'UFC').replace(/\bVs\b/g, 'vs'))} · <span class="bc-k bc-red">${red} to look at again</span> <span class="bc-k bc-amber">${amber} with one against or a warning</span> <span class="bc-k bc-green">${n('green')} backed</span>${n('grey') ? ` <span class="bc-k">${n('grey')} with no reads</span>` : ''}</div>`;
+    const evName = cardWeekKey(upcomingEventName || '') === wk ? upcomingEventName : evKey.replace(/\b\w/g, ch => ch.toUpperCase()).replace(/\bUfc\b/g, 'UFC').replace(/\bVs\b/g, 'vs');
+    const strip = rows.map(r => `<i class="bc-${r.level}"></i>`).join('');
+    const head = `<div class="bc-head"><div class="bc-hn"><b>${rows.length}</b><span>open leg${rows.length === 1 ? '' : 's'}</span></div><div class="bc-hmain"><div class="bc-hev">on ${q(evName)}</div><div class="bc-strip" aria-hidden="true">${strip}</div><div class="bc-keys"><span class="bc-k bc-red"><b>${red}</b> to look at again</span> <span class="bc-k bc-amber"><b>${amber}</b> with one against or a warning</span> <span class="bc-k bc-green"><b>${n('green')}</b> backed</span>${n('grey') ? ` <span class="bc-k bc-grey"><b>${n('grey')}</b> with no reads</span>` : ''}</div></div></div>`;
     const foot = '<p class="bc-note">Red: two or more sources now point the other way. MODEL is the raw read on that stat, beside what it was when you placed the leg (or the Best Picks board that day for bets placed before this check existed). Breakdowns count against only when two or more analysts agree. A line counts once it has moved a full step (half a takedown, a minute of fight time, 1.5 strikes or 5%). Display only: nothing here changes a bet or a lean.</p>';
     return { html: `<div class="bc-wrap">${head}${body}${foot}</div>`, summary: `${red ? `<span style="color:var(--red)">${red} red</span> · ` : ''}${amber} amber · ${rows.length} legs` };
 }
@@ -24543,8 +28629,8 @@ function betCheckSection(result, resolve, eventDedupeKey) {
 // The challengers built from the study loop's playbook checks, shown on the fighter
 // when one disagrees with a live lean, so the disagreement is seen while researching.
 // Display only: the lean keeps its side; each challenger grades itself in the Archive.
-const PLAYBOOK_CHECK_IDS = new Set(['wrestler-over', 'lopsided-ss-under', 'streak-ss-over', 'five-round-ss-over', 'td-check-under', 'td-pred-over', 'ss-pred-under', 'tape-stand-under', 'td-oppadj-under', 'sos-soft-under', 'fight-coherence']);
-const CHECK_SOURCE = { 'td-pred-over': 'the line predictor', 'ss-pred-under': 'the line predictor', 'tape-stand-under': 'the tape', 'td-oppadj-under': 'the tape', 'sos-soft-under': 'Tapology SOS', 'fight-coherence': 'the fight\'s other leans' };
+const PLAYBOOK_CHECK_IDS = new Set(['lopsided-ss-under', 'five-round-ss-over', 'td-check-under', 'td-pred-over', 'ss-pred-under', 'tape-stand-under', 'td-oppadj-under', 'sos-soft-under', 'fight-coherence', 'pace-fade-ss-under', 'chin-low-ft-over', 'chin-high-ft-under']);
+const CHECK_SOURCE = { 'td-pred-over': 'the line predictor', 'ss-pred-under': 'the line predictor', 'tape-stand-under': 'the tape', 'td-oppadj-under': 'the tape', 'sos-soft-under': 'Tapology SOS', 'fight-coherence': 'the fight\'s other leans', 'pace-fade-ss-under': 'the Pace Fade Index', 'chin-low-ft-over': 'the knockout-risk read', 'chin-high-ft-under': 'the knockout-risk read' };
 function playbookCheckChipHtml(f, opp) {
     const lines = [];
     for (const spec of SHADOW_CHALLENGERS) {
@@ -24568,6 +28654,472 @@ function playbookCheckChipHtml(f, opp) {
         return '';
     const tip = `Playbook, line-predictor, tape and SOS checks that disagree with the model here. These are Challengers, not picks: the lean keeps its side, and each check is graded in the Archive as cards settle.\n\n${lines.join('\n\n')}`;
     return `<span class="style-matchup-chip fi-chip fi-check" title="${tip.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;')}">⚑ ${lines.length > 1 ? `${lines.length} CHECKS` : 'CHECK'}</span>`;
+}
+const APEX_STATS = ['td', 'ctrl', 'ft'];
+const APEX_STAT_LABEL = { td: 'TD', ctrl: 'CTRL', ft: 'FT' };
+const APEX_MIN_LEGS = 30;
+/** The fighter's TD, CTRL and FT unders, when this card is at the Apex. */
+function apexUnderLegs(f) {
+    if (apexCardNow !== true)
+        return [];
+    const out = [];
+    for (const stat of APEX_STATS) {
+        const l = leanForStat(f, stat);
+        if (l?.lean !== 'under')
+            continue;
+        const line = Number(l.line);
+        out.push({ stat, line: Number.isFinite(line) ? line : null });
+    }
+    return out;
+}
+function apexTip(legs) {
+    const what = legs.map(l => `${APEX_STAT_LABEL[l.stat]} UNDER${l.line != null ? ` ${l.line}` : ''}`).join(' · ');
+    const rates = legs.map(l => { const r = APEX_UNDER_RATES[l.stat]; return `${APEX_STAT_LABEL[l.stat]} ${r.apex}% (${r.na} lines) against ${r.other}% elsewhere (${r.no})`; }).join('\n');
+    const pc = (r) => (r.n ? `${r.h}/${r.n} (${Math.round(r.h / r.n * 100)}%)` : 'none yet');
+    const rec = _apexRecord ? `\n\nGraded so far: flagged unders ${pc(_apexRecord.a)}, the same unders on other cards ${pc(_apexRecord.o)}.` : '';
+    return `🏟 APEX · ${what}\n\nThis card is at the Meta APEX${apexCardPlace ? ` (${apexCardPlace})` : ''}, a 25 ft cage against 30 ft elsewhere: more takedowns and control, fewer strikes a minute, fights that run longer.\n\nUnders on the books' lines, 8 Apex cards against 19 others (Apr–Oct 2026):\n${rates}\n\nThe model's own TD unders held up there (15 of 18), so this is a caution, not a rule: the lean keeps its side. The Archive's 🏟 Apex Unders grades every flagged under.${rec}`;
+}
+const apexAttr = (t) => t.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+/** On the fighter's chip row, beside ⚑ CHECK. */
+function apexChipHtml(f) {
+    const legs = apexUnderLegs(f);
+    if (!legs.length)
+        return '';
+    return `<span class="style-matchup-chip fi-chip fi-apex" title="${apexAttr(apexTip(legs))}">🏟 APEX${legs.length > 1 ? ` ·${legs.length}` : ''}</span>`;
+}
+/** On a Best Picks row, when the pick is one of those unders. */
+function apexPickChipHtml(f, source, lean, line) {
+    if (apexCardNow !== true || lean !== 'under' || !APEX_STATS.includes(source))
+        return '';
+    const stat = source;
+    return `<span class="bp-apex" title="${apexAttr(apexTip([{ stat, line: Number.isFinite(Number(line)) ? Number(line) : null }]))}">🏟 APEX</span>`;
+}
+/** 702 — the chip's record: the model's TD, CTRL and FT unders (one read per fighter
+ *  and stat per card, the newest snapshot before it, graded at its own line) on Apex
+ *  cards against the same unders on other cards. FT is the fight's, so it counts once
+ *  a fight. A card whose venue isn't known is left out. */
+function apexUnderScorecardHtml(snapshots, rowsForEvent, keyOf) {
+    const norm = (n) => normalizeName(String(n || ''))?.toLowerCase() || '';
+    const { gradeLeg, resultFor, cardDate } = makeLegGrader(rowsForEvent);
+    const graded = [];
+    const byEvent = new Map();
+    for (const s of snapshots) {
+        const ek = keyOf(String(s?.event || ''));
+        if (ek)
+            (byEvent.get(ek) || byEvent.set(ek, []).get(ek)).push(s);
+    }
+    for (const [ek, snaps] of byEvent) {
+        snaps.sort((a, b) => String(b?.capturedAt || '').localeCompare(String(a?.capturedAt || '')));
+        const date = cardDate(ek, String(snaps[0]?.capturedAt || ''));
+        const apex = apexVenueForDay(date);
+        if (apex == null)
+            continue;
+        const seen = new Set();
+        for (const s of snaps) {
+            for (const p of (s?.picks ?? [])) {
+                const fighter = norm(p?.fighter);
+                if (!fighter)
+                    continue;
+                const opp = norm(p?.opponent);
+                const reads = p?.leans && typeof p.leans === 'object'
+                    ? Object.entries(p.leans)
+                    : [[String(p?.source || 'fp'), { lean: p?.lean, line: p?.activeLine, platform: p?.activePlatform }]];
+                for (const [stat, l] of reads) {
+                    if (stat !== 'td' && stat !== 'ctrl' && stat !== 'ft')
+                        continue;
+                    const k = stat === 'ft' && opp ? `ft|${[fighter, opp].sort().join('|')}` : `${fighter}|${stat}`;
+                    if (seen.has(k))
+                        continue;
+                    seen.add(k); // the newest read decides, under or not
+                    if (String(l?.lean || '') !== 'under')
+                        continue;
+                    const line = finiteLineOrNaN(l?.line);
+                    const platform = String(l?.platform || '').toLowerCase();
+                    const hit = gradeLeg(ek, fighter, stat, platform, 'under', line);
+                    if (hit == null) {
+                        if (stat === 'ft')
+                            seen.delete(k);
+                        continue;
+                    }
+                    graded.push({ ek, date, event: String(s?.event || ''), apex, stat, fighter: String(p?.fighter || ''), line, res: resultFor(ek, fighter, stat, platform), hit });
+                }
+            }
+        }
+    }
+    const rec = (xs) => ({ h: xs.filter(g => g.hit).length, n: xs.length });
+    const A = graded.filter(g => g.apex), O = graded.filter(g => !g.apex);
+    const ra = rec(A), ro = rec(O);
+    _apexRecord = { a: ra, o: ro };
+    const frac = (r) => (r.n ? `${r.h}/${r.n}` : '—');
+    const pct = (r) => (r.n ? `${Math.round(r.h / r.n * 100)}%` : '—');
+    const cards = (xs) => new Set(xs.map(g => g.ek)).size;
+    const summary = graded.length ? `flagged unders ${frac(ra)} ${pct(ra)} · same unders elsewhere ${frac(ro)} ${pct(ro)}` : 'nothing graded yet';
+    if (!graded.length)
+        return { summary, n: 0, html: '<div class="dke-empty">The model\'s TD, CTRL and FT unders are graded here by venue once a card settles: the ones the 🏟 APEX chip flags against the same unders on other cards.</div>' };
+    // The read: thin under APEX_MIN_LEGS flagged legs; else a two-proportion test.
+    const pA = ra.n ? ra.h / ra.n : 0, pO = ro.n ? ro.h / ro.n : 0;
+    const pool = (ra.h + ro.h) / Math.max(1, ra.n + ro.n);
+    const se = Math.sqrt(pool * (1 - pool) * (1 / Math.max(1, ra.n) + 1 / Math.max(1, ro.n)));
+    const z = se > 0 ? (pA - pO) / se : 0;
+    const gap = Math.round((pA - pO) * 100);
+    const read = ra.n < APEX_MIN_LEGS ? ['THIN', `${ra.n} of ${APEX_MIN_LEGS} flagged legs`]
+        : z <= -1.28 ? ['HOLDING', `${-gap} pts below elsewhere`]
+            : gap >= 0 ? ['NOT SHOWING', `${gap ? `${gap} pts above` : 'level with'} elsewhere`]
+                : ['LEANS THAT WAY', `${-gap} pts below, not clear yet`];
+    const byStat = (st) => `${frac(rec(A.filter(g => g.stat === st)))} · ${frac(rec(O.filter(g => g.stat === st)))}`;
+    const cols = [
+        ['🏟 FLAGGED UNDERS', frac(ra), `${pct(ra)} · ${cards(A)} Apex card${cards(A) === 1 ? '' : 's'}`],
+        ['SAME UNDERS ELSEWHERE', frac(ro), `${pct(ro)} · ${cards(O)} card${cards(O) === 1 ? '' : 's'} · the rate to compare`],
+        ['TD', byStat('td'), 'Apex · elsewhere'],
+        ['CTRL', byStat('ctrl'), 'Apex · elsewhere'],
+        ['FT', byStat('ft'), 'Apex · elsewhere'],
+        ['READ', read[0], read[1]],
+    ];
+    const colHtml = cols.map(([k, v, n], i) => { const m = /^(\d+)\/(\d+)$/.exec(v); return `<div class="ssc-col${i === 0 ? ' top' : ''}"><span class="ssc-k">${k}</span><b>${v}</b><i>${n}</i>${m ? `<span class="ssc-meter"><i style="width:${Math.round(100 * Number(m[1]) / Number(m[2]))}%"></i></span>` : ''}</div>`; }).join('');
+    const sur = (n) => prettyName(n).split(' ').slice(-1)[0];
+    const day = (d) => { const t = Date.parse(d + 'T12:00:00Z'); return Number.isFinite(t) ? new Date(t).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' }).toUpperCase() : d; };
+    const num = (v, st) => (v == null ? '?' : st === 'td' ? String(v) : `${v.toFixed(1)}m`);
+    const rows = A.slice().sort((a, b) => b.date.localeCompare(a.date)).slice(0, 15).map(g => `<div class="ssc-row ${g.hit ? 'hit' : 'miss'}"><span class="ssc-rk">▼</span><span class="ssc-lab" title="${apexAttr(g.event)}">${sur(g.fighter)} ${APEX_STAT_LABEL[g.stat]} ${g.line}</span><span class="ssc-det">${day(g.date)} · ${num(g.res, g.stat)}</span><span></span><span class="${g.hit ? 'pos' : 'neg'}">${g.hit ? '✓ under' : '✗ went over'}</span></div>`).join('');
+    return { summary, n: graded.length, html: `<div class="ssc-head">${colHtml}</div><div class="ssc-list">${rows || '<div class="dke-empty">No Apex card has settled with a TD, CTRL or FT under yet; the columns above grade every card whose venue is known.</div>'}</div><div class="bt-foot">The model's TD, CTRL and FT unders, the newest read before each card, graded at their own line. A card counts as the Apex when the background read a Las Vegas Fight Night there, or from the 2026 list for cards before that. If the flagged unders keep hitting below the same unders elsewhere, the 🏟 APEX chip is earning its place; if they hit as well, it's noise and comes off. Display only: nothing here moves a lean.</div>` };
+}
+/** 703 — the Chip Scorecard (Archive › Scoreboards): every chip the Best Picks rows
+ *  carried before a card, graded once it settles, against legs on the same side and
+ *  stats without it. The newest board per card counts. Display only. */
+function chipScorecardHtml(log, rowsForEvent, keyOf) {
+    const entries = (Array.isArray(log) ? log : []).filter((e) => !!e && typeof e === 'object' && Array.isArray(e.rows));
+    const { gradeLeg } = makeLegGrader(rowsForEvent);
+    const newest = new Map();
+    for (const e of entries) {
+        const ek = keyOf(String(e.event || ''));
+        if (!ek)
+            continue;
+        const was = newest.get(ek);
+        if (!was || String(e.date || '') > String(was.date || ''))
+            newest.set(ek, e);
+    }
+    const graded = [];
+    for (const [ek, e] of newest) {
+        for (const row of e.rows) {
+            if (!row || (row.d !== 'over' && row.d !== 'under') || !Array.isArray(row.c))
+                continue;
+            const hit = gradeLeg(ek, String(row.f || ''), String(row.s || 'fp'), String(row.b || '').toLowerCase(), row.d, finiteLineOrNaN(row.l));
+            if (hit != null)
+                graded.push({ ek, row, hit });
+        }
+    }
+    const esc = (t) => t.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+    if (!graded.length) {
+        const last = entries.slice().sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')))[0];
+        const msg = last
+            ? `Logging: ${newest.size} board${newest.size === 1 ? '' : 's'} saved, the latest for ${esc(last.event)} (${last.rows.length} rows). They're graded here once the card settles.`
+            : 'Every Best Picks board saves the chips its rows carried, until the first bell. Once a card settles, each chip is graded here against the legs that didn\'t wear it.';
+        return { html: `<div class="dke-empty">${msg}</div>`, summary: last ? `logging · ${newest.size} board${newest.size === 1 ? '' : 's'} saved` : 'logging from the next board', n: 0 };
+    }
+    const sc = scoreChips(graded);
+    const count = (r) => sc.stats.filter(x => x.read === r).length;
+    const pc = (r) => (r.n ? `${Math.round(r.h / r.n * 100)}%` : '—');
+    const keep = count('KEEP'), back = count('BACKWARDS'), signal = count('SIGNAL');
+    const summary = `${sc.cards} card${sc.cards === 1 ? '' : 's'} · ${sc.all.n} legs · ${keep} keep · ${back} backwards`;
+    const cols = [
+        ['BOARD LEGS', `${sc.all.h}/${sc.all.n}`, `${pc(sc.all)} · ${sc.cards} card${sc.cards === 1 ? '' : 's'} graded`],
+        ['KEEP', String(keep), 'the chip points the way it should'],
+        ['BACKWARDS', String(back), 'it points the wrong way'],
+        ['SIGNAL', String(signal), 'an info chip that tells something'],
+        ['WATCH · THIN', `${count('WATCH')} · ${count('THIN')}`, `not clear yet · under ${CHIP_MIN_LEGS} legs`],
+        ['NOISE', String(count('NOISE')), 'no gap after 40+ legs: a drop candidate'],
+    ];
+    const head = cols.map(([k, v, n], i) => { const m = /^(\d+)\/(\d+)$/.exec(v); return `<div class="ssc-col${i === 0 ? ' top' : ''}"><span class="ssc-k">${k}</span><b>${v}</b><i>${n}</i>${m ? `<span class="ssc-meter"><i style="width:${Math.round(100 * Number(m[1]) / Number(m[2]))}%"></i></span>` : ''}</div>`; }).join('');
+    const should = (p) => (p > 0 ? '<span class="chs-pol up" title="Should mark legs that hit more">▲ more</span>' : p < 0 ? '<span class="chs-pol dn" title="A warning: should mark legs that hit less">▼ less</span>' : '<span class="chs-pol" title="Information only">· info</span>');
+    const frac = (r) => (r.n ? `${r.h}/${r.n} <small>${pc(r)}</small>` : '—');
+    const rows = sc.stats.map(x => `<div class="chs-row r-${x.read.toLowerCase()}"><span class="chs-chip" title="${esc(x.def.what)}">${x.def.label}<small>${esc(x.def.what)}</small></span>${should(x.def.pol)}<span>${frac(x.with)}</span><span>${frac(x.base)}</span><span class="chs-gap${x.gap == null ? '' : x.gap > 0 ? ' pos' : x.gap < 0 ? ' neg' : ''}">${x.gap == null ? '—' : `${x.gap > 0 ? '+' : ''}${x.gap}`}</span><span>${x.cards}</span><span class="chs-read" title="z ${x.z.toFixed(2)} · p ${x.p < 0.001 ? '<0.001' : x.p.toFixed(3)}">${x.read}</span></div>`).join('');
+    const unseen = sc.unseen.length ? ` Not seen on a graded board yet: ${sc.unseen.map(d => d.label).join(', ')}.` : '';
+    return {
+        summary, n: graded.length,
+        html: `<div class="ssc-head">${head}</div><div class="chs-wrap"><div class="chs-table"><div class="chs-row chs-hd"><span>CHIP</span><span>SHOULD</span><span>WITH IT</span><span>WITHOUT · same side &amp; stats</span><span>GAP</span><span>CARDS</span><span>READ</span></div>${rows}</div></div><div class="bt-foot">Each Best Picks board saves the chips its rows showed, until the first bell; the newest board per card is graded at the line and book the row showed. A chip is compared with the legs that didn't wear it on the same sides and stats it appeared on. A read needs ${CHIP_MIN_LEGS}+ legs each way, and the chips are judged together (Benjamini–Hochberg at ${Math.round(CHIP_FDR_Q * 100)}%, the Challengers' luck gate), because about 35 are tested at once and a lone bar would pass a few by luck. NOISE: 40+ legs and no gap. Display only: no chip, lean or rank changes from this.${unseen}</div>`,
+    };
+}
+/** 704/709 — the model's reads graded at their own line, one per fighter and stat per card
+ *  (the newest snapshot that has it; FT once a fight), and each graded card's date. */
+function benchLegs(snapshots, rowsForEvent, keyOf) {
+    const norm = (n) => normalizeName(String(n || ''))?.toLowerCase() || '';
+    const { resultFor, cardDate } = makeLegGrader(rowsForEvent);
+    const isStat = (x) => BENCH_STATS.includes(x);
+    const legs = [];
+    const dates = new Map();
+    const byEvent = new Map();
+    for (const sn of snapshots) {
+        const ek = keyOf(String(sn?.event || ''));
+        if (ek)
+            (byEvent.get(ek) || byEvent.set(ek, []).get(ek)).push(sn);
+    }
+    for (const [ek, snaps] of byEvent) {
+        snaps.sort((a, b) => String(b?.capturedAt || '').localeCompare(String(a?.capturedAt || '')));
+        const seen = new Set();
+        for (const sn of snaps) {
+            for (const p of (sn?.picks ?? [])) {
+                const fighter = norm(p?.fighter);
+                if (!fighter || !p?.leans || typeof p.leans !== 'object')
+                    continue;
+                const opp = norm(p?.opponent);
+                for (const [stat, l] of Object.entries(p.leans)) {
+                    if (!isStat(stat))
+                        continue;
+                    const k = stat === 'ft' && opp ? `ft|${[fighter, opp].sort().join('|')}` : `${fighter}|${stat}`;
+                    if (seen.has(k))
+                        continue;
+                    const line = finiteLineOrNaN(l?.line);
+                    if (!Number.isFinite(line))
+                        continue;
+                    const res = resultFor(ek, fighter, stat, String(l?.platform || '').toLowerCase());
+                    if (res == null)
+                        continue;
+                    seen.add(k); // the newest graded read decides
+                    if (res === line)
+                        continue;
+                    const lean = l?.lean === 'over' || l?.lean === 'under' ? l.lean : 'none';
+                    legs.push({ ek, stat, lean, line, res, f: fighter });
+                }
+            }
+        }
+        if (seen.size)
+            dates.set(ek, cardDate(ek, String(snaps[0]?.capturedAt || '')));
+    }
+    return { legs, dates };
+}
+/** 732 — Division Heat Grid (Archive › Scoreboards, services/division-grid.ts): the
+ *  same graded leans as the Base Rate Benchmark, split by weight class and stat. A
+ *  fighter's class comes from the saved prediction boards (prop_predictions_v1 and the
+ *  learning log), newest first. Display only. */
+function divisionGridSectionHtml(snapshots, rowsForEvent, keyOf, predEvents) {
+    const norm = (n) => normalizeName(String(n || ''))?.toLowerCase() || '';
+    const wc = new Map();
+    const evs = predEvents.filter(e => e && typeof e === 'object')
+        .sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')));
+    for (const e of evs)
+        for (const p of e.predictions || []) {
+            const k = norm(p?.fighter);
+            if (k && p?.weightClass && !wc.has(k))
+                wc.set(k, String(p.weightClass));
+        }
+    const { legs } = benchLegs(snapshots, rowsForEvent, keyOf);
+    return divisionGridHtml(legs, (f) => wc.get(f) ?? null);
+}
+/** 704 — the Base Rate Benchmark (Archive › Scoreboards, services/base-bench.ts): the
+ *  model's leans (the newest read per fighter and stat before each card, at its own
+ *  line) against always taking the under on the same legs, and its under leans against
+ *  every posted line's under on the same cards. FT counts once a fight. Display only. */
+function baseBenchHtml(snapshots, rowsForEvent, keyOf) {
+    const norm = (n) => normalizeName(String(n || ''))?.toLowerCase() || '';
+    const { legs, dates } = benchLegs(snapshots, rowsForEvent, keyOf);
+    // Every posted line on the same cards: the median across books, one per fighter and
+    // stat (FT once a fight), FP on the standard scoring (PrizePicks scores its own).
+    const TYPES = { fp: ['Fantasy'], ss: ['SS'], ss_r1: ['SS_R1'], td: ['TD'], ctrl: ['ctrl', 'Control'], ft: ['FightTime'] };
+    const nowTs = Date.now();
+    const lines = [];
+    for (const ek of dates.keys()) {
+        const rows = rowsForEvent(ek).filter(r => !r.dismissed && !(Date.parse(r.date) > nowTs));
+        for (const stat of BENCH_STATS) {
+            const groups = new Map();
+            for (const r of rows) {
+                if (!TYPES[stat].includes(String(r.propType)))
+                    continue;
+                const f = norm(r.fighter);
+                if (!f)
+                    continue;
+                const k = stat === 'ft' && r.opponent ? [f, norm(r.opponent)].sort().join('|') : f;
+                (groups.get(k) || groups.set(k, []).get(k)).push(r);
+            }
+            for (const g of groups.values()) {
+                const line = medianLine(g.map(r => Number(r.line)));
+                let res = null;
+                for (const t of TYPES[stat]) {
+                    const m = g.find(r => String(r.propType) === t && Number.isFinite(Number(r.result)));
+                    if (m) {
+                        const v = Number(m.result);
+                        res = (t === 'FightTime' || t === 'Control') && v > 25 ? v / 60 : v;
+                        break;
+                    }
+                }
+                if (!Number.isFinite(line) || res == null || res === line)
+                    continue;
+                lines.push({ ek, stat, line, res });
+            }
+        }
+    }
+    const leaned = legs.filter(l => l.lean !== 'none');
+    if (!leaned.length)
+        return { html: '<div class="dke-empty">Graded once a card settles: the model\'s leans against taking the under on the same legs, and its under leans against every posted line.</div>', summary: 'nothing graded yet', n: 0 };
+    const { rows, byCard } = benchScore(legs, lines);
+    const all = rows[rows.length - 1];
+    const frac = (r) => (r.n ? `${r.h}/${r.n}` : '—');
+    const pc = (r) => (r.n ? `${Math.round(r.h / r.n * 100)}%` : '—');
+    const sgn = (v) => (v == null ? '—' : `${v > 0 ? '+' : ''}${v}`);
+    const summary = `model ${pc(all.model)} · always-under ${pc(all.under)} on the same legs (${sgn(all.side)}) · its unders ${pc(all.unders)} vs every line ${pc(all.base)} (${sgn(all.pick)})`;
+    const cols = [
+        ['MODEL', frac(all.model), `${pc(all.model)} · ${all.cards} card${all.cards === 1 ? '' : 's'}`],
+        ['ALWAYS UNDER', frac(all.under), `${pc(all.under)} · the same legs`],
+        ['SIDE EDGE', sgn(all.side), 'pts · only its overs can make this'],
+        ['ITS UNDERS', frac(all.unders), pc(all.unders)],
+        ['EVERY LINE UNDER', frac(all.base), `${pc(all.base)} · every posted line`],
+        ['PICK EDGE', sgn(all.pick), 'pts · does it choose better unders?'],
+    ];
+    const head = cols.map(([k, v, n], i) => { const m = /^(\d+)\/(\d+)$/.exec(v); return `<div class="ssc-col${i === 0 ? ' top' : ''}"><span class="ssc-k">${k}</span><b${/^[+-]\d+$/.test(v) ? ` class="${v.startsWith('+') ? 'pos' : 'neg'}"` : ''}>${v}</b><i>${n}</i>${m ? `<span class="ssc-meter"><i style="width:${Math.round(100 * Number(m[1]) / Number(m[2]))}%"></i></span>` : ''}</div>`; }).join('');
+    const cell = (r) => (r.n ? `${r.h}/${r.n} <small>${pc(r)}</small>` : '—');
+    const edge = (v, read) => `<span class="bb-edge r-${read.toLowerCase()}${v == null ? '' : v > 0 ? ' pos' : v < 0 ? ' neg' : ''}" title="${read === 'THIN' ? `Under ${BENCH_MIN} legs` : read === 'LEVEL' ? 'Not clear yet' : read === 'AHEAD' ? 'Ahead, one-sided z ' + BENCH_Z : 'Behind, one-sided z ' + BENCH_Z}">${sgn(v)}<i>${read}</i></span>`;
+    const statRows = rows.map(r => `<div class="bb-row${r.stat === 'all' ? ' bb-all' : ''}"><span class="bb-stat">${BENCH_LABEL[r.stat]}</span><span>${cell(r.model)}</span><span>${cell(r.under)}</span>${edge(r.side, r.sideRead)}<span>${cell(r.overs)}</span><span>${cell(r.unders)}</span><span>${cell(r.base)}</span>${edge(r.pick, r.pickRead)}<span>${cell(r.none)}</span><span>${r.cards}</span></div>`).join('');
+    const day = (d) => { const t = Date.parse(d + 'T12:00:00Z'); return Number.isFinite(t) ? new Date(t).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' }).toUpperCase() : d; };
+    const cardRows = [...byCard.entries()].sort((a, b) => (dates.get(b[0]) || '').localeCompare(dates.get(a[0]) || '')).slice(0, 10).map(([ek, c]) => {
+        const side = c.model.n ? Math.round((c.model.h - c.under.h) / c.model.n * 100) : null;
+        const pick = c.unders.n && c.base.n ? Math.round((c.unders.h / c.unders.n - c.base.h / c.base.n) * 100) : null;
+        return `<div class="bb-crow"><span title="${ek.replace(/"/g, '&quot;')}">${day(dates.get(ek) || '')}</span><span>${cell(c.model)}</span><span>${cell(c.under)}</span><span class="${side == null ? '' : side > 0 ? 'pos' : side < 0 ? 'neg' : ''}">${sgn(side)}</span><span>${cell(c.unders)}</span><span>${cell(c.base)}</span><span class="${pick == null ? '' : pick > 0 ? 'pos' : pick < 0 ? 'neg' : ''}">${sgn(pick)}</span></div>`;
+    }).join('');
+    return {
+        summary, n: leaned.length,
+        html: `<div class="ssc-head">${head}</div>
+      <div class="bb-wrap"><div class="bb-table"><div class="bb-row bb-hd"><span>STAT</span><span>MODEL</span><span>ALWAYS UNDER</span><span>SIDE EDGE</span><span>ITS OVERS</span><span>ITS UNDERS</span><span>EVERY LINE UNDER</span><span>PICK EDGE</span><span>NO LEAN · UNDER</span><span>CARDS</span></div>${statRows}</div></div>
+      <div class="bb-sub">By card, newest first</div>
+      <div class="bb-wrap"><div class="bb-ctable"><div class="bb-crow bb-hd"><span>CARD</span><span>MODEL</span><span>ALWAYS UNDER</span><span>SIDE</span><span>ITS UNDERS</span><span>EVERY LINE</span><span>PICK</span></div>${cardRows}</div></div>
+      <div class="bt-foot">The newest read per fighter and stat before each card, graded at its own line (FT once a fight). SIDE: the model and "always under" agree on every under lean, so the gap comes only from its overs, which have to hit more than half the time to beat the under they replaced. PICK: its under leans against every posted line's under on the same cards (the median line across books, FP on the standard scoring), so it asks whether the model chooses better unders than the pile. NO LEAN · UNDER is how the legs it passed on went. AHEAD or BEHIND needs ${BENCH_MIN}+ legs and a one-sided z of ${BENCH_Z}. Display only: nothing here moves a lean.</div>`,
+    };
+}
+const STACK_STATS = ['ss', 'td', 'fp', 'ft'];
+const STACK_PRED_GAP = 0.08; // predictor number 8%+ off the line counts as a side
+function signalStack(f, calls, stat) {
+    const side = shadowSide(leanForStat(f, stat));
+    if (!side)
+        return null;
+    const srcs = [];
+    const add = (name, s) => { srcs.push({ name, side: s, agree: s === side }); };
+    const seen = new Set();
+    for (const c of calls)
+        if (c.d.stat === stat && !seen.has(c.title)) {
+            seen.add(c.title);
+            add(`Challenger: ${c.title}`, c.d.side);
+        }
+    const leg = shadowLeanLeg(f, stat);
+    // 720: the new CTRL / PrizePicks FP projections are display only until they have a record.
+    if (leg && stat !== 'ft' && stat !== 'ctrl' && !(stat === 'fp' && String(leg.book || '').toLowerCase() === 'prizepicks')) {
+        const pred = projectionForLeg(f.name, stat, leg.book);
+        if (pred != null && leg.line > 0 && Math.abs(pred - leg.line) / leg.line >= STACK_PRED_GAP)
+            add(`Line predictor ${pred.toFixed(1)} vs ${leg.line}`, pred > leg.line ? 'over' : 'under');
+    }
+    const sv = scoutVerdict(f, stat, side);
+    if (sv)
+        add(`Scout read${sv.read.why ? `: ${sv.read.why}` : ''}`, sv.read.dir);
+    const bv = bdPickVerdict(bdDoc(), f.name, stat, side);
+    if (bv && bv.tone !== 'split')
+        add(`Breakdowns ${bv.n}/${bv.of}`, bv.tone === 'agree' ? side : side === 'over' ? 'under' : 'over');
+    return { side, srcs };
+}
+let _stackRec = null;
+let _stackRecBusy = false;
+/** The board's record on logged Challenger calls: where one agreed, and where one went against. */
+async function loadStackRecord() {
+    if (_stackRec || _stackRecBusy)
+        return;
+    _stackRecBusy = true;
+    try {
+        const raw = await storageGet([SHADOW_LOG_KEY, ...(_archiveRowsMemo ? [] : [STORAGE_PROP_ARCHIVE_KEY])]);
+        const calls = Array.isArray(raw[SHADOW_LOG_KEY]) ? raw[SHADOW_LOG_KEY] : [];
+        const rows = (_archiveRowsMemo ?? (Array.isArray(raw[STORAGE_PROP_ARCHIVE_KEY]) ? raw[STORAGE_PROP_ARCHIVE_KEY] : []));
+        const PT = { ss: 'SS', ss_r1: 'SS_R1', td: 'TD', fp: 'Fantasy', ft: 'FightTime' };
+        const res = new Map();
+        for (const r of rows) {
+            const v = Number(r?.result);
+            if (r?.result == null || !Number.isFinite(v))
+                continue;
+            res.set(`${String(r.event || '').toLowerCase()}|${frNorm(String(r.fighter || ''))}|${r.propType}`, v);
+        }
+        // One verdict per fight, stat and line: did a Challenger agree with the board, go against it, or both.
+        const groups = new Map();
+        for (const c of calls) {
+            if (!c?.live)
+                continue;
+            const r = res.get(`${String(c.event || '').toLowerCase()}|${frNorm(c.fighter)}|${PT[c.stat]}`);
+            if (r == null || r === c.line)
+                continue;
+            const k = `${c.event}|${frNorm(c.fighter)}|${c.stat}|${c.line}`;
+            const g = groups.get(k) ?? { live: c.live, line: c.line, r, agree: false, against: false, ev: c.event };
+            if (c.side === c.live)
+                g.agree = true;
+            else
+                g.against = true;
+            groups.set(k, g);
+        }
+        const out = { agreeHit: 0, agreeN: 0, againstHit: 0, againstN: 0, cards: 0 };
+        const evs = new Set();
+        for (const g of groups.values()) {
+            const hit = (g.r > g.line) === (g.live === 'over');
+            evs.add(g.ev);
+            if (g.agree && !g.against) {
+                out.agreeN++;
+                if (hit)
+                    out.agreeHit++;
+            }
+            if (g.against && !g.agree) {
+                out.againstN++;
+                if (hit)
+                    out.againstHit++;
+            }
+        }
+        out.cards = evs.size;
+        _stackRec = out;
+        // Chips drawn before the record loaded get it in place, without a board re-render.
+        const rec = stackRecText();
+        if (rec)
+            document.querySelectorAll('.stk-chip').forEach((el) => {
+                if (!el.title.includes('Record on'))
+                    el.title = el.title.replace('\n\nDisplay only', `${rec}\n\nDisplay only`);
+            });
+    }
+    catch { /* the chip just goes without its record */ }
+    finally {
+        _stackRecBusy = false;
+    }
+}
+function stackRecText() {
+    const r = _stackRec;
+    if (!r || !(r.agreeN + r.againstN))
+        return '';
+    const pct = (h, n) => (n ? `${h}/${n} (${Math.round((h / n) * 100)}%)` : 'none yet');
+    return `\n\nRecord on ${r.cards} graded card${r.cards === 1 ? '' : 's'} of logged Challenger calls: when a Challenger agreed with the board, the board hit ${pct(r.agreeHit, r.agreeN)}; when one went against it, the board hit ${pct(r.againstHit, r.againstN)}. Still thin: it grows every card.`;
+}
+/** Every stat's signal stack for one fighter (766: the Best Picks ≡ 100% AGREED list reads it too). */
+function signalStacksFor(f, opp) {
+    if (!f.db?.loaded)
+        return [];
+    // Every Challenger runs once per fighter, then each stat takes its own calls.
+    const calls = [];
+    for (const spec of SHADOW_CHALLENGERS) {
+        let drafts = [];
+        try {
+            drafts = spec.calls(f, opp);
+        }
+        catch {
+            drafts = [];
+        }
+        for (const d of drafts)
+            calls.push({ title: spec.title, d });
+    }
+    return STACK_STATS.map(st => ({ st, s: signalStack(f, calls, st) })).filter(x => x.s && x.s.srcs.length);
+}
+function signalStackChipHtml(f, opp) {
+    if (!f.db?.loaded)
+        return '';
+    if (!_stackRec)
+        void loadStackRecord();
+    const stacks = signalStacksFor(f, opp);
+    if (!stacks.length)
+        return '';
+    stacks.sort((a, b) => b.s.srcs.length - a.s.srcs.length || b.s.srcs.filter(x => x.agree).length - a.s.srcs.filter(x => x.agree).length);
+    const top = stacks[0];
+    const ag = top.s.srcs.filter(x => x.agree).length, against = top.s.srcs.length - ag;
+    const cells = top.s.srcs.map(x => `<i class="${x.agree ? 'stk-a' : 'stk-x'}"></i>`).join('');
+    const tone = against === 0 ? 'stk-full' : ag === 0 ? 'stk-none' : 'stk-mixed';
+    const rec = stackRecText();
+    const body = stacks.map(({ st, s }) => `${st.toUpperCase()} ${s.side.toUpperCase()} (the board): ${s.srcs.filter(x => x.agree).length} agree, ${s.srcs.filter(x => !x.agree).length} against\n${s.srcs.map(x => `  ${x.agree ? '✓' : '✗'} ${x.name} says ${x.side.toUpperCase()}`).join('\n')}`).join('\n\n');
+    const tip = `Signal stack: the analyzer's other reads (Challengers, the line predictor, scout reads, breakdowns) lined up against the board's lean, stat by stat.\n\n${body}${rec}\n\nDisplay only: it doesn't change the lean.`;
+    return `<span class="stk-chip ${tone}" title="${tip.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;')}">≡ ${top.st.toUpperCase()} ${top.s.side === 'over' ? '▲' : '▼'} <b>${ag}</b>/<b>${top.s.srcs.length}</b><span class="stk-cells">${cells}</span>${stacks.length > 1 ? `<small>+${stacks.length - 1}</small>` : ''}</span>`;
 }
 async function persistShadowCalls(fighters) {
     try {
@@ -24619,15 +29171,43 @@ async function persistShadowCalls(fighters) {
         debugLog(`challenger log save failed: ${e.message}`);
     }
 }
+/** 685: each Challenger's settled legs where it differs from the live lean, with
+ *  the card they came from (the record the luck gate and the promo switch read). */
+function challengerDiffLegs(log, rowsForEvent, keyOf) {
+    const { resultFor, gradeLeg } = makeLegGrader(rowsForEvent);
+    const out = new Map();
+    for (const c of log) {
+        if (!c?.id || c.live === c.side)
+            continue;
+        const ek = keyOf(String(c.event || '')) || c.ek;
+        if (resultFor(ek, c.fighter, c.stat, c.book) == null)
+            continue;
+        const hit = gradeLeg(ek, c.fighter, c.stat, c.book, c.side, Number(c.line));
+        if (hit == null)
+            continue;
+        (out.get(c.id) || out.set(c.id, []).get(c.id)).push({ card: ek, ts: Number(c.cardTs) || 0, hit });
+    }
+    return out;
+}
+/** 685: the Challengers that keep WINNING once all of them are judged together. */
+function challengerLuckGate(diff) {
+    return fdrPass(SHADOW_CHALLENGERS.map(spec => {
+        const legs = diff.get(spec.id) || [];
+        return { id: spec.id, hit: legs.filter(l => l.hit).length, n: legs.length };
+    }), SHADOW_MIN_LEGS);
+}
 function challengersHtml(log, rowsForEvent, keyOf) {
     const { resultFor, gradeLeg } = makeLegGrader(rowsForEvent);
     const pct = (h, n) => (n ? Math.round(h / n * 100) : 0);
     const cardLabel = (ts) => (Number.isFinite(ts) && ts > 0
         ? new Date(ts).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }).toUpperCase()
         : '—');
-    const STAT_LABEL = { fp: 'FP', ss: 'SS', td: 'TD' };
+    const STAT_LABEL = { fp: 'FP', ss: 'SS', ss_r1: 'R1 SS', td: 'TD', ft: 'FT', ctrl: 'CTRL', ss_body: 'BODY', ss_leg: 'LEG' };
     const callLabel = (c) => `${c.fighter} ${STAT_LABEL[c.stat] || c.stat} ${c.side} ${c.line}`;
-    let winning = 0, losing = 0, close = 0, early = 0, logged = 0;
+    let winning = 0, losing = 0, close = 0, early = 0, logged = 0, lucky = 0;
+    // 685: WINNING has to survive every Challenger being judged at once.
+    const gate = challengerLuckGate(challengerDiffLegs(log, rowsForEvent, keyOf));
+    const tested = SHADOW_CHALLENGERS.length;
     const pendingCards = new Set();
     const gradedCards = new Set();
     const cards = SHADOW_CHALLENGERS.map((spec) => {
@@ -24657,9 +29237,11 @@ function challengersHtml(log, rowsForEvent, keyOf) {
         const z = D ? (W - D / 2) / Math.sqrt(D / 4) : 0;
         const status = !legs.length ? (pending.length ? 'logged' : 'wait')
             : D < SHADOW_MIN_LEGS ? 'early'
-                : z >= 1.28 ? 'on' : z <= -1.28 ? 'fail' : 'behind';
+                : z >= 1.28 ? (gate.has(spec.id) ? 'on' : 'lucky') : z <= -1.28 ? 'fail' : 'behind';
         if (status === 'on')
             winning++;
+        else if (status === 'lucky')
+            lucky++;
         else if (status === 'fail')
             losing++;
         else if (status === 'behind')
@@ -24668,7 +29250,7 @@ function challengersHtml(log, rowsForEvent, keyOf) {
             early++;
         else
             logged++;
-        const statusLabel = { wait: 'WAITING', logged: 'LOGGED', early: 'EARLY', on: 'WINNING', behind: 'TOO CLOSE', fail: 'LOSING' }[status];
+        const statusLabel = { wait: 'WAITING', logged: 'LOGGED', early: 'EARLY', on: 'WINNING', lucky: 'LUCKY?', behind: 'TOO CLOSE', fail: 'LOSING' }[status];
         const pendCard = pending.length ? cardLabel(Math.max(...pending.map(c => Number(c.cardTs) || 0))) : '';
         const verdict = status === 'wait'
             ? 'Logs its first calls before the next card.'
@@ -24677,14 +29259,16 @@ function challengersHtml(log, rowsForEvent, keyOf) {
                 : status === 'early'
                     ? `Too few legs to call yet: ${D} of ${SHADOW_MIN_LEGS} where it differs from the live lean.`
                     : status === 'on'
-                        ? 'Beating the live lean by more than luck. Ready to offer as a model change.'
-                        : status === 'fail'
-                            ? 'Losing to the live lean. Drop it.'
-                            : 'Too close to call. Keep testing.';
+                        ? `Beating the live lean by more than luck, even judged beside all ${tested} Challengers. Ready to offer as a model change.`
+                        : status === 'lucky'
+                            ? `Ahead of the live lean, but with ${tested} Challengers tested at once a lead this size turns up by chance. Keep testing before it can be promoted.`
+                            : status === 'fail'
+                                ? 'Losing to the live lean. Drop it.'
+                                : 'Too close to call. Keep testing.';
         const big = D
             ? `<b>${pct(W, D)}<i>%</i></b><em>${W} of ${D} legs hit where it differs from the live lean${D - W ? ` · the live lean would have hit ${D - W}` : ''}</em>`
             : `<b class="is-none">--<i>%</i></b><em>no settled legs where it differs from the live lean yet</em>`;
-        const meter = `<div class="rsb-meter" title="0 to 100%. Gold tick: its record before it was added (${spec.built}%). White tick: the 50% line where the live lean wins as often.">
+        const meter = `<div class="rsb-meter" style="--fl:50;--pr:${spec.built}" title="0 to 100%. Gold tick: its record before it was added (${spec.built}%). White tick: the 50% line where the live lean wins as often.">
         <div class="rsb-track"><i style="width:${D ? pct(W, D) : 0}%"></i></div>
         <span class="rsb-tick is-floor" style="left:50%"><em>LIVE 50</em></span>
         <span class="rsb-tick is-promise" style="left:${spec.built}%"><em>${spec.built}</em></span>
@@ -24712,9 +29296,14 @@ function challengersHtml(log, rowsForEvent, keyOf) {
             chips.push(`<span class="rsb-card-chip is-pend" title="${pending.length} calls logged for the ${pendCard} card, waiting for results"><b>${pendCard}</b><span class="rsb-dots">${dots}</span><em>LOGGED</em></span>`);
         }
         const strip = chips.length ? chips.join('') : '<span class="rsb-card-empty">Card by card, once its calls settle</span>';
-        return `<div class="rsb-card st-${status === 'logged' ? 'wait' : status}">
+        // 724: a trailing "(not …)" style caveat (716) reads as its own SKIPS pill.
+        const skipM = /\s*\((not [^()]+)\)\s*$/.exec(spec.what);
+        const whatHtml = skipM
+            ? `${spec.what.slice(0, skipM.index)}.<span class="rsb-skip" title="Style caveat: the idea skips these fights because it didn't hold there in past fights."><b>SKIPS</b>${skipM[1].replace(/^not\s+/, '')}</span>`
+            : `${spec.what}.`;
+        return `<div class="rsb-card st-${status === 'logged' ? 'wait' : status === 'lucky' ? 'behind' : status}">
         <div class="rsb-top"><span class="rsb-ver">${spec.tag}</span><span class="rsb-title">${spec.title}</span><span class="rsb-status">${statusLabel}</span></div>
-        <div class="rsb-what">${spec.what}.</div>
+        <div class="rsb-what">${whatHtml}</div>
         <div class="rsb-main"><div class="rsb-big" style="--p:${D ? pct(W, D) : 0}">${big}</div>${meter}</div>
         <div class="rsb-rows">
           <div class="rsb-row"><span class="rsb-k">BUILT ON</span><span class="rsb-v"><b class="is-gold">${spec.built}%</b></span><span class="rsb-note">${spec.builtNote}</span></div>
@@ -24727,9 +29316,9 @@ function challengersHtml(log, rowsForEvent, keyOf) {
     const n = SHADOW_CHALLENGERS.length;
     const summary = winning + losing + close + early === 0
         ? `${n} challengers · ${pendingCards.size ? `calls logged for ${pendingCards.size} card${pendingCards.size === 1 ? '' : 's'}, waiting for results` : 'logging before the next card'}`
-        : [winning && `${winning} winning`, losing && `${losing} losing`, close && `${close} too close`, early && `${early} early`, logged && `${logged} waiting`].filter(Boolean).join(' · ') + ` · ${gradedCards.size} card${gradedCards.size === 1 ? '' : 's'}`;
+        : [winning && `${winning} winning`, lucky && `${lucky} lucky?`, losing && `${losing} losing`, close && `${close} too close`, early && `${early} early`, logged && `${logged} waiting`].filter(Boolean).join(' · ') + ` · ${gradedCards.size} card${gradedCards.size === 1 ? '' : 's'}`;
     const html = `<div class="rsb rsb-board-chal">
-      <div class="rsb-intro"><span class="rsb-live"></span><span>Ideas tested live before they can change a pick. Each one's calls are saved before the card next to what the live model says on the same line, then graded once the card settles. Only the legs where they differ count, so <b>over 50%</b> means the idea beats the live lean.</span></div>
+      <div class="rsb-intro"><span class="rsb-live"></span><span>Ideas tested live before they can change a pick. Each one's calls are saved before the card next to what the live model says on the same line, then graded once the card settles. Only the legs where they differ count, so <b>over 50%</b> means the idea beats the live lean. All ${tested} are judged together, so <b>WINNING</b> means a lead that luck across that many ideas wouldn't explain (false-discovery rate ${Math.round(FDR_Q * 100)}%); a lead that doesn't clear it shows <b>LUCKY?</b>.</span></div>
       <div class="rsb-grid">${cards.join('')}</div>
     </div>`;
     return { html, summary: `<span style="font-size:10px;color:var(--text-muted)">${summary}</span>` };
@@ -24793,6 +29382,27 @@ function openJudgesModal(fighter, round, line, onSaved) {
     });
     document.body.appendChild(wrap);
 }
+// 806: on the phone, Bets grades from the synced copy, which on card night can be a few
+// hours behind Fight Night (that reads the laptop's live summary). The live summary's
+// grades, for the legs the copy still has pending, so the two can't disagree.
+async function phoneLiveGrades() {
+    if (!fnIsPhone())
+        return null;
+    const phone = fnPhone();
+    if (!phone?.live)
+        return null;
+    try {
+        const live = await phone.live();
+        const synced = Date.parse(phone.syncedAt?.() || '') || 0;
+        if (!live || live.v !== 1 || !Array.isArray(live.bouts) || !(live.at > synced))
+            return null;
+        const m = fnLegGrades(live);
+        return m.size ? m : null;
+    }
+    catch {
+        return null;
+    }
+}
 async function renderArchivePanel(container) {
     container.innerHTML = loadingSkeleton('Loading prop archive…');
     // PERF laps — window.__archivePerf after a render says where the skeleton time went.
@@ -24821,10 +29431,11 @@ async function renderArchivePanel(container) {
     // the market shift); a second read of storage is cheap.
     const memoRows = _archiveMemoOn ? _archiveRowsMemo : null;
     const memoGen = _archiveRowsGen;
-    const [result, linesPayload, predsEarly] = await Promise.all([
+    const [result, linesPayload, predsEarly, liveGrades] = await Promise.all([
         storageGet([...(memoRows ? [] : [STORAGE_PROP_ARCHIVE_KEY]), STORAGE_BEST_PICKS_PLACED_KEY, STORAGE_BEST_PICKS_SNAPSHOT_KEY, STORAGE_PARLAY_PLACED_KEY, SETTLE_STUCK_KEY, SHADOW_LOG_KEY, RULE_SWITCH_KEY, RECAP_KEY, BD_LEANS_KEY, SC_LEANS_KEY]),
         storageGet(STORAGE_LINE_KEYS),
         PropLinePredictorService.getPredictions().catch(() => []),
+        phoneLiveGrades(),
     ]);
     _cachedPredictions = predsEarly;
     __lap('storage');
@@ -24834,6 +29445,8 @@ async function renderArchivePanel(container) {
         _archiveRowsMemo = allRows;
     _btRows = allRows; // 510 — the engine backtest replays these on demand
     const rowsForEvent = makeRowsByEvent(allRows, eventDedupeKey);
+    // 676: every snapshot read below drops the saves made after their card started.
+    const snapCardDays = archiveCardDays(allRows, eventDedupeKey);
     __lap('rowsByEvent');
     // Lines staleness — find most recent capturedAt across all platform payloads
     const linesCapturedAt = Math.max(0, ...STORAGE_LINE_KEYS.map(k => {
@@ -24965,11 +29578,11 @@ async function renderArchivePanel(container) {
     const propTypesFor = (source, book) => {
         if (source === 'fp')
             return book === 'prizepicks' ? ['Fantasy_PP', 'Fantasy'] : ['Fantasy', 'Fantasy_PP'];
-        if (source === 'ss')
+        if (source === 'ss' || source === 'ss_most' || source === 'ss_tie')
             return ['SS'];
         if (source === 'ss_r1')
             return ['SS_R1'];
-        if (source === 'td')
+        if (source === 'td' || source === 'td_most' || source === 'td_tie')
             return ['TD'];
         if (source === 'ft')
             return ['FightTime'];
@@ -25097,29 +29710,70 @@ async function renderArchivePanel(container) {
     // grade from the WIN / MTH / RND rows settle writes per fighter, through the
     // same gradeOutcome the fight night tracker calls. Anything else is a count
     // prop and goes to resolveVsArchive as before.
-    const resolveLeg = (evDk, fighterRaw, stat, book, line, dir, pick, manual) => {
+    // 806: the fight-result rows (WIN, MTH, RND, FightTime, PTD, RSD*) by fighter, for an
+    // outcome leg whose event-keyed row is missing (a row written under another event
+    // name): the same fighter's row from within 1.5 days of this event's other rows,
+    // which is how the Fight Night recap reads them, so the two can't disagree.
+    let _fightRows = null;
+    let _evDate = null;
+    const fightRowNear = (evDk, fighterNorm, pt) => {
+        if (!_fightRows || !_evDate) {
+            _fightRows = new Map();
+            _evDate = new Map();
+            for (const r of allRows) {
+                const ts = Date.parse(r.date);
+                if (!Number.isFinite(ts) || ts > nowTs)
+                    continue;
+                const k = eventDedupeKey(r.event || '');
+                if (ts > (_evDate.get(k) ?? -Infinity))
+                    _evDate.set(k, ts);
+                const t = String(r.propType);
+                if (!Number.isFinite(Number(r.result)) || !(['WIN', 'MTH', 'RND', 'FightTime', 'PTD'].includes(t) || t.startsWith('RSD')))
+                    continue;
+                const fk = `${normalizeName(r.fighter)?.toLowerCase() || ''}|${t}`;
+                const list = _fightRows.get(fk) || [];
+                list.push({ ts, r });
+                _fightRows.set(fk, list);
+            }
+        }
+        const evTs = _evDate.get(evDk);
+        if (evTs == null)
+            return null;
+        const near = (_fightRows.get(`${fighterNorm}|${pt}`) || []).filter(x => Math.abs(x.ts - evTs) <= 1.5 * 86400000).sort((a, b) => b.ts - a.ts);
+        return near[0]?.r ?? null;
+    };
+    const resolveLeg = (evDk, fighterRaw, stat, book, line, dir, pick, manual, opponentRaw, threeWay) => {
+        const res = resolveLegHere(evDk, fighterRaw, stat, book, line, dir, pick, manual, opponentRaw, threeWay);
+        if (res.outcome !== 'pending' || res.void || !liveGrades)
+            return res;
+        // 806: on the phone, Fight Night's newer grade for a leg this copy has pending.
+        const g = liveGrades.get(fnGradeKey(fighterRaw, stat, dir, line, book, pick, threeWay));
+        return g ? { outcome: g.outcome, actual: g.actual, ...(g.void ? { void: true } : {}), note: 'graded by Fight Night tonight; this copy catches up on the laptop\u2019s next sync', fromLive: true } : res;
+    };
+    const resolveLegHere = (evDk, fighterRaw, stat, book, line, dir, pick, manual, opponentRaw, threeWay) => {
+        // "Most" props (DK's Most Takedowns, FanDuel's Most Significant Strikes,
+        // 692): no line, whose count is higher, from the same settled rows as every
+        // other SS / TD leg, one per fighter. A tie loses (DK lists Tie as its own
+        // outcome); a hand grade stands. This replaced resolveMostVsArchive, which
+        // only the Parlay Ledger called, so the other readers left these pending.
+        if (mostProp(stat)) {
+            const base = mostProp(stat).base;
+            const mine = resolveVsArchive(evDk, fighterRaw, propTypesFor(base, book), -1, 'over').actual;
+            const theirs = opponentRaw ? resolveVsArchive(evDk, opponentRaw, propTypesFor(base, book), -1, 'over').actual : null;
+            const g = gradeMost(mine, theirs, dir, manual, !!mostProp(stat).tie);
+            return { outcome: g.outcome, actual: g.actual, ...(g.note ? { note: g.note } : {}) };
+        }
         if (!outcomeKind(stat))
             return resolveVsArchive(evDk, fighterRaw, propTypesFor(stat, book), line, dir);
         const fighterNorm = normalizeName(fighterRaw)?.toLowerCase() || fighterRaw.toLowerCase();
         const idx = archiveIdx();
         return gradeOutcome(stat, pick, dir, pt => {
-            const m = idx.get(`${evDk}|${fighterNorm}|${pt}`);
+            const m = idx.get(`${evDk}|${fighterNorm}|${pt}`) ?? fightRowNear(evDk, fighterNorm, pt);
             return m ? normalizeArchiveResult(pt, Number(m.result)) : null;
-        }, manual, line);
+        }, manual, line, { threeWay: !!threeWay });
     };
-    // "Most Takedowns" (DK head-to-head): no line, just whose count is higher.
-    // Graded from the same settled TD rows as every other takedown leg, one per
-    // fighter. A tie loses, as DK lists Tie as its own outcome. `actual` is the
-    // backed fighter's count; `oppActual` rides along for the tooltip.
-    const resolveMostVsArchive = (evDk, fighterRaw, opponentRaw, candidates) => {
-        if (!opponentRaw)
-            return { outcome: 'pending', actual: null, oppActual: null };
-        const mine = resolveVsArchive(evDk, fighterRaw, candidates, -1, 'over');
-        const theirs = resolveVsArchive(evDk, opponentRaw, candidates, -1, 'over');
-        if (mine.actual == null || theirs.actual == null)
-            return { outcome: 'pending', actual: null, oppActual: null };
-        return { outcome: mine.actual > theirs.actual ? 'hit' : 'miss', actual: mine.actual, oppActual: theirs.actual };
-    };
+    /** 806: a moneyline inside a DraftKings same game parlay is DK's 3-way one. */
+    const dkThreeWay = (l) => String(l.stat || '').toLowerCase() === 'ml' && !!l.sgp && /draftkings/i.test(String(l.book || l.bookLabel || ''));
     // GLOW-UP 366 L6 - a blank money cell meant TWO different things.
     // A placed leg with no stake is either riding inside a parlay (the parlay
     // carries the money, by design) or simply untracked. The ledger rendered both
@@ -25193,7 +29847,7 @@ async function renderArchivePanel(container) {
         // snapshot per event (closing board) from best_picks_snapshots_v1,
         // resolved through the same resolver. Compared only on events where
         // the user placed something, so the baseline is apples-to-apples.
-        const snapsRaw = result[STORAGE_BEST_PICKS_SNAPSHOT_KEY];
+        const snapsRaw = preCardSnaps(result[STORAGE_BEST_PICKS_SNAPSHOT_KEY], eventDedupeKey, snapCardDays);
         const snaps = Array.isArray(snapsRaw) ? snapsRaw : [];
         const latestSnapByDk = new Map();
         for (const s of snaps) {
@@ -25277,7 +29931,7 @@ async function renderArchivePanel(container) {
                     // evidence alone - that is exactly the reasoning that produced it.
                     // O(1) per leg against the existing index, so it costs nothing.
                     const frozenDir = rec.dir === 'OVER' ? 'over' : 'under';
-                    const now = resolveLeg(evDk, rec.name, rec.source, rec.book, rec.line, frozenDir, rec.pick);
+                    const now = resolveLegHere(evDk, rec.name, rec.source, rec.book, rec.line, frozenDir, rec.pick, undefined, rec.opponent);
                     const stored = Number(rec.actual);
                     const haveFresh = now.outcome !== 'pending' && now.actual != null;
                     const moved = haveFresh
@@ -25309,8 +29963,9 @@ async function renderArchivePanel(container) {
                     };
                 }
                 const dir = rec.dir === 'OVER' ? 'over' : 'under';
-                const res = resolveLeg(evDk, rec.name, rec.source, rec.book, rec.line, dir, rec.pick);
-                if (res.outcome !== 'pending')
+                const res = resolveLeg(evDk, rec.name, rec.source, rec.book, rec.line, dir, rec.pick, undefined, rec.opponent);
+                // 806: a grade borrowed from Fight Night's live summary isn't saved; the laptop grades it.
+                if (res.outcome !== 'pending' && !res.fromLive)
                     updates.push({ evKey, legKey, outcome: res.outcome, actual: res.actual });
                 // Freshly resolved this render — it cannot be stale, so never marked.
                 return { rec, legKey, outcome: res.outcome, actual: res.actual, drift: null, note: res.note };
@@ -25697,6 +30352,93 @@ async function renderArchivePanel(container) {
             const timings = [...timingMap.values()].sort((a, b) => a.order - b.order);
             if (!books.length && !stats.length)
                 return { html: '' };
+            // ── PASS 776 · EDGE FINDER: two facets at once ─────────────────────────
+            // The rows above split the ledger one way at a time, which hides where the
+            // edge sits: "unders" and "DraftKings" can both be ordinary while
+            // DraftKings unders are not. Crosses book x side, stat x side, book x stat
+            // x side and timing x side, with the same 1.5 SE bar against the overall
+            // rate and a higher floor (15 legs), since a cross is a thinner slice. A
+            // cross that holds exactly the same legs as a shorter one is dropped.
+            // Each cell filters the ledger to its legs, like the cells above.
+            const edgeHtml = (() => {
+                const FLOOR = 15;
+                const defs = [['book', 'side'], ['stat', 'side'], ['book', 'stat', 'side'], ['timing', 'side']];
+                const settledLegs = flat.filter(l => l.outcome !== 'pending');
+                const partOf = (l, pt) => {
+                    if (pt === 'book') {
+                        const k = ledgerFacetKey(String(l.rec.book || ''));
+                        return k ? { k, label: String(l.rec.bookLabel || l.rec.book || '').toUpperCase() } : null;
+                    }
+                    if (pt === 'stat') {
+                        const k = ledgerFacetKey(String(l.rec.source || ''));
+                        return k ? { k, label: String(l.rec.statLabel || l.rec.source || '').toUpperCase() } : null;
+                    }
+                    if (pt === 'side') {
+                        const k = ledgerFacetKey(String(l.rec.dir || ''));
+                        return k ? { k, label: String(l.rec.dir || '').toUpperCase() } : null;
+                    }
+                    const evKey = legEvent.get(l);
+                    const c = evKey ? timingCohort(evKey, Number(l.rec.placedAt) || 0) : null;
+                    return c ? { k: c.key, label: c.label.toUpperCase() } : null;
+                };
+                const m = new Map();
+                settledLegs.forEach((l, i) => {
+                    for (const def of defs) {
+                        const ps = def.map(pt => partOf(l, pt));
+                        if (ps.some(x => !x))
+                            continue;
+                        const v = def.map((pt, j) => `${pt}-${ps[j].k}`).join('.');
+                        let c = m.get(v);
+                        if (!c) {
+                            c = { v, label: ps.map(x => x.label).join(' · '), parts: def.length, legs: [], hits: 0, staked: 0, pl: 0, plN: 0 };
+                            m.set(v, c);
+                        }
+                        c.legs.push(i);
+                        if (l.outcome === 'hit')
+                            c.hits++;
+                        const wm = wagerMoney(l.rec, { settled: true, lost: l.outcome === 'miss' });
+                        if (wm.stake != null && wm.pl != null) {
+                            c.staked += wm.stake;
+                            c.pl += wm.pl;
+                            c.plN++;
+                        }
+                    }
+                });
+                const seen = new Map();
+                const rows = [];
+                for (const c of [...m.values()].sort((a, b) => a.parts - b.parts)) {
+                    if (c.legs.length < FLOOR)
+                        continue;
+                    const sig = c.legs.join(',');
+                    if (seen.has(sig))
+                        continue;
+                    seen.set(sig, c.parts);
+                    const rate = c.hits / c.legs.length;
+                    const se = Math.sqrt((overall * (1 - overall)) / c.legs.length);
+                    rows.push({ ...c, rate, z: se > 0 ? (rate - overall) / se : 0 });
+                }
+                if (!rows.length)
+                    return '';
+                const best = rows.filter(r => r.z >= 1.5).sort((a, b) => b.z - a.z).slice(0, 4);
+                const worst = rows.filter(r => r.z <= -1.5).sort((a, b) => a.z - b.z).slice(0, 3);
+                const watch = worst.length ? [] : rows.filter(r => r.z < 0).sort((a, b) => a.z - b.z).slice(0, 2);
+                const ovPct = Math.round(overall * 100);
+                const ecell = (r, cls) => {
+                    const pct = Math.round(r.rate * 100);
+                    const money = r.plN ? `<u class="ef-m ${r.pl >= 0 ? 'pos' : 'neg'}" title="${r.plN} straight bet${r.plN === 1 ? '' : 's'} with a stake in this cell: $${fmtMoney(r.staked)} risked.">${r.pl >= 0 ? '+' : '−'}$${fmtMoney(Math.abs(r.pl))}</u>` : '';
+                    const why = cls === 'good' ? `above your overall ${ovPct}% by ${r.z.toFixed(1)} standard errors`
+                        : cls === 'bad' ? `below your overall ${ovPct}% by ${Math.abs(r.z).toFixed(1)} standard errors`
+                            : `${Math.abs(r.z).toFixed(1)} SE under your overall ${ovPct}%: the weakest pair, but inside the noise, so not proven worse`;
+                    return `<span class="plg-bd-cell ef-cell ${cls}" role="button" tabindex="0" data-facet="x" data-facet-v="${r.v}" title="${tpEsc(`${r.label}: ${r.hits} of ${r.legs.length} settled legs hit (${pct}%), ${why}. Click to show only these legs; click again to clear.`)}">${tpEsc(r.label)} <b>${r.hits}/${r.legs.length}</b> <i>${pct}%</i>${money}</span>`;
+                };
+                const cells = best.map(r => ecell(r, 'good')).join('') + worst.map(r => ecell(r, 'bad')).join('') + watch.map(r => ecell(r, 'flat ef-watch')).join('');
+                if (!cells)
+                    return '';
+                const note = !best.length && !worst.length
+                    ? `<span class="plg-bd-note">No pair is 1.5 SE from your ${ovPct}% yet.</span>`
+                    : !worst.length ? `<span class="plg-bd-note ef-note">No pair is proven worse than your ${ovPct}% yet; dim cells are the weakest so far.</span>` : '';
+                return `<div class="plg-breakdown plg-edge"><span class="plg-sel-label" title="Two filters at once (book and side, stat and side, book and stat and side, timing and side), each cell with at least ${FLOOR} settled legs. Green or red only once a pair is 1.5 standard errors from your overall ${ovPct}%, the bar the rows above use. Click a cell to show only its legs.">EDGE FINDER</span>${cells}${note}</div>`;
+            })();
             const bookCells = books.map(([k, e]) => withClv(cell(e, bookTone2(k)), e)).join('');
             const statCells = stats.map(([k, e]) => withClv(cell(e, `st-${k}`), e)).join('');
             const sideCells = sides.map(([k, e]) => withClv(cell(e, `sd-${k}`), e)).join('');
@@ -25712,7 +30454,8 @@ async function renderArchivePanel(container) {
             return { html: row('BY BOOK', bookCells, hint('the book you placed them on'))
                     + row('BY STAT', statCells, hint('prop type'), verdict)
                     + row('BY SIDE', sideCells, hint('the side you took — OVER or UNDER'))
-                    + row('BY TIMING', timingCells, 'Your settled legs split by how many days before the card you placed them (placement time against the card date from the archive; a fight-day afternoon counts as DAY OF). Each cell also carries the cohort\u2019s CLV record: legs whose entry beat the close. Colour only once a cell is 1.5 standard errors from your overall rate; dim under the 10-leg sample floor.') };
+                    + row('BY TIMING', timingCells, 'Your settled legs split by how many days before the card you placed them (placement time against the card date from the archive; a fight-day afternoon counts as DAY OF). Each cell also carries the cohort\u2019s CLV record: legs whose entry beat the close. Colour only once a cell is 1.5 standard errors from your overall rate; dim under the 10-leg sample floor.')
+                    + edgeHtml };
         })();
         if (!events.length) {
             return { html: '<div class="inline-empty-msg" style="font-size:10px">No placed legs yet — check picks into My Slate on AI Best Picks and mark them ● PLACED</div>', settled: 0, hits: 0, total: 0, boardSettled: 0, boardHits: 0, updates: [], moneyByEvent, perEvent: [], hedges: 0, digest: null, digests: [] };
@@ -25869,11 +30612,11 @@ async function renderArchivePanel(container) {
                 lastFight = fk;
                 const unit = r.source === 'ft' ? 'm' : '';
                 const okP = outcomeKind(r.source);
-                const status = (okP && (okP.hand || l.outcome === 'pending')
+                const status = (okP && (okP.hand || r.source === 'ptded' || l.outcome === 'pending')
                     // 557b: graded by hand, like a slip's outcome leg.
                     ? `<button type="button" class="plg-status oc-grade ${l.outcome}" data-ocg="placed" data-ocg-ev="${String(e.evKey).replace(/"/g, '&quot;')}" data-ocg-key="${String(l.legKey).replace(/"/g, '&quot;')}" data-ocg-leg="0" data-ocg-cur="${l.outcome}" title="${'note' in l && l.note ? `${String(l.note).replace(/"/g, '&quot;')}. ` : ''}Grade by hand: tap for ✓ won, again for ✗ lost, again to clear.">${l.outcome === 'hit' ? '✓ HIT' : l.outcome === 'miss' ? '✗ MISS' : '○ GRADE'}</button>`
-                    : okP && l.outcome !== 'pending'
-                        ? `<span class="plg-status ${l.outcome}" title="Settled from the fight result">${l.outcome === 'hit' ? '✓ HIT' : '✗ MISS'}</span>`
+                    : (okP || mostProp(r.source)) && l.outcome !== 'pending'
+                        ? `<span class="plg-status ${l.outcome}" title="${okP ? 'Settled from the fight result' : `Settled from both fighters' ${mostProp(r.source).base === 'ss' ? 'significant strikes' : 'takedowns'}${l.actual != null ? ` (${prettyName(String(r.name))} ${l.actual})` : ''}. ${mostProp(r.source).tie ? 'Wins on equal counts.' : 'A tie loses.'}`}">${l.outcome === 'hit' ? '✓ HIT' : '✗ MISS'}</span>`
                         : l.outcome === 'hit'
                             ? `<span class="plg-status hit" title="Settled: actual ${l.actual}${unit} vs line ${r.line} — your ${r.dir} hit">✓ HIT</span>`
                             : l.outcome === 'miss'
@@ -26033,7 +30776,7 @@ async function renderArchivePanel(container) {
                 const searchKey = ledgerSearchKey(`${r.name} ${r.opponent || ''}`);
                 return `<div class="plg-leg${nFight > 1 ? ' in-group' : ''}${isGroupHead ? ' group-head' : ''}${hm ? ` is-hedge hedge-${hm.kind}` : ''}" data-outcome="${l.outcome}" data-name="${searchKey}" data-book="${ledgerFacetKey(String(r.book || ''))}" data-stat="${ledgerFacetKey(String(r.source || ''))}" data-side="${ledgerFacetKey(String(r.dir || ''))}" data-timing="${timingCohort(e.evKey, Number(r.placedAt) || 0)?.key || ''}" style="--plg-i:${Math.min(rowI, 28)}">
           <span class="plc-name" data-who="${ledgerSearchKey(r.name)}"><span class="plc-nm" title="${String(r.pretty).replace(/"/g, '&quot;')}">${r.pretty}</span>${legMoney}${whyBtnHtml('leg', e.evKey, l.legKey, r.why, r.whyLate, l.outcome !== 'pending', 'why-in-name')}</span>
-          <span class="plc-bet"${hm ? ` title="${hedgeTip}"` : ''}>${outcomeKind(r.source) ? outcomeBetHtml(r.source, r.dir, r.statLabel, r.name) : `<b class="bps-dir ${r.dir === 'OVER' ? 'ov' : 'un'}">${r.dir}</b><span class="bps-line">${r.line ?? '—'}</span>${statCellHtml(String(r.source), String(r.statLabel), String(r.name), r.book, r.line, String(r.dir), String(e.evKey).trim().toLowerCase() === bestPicksEventKey())}`}</span>
+          <span class="plc-bet"${hm ? ` title="${hedgeTip}"` : ''}>${outcomeKind(r.source) ? outcomeBetHtml(r.source, r.dir, r.statLabel, r.name) : mostProp(r.source) ? `<b class="bps-dir ov" title="${mostProp(r.source).label}: ${prettyName(String(r.name))} ${mostProp(r.source).says} ${prettyName(String(r.opponent || 'his opponent')).replace(/"/g, '&quot;')}. ${mostProp(r.source).tie ? 'Wins on equal counts.' : 'A tie loses.'}">${mostProp(r.source).tie ? 'TIE' : 'MOST'}</b>${statCellHtml(String(r.source), String(r.statLabel), String(r.name), r.book, null, 'OVER', false, l.outcome === 'pending' ? null : l.actual)}` : `<b class="bps-dir ${r.dir === 'OVER' ? 'ov' : 'un'}">${r.dir}</b><span class="bps-line">${r.line ?? '—'}</span>${statCellHtml(String(r.source), String(r.statLabel), String(r.name), r.book, r.line, String(r.dir), String(e.evKey).trim().toLowerCase() === bestPicksEventKey())}`}</span>
           <span class="bps-vs">${r.opponent ? `vs ${r.opponent}` : ''}</span>
           <span class="plc-book-cell">${r.bookLabel ? `<span class="plg-book ${bookTone(r.book)}">${r.bookLabel}</span>` : ''}</span>
           <span class="plc-tag">${groupTag}${hedgeTag}</span>
@@ -26313,9 +31056,7 @@ async function renderArchivePanel(container) {
                 const cardI = Math.min(pi, 20);
                 const legs = (p.legs || []).map(l => {
                     const dir = l.dir === 'OVER' ? 'over' : 'under';
-                    const res = l.stat === 'td_most'
-                        ? resolveMostVsArchive(evDk, l.fighter, l.opponent, propTypesFor('td', l.book))
-                        : resolveLeg(evDk, l.fighter, l.stat, l.book, l.line, dir, l.pick, l.result);
+                    const res = resolveLeg(evDk, l.fighter, l.stat, l.book, l.line, dir, l.pick, l.result, l.opponent, dkThreeWay(l));
                     return { l, outcome: res.outcome, actual: res.actual, note: 'note' in res ? res.note : undefined, void: 'void' in res && !!res.void };
                 });
                 // 587: a leg the book voided (its round never started) drops out of the
@@ -26428,7 +31169,8 @@ async function renderArchivePanel(container) {
                     const mark = x.outcome === 'hit' ? '✓' : x.outcome === 'miss' ? '✗' : x.void ? '⊘' : '○';
                     // 557b: an outcome leg settle can't grade (a round spread, OTHER, a no
                     // contest) or one graded by hand takes a tap: ○ → ✓ → ✗ → ○.
-                    const st = (ok && (ok.hand || x.outcome === 'pending' || x.l.result)
+                    // 692: a MOST leg that tied, or one already graded by hand, takes the same tap.
+                    const st = ((ok && (ok.hand || x.l.stat === 'ptded' || x.outcome === 'pending' || x.l.result)) || (mostProp(x.l.stat) && (x.note || x.l.result))
                         ? `<button type="button" class="plp-mini oc-grade ${x.outcome}" data-ocg="parlay" data-ocg-ev="${String(e.evKey).replace(/"/g, '&quot;')}" data-ocg-key="${String(p.id).replace(/"/g, '&quot;')}" data-ocg-leg="${li}" data-ocg-cur="${x.l.result || 'pending'}" title="${x.note ? `${x.note.replace(/"/g, '&quot;')}. ` : ''}Grade by hand: tap for ✓ won, again for ✗ lost, again to clear.">${mark}</button>`
                         : `<span class="plp-mini ${x.outcome}">${mark}</span>`)
                         + (x.l.stat === 'rsprd' && !x.void ? judgesBtn(x.l.fighter, x.l.pick, x.l.line, x.note) : '');
@@ -26447,7 +31189,10 @@ async function renderArchivePanel(container) {
                     // 363 with nothing able to truncate it.
                     // dir/line/stat share .plc-bet with the placed ledger: one class
                     // decides how a bet renders in both, so the two cannot drift.
-                    return `<span class="plp-leg${shared > 1 ? ' is-shared' : ''}">${st}<span class="plp-who" data-who="${ledgerSearchKey(x.l.fighter)}">${prettyName(x.l.fighter)}</span><span class="plc-bet">${ok ? outcomeBetHtml(x.l.stat, x.l.dir, x.l.statLabel, x.l.fighter) : x.l.stat === 'td_most' ? `<b class="bps-dir ov" title="Most takedowns vs ${prettyName(String(x.l.opponent || 'opponent')).replace(/"/g, '&quot;')}. A tie loses.">MOST</b>` : `<b class="bps-dir ${x.l.dir === 'OVER' ? 'ov' : 'un'}">${x.l.dir}</b><span class="bps-line">${x.l.line ?? '—'}</span>`}${ok ? '' : statCellHtml(String(x.l.stat), String(x.l.statLabel), String(x.l.fighter), x.l.book, x.l.line, String(x.l.dir), evIsLive, x.outcome === 'pending' ? null : x.actual)}</span>${sharedTag}</span>`;
+                    // 692: a same game parlay shows each game's legs under its own price.
+                    const game = p.sgp?.length && x.l.sgp && (li === 0 || legs[li - 1].l.sgp !== x.l.sgp) ? p.sgp.find(g => g.key === x.l.sgp) : null;
+                    const gameHead = game ? `<span class="plp-sgp-game" title="Same game parlay on ${abEsc(game.label)}: the book prices this game's legs together${game.odds != null ? ` at ${game.odds > 0 ? '+' : ''}${game.odds}` : ''}.">SGP · ${abEsc(game.label)}${game.odds != null ? `<b>${game.odds > 0 ? '+' : ''}${game.odds}</b>` : ''}</span>` : '';
+                    return `${gameHead}<span class="plp-leg${shared > 1 ? ' is-shared' : ''}${p.sgp?.length && x.l.sgp ? ' in-sgp' : ''}">${st}<span class="plp-who" data-who="${ledgerSearchKey(x.l.fighter)}">${prettyName(x.l.fighter)}</span><span class="plc-bet">${ok ? outcomeBetHtml(x.l.stat, x.l.dir, x.l.statLabel, x.l.fighter) : mostProp(x.l.stat) ? `<b class="bps-dir ov" title="${mostProp(x.l.stat).label}: ${prettyName(String(x.l.fighter))} ${mostProp(x.l.stat).says} ${prettyName(String(x.l.opponent || 'his opponent')).replace(/"/g, '&quot;')}. ${mostProp(x.l.stat).tie ? 'Wins on equal counts.' : 'A tie loses.'}">${mostProp(x.l.stat).tie ? 'TIE' : 'MOST'}</b>` : `<b class="bps-dir ${x.l.dir === 'OVER' ? 'ov' : 'un'}">${x.l.dir}</b><span class="bps-line">${x.l.line ?? '—'}</span>`}${ok ? '' : statCellHtml(String(x.l.stat), String(x.l.statLabel), String(x.l.fighter), x.l.book, x.l.line, String(x.l.dir), evIsLive, x.outcome === 'pending' ? null : x.actual)}</span>${sharedTag}</span>`;
                 }).join('');
                 // Plain-text summary for the confirm dialog — the user should see exactly
                 // which slip they are about to drop, not just "this parlay".
@@ -26461,7 +31206,8 @@ async function renderArchivePanel(container) {
                 // until the slip actually settles; a pending slip shows the wager only.
                 // wagerMoney() holds the rules — see its comment. Identical behaviour to
                 // the inline version this replaces.
-                const pPayout = voidReducedPayout(Number.isFinite(Number(p.stake)) ? Number(p.stake) : null, Number.isFinite(Number(p.payout)) ? Number(p.payout) : null, legs.length, voidN, legs.filter(x => !x.void).map(x => x.l.odds));
+                // 692: a same game parlay drops a voided game at that game's own price.
+                const pPayout = slipPayoutAfterVoids(Number.isFinite(Number(p.stake)) ? Number(p.stake) : null, Number.isFinite(Number(p.payout)) ? Number(p.payout) : null, legs.map(x => x.l), legs.map(x => x.void), p.sgp);
                 const pm = wagerMoney(voidN ? { ...p, payout: pPayout ?? undefined } : p, { settled: done, lost: anyMiss });
                 const pStake = pm.stake;
                 const pReturned = Number.isFinite(Number(p.returned)) ? Number(p.returned) : null;
@@ -26609,9 +31355,17 @@ async function renderArchivePanel(container) {
                     const condNote = conditional ? ` — CONDITIONAL: ${settledN} leg${settledN === 1 ? ' has' : 's have'} already landed, so this is the chance the remaining ${remaining.length} do` : '';
                     return `<i class="plp-odds${odds.assumed ? ' assumed' : ''}${conditional ? ' cond' : ''}" style="--p:${pct}" title="${esc(`Model's chance every ${conditional ? 'remaining ' : ''}leg hits: ${pct}%${condNote}.\n\n${perLeg}${assumedNote}\n\n${odds.corr ? 'Same-fight correlation between these legs is priced into the joint number.' : 'No same-fight correlation detected; legs treated as independent.'} Same inputs as Parlay Lab, so this slip rebuilt there prices at the same figure. Legs held at a different line than today's board are NOT re-priced — both numbers are shown instead.`)}">${odds.assumed ? '~' : ''}${pct}%</i>`;
                 })();
-                const moneyChip = `<button class="plp-money${pStake == null ? ' empty' : ''}" data-plp-money-ev="${esc(e.evKey)}" data-plp-money-id="${esc(String(p.id))}" data-plp-settled="${done ? '1' : ''}" title="${pStake == null
+                // 807: a Pick6 purple payout: the TO WIN struck through and what Pick6 paid, in purple.
+                const isPurple = !!p.purple && pReturned != null && !isVoid;
+                const purX = isPurple && pStake != null && pStake > 0 ? pReturned / pStake : null;
+                const purXTxt = purX != null ? `${purX.toFixed(purX >= 10 ? 1 : 2)}x` : '';
+                const purpleTag = isPurple ? `<span class="plp-purple" title="Pick6 purple payout: Pick6 paid back $${fmtMoney(pReturned)}${pStake != null ? ` on a $${fmtMoney(pStake)} stake` : ''}${pPayout != null ? `, above the slip's TO WIN of $${fmtMoney(pPayout)}` : ''}. The ledger, Bankroll and the recap count the $${fmtMoney(pReturned)}.">PURPLE${purXTxt ? ` ${purXTxt}` : ''}</span>` : '';
+                const moneyChip = `<button class="plp-money${pStake == null ? ' empty' : ''}${isPurple ? ' purple' : ''}" data-plp-money-ev="${esc(e.evKey)}" data-plp-money-id="${esc(String(p.id))}" data-plp-settled="${done ? '1' : ''}" title="${pStake == null
                     ? 'No stake recorded for this slip — click to add what you risked and the TO WIN total. Leave blank for slips you are not tracking in money.'
-                    : `Risked $${fmtMoney(pStake)}${pPayout != null ? `, TO WIN $${fmtMoney(pPayout)} (the book's TOTAL RETURN, so profit on a cash is $${fmtMoney(pPayout - pStake)})` : ' — no TO WIN recorded, so profit cannot be computed'}. Click to edit.`}">${pStake == null ? '＄ add' : `$${fmtMoney(pStake)}${pPayout != null ? ` → $${fmtMoney(pPayout)}` : ''}`}${multChip}${plTag}</button>`;
+                    : isPurple ? `Pick6 purple payout. Risked $${fmtMoney(pStake)}${pPayout != null ? `, TO WIN $${fmtMoney(pPayout)}` : ''}; Pick6 paid back $${fmtMoney(pReturned)}${purXTxt ? ` (${purXTxt})` : ''}. Click to edit.`
+                        : `Risked $${fmtMoney(pStake)}${pPayout != null ? `, TO WIN $${fmtMoney(pPayout)} (the book's TOTAL RETURN, so profit on a cash is $${fmtMoney(pPayout - pStake)})` : ' — no TO WIN recorded, so profit cannot be computed'}. Click to edit.`}">${pStake == null ? '＄ add'
+                    : isPurple ? `$${fmtMoney(pStake)} → ${pPayout != null ? `<s class="plp-pur-was">$${fmtMoney(pPayout)}</s> ` : ''}<b class="plp-pur-amt">\u{1F4B0} $${fmtMoney(pReturned)}</b>`
+                        : `$${fmtMoney(pStake)}${pPayout != null ? ` → $${fmtMoney(pPayout)}` : ''}`}${isPurple ? (purXTxt ? `<i class="plp-mult purple">${purXTxt}</i>` : '') : multChip}${plTag}</button>`;
                 // TWO controls, because the old single ✕ conflated two different things.
                 // ⊘ VOID  — the BOOK killed it. You did place it; keep the history, stop
                 //           counting it. Reversible.
@@ -26634,7 +31388,32 @@ async function renderArchivePanel(container) {
                 // surface every parlay you have exposure to them in, not just slips where
                 // they happen to be the first leg.
                 const slipSearchKey = ledgerSearchKey(p.legs.map(x => `${x.fighter} ${x.opponent || ''}`).join(' '));
-                return `<div class="plp-parlay${inIdx >= 0 ? ' is-inside' : ''}${isVoid ? ' is-void' : ''}" data-outcome="${isVoid ? 'void' : anyPending ? 'pending' : anyMiss ? 'miss' : 'hit'}" data-name="${slipSearchKey}" style="--plg-i:${cardI}"><div class="plp-head"><span class="plp-title">${p.legs.length}-LEG</span>${p.legs[0]?.bookLabel ? `<span class="plp-book ${ledgerBookClass(String(p.legs[0]?.book || ''))}">${p.legs[0].bookLabel}</span>` : ''}${containTag}${leadChip}${oddsChip}${statusChip}${isVoid ? '' : whyBtnHtml('slip', e.evKey, String(p.id), p.why, p.whyLate, done)}${moneyChip}${voidBtn}${removeBtn}</div><div class="plp-legs">${legRows}</div></div>`;
+                // 692: SGP for one game, SGP+ for several, with the price the game prices make.
+                const sgpDec = p.sgp?.length ? sgpDecimal(p.sgp) : null;
+                const sgpChip = p.sgp?.length
+                    ? `<span class="plp-sgp" title="${p.sgp.length > 1 ? `Same Game Parlay+: ${p.sgp.length} same game parlays in one slip` : 'Same game parlay'}. ${p.sgp.map(g => `${abEsc(g.label)} ${g.odds != null ? `${g.odds > 0 ? '+' : ''}${g.odds}` : '(no price)'}`).join(' · ')}${sgpDec != null ? `. Together about ${sgpDec >= 2 ? '+' + Math.round((sgpDec - 1) * 100) : Math.round(-100 / (sgpDec - 1))}, before any boost.` : '.'}">${p.sgp.length > 1 ? `SGP+ · ${p.sgp.length}` : 'SGP'}</span>`
+                    : '';
+                // 776: the hedge desk, on a slip whose only open leg is its last one.
+                const hedgeHtml = (() => {
+                    if (isVoid || anyMiss || remaining.length !== 1 || hitN < 1 || pStake == null || pPayout == null || !(pPayout > pStake))
+                        return '';
+                    const last = remaining[0].l;
+                    const key = `${e.evKey}|${p.id}`;
+                    const saved = hedgePrices()[key];
+                    const isWin = String(last.stat) === 'ml' && last.dir === 'OVER';
+                    const auto = (evIsLive && isWin && last.opponent) ? resolveMoneylineFromMap(String(last.opponent)) : null;
+                    const price = Number.isFinite(saved) ? saved : (auto != null && Math.abs(auto) >= 100 ? auto : null);
+                    const otherSide = isWin ? `${prettyName(String(last.opponent || 'the opponent'))} to win` : 'the other side of this leg';
+                    const legTxt = `${prettyName(String(last.fighter || ''))} ${outcomeKind(String(last.stat)) ? (last.statLabel || `${last.stat}${last.pick ? ` ${last.pick}` : ''}`) : `${last.dir} ${last.line ?? ''} ${last.statLabel || last.stat}`}`;
+                    const autoNote = auto != null && !Number.isFinite(saved) ? `<em class="hd-auto" title="Filled from DraftKings' moneyline for ${esc(prettyName(String(last.opponent || '')))}. Type over it if your book has a better price.">DK</em>` : '';
+                    return `<div class="plp-hedge" data-hedge-key="${esc(key)}" data-payout="${pPayout}" data-stake="${pStake}" title="${esc(`Every other leg of this slip has landed. Betting the stake shown on ${otherSide} makes the result the same whichever way the last leg goes: the slip returns $${fmtMoney(pPayout)} on a $${fmtMoney(pStake)} stake, so the hedge is that return divided by the hedge's decimal price. Nothing is placed for you; the price you type is kept in this browser only.`)}">`
+                        + `<span class="hd-k">HEDGE DESK</span>`
+                        + `<span class="hd-leg"><i>LAST LEG</i><b>${esc(legTxt)}</b><u>other side: ${esc(otherSide)}</u></span>`
+                        + `<label class="hd-in"><i>OTHER SIDE PRICE${autoNote}</i><input type="text" inputmode="text" autocomplete="off" spellcheck="false" placeholder="+150" value="${price != null ? (price > 0 ? `+${price}` : String(price)) : ''}" aria-label="American price for ${esc(otherSide)}"></label>`
+                        + `<span class="hd-out">${hedgeReadout(pPayout, pStake, price)}</span>`
+                        + `</div>`;
+                })();
+                return `<div class="plp-parlay${inIdx >= 0 ? ' is-inside' : ''}${isVoid ? ' is-void' : ''}${hedgeHtml ? ' has-hedge' : ''}${isPurple ? ' is-purple' : ''}" data-outcome="${isVoid ? 'void' : anyPending ? 'pending' : anyMiss ? 'miss' : 'hit'}" data-name="${slipSearchKey}" style="--plg-i:${cardI}"><div class="plp-head"><span class="plp-title">${p.legs.length}-LEG</span>${sgpChip}${p.legs[0]?.bookLabel ? `<span class="plp-book ${ledgerBookClass(String(p.legs[0]?.book || ''))}">${p.legs[0].bookLabel}</span>` : ''}${containTag}${leadChip}${oddsChip}${statusChip}${purpleTag}${isVoid ? '' : whyBtnHtml('slip', e.evKey, String(p.id), p.why, p.whyLate, done)}${moneyChip}${voidBtn}${removeBtn}</div><div class="plp-legs">${legRows}</div>${hedgeHtml}</div>`;
             }).join('');
             const evCashed = slipOutcomes.filter(o => o === 'hit').length;
             const evSettledSlips = slipOutcomes.filter(o => o !== 'pending').length;
@@ -26783,6 +31562,11 @@ async function renderArchivePanel(container) {
         })();
         return { html: ledgerShell('parlay', moneyStrip + seasonKillersHtml + html, { hit: cashed, miss: settledSlips - cashed, pending: count - settledSlips - voidSlips }, evs.map(e => ({ key: e.evKey, label: ledgerJumpLabel(e.evKey), n: e.list.length }))), count, cashed, settled: settledSlips, near: nearMiss, money, moneyByEvent, perEvent, slipsByEvent, sfGrades };
     })();
+    // 684 — the slip-size record Parlay Lab's note reads (services/slip-size.ts).
+    try {
+        noteSlipSizeRecord(slipSizeRecord([...parlayLedgerData.slipsByEvent.values()].flatMap(d => d.rows)));
+    }
+    catch { /* the ledger never waits on this */ }
     // BANKROLL - what the money actually did.
     //
     // Both ledgers answered "did it hit". Neither answered "am I up". 21% at 8x is
@@ -26938,8 +31722,7 @@ async function renderArchivePanel(container) {
             for (const p of slips) {
                 if (!p || p.voidedAt || p.returned != null || !(p.legs || []).length)
                     continue;
-                const oc = p.legs.map(l => l.stat === 'td_most' ? 'pending'
-                    : resolveLeg(evDk, l.fighter, l.stat, l.book, l.line, l.dir === 'OVER' ? 'over' : 'under', l.pick, l.result).outcome);
+                const oc = p.legs.map(l => resolveLeg(evDk, l.fighter, l.stat, l.book, l.line, l.dir === 'OVER' ? 'over' : 'under', l.pick, l.result, l.opponent, dkThreeWay(l)).outcome);
                 if (oc.includes('miss') || oc.every(o => o === 'hit'))
                     continue;
                 for (const l of p.legs)
@@ -26954,7 +31737,7 @@ async function renderArchivePanel(container) {
                     continue;
                 if (rec.stake == null && inSlips.has(sig(rec.name, rec.dir, rec.source)))
                     continue;
-                const res = resolveLeg(evDk, rec.name, rec.source, rec.book, rec.line, rec.dir === 'OVER' ? 'over' : 'under', rec.pick);
+                const res = resolveLeg(evDk, rec.name, rec.source, rec.book, rec.line, rec.dir === 'OVER' ? 'over' : 'under', rec.pick, undefined, rec.opponent);
                 if (res.outcome !== 'pending')
                     continue;
                 wagers.push({ id: `leg:${legKey}`, kind: 'straight', book: rec.bookLabel || '—', stake: rec.stake ?? null,
@@ -27075,9 +31858,7 @@ async function renderArchivePanel(container) {
     __lap('perEvent');
     // ── AI lean snapshot accuracy per event ───────────────────────────────
     const aiSnapshotPayload = await storageGet([STORAGE_AI_LEAN_SNAPSHOT_KEY]);
-    const aiSnapshots = Array.isArray(aiSnapshotPayload[STORAGE_AI_LEAN_SNAPSHOT_KEY])
-        ? aiSnapshotPayload[STORAGE_AI_LEAN_SNAPSHOT_KEY]
-        : [];
+    const aiSnapshots = preCardSnaps(aiSnapshotPayload[STORAGE_AI_LEAN_SNAPSHOT_KEY], eventDedupeKey, snapCardDays);
     // See collapseSnapshotsByEvent: the raw list is one snapshot PER DAY, not per event.
     // Every panel below wants one observation per fighter+stat, never one per day survived.
     const aiSnapsFinal = collapseSnapshotsByEvent(aiSnapshots, eventDedupeKey, 'latest');
@@ -27195,6 +31976,46 @@ async function renderArchivePanel(container) {
         return ruleScoreboardHtml(aiSnapshots, placed, rowsForEvent, eventDedupeKey, switchState);
     })();
     // GLOW-UP 552e — ideas tested live, next to the shipped rules.
+    // GLOW-UP 704 — the model against the base rate.
+    const benchBoard = (() => {
+        try {
+            return baseBenchHtml(aiSnapshots, rowsForEvent, eventDedupeKey);
+        }
+        catch {
+            return { html: '', summary: '', n: 0 };
+        }
+    })();
+    // 732 — the same graded leans by weight class and stat.
+    const divBoard = await (async () => {
+        try {
+            const raw = await storageGet(['prop_predictions_v1', 'prop_predictor_learning_log_v1']);
+            const evs = [raw['prop_predictions_v1'], raw['prop_predictor_learning_log_v1']].flatMap(v => (Array.isArray(v) ? v : []));
+            return divisionGridSectionHtml(aiSnapshots, rowsForEvent, eventDedupeKey, evs);
+        }
+        catch {
+            return { html: '', summary: '', n: 0 };
+        }
+    })();
+    // GLOW-UP 703 — every Best Picks chip, graded.
+    const chipBoard = await (async () => {
+        try {
+            const raw = (await storageGet([CHIP_LOG_KEY]))[CHIP_LOG_KEY];
+            return chipScorecardHtml(raw, rowsForEvent, eventDedupeKey);
+        }
+        catch {
+            return { html: '', summary: '', n: 0 };
+        }
+    })();
+    // GLOW-UP 702 — the 🏟 APEX chip's record: flagged unders against the same unders elsewhere.
+    const apexBoard = await (async () => {
+        try {
+            await loadApexMarks();
+            return apexUnderScorecardHtml(aiSnapshots, rowsForEvent, eventDedupeKey);
+        }
+        catch {
+            return { html: '', summary: '', n: 0 };
+        }
+    })();
     const challengerBoard = (() => {
         try {
             const log = Array.isArray(result[SHADOW_LOG_KEY]) ? result[SHADOW_LOG_KEY] : [];
@@ -27212,8 +32033,10 @@ async function renderArchivePanel(container) {
     // promoted; anything promoted (or the scout reads) can be taken out again.
     const promoBoard = (() => {
         const cands = [];
+        let gate = new Set(); // 685: the luck gate, as on the Challengers board
         try {
             const log = Array.isArray(result[SHADOW_LOG_KEY]) ? result[SHADOW_LOG_KEY] : [];
+            gate = challengerLuckGate(challengerDiffLegs(log, rowsForEvent, eventDedupeKey));
             const { resultFor, gradeLeg } = makeLegGrader(rowsForEvent);
             for (const spec of SHADOW_CHALLENGERS) {
                 let W = 0, D = 0, all = 0, allHit = 0;
@@ -27235,7 +32058,7 @@ async function renderArchivePanel(container) {
                             W++;
                     }
                 }
-                cands.push({ id: spec.id, icon: '⚑', title: spec.title, what: spec.what, hit: W, n: D, extra: `${allHit}/${all} every call`, inModel: promoOn(spec.id), kind: 'challenger' });
+                cands.push({ id: spec.id, icon: '⚑', title: spec.title, what: spec.what, hit: W, n: D, extra: `${allHit}/${all} every call`, inModel: promoOn(spec.id) && !spec.trackOnly, kind: 'challenger', ...(spec.trackOnly ? { trackOnly: true } : {}) });
             }
         }
         catch { /* no log yet */ }
@@ -27245,7 +32068,10 @@ async function renderArchivePanel(container) {
         const sc = scoutRecord(result[SC_LEANS_KEY]);
         cands.push({ id: 'scout', icon: '🔎', title: 'Scout reads (FightingStats)', what: 'One read per prop from the matchup reports, in the model since v74.', hit: sc.hits, n: sc.hits + sc.misses, extra: `against the model ${sc.against[0]}/${sc.against[0] + sc.against[1]}`, inModel: promoOn('scout'), kind: 'scout' });
         const pct = (h, n) => (n ? `${Math.round((h / n) * 100)}%` : '—');
-        const ready = (c) => c.n >= PROMO_MIN_N && c.hit / c.n >= PROMO_MIN_RATE;
+        const byRate = (c) => c.n >= PROMO_MIN_N && c.hit / c.n >= PROMO_MIN_RATE;
+        // 685: a Challenger also has to clear the luck gate across every Challenger.
+        const lucky = (c) => c.kind === 'challenger' && byRate(c) && !gate.has(c.id);
+        const ready = (c) => byRate(c) && !lucky(c) && !c.trackOnly;
         // 653: the push each source makes now (sized by its record once it has NUDGE_MIN_N calls).
         for (const c of cands) {
             const sc = nudgeScale({ hit: c.hit, miss: c.n - c.hit });
@@ -27260,10 +32086,11 @@ async function renderArchivePanel(container) {
             .sort((a, b) => a.rk - b.rk || b.c.n - a.c.n)
             .map(({ c }) => {
             const r = ready(c);
-            const status = c.inModel ? (c.kind === 'scout' && !_promos['scout'] ? 'IN THE MODEL (v74)' : 'IN THE MODEL') : r ? 'READY' : c.n ? `${c.n}/${PROMO_MIN_N} CALLS` : 'NO RECORD YET';
+            const autoOff = !c.inModel && _promos[c.id]?.auto === true && _promos[c.id]?.on === false;
+            const status = c.trackOnly ? 'TRACK ONLY' : c.inModel ? (c.kind === 'scout' && !_promos['scout'] ? 'IN THE MODEL (v74)' : 'IN THE MODEL') : autoOff ? 'SWITCHED ITSELF OFF' : lucky(c) ? 'LUCKY?' : r ? 'READY' : c.n ? `${c.n}/${PROMO_MIN_N} CALLS` : 'NO RECORD YET';
             const cls = c.inModel ? 'in' : r ? 'ready' : 'wait';
             const recTxt = `${c.hit}/${c.n}`;
-            const btn = phone ? '' : c.inModel
+            const btn = phone || c.trackOnly ? '' : c.inModel
                 ? `<button type="button" class="promo-btn out" data-promo-id="${c.id}" data-promo-on="0" data-promo-rec="${recTxt}" title="Take it out of the model: it stops moving leans from the next refresh. Its record keeps counting.">TAKE OUT</button>`
                 : r || (c.kind === 'scout')
                     ? `<button type="button" class="promo-btn in" data-promo-id="${c.id}" data-promo-on="1" data-promo-rec="${recTxt}" title="Let it move the leans: +${PROMO_AGREE_CONF} confidence when it calls the lean’s side, −${PROMO_AGAINST_CONF} when it calls the other. Never flips a lean.">${c.kind === 'scout' ? 'PUT BACK' : 'PROMOTE'}</button>`
@@ -27272,7 +32099,7 @@ async function renderArchivePanel(container) {
             return `<div class="promo-row ${cls}"><span class="promo-i">${c.icon}</span><span class="promo-t" title="${tpEsc(c.what)}">${tpEsc(c.title)}<em>${tpEsc(c.extra)}</em></span><span class="promo-r" title="${recTxt} ${basis}"><b>${pct(c.hit, c.n)}</b><i>${recTxt}</i></span><span class="promo-s ${cls}">${status}</span><span class="promo-a">${btn}</span></div>`;
         }).join('') + (quiet.length ? `<div class="promo-row wait"><span class="promo-i">⚑</span><span class="promo-t" title="${tpEsc(quiet.map(c => c.title).join(' · '))}">${quiet.length} more with no graded calls yet<em>${tpEsc(quiet.slice(0, 4).map(c => c.title).join(' · '))}${quiet.length > 4 ? ' …' : ''}</em></span><span class="promo-r"><b>—</b></span><span class="promo-s wait">WAITING</span><span class="promo-a"></span></div>` : '');
         const nIn = cands.filter(c => c.inModel).length, nReady = cands.filter(c => !c.inModel && ready(c)).length;
-        const head = `<div class="promo-note">A source can move the leans once it has <b>${PROMO_MIN_N}</b> graded calls at <b>${Math.round(PROMO_MIN_RATE * 100)}%</b> or better (a Challenger counted where it differs from the live lean). Promoted, it adds <b>+${PROMO_AGREE_CONF}</b> confidence when it calls the lean’s side and takes <b>−${PROMO_AGAINST_CONF}</b> when it calls the other, and from ${NUDGE_MIN_N} graded calls that push grows or shrinks with its record (about the same at 58%, half again at 65%+, nothing near 50%); it never flips a lean. Each lean snapshot records what was promoted, so the Archive can compare.${phone ? ' Promote from the laptop.' : ''}</div>`;
+        const head = `<div class="promo-note">A source can move the leans once it has <b>${PROMO_MIN_N}</b> graded calls at <b>${Math.round(PROMO_MIN_RATE * 100)}%</b> or better (a Challenger counted where it differs from the live lean, and it has to keep its WINNING once all ${SHADOW_CHALLENGERS.length} Challengers are judged together, or it shows <b>LUCKY?</b>). A promoted Challenger that hits 50% or less on its last ${PROMO_SWITCH_CARDS} cards (${PROMO_SWITCH_MIN_LEGS}+ legs) switches itself off, and back on at ${PROMO_SWITCH_ON_AT}%. Promoted, it adds <b>+${PROMO_AGREE_CONF}</b> confidence when it calls the lean’s side and takes <b>−${PROMO_AGAINST_CONF}</b> when it calls the other, and from ${NUDGE_MIN_N} graded calls that push grows or shrinks with its record (about the same at 58%, half again at 65%+, nothing near 50%); it never flips a lean. Each lean snapshot records what was promoted, so the Archive can compare.${phone ? ' Promote from the laptop.' : ''}</div>`;
         return { summary: `${nIn} in the model · ${nReady} ready`, html: `${head}<div class="promo-list"><div class="promo-row head"><span></span><span>source</span><span>record</span><span>status</span><span></span></div>${rows}</div>` };
     })();
     // Returns { hits, total } for AI picks in a snapshot cross-referenced against archive rows for the same event.
@@ -28225,7 +33052,7 @@ async function renderArchivePanel(container) {
     const boardCalib = calibBuckets.map(b => ({ ...b, hits: 0, total: 0 }));
     let boardCalibTotal = 0;
     {
-        const rawSnaps = result[STORAGE_BEST_PICKS_SNAPSHOT_KEY];
+        const rawSnaps = preCardSnaps(result[STORAGE_BEST_PICKS_SNAPSHOT_KEY], eventDedupeKey, snapCardDays);
         const boardSnaps = collapseSnapshotsByEvent(Array.isArray(rawSnaps) ? rawSnaps : [], eventDedupeKey, 'latest');
         for (const snap of boardSnaps) {
             const snapEventKey = eventDedupeKey(String(snap?.event || ''));
@@ -28279,7 +33106,7 @@ async function renderArchivePanel(container) {
     // Build calibration curve HTML
     const calibActiveBuckets = calibBuckets.filter(b => b.total > 0);
     const calibCurveHtml = calibActiveBuckets.length >= 2 ? (() => {
-        const maxBarH = 96;
+        const maxBarH = 132; // 760: the same height as the Calibration tab's curve
         // GLOW-UP 605 — your usual slip's per-leg breakeven, the same goalpost the KPI meter uses.
         const goal = pickemGoalpost(_pickemProfile);
         const BREAKEVEN_PCT = goal.pct;
@@ -28550,7 +33377,7 @@ async function renderArchivePanel(container) {
     const boardByGrade = new Map();
     let boardHits = 0, boardTotal = 0;
     {
-        const raw = result[STORAGE_BEST_PICKS_SNAPSHOT_KEY];
+        const raw = preCardSnaps(result[STORAGE_BEST_PICKS_SNAPSHOT_KEY], eventDedupeKey, snapCardDays);
         const boardSnaps = collapseSnapshotsByEvent(Array.isArray(raw) ? raw : [], eventDedupeKey, 'latest');
         for (const snap of boardSnaps) {
             const snapKey = eventDedupeKey(String(snap?.event || ''));
@@ -28991,6 +33818,69 @@ your own ${c.own.hit}/${c.own.n} · taken ${c.taken.hit}/${c.taken.n} · skipped
         const foot = `<div class="vsm-foot">${vm.cards} settled card${vm.cards === 1 ? '' : 's'}${noSnap ? ` · ${noSnap} without a lean snapshot (their legs count as NO MODEL LEAN)` : ''}. Placed Ledger legs only, the same set as You vs the Board.</div>`;
         const summary = `${vm.cards} cards · against the model ${T.against.n ? `${T.against.hit}/${T.against.n} (${pf(T.against)})` : 'none yet'}`;
         return { n: vm.cards, summary, html: tiles + table + books + foot };
+    })();
+    // ── 689 (Z2) · MODEL VERSIONS (services/version-league.ts) ─────────────────
+    // Each MODEL version's board record on the cards it ran: its last pre-card
+    // BEST PICKS snapshot per card, graded through the same resolver as the
+    // ledger. Where two versions left a board on one card, the legs they split
+    // are a head-to-head on identical fights and lines. Display only.
+    const versionLeagueHtml = (() => {
+        const snaps = preCardSnaps(result[STORAGE_BEST_PICKS_SNAPSHOT_KEY], eventDedupeKey, snapCardDays);
+        const list = Array.isArray(snaps) ? snaps : [];
+        const last = new Map();
+        for (const sn of list) {
+            const v = Number(sn?.modelVersion ?? sn?.picks?.[0]?.modelVersion);
+            const dk = eventDedupeKey(String(sn?.event || ''));
+            if (!dk || !Number.isFinite(v))
+                continue;
+            const id = `${dk}|${v}`;
+            const prev = last.get(id);
+            if (!prev || Date.parse(String(sn?.date || '')) > Date.parse(String(prev?.date || '')))
+                last.set(id, sn);
+        }
+        const typesFor = (source, platform) => source === 'fp'
+            ? (/prizepicks|(^|\s)PP\b/i.test(platform) ? ['Fantasy_PP', 'Fantasy'] : ['Fantasy', 'Fantasy_PP'])
+            : propTypesFor(source, null);
+        const rows = [];
+        for (const [id, sn] of last) {
+            const dk = id.slice(0, id.lastIndexOf('|'));
+            const v = Number(id.slice(id.lastIndexOf('|') + 1));
+            const at = Date.parse(String(sn?.date || '')) || 0;
+            const label = ledgerJumpLabel(String(sn?.event || dk));
+            for (const p of (sn?.picks || [])) {
+                const lean = String(p?.lean || '');
+                if (lean !== 'over' && lean !== 'under')
+                    continue;
+                const source = String(p?.source || 'fp');
+                const res = resolveVsArchive(dk, String(p?.fighter || ''), typesFor(source, String(p?.platform || '')), p?.line ?? null, lean);
+                if (res.outcome === 'pending')
+                    continue;
+                const fk = normalizeName(String(p?.fighter || ''))?.toLowerCase() || String(p?.fighter || '').toLowerCase();
+                rows.push({ v, card: dk, label, at, key: `${fk}|${source}|${p?.line ?? ''}`, lean, hit: res.outcome === 'hit' });
+            }
+        }
+        const lg = versionLeague(rows);
+        if (!lg.versions.length)
+            return { html: '', n: 0, summary: '' };
+        const pf = (t) => t.n ? `${Math.round(t.hit / t.n * 100)}%` : '—';
+        const cell = (t) => t.n ? `<b>${t.hit}/${t.n}</b><i>${pf(t)}</i>` : '<i>—</i>';
+        const esc = (x) => x.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
+        const vrows = lg.versions.map(v => {
+            const duel = lg.duels.find(d => d.to === v.v);
+            const vs = duel
+                ? (duel.differ
+                    ? `<span class="vl-duel ${duel.newRight > duel.oldRight ? 'pos' : duel.newRight < duel.oldRight ? 'neg' : ''}" title="On ${duel.cards} card${duel.cards === 1 ? '' : 's'} both v${duel.from} and v${v.v} left a board. They shared ${duel.shared} graded legs and took opposite sides on ${duel.differ}: v${v.v} won ${duel.newRight}, v${duel.from} won ${duel.oldRight}.">${duel.newRight}–${duel.oldRight} vs v${duel.from}</span>`
+                    : `<span class="vl-duel" title="v${duel.from} and v${v.v} shared ${duel.shared} graded legs on ${duel.cards} card${duel.cards === 1 ? '' : 's'} and agreed on every side.">same as v${duel.from}</span>`)
+                : '<i>—</i>';
+            const cur = v.v === MODEL_VERSION;
+            return `<div class="vl-row${cur ? ' cur' : ''}" title="${esc(`v${v.v} cards: ${v.cards.join(', ')}`)}"><span class="vl-v">v${v.v}${cur ? ' <em>NOW</em>' : ''}</span><span>${v.cards.length}</span><span>${cell(v.all)}</span><span>${cell(v.over)}</span><span>${cell(v.under)}</span><span>${vs}</span></div>`;
+        }).join('');
+        const flag = lg.flag ? `<div class="vl-flag" title="Checked against the version before it. A head-to-head on the same legs counts first; raw rates come from different cards.">⚠ ${esc(lg.flag.text)}</div>` : '';
+        const head = `<div class="vl-row head"><span>version</span><span>cards</span><span>board</span><span>overs</span><span>unders</span><span>head to head</span></div>`;
+        const foot = `<div class="vsm-foot">Each version graded on its last BEST PICKS board before each card it saw. Versions on different cards aren't a fair race (cards swing more than versions), so the head-to-head column, same fights and lines with opposite sides, is the one to trust. Most versions ran a single card, so one row is one card's luck. Hover a row for its cards.</div>`;
+        const cur = lg.versions.find(v => v.v === MODEL_VERSION);
+        const summary = `${lg.versions.length} versions · ${cur ? `v${cur.v} ${cur.all.hit}/${cur.all.n}` : `v${MODEL_VERSION} not graded yet`}`;
+        return { n: lg.versions.length, summary, html: `${flag}<div class="vsb-table vl-table">${head}${vrows}</div>${foot}` };
     })();
     // ── GLOW-UP 506 · MISS AUTOPSY ─────────────────────────────────────────────
     // Every settled leg that missed gets one primary cause, first match wins:
@@ -29884,6 +34774,7 @@ your own ${c.own.hit}/${c.own.n} · taken ${c.taken.hit}/${c.taken.n} · skipped
         </span>
       </div>
       ${rail}
+      <div class="dg-nav" role="navigation" aria-label="Jump to a section of the digest"><b>JUMP TO</b><button type="button" class="on" data-dg-nav="read" title="Jump to THE READ.">THE READ</button><button type="button" data-dg-nav="cols" title="Jump to the legs, missed and hit.">LEGS <i>${d.legs.length}</i></button>${killers.length ? `<button type="button" data-dg-nav="killers" title="Jump to KILLERS (opens it when folded).">KILLERS <i>${killers.length}</i></button>` : ''}${slipRows.length ? `<button type="button" data-dg-nav="slips" title="Jump to SLIPS (opens it when folded).">SLIPS <i>${slipRows.length}</i></button>` : ''}<button type="button" data-dg-nav="facets" title="Jump to FACETS (opens it when folded).">FACETS</button></div>
       <div class="dg-body">
         <div class="dg-legend${_digestLegendOpen ? '' : ' folded'}" title="What the tokens on a row mean. Shown until the digest is read."><button type="button" class="dg-legend-more" data-dg-legend="1" title="Show the whole legend.">${_digestLegendOpen ? '▾ less' : '▸ more'}</button><span><b>clv</b> your entry vs the close, signed toward your side</span><span><b>board ✓ / ✗</b> the closing board leaned with / against you</span><span><b>killed n</b> slips this leg busted · <b>n sole</b> as the only miss</span><span><b>CLOSE</b> decided inside two points</span><span><b>BOTH</b> both corners of a bout bet</span><span><b>▲n / ▼n</b> a facet's hit rate vs the card before, in points</span><span><b>+$ / −$</b> a straight leg's recorded money</span><span>click a chip or a row to filter the ledgers below · <b>⧉</b> copies it all</span><span><b>← →</b> switch cards · <b>shift-click</b> a card to compare · <b>Esc</b> clears · lines of THE READ light and filter like cells</span><span><b>s b l ? c</b> season · brief · slim · help · copy, with the pointer on the digest</span><span><b>bars under MISSED / HIT</b> legs by margin size — hover lights, click keeps; the season ghosts behind them under SZN</span><span><b>in n</b> slips this leg rode in, and how many cashed</span><span><b>med</b> the column's median margin, beside the average</span><span><b>1–9</b> jump to a card on the rail · click a row's book pill, bet or timing to filter by it</span><span><b>shift-click</b> a second cell to narrow (both must hold) · <b>wasted</b> a hit whose slips all busted elsewhere · <b>●○</b> a slip's legs in order, hits filled</span><span><b>m a t f</b> order both columns by margin · name · stat · fight · <b>n killed / n wasted</b> on the column heads light and keep those rows · column footers count the column by stat</span><span>every row token is a click: <b>board</b>, <b>clv</b>, <b>$</b>, <b>in n</b>, timing, book, bet, opponent keep their kind (shift narrows); <b>killed</b> drills the parlays, shift keeps the leg · the board counts on NEXT open AI Best Picks · <b>✕</b> on VS CARD leaves the comparison</span><span><b>↺</b> resets the view · legend, busts, sort and folds are remembered · CSV: shift = season, ctrl = the slips, alt = to the clipboard · WITH / AGAINST on the head keep their rows · <b>avg</b> on BEAT CLOSE orders by the close move · Tab through facet cells, Enter keeps</span><span><b>KEYS</b> ← → 1–9 Home End cards · v compare · s b l p ? c toggles · x clears · r read · n next card · m a t f order · with the pointer on the digest</span><span>under a comparison the head stats, cells and column heads carry the other card's number in grey · <b>×2</b> on a row is the same pick doubled on another book · shift-click a facet label folds that row · CSV ctrl+alt = JSON</span><span><b>SLIPS BY OUTCOME</b> lights cashed · one-away · bust slips · click a row's <b>in n</b> token to keep rows in that state, a divider's <b>n killed / n wasted</b> to narrow to the group · <b>n</b> jumps to the coming card · %, rate order and +n thin are remembered</span><span>under a filter: slips and killers with a kept leg stay bright, each facet cell shows <b>·n</b> legs kept · shift-click a row's name, book, bet or timing to narrow · BEAT CLOSE and the money stat on the head keep their rows · ctrl-click a slip to copy it · <b>Home / End</b> jump the rail</span><span><b>r</b> marks read / opens · click the folded strip or the NEW badge for the same · double-click a line of THE READ to copy it · click a slip's dot to keep that leg · shift-click LAST CARD to compare against it · ctrl-click NEXT for the full roster · the rail scrolls with the wheel</span><span><b>board now</b> in CONTEXT is the coming card's leans by side × stat with your season on each (ctrl-click opens AI Best Picks) · click a one-away slip's named leg to keep it · <b>p</b> toggles % · <b>x</b> clears the filter · ctrl-click a killer for their straight legs, a BY FIGHTER cell or a row's opponent for theirs · the season chip toggles SZN · <b>CLV</b> orders by the close move · hover a slip's dot for its leg</span><span><b>%</b> margins as a share of the line · <b>+n</b> on a facet row unfolds its one-leg cells · <b>CLOSE</b> on the head keeps the close rows · <b>→ $</b> on a killer is what its sole-miss slips would have paid</span><span><b>⇄ both</b> you bet both corners of that bout (a bare ⇄ when most rows carry it — the head has the count) · <b>NEXT</b> on the rail is the coming card; click for the predictions · under <b>SZN</b>: THE READ gains a SEASON group, a SEASON KILLERS strip appears, the season chip carries a card-by-card sparkline · under a filter the column heads' avg · med · $ follow the rows kept</span></div>
         ${killersHtml}${(() => {
@@ -30040,8 +34931,13 @@ your own ${c.own.hit}/${c.own.n} · taken ${c.taken.hit}/${c.taken.n} · skipped
       <button id="archiveLineImportBtn" class="btn btn-sm" title="Pick one or more backup files (ufc-storage-backup-*.json or ufc-auto-backup-*.json). The line movement each one holds is added to the permanent line archive, so past cards' openers and closes are kept. Safe to repeat: the same backup twice adds nothing." style="background:var(--surface2);color:var(--text);padding:4px 12px;border-radius:6px;border:none;cursor:pointer;font-size:12px">
         ⇪ Import line history
       </button>
+      <button id="archiveLineCloudBtn" class="btn btn-sm" hidden title="PASS 787: once a week the laptop uploads the line archive (every line each book posted, per card) to your phone site, which keeps the last 4 copies, and the 3-hourly snapshot drop carries the newest into the private snapshots repo. Click to copy it now." style="background:var(--surface2);color:var(--text);padding:4px 12px;border-radius:6px;border:none;cursor:pointer;font-size:12px">
+        ☁ Line archive copy
+      </button>
       <span class="a464-bar-status" style="font-size:11px;color:var(--text-muted)">${allRows.length} total records · ${statusLine} <span style="color:var(--text-muted)">${stalenessLabel}</span></span>
     </div>
+    ${benchBoard.html ? cSec('base-bench', '', '', 'Base Rate Benchmark', `<span style="font-size:10px;color:var(--text-muted)">${benchBoard.summary}</span>`, benchBoard.html, 'margin-bottom:12px') : ''}
+    ${divBoard.html ? cSec('division-grid', '', '', 'Division Heat Grid', `<span style="font-size:10px;color:var(--text-muted)">${divBoard.summary}</span>`, divBoard.html, 'margin-bottom:12px') : ''}
     ${cSec('rule-scoreboard', '', '', 'Rule Scoreboard', ruleBoard.summary, ruleBoard.html, 'margin-bottom:12px')}
     ${challengerBoard.html ? cSec('challengers', '', '', 'Challengers', challengerBoard.summary, challengerBoard.html, 'margin-bottom:12px') : ''}
     ${cSec('promotion', '', '', 'Promotion Board', `<span style="font-size:10px;color:var(--text-muted)">${promoBoard.summary} · which sources move the leans</span>`, promoBoard.html, 'margin-bottom:12px')}
@@ -30049,7 +34945,10 @@ your own ${c.own.hit}/${c.own.n} · taken ${c.taken.hit}/${c.taken.n} · skipped
     ${(() => { const rs = reasonSectionHtml(); return cSec('reason-score', '', '', 'Reason Scorecard', `<span style="font-size:10px;color:var(--text-muted)">${rs.summary} · which of the model's reasons actually call the side</span>`, rs.html, 'margin-bottom:12px'); })()}
     ${(() => { const st = stabilitySectionHtml(); return st.n ? cSec('lean-stability', '', '', 'Lean Stability', `<span style="font-size:10px;color:var(--text-muted)">${st.summary} · do leans that change sides hit worse?</span>`, st.html, 'margin-bottom:12px') : ''; })()}
     ${ssStackBoard.html ? cSec('ss-stack-score', '', '', 'SS Stack Scorecard', `<span style="font-size:10px;color:var(--text-muted)">${ssStackBoard.summary}</span>`, ssStackBoard.html, 'margin-bottom:12px') : ''}
+    ${chipBoard.html ? cSec('chip-score', '', '', 'Chip Scorecard', `<span style="font-size:10px;color:var(--text-muted)">${chipBoard.summary} · does each Best Picks chip point the right way?</span>`, chipBoard.html, 'margin-bottom:12px') : ''}
+    ${apexBoard.html ? cSec('apex-unders', '', '', '🏟 Apex Unders', `<span style="font-size:10px;color:var(--text-muted)">${apexBoard.summary} · TD, CTRL and FT unders by venue</span>`, apexBoard.html, 'margin-bottom:12px') : ''}
     ${fpTargetBoard.html ? cSec('fp-target-score', '', '', 'FP Target Scorecard', `<span style="font-size:10px;color:var(--text-muted)">${fpTargetBoard.summary}</span>`, fpTargetBoard.html, 'margin-bottom:12px') : ''}
+    ${versionLeagueHtml.n ? cSec('version-league', '', '', 'Model Versions', `<span style="font-size:10px;color:var(--text-muted)">${versionLeagueHtml.summary} · each model version's board on the cards it ran</span>`, versionLeagueHtml.html, 'margin-bottom:12px') : ''}
     ${predictionsHtml}
     ${cSec('events', '', '', 'Per-Event Results', `${resolvedRows.length} resolved`, eventHtml, 'margin-bottom:12px')}
     ${cSec('ai-accuracy', '', '', 'AI Pick Accuracy by Stat Type', `<span style="font-size:10px;color:var(--text-muted)">lean direction correct (over + under)</span>`, statSummaryHtml, 'margin-bottom:12px')}
@@ -30171,11 +35070,13 @@ your own ${c.own.hit}/${c.own.n} · taken ${c.taken.hit}/${c.taken.n} · skipped
                     setTimeout(setSticky, 400); }, 60);
             // GLOW-UP 417 L1 — section folds, remembered.
             const FOLD_KEY = 'archive_digest_folds_v1';
+            // GLOW-UP 757 — killers, slips and facets start folded; a device that has chosen its folds keeps them.
             const readFolds = () => { try {
-                return JSON.parse(localStorage.getItem(FOLD_KEY) || '{}');
+                const raw = localStorage.getItem(FOLD_KEY);
+                return raw ? JSON.parse(raw) : { killers: true, slips: true, facets: true };
             }
             catch {
-                return {};
+                return { killers: true, slips: true, facets: true };
             } };
             const applyFolds = () => { const f = readFolds(); for (const k of ['killers', 'slips', 'facets']) {
                 if (f[k])
@@ -30204,6 +35105,53 @@ your own ${c.own.hit}/${c.own.n} · taken ${c.taken.hit}/${c.taken.n} · skipped
                 catch { /* private mode */ }
                 applyFolds();
             }));
+            // GLOW-UP 757 — the jump bar: a chip scrolls to its section (opening a folded one); the chip of the section in view lights.
+            {
+                const secOf = (k) => dgRoot.querySelector(k === 'read' ? '.dg-body > .dg-read' : k === 'cols' ? '.dg-body > .dg-cols' : k === 'killers' ? '.dg-body > .dg-killers:not(.dg-szn-killers)' : k === 'slips' ? '.dg-body > .dg-slips' : '.dg-body > .dg-facets');
+                const navBtns = Array.from(dgRoot.querySelectorAll('.dg-nav > button[data-dg-nav]'));
+                const light = (k) => navBtns.forEach(b => b.classList.toggle('on', b.dataset['dgNav'] === k));
+                let navHold = 0;
+                navBtns.forEach(btn => btn.addEventListener('click', (ev) => {
+                    ev.stopPropagation();
+                    const k = btn.dataset['dgNav'] || '';
+                    const sec = secOf(k);
+                    if (!sec)
+                        return;
+                    if (dgRoot.dataset[`fold${k}`] === '1') {
+                        const f = readFolds();
+                        f[k] = false;
+                        try {
+                            localStorage.setItem(FOLD_KEY, JSON.stringify(f));
+                        }
+                        catch { /* private mode */ }
+                        applyFolds();
+                    }
+                    light(k);
+                    navHold = Date.now() + 900;
+                    sec.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                }));
+                if (typeof IntersectionObserver === 'function') {
+                    const seen = new Map();
+                    const io = new IntersectionObserver((entries) => {
+                        for (const e of entries)
+                            seen.set(e.target, e.isIntersecting);
+                        if (Date.now() < navHold)
+                            return;
+                        for (const k of ['read', 'cols', 'killers', 'slips', 'facets']) {
+                            const sec = secOf(k);
+                            if (sec && seen.get(sec)) {
+                                light(k);
+                                break;
+                            }
+                        }
+                    }, { rootMargin: '-30% 0px -55% 0px', threshold: 0 });
+                    for (const k of ['read', 'cols', 'killers', 'slips', 'facets']) {
+                        const sec = secOf(k);
+                        if (sec)
+                            io.observe(sec);
+                    }
+                }
+            }
             // L2 — the busts behind a toggle.
             dgRoot.querySelector('.dg-busts-btn')?.addEventListener('click', (ev) => {
                 ev.stopPropagation();
@@ -31574,6 +36522,40 @@ your own ${c.own.hit}/${c.own.n} · taken ${c.taken.hit}/${c.taken.n} · skipped
         });
         input.click();
     });
+    // PASS 787: the line archive's weekly cloud copy. Laptop only (the phone has no background).
+    (() => {
+        const btn = document.getElementById('archiveLineCloudBtn');
+        if (!btn || typeof chrome === 'undefined' || !chrome.runtime?.sendMessage)
+            return;
+        const day = (t) => new Date(t).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+        const paint = (st) => {
+            if (!st?.on) {
+                btn.hidden = true;
+                return;
+            }
+            btn.hidden = false;
+            const bad = st.result && st.result !== 'ok';
+            btn.textContent = st.at ? `☁ Line archive copied ${day(st.at)}${bad ? ' · ⚠ last try failed' : ''}` : (bad ? '☁ Line archive copy ⚠ failed' : '☁ Copy line archive');
+            btn.title = `${st.at ? `Last copy ${new Date(st.at).toLocaleString()}: ${st.cards ?? '?'} cards, ${((st.bytes || 0) / 1048576).toFixed(1)} MB. Next ${st.nextAt ? day(st.nextAt) : 'soon'}.` : 'Not copied yet.'}${bad ? ` Last try: ${st.result}.` : ''} Once a week the laptop uploads the line archive to your phone site (last 4 copies kept) and the snapshot drop carries the newest into the private snapshots repo. Click to copy it now.`;
+        };
+        const ask = (now) => new Promise((res) => {
+            try {
+                chrome.runtime.sendMessage({ type: 'LINE_ARCHIVE_COPY', now }, (r) => { void chrome.runtime.lastError; res(r?.status); });
+            }
+            catch {
+                res(undefined);
+            }
+        });
+        void ask(false).then(paint);
+        btn.addEventListener('click', async () => {
+            btn.disabled = true;
+            btn.textContent = '⏳ Copying line archive...';
+            const st = await ask(true);
+            btn.disabled = false;
+            paint(st);
+            showToast(st?.result === 'ok' ? `✓ Line archive copied: ${st.cards} cards, ${((st.bytes || 0) / 1048576).toFixed(1)} MB` : `Line archive copy failed${st?.result ? `: ${st.result}` : ''}`);
+        });
+    })();
     document.getElementById('archiveRepairBtn')?.addEventListener('click', async (e) => {
         const btn = e.currentTarget;
         btn.disabled = true;
@@ -31732,6 +36714,15 @@ Optional note (e.g. "Ochoa withdrew"). Leave blank to skip.`, '');
                 const t = String(rIn).replace(/[$,\s]/g, '');
                 returned = t === '' ? null : (Number.isFinite(parseFloat(t)) && parseFloat(t) >= 0 ? parseFloat(t) : null);
             }
+            // 807: a Pick6 slip that paid back money: was it a purple payout?
+            let purple;
+            if (returned != null && returned > 0 && isPick6Slip(cur)) {
+                const ans = await askPurplePayout(stake, payout, returned, !!cur.purple);
+                if (ans != null)
+                    purple = ans;
+            }
+            else if (returned !== undefined)
+                purple = false;
             if (payout != null && stake != null && payout < stake) {
                 if (!confirm(`TO WIN ($${payout}) is less than the stake ($${stake}).
 
@@ -31740,11 +36731,12 @@ That is a losing price. If you meant the PROFIT rather than the total return, ca
 Save anyway?`))
                     return;
             }
-            const ok = await setPlacedParlayMoney(evKey, id, stake, payout, returned);
+            const ok = await setPlacedParlayMoney(evKey, id, stake, payout, returned, purple);
             showToast(ok
                 ? (stake == null ? '✓ Stake cleared'
-                    : returned != null ? `✓ $${fmtMoney(stake)} → returned $${fmtMoney(returned)} (${returned - stake >= 0 ? '+' : '−'}$${fmtMoney(Math.abs(returned - stake))})`
-                        : `✓ $${fmtMoney(stake)}${payout != null ? ` → $${fmtMoney(payout)}` : ''} saved`)
+                    : returned != null && (purple === true || (purple === undefined && cur.purple)) ? `\u{1F4B0} Purple payout: $${fmtMoney(stake)} → $${fmtMoney(returned)} (${returned - stake >= 0 ? '+' : '−'}$${fmtMoney(Math.abs(returned - stake))})`
+                        : returned != null ? `✓ $${fmtMoney(stake)} → returned $${fmtMoney(returned)} (${returned - stake >= 0 ? '+' : '−'}$${fmtMoney(Math.abs(returned - stake))})`
+                            : `✓ $${fmtMoney(stake)}${payout != null ? ` → $${fmtMoney(payout)}` : ''} saved`)
                 : 'Could not save');
             if (ok)
                 void renderArchivePanel(container);
@@ -31793,7 +36785,21 @@ Save anyway?`))
         });
     });
     container.querySelectorAll('.pred-row[data-jump]').forEach(el => {
-        el.addEventListener('click', () => jumpToFighterCard(el.dataset['jump'] || ''));
+        el.addEventListener('click', (ev) => {
+            const t = ev.target;
+            // 732: ≋ BUILD (or a stat value) opens the row's line breakdown instead of the card.
+            if (t.closest('.pbd'))
+                return;
+            if (t.closest('.pbd-btn, .pcell-val')) {
+                const pbd = el.querySelector('.pbd');
+                if (pbd) {
+                    pbd.hidden = !pbd.hidden;
+                    el.classList.toggle('pbd-open', !pbd.hidden);
+                }
+                return;
+            }
+            jumpToFighterCard(el.dataset['jump'] || '');
+        });
     });
     // GLOW-UP 264: hovering a prediction row lights its opponent's row. Same
     // mechanism as GLOW-UP 169 on Best Picks — the pair is only adjacent under the
@@ -31824,10 +36830,27 @@ Save anyway?`))
     // Predictor: Generate Predictions button
     // The run's state lives outside the panel (see startGeneratePredictions), so a
     // re-render mid-run redraws the button as busy instead of as a fresh one.
+    const onPhone = document.documentElement.classList.contains('is-phone-web');
     container.querySelectorAll('#predictorGenerateBtn').forEach(btn => {
-        btn.addEventListener('click', () => startGeneratePredictions(container));
+        if (onPhone) {
+            // 721: on the phone the button asks the laptop to run it.
+            btn.textContent = PHONE_GEN_LABEL;
+            btn.addEventListener('click', () => void askLaptopPredictions(btn));
+            void phoneGenStatusLine().then((line) => {
+                if (!line || btn.parentElement?.querySelector('.pred-gen-phone'))
+                    return;
+                const s = document.createElement('div');
+                s.className = 'pred-gen-phone';
+                s.dataset.state = line.startsWith('✓') ? 'done' : line.startsWith('✕') ? 'failed' : 'running'; // 724: colour by state
+                s.textContent = line;
+                btn.insertAdjacentElement('afterend', s);
+            });
+        }
+        else
+            btn.addEventListener('click', () => startGeneratePredictions(container));
     });
-    paintPredGenButtons();
+    if (!onPhone)
+        paintPredGenButtons();
     // Predictor: Run Learning Cycle button
     container.querySelector('#predictorLearnBtn')?.addEventListener('click', async (e) => {
         const btn = e.currentTarget;
@@ -32240,7 +37263,12 @@ Save anyway?`))
                 }
                 lgr.dataset.facet = `${facet}:${v}`;
                 const S = `.lgr[data-lgr="placed"][data-facet]`;
-                const A = `[data-${facet}="${v}"]`;
+                // 776: an Edge Finder cell names two or three facets, "book-dk.side-under".
+                // Each part is checked against the facet names and the ledgerFacetKey
+                // alphabet, so nothing typed into a store can reach the selector.
+                const A = facet === 'x'
+                    ? v.split('.').map(part => { const m = /^(book|stat|side|timing)-([a-z0-9_]+)$/.exec(part); return m ? `[data-${m[1]}="${m[2]}"]` : ''; }).join('') || '[data-none]'
+                    : `[data-${facet}="${v}"]`;
                 facetStyle.textContent = [
                     `${S} .plg-leg:not(.plg-colhead):not(${A}){display:none}`,
                     `${S} .plg-event:not(:has(.plg-leg${A})){display:none}`,
@@ -32514,7 +37542,11 @@ const WIN_CELL_MIN_N = 40;
  *  numbers run ~43-71%, and 65+ is the stat-and-side cells that hit two in three. */
 const LEAN_TIER_HIGH = 65;
 let _winCells = null;
+/** 681: the rows of the last fit, for the STAT RECORD strip on Best Picks. */
+let _winRows = [];
+let _recalInitOnce = null;
 function fitWinCells(rows) {
+    _winRows = rows;
     if (rows.length < WIN_CELL_MIN_N) {
         _winCells = null;
         return;
@@ -32533,13 +37565,17 @@ function fitWinCells(rows) {
     };
     const shrink = (a, prior) => a ? (a[1] * 100 + WIN_CELL_K * prior) / (a[0] + WIN_CELL_K) : prior;
     const base = rows.filter(r => r.isHit).length / rows.length * 100;
-    const side = new Map(), cell = new Map();
-    for (const [k, a] of tally(r => `${r.source}|${r.lean}`))
+    const side = new Map(), cell = new Map(), sideN = new Map();
+    for (const [k, a] of tally(r => `${r.source}|${r.lean}`)) {
         side.set(k, shrink(a, base));
+        sideN.set(k, a[0]);
+    }
     for (const [k, a] of tally(r => `${r.source}|${r.lean}|${r.conf >= WIN_CELL_CUT ? 'hi' : 'lo'}`)) {
         cell.set(k, shrink(a, side.get(k.split('|').slice(0, 2).join('|')) ?? base));
     }
-    _winCells = { base, side, cell };
+    _winCells = { base, side, cell, sideN };
+    // v79: the headline stat reads these cells, so effective leans picked before the fit are stale.
+    _leanCache = null;
 }
 /** The lean's WIN % from its stat, side and raw conf (see v68). null until fitted. */
 function winCellPct(rawConf, source, lean) {
@@ -32790,9 +37826,12 @@ function gradeBoardHistory(archiveRows, boardSnaps) {
     return out;
 }
 /** Refit the board map when the archive or the board history changed. Cheap no-op otherwise. */
-function ensureBoardRecalibration(archiveRows, boardSnaps) {
+function boardRecalSig(archiveRows, boardSnaps) {
     const settled = archiveRows.reduce((n, r) => n + (Number.isFinite(Number(r.result)) ? 1 : 0), 0);
-    const sig = `${archiveRows.length}|${settled}|${boardSnaps.length}|${String(boardSnaps[0]?.key || '')}`;
+    const list = Array.isArray(boardSnaps) ? boardSnaps : [];
+    return `${archiveRows.length}|${settled}|${list.length}|${String(list[0]?.key || '')}`;
+}
+function ensureBoardRecalibration(archiveRows, boardSnaps, sig = boardRecalSig(archiveRows, boardSnaps)) {
     if (sig === _boardRecalSig)
         return;
     _boardRecalSig = sig;
@@ -32969,8 +38008,8 @@ async function renderCalibrationPanel(container) {
     const allRows = Array.isArray(archivePayload[STORAGE_PROP_ARCHIVE_KEY])
         ? archivePayload[STORAGE_PROP_ARCHIVE_KEY] : [];
     const rowsForEvent = makeRowsByEvent(allRows, eventDedupeKey);
-    const aiSnapshots = Array.isArray(aiSnapshotPayload[STORAGE_AI_LEAN_SNAPSHOT_KEY])
-        ? aiSnapshotPayload[STORAGE_AI_LEAN_SNAPSHOT_KEY] : [];
+    const snapCardDaysCal = archiveCardDays(allRows, eventDedupeKey);
+    const aiSnapshots = preCardSnaps(aiSnapshotPayload[STORAGE_AI_LEAN_SNAPSHOT_KEY], eventDedupeKey, snapCardDaysCal); // 676
     const londonTs = Date.parse(UFC_LONDON_CUTOFF_ISO);
     const nowTs = Date.now();
     // Build event dedup key inline (same logic as archive panel)
@@ -33045,7 +38084,7 @@ async function renderCalibrationPanel(container) {
             if (!g)
                 continue;
             const isHit = g.isHit;
-            winRows.push({ source, lean, conf, isHit });
+            winRows.push({ source, lean, conf, isHit, day: String(snap?.cardDate || snapCardDaysCal.get(snapEventKey) || '') });
             // Global buckets
             const bi = bucketIdx(conf);
             calibBuckets[bi].total++;
@@ -33071,8 +38110,12 @@ async function renderCalibrationPanel(container) {
             }
             // Per-event temporal tracking
             const eventName = String(snap?.event || 'Unknown');
-            const eventDate = Date.parse(String(snap?.eventDate || snap?.capturedAt || ''));
-            const ec = eventCalibMap.get(snapEventKey) || { event: eventName, date: Number.isFinite(eventDate) ? eventDate : 0, hits: 0, total: 0, brierSum: 0 };
+            // 676: the card's day; eventDate is the day the snapshot was saved.
+            const eventDate = Date.parse(String(snap?.cardDate || snapCardDaysCal.get(snapEventKey) || snap?.eventDate || snap?.capturedAt || ''));
+            const ec = eventCalibMap.get(snapEventKey) || { event: eventName, date: Number.isFinite(eventDate) ? eventDate : 0, hits: 0, total: 0, brierSum: 0, bk: calibBuckets.map(() => [0, 0]) };
+            ec.bk[bi][1]++;
+            if (isHit)
+                ec.bk[bi][0]++;
             ec.total++;
             if (isHit)
                 ec.hits++;
@@ -33144,25 +38187,26 @@ async function renderCalibrationPanel(container) {
     const overallHitRate = calibTotalSamples > 0
         ? Math.round(calibBuckets.reduce((s, b) => s + b.hits, 0) / calibTotalSamples * 100) : 0;
     const eventCount = eventCalibMap.size;
-    const heroHtml = `<div class="calib-hero">
-    <div class="calib-score-ring" style="--calib-pct:${scorePct};--calib-color:${scoreColor}">
-      <div class="calib-score-inner">
-        <div class="calib-score-num" style="color:${scoreColor}">${calibScore ?? '—'}</div>
-        <div class="calib-score-label">Calibration</div>
-      </div>
+    // GLOW-UP 755: the hero as a holo console (a dial, the verdict, three readouts).
+    const hitColor = overallHitRate >= 55 ? 'var(--green)' : overallHitRate >= 45 ? 'var(--amber)' : 'var(--red)';
+    const heroHtml = `<div class="calib-hero cx-hero" style="--cx:${scoreColor}">
+    <div class="cx-dial" style="--c:${scorePct}" title="Calibration score: how closely the confidence a pick showed matched how often picks like it hit (100 is perfect)">
+      <b>${calibScore ?? '—'}</b><i>CALIBRATION</i>
     </div>
-    <div class="calib-summary">
-      <div class="calib-summary-title">Confidence Calibration</div>
-      <div class="calib-summary-text">
-        ${scoreVerdict}<br>
-        <span style="color:var(--text-muted)">${calibTotalSamples} picks resolved across ${eventCount} event${eventCount === 1 ? '' : 's'} · Overall hit rate: <span style="color:${overallHitRate >= 55 ? 'var(--green)' : overallHitRate >= 45 ? 'var(--amber)' : 'var(--red)'};font-weight:700">${overallHitRate}%</span></span>
-      </div>
+    <div class="cx-head">
+      <div class="cx-kicker">Confidence calibration</div>
+      <div class="cx-verdict">${scoreVerdict}</div>
+    </div>
+    <div class="cx-tiles">
+      <div class="cx-tile"><span>Picks graded</span><b>${calibTotalSamples}</b></div>
+      <div class="cx-tile"><span>Cards</span><b>${eventCount}</b></div>
+      <div class="cx-tile" style="--cx:${hitColor}"><span>Hit rate</span><b>${overallHitRate}%</b></div>
     </div>
   </div>`;
     // ═══════════════════════════════════════════════════════════════════════════
     // SECTION 2: Calibration Curve (bar chart — same visual as archive)
     // ═══════════════════════════════════════════════════════════════════════════
-    const maxBarH = 90;
+    const maxBarH = 132;
     const activeBuckets = calibBuckets.filter(b => b.total > 0);
     const curveBarHtml = calibBuckets.map(b => {
         if (b.total === 0)
@@ -33211,13 +38255,13 @@ async function renderCalibrationPanel(container) {
             return `<div style="width:8px;height:8px;border-radius:50%;background:${col};opacity:${b.total < 3 ? 0.4 : 0.85}" title="${b.rangeLabel}: ${actual}% actual (${b.hits}/${b.total})"></div>`;
         }).join('');
         const rateColor = overallRate >= 55 ? 'var(--green)' : overallRate >= 45 ? 'var(--amber)' : 'var(--red)';
-        return `<div style="display:flex;align-items:center;gap:6px;padding:3px 0">
-      <span style="font-size:10px;font-weight:700;min-width:18px;color:var(--text)">${label}</span>
-      <div style="display:flex;gap:3px;align-items:center">${dots}</div>
-      <span style="font-size:10px;color:${rateColor};margin-left:auto">${totalHits}/${totalN} (${overallRate}%)</span>
+        return `<div class="cps-row" style="display:flex;align-items:center;gap:6px;padding:3px 0">
+      <span class="cps-stat" style="font-size:10px;font-weight:700;min-width:18px;color:var(--text)">${label}</span>
+      <div class="cps-dots" style="display:flex;gap:3px;align-items:center">${dots}</div>
+      <span class="cps-rate" style="font-size:10px;color:${rateColor};margin-left:auto">${totalHits}/${totalN} (${overallRate}%)</span>
     </div>`;
     }).filter(Boolean).join('');
-    const curveBody = curveHtml + (statMiniHtml ? `<div style="margin-top:10px;padding-top:8px;border-top:1px solid rgba(125,145,190,0.1)">
+    const curveBody = curveHtml + (statMiniHtml ? `<div class="cps" style="margin-top:10px;padding-top:8px;border-top:1px solid rgba(125,145,190,0.1)">
     <div style="font-size:9px;color:var(--text-muted);text-transform:uppercase;letter-spacing:0.08em;margin-bottom:4px">Per-Stat Calibration</div>
     ${statMiniHtml}
   </div>` : '');
@@ -33358,22 +38402,37 @@ async function renderCalibrationPanel(container) {
         .sort((a, b) => a.date - b.date);
     let trendHtml = '';
     if (eventCalibArr.length >= 2) {
-        const svgW = 400;
-        const svgH = 80;
-        const padL = 4;
-        const padR = 4;
+        // 755: a wide plot (it used to be a 400-wide drawing centred in a 1380px panel)
+        const svgW = 1100;
+        const svgH = 150;
+        const padL = 26;
+        const padR = 26;
         const plotW = svgW - padL - padR;
-        // Compute running calibration score per event (cumulative Brier)
-        let cumBrierSum = 0;
-        let cumBrierN = 0;
+        // 756: the running score is the SAME score the top of the page shows (how far each
+        // confidence range's hit rate sits from its confidence), worked out on every pick graded
+        // up to that card. It used to be a per-pick Brier score, which sits near 50 whatever the
+        // model does (a single win or loss is always about half a point from a 50-70% call), so
+        // the line was flat and its "current" disagreed with the top score.
+        const cum = calibBuckets.map(() => [0, 0]);
+        const scoreNow = () => {
+            let sum = 0, n = 0;
+            calibBuckets.forEach((b, k) => { const [h, t] = cum[k]; if (t < 2)
+                return; sum += ((b.midpoint / 100) - (h / t)) ** 2; n++; });
+            return n > 0 ? Math.round((1 - Math.sqrt(sum / n)) * 100) : null;
+        };
+        const plotted = new Set(eventCalibArr);
+        const scoreAt = new Map();
+        for (const e of Array.from(eventCalibMap.values()).sort((x, y) => x.date - y.date)) {
+            e.bk.forEach(([h, t], k) => { cum[k][0] += h; cum[k][1] += t; });
+            const sc = scoreNow();
+            if (plotted.has(e) && sc != null)
+                scoreAt.set(e, sc);
+        }
         const trendPoints = [];
         for (let i = 0; i < eventCalibArr.length; i++) {
             const e = eventCalibArr[i];
             const hitRate = Math.round((e.hits / e.total) * 100);
-            cumBrierSum += e.brierSum;
-            cumBrierN += e.total;
-            const avgBrier = cumBrierSum / cumBrierN;
-            const calScore = Math.round((1 - Math.sqrt(avgBrier)) * 100);
+            const calScore = scoreAt.get(e) ?? calibScore ?? 0;
             const x = padL + (i / Math.max(1, eventCalibArr.length - 1)) * plotW;
             const y = svgH - 6 - (calScore / 100) * (svgH - 16);
             trendPoints.push({ x, y, label: e.event.replace(/UFC\s*(Fight Night|on ESPN):?\s*/i, '').trim(), rate: hitRate, n: e.total, brierScore: calScore });
@@ -33407,7 +38466,7 @@ async function renderCalibrationPanel(container) {
         const trendColorHex = trendDelta > 3 ? '#20df8f' : trendDelta < -3 ? '#ff3a60' : '#7d91be';
         // Reference lines at 25, 50, 75
         const refLines = [25, 50, 75].map(val => {
-            const ry = svgH - 8 - (val / 100) * (svgH - 20);
+            const ry = svgH - 6 - (val / 100) * (svgH - 16); // 755: the same scale the points use (it was a few px off)
             return `<line x1="${padL}" y1="${ry.toFixed(1)}" x2="${svgW - padR}" y2="${ry.toFixed(1)}" stroke="rgba(125,145,190,0.10)" stroke-dasharray="3,4"/>
         <text x="${padL + 2}" y="${ry - 3}" fill="rgba(125,145,190,0.25)" font-size="7" font-family="'JetBrains Mono',monospace">${val}</text>`;
         }).join('');
@@ -33440,7 +38499,7 @@ async function renderCalibrationPanel(container) {
           </div>
         </div>
       </div>
-      <div class="calib-trend-chart" style="height:130px">
+      <div class="calib-trend-chart">
         <svg class="calib-trend-svg" viewBox="0 0 ${svgW} ${svgH}" preserveAspectRatio="xMidYMid meet">
           <defs>
             <linearGradient id="calibTrendGrad" x1="0" y1="0" x2="0" y2="1">
@@ -33774,21 +38833,19 @@ function getDisplayedConf(f) {
 // unplaceable under (e.g. a Pick6 TD under, which is More/OVER-only unless a Less
 // button is confirmed, or a non-favorite's Pick6 SS under).
 function statUnderBookOffered(f, source, book) {
-    if (source === 'ss') {
-        if (book === 'draftkings_sportsbook' || book === 'prizepicks' || book === 'betr')
-            return true;
-        const dog = isMoneylineUnderdog(f);
+    // 796: SS and TD use the same rules as Best Picks (ssUnderBookOffered / tdUnderBookOffered).
+    // This copy used to let every Betr under through; Betr posts the under on some lines
+    // only (Harrison's TD 2.5 has Less, Diaz's and Hokit's are More only), and its feed's
+    // side flag says which.
+    if (source === 'ss')
+        return ssUnderBookOffered(f, book);
+    if (source === 'td')
+        return tdUnderBookOffered(f, book);
+    if (source === 'ft') {
         if (book === 'underdog')
-            return dog; // UD: under only for underdogs
-        if (book === 'pick6')
-            return !dog; // Pick6: under only for favorites
-        return true;
-    }
-    if (source === 'td') {
-        if (book === 'pick6')
-            return (f.td_under_available ?? null) === true; // More-only unless Less confirmed
-        if (book === 'underdog')
-            return (f.ud_td_under_avail ?? null) !== false;
+            return (f.ud_ft_under_avail ?? null) !== false;
+        if (book === 'betr')
+            return (f.betr_ft_under_avail ?? null) !== false;
         return true;
     }
     if (source === 'kd')
@@ -33797,7 +38854,12 @@ function statUnderBookOffered(f, source, book) {
         return (f.ko_under_available ?? null) === true; // Pick6 Knockouts = More-only
     if (source === 'sub')
         return (f.sub_under_available ?? null) === true; // Pick6 Submissions = More-only
-    return true; // ft / ctrl / ss_r1: no per-book under gating modeled (matches Best Picks)
+    // MODEL v86: Pick6 posts control time More only; PrizePicks takes both sides (Abdi, 11-13).
+    // Best Picks already lists CTRL overs only; this is for every other reader (Challengers,
+    // the placement breakdown).
+    if (source === 'ctrl')
+        return book !== 'pick6';
+    return true; // ss_r1: no per-book under gating modeled (matches Best Picks)
 }
 // GLOW-UP 195 L3 — per-book placement breakdown for a lean's direction: which books
 // will take it, and which have a line but block the side (or price it as chalk).
@@ -34529,7 +39591,11 @@ function computeFightCorrelation(a, b) {
             type: 'neg-correlated-same-direction',
             stat: 'SS',
             direction: aSs,
-            note: `Both ${aSs.toUpperCase()} SS — same-fight same-direction. Lean ONE side.`,
+            together: true,
+            // 786: it used to say "Lean ONE side". Two SS legs going the same way land together.
+            note: aSs === 'under'
+                ? 'Both SS UNDER: these land together, because a finish takes both. On past cards both fighters went under together 47% of the time on Underdog and PrizePicks lines, against 34% if unrelated. Underdog and PrizePicks cut the payout for the pair (a 2-pick pays about 2.55x and 2x). See SS UNDER STACKS in Best Picks.'
+                : 'Both SS OVER: these land together, because both need rounds. On past cards both went over together 32% of the time, against 18% if unrelated. Underdog and PrizePicks cut the payout for the pair; Pick6 pays it like any 2-pick. See SS STACKS in Best Picks.',
         };
     }
     const aFp = a.lean?.lean, bFp = b.lean?.lean;
@@ -34679,7 +39745,9 @@ function buildFights(activeFighters) {
         const isMain = fightIsMainEvent(a, b);
         // 551d: the same scheduled-rounds read the leans and predictions use, so a co-main
         // title fight (a fight-time line above 15, or a Total Rounds line above 3) shows 5R here too.
-        const rounds = isMain || getScheduledRoundsContext(a.name).rounds === 5 || totalsSayFiveRounds(a.name, b?.name ?? null) ? 5 : 3;
+        // 757: a title fight or his own choice is final; otherwise the books' Total Rounds can still say 5.
+        const rc = getScheduledRoundsContext(a.name);
+        const rounds = isMain || rc.rounds === 5 || (rc.source !== 'override' && rc.source !== 'title' && totalsSayFiveRounds(a.name, b?.name ?? null)) ? 5 : 3;
         const topEdge = !!topEdgeName && (a.name === topEdgeName || b?.name === topEdgeName);
         out.push({
             fighterA: a,
@@ -35312,7 +40380,14 @@ function buildFightSpine(fight) {
         spine.title = `Head-to-head: ${fight.fighterA.name} vs ${fb.name}`;
         spine.addEventListener('click', () => renderH2HModal(fight.fighterA, fb));
     }
-    const roundsChip = `<span class="fight-spine-rounds" title="Scheduled rounds">${fight.rounds}R</span>`;
+    // 757: the chip sets the fight's rounds when the card has them wrong (main event excluded).
+    const rq = (x) => x.replace(/&/g, '&amp;').replace(/"/g, '&quot;');
+    const rCtx = getScheduledRoundsContext(fight.fighterA.name);
+    const rWhy = rCtx.source === 'override' ? 'set by you' : rCtx.source === 'title' ? 'a title fight' : rCtx.source === 'inferred_main_event' ? 'the main event' : rCtx.source === 'inferred_co_main' ? 'the books price five rounds' : 'the usual three';
+    const rSettable = !!fight.fighterB && !isPlaceholderFighter(fight.fighterA) && !isPlaceholderFighter(fight.fighterB) && rCtx.source !== 'inferred_main_event';
+    const roundsChip = rSettable
+        ? `<span class="fight-spine-rounds is-settable${rCtx.source === 'override' ? ' is-set' : ''}" role="button" tabindex="0" data-rounds="${fight.rounds}" data-ra="${rq(fight.fighterA.name)}" data-rb="${rq(fight.fighterB.name)}" title="Scheduled rounds: ${fight.rounds} (${rWhy}). Tap to make it ${fight.rounds === 5 ? 3 : 5} if that's wrong.">${fight.rounds}R${rCtx.source === 'override' ? '<i>✓</i>' : ''}</span>`
+        : `<span class="fight-spine-rounds" title="Scheduled rounds: ${fight.rounds} (${rWhy})">${fight.rounds}R</span>`;
     const weightChip = weightClassChip(fight.weightClass);
     let ftBlock = '';
     if (fight.ftLine != null) {
@@ -35335,7 +40410,9 @@ function buildFightSpine(fight) {
     let corrBlock = '';
     if (fight.correlation) {
         const c = fight.correlation;
-        corrBlock = `<div class="fight-spine-corr corr-${c.direction}" title="${c.note}">⚠ ${c.direction.toUpperCase()} ${c.stat} ×2</div>`;
+        corrBlock = c.together
+            ? `<div class="fight-spine-corr corr-${c.direction} corr-together" title="${c.note}">${c.direction === 'under' ? '⇊' : '⇈'} ${c.direction.toUpperCase()} ${c.stat} ×2</div>`
+            : `<div class="fight-spine-corr corr-${c.direction}" title="${c.note}">⚠ ${c.direction.toUpperCase()} ${c.stat} ×2</div>`;
     }
     let topEdgeBlock = '';
     if (fight.isTopEdgeFight && fight.topEdgeConf > 0) {
@@ -35483,6 +40560,7 @@ function _renderFightersImpl() {
     const viewSeq = _viewRenderSeq;
     primeCaches();
     updateViewTabCounts();
+    scheduleCardDay(); // 683: the phone's card-day panel reads the same leans
     // GLOW-UP 577 — the board views keep their rows on screen until the new ones
     // are built and compared (see the commit below); the other views start empty.
     const boardView = !(currentView === 'bestpicks' || currentView === 'parlaylab' || currentView === 'calibration' || isArchiveView());
@@ -38384,7 +43462,7 @@ function buildFighterRow(f, oppEntry, fightIndex = 0) {
                 const l5Cls = l5Overs / 5 >= 0.6 ? 'over' : l5Overs / 5 <= 0.4 ? 'under' : 'mixed';
                 l5HTML = `<span class="hm-rate hm-l5 ${l5Cls}" title="Hit rate over the 5 most recent fights — when this disagrees with the career rate, the profile is shifting">L5 ${l5Overs}/5</span>`;
             }
-            metaHTML = `<div class="hist-meta"><span class="hm-rate ${chipCls}">${overs}/${values.length} over line</span>${l5HTML}<span class="hm-track" title="${ratePct}% of fights cleared the line"><i style="width:${ratePct}%"></i></span><span class="hm-avg">avg ${fmtVal(avg)}</span>${wlHTML}</div>`;
+            metaHTML = `<div class="hist-meta"><i class="hm-dial ${chipCls}" style="--p:${ratePct}" title="${ratePct}% of fights cleared the line" aria-hidden="true"><b>${ratePct}</b></i><span class="hm-rate ${chipCls}">${overs}/${values.length} over line</span>${l5HTML}<span class="hm-track" title="${ratePct}% of fights cleared the line"><i style="width:${ratePct}%"></i></span><span class="hm-avg">avg ${fmtVal(avg)}</span>${wlHTML}</div>`;
         }
         else if (wlHTML) {
             // No line posted for this stat, so no hit-rate row — but the win/loss split
@@ -38500,8 +43578,9 @@ function buildFighterRow(f, oppEntry, fightIndex = 0) {
     const _isMainEventFighter = _normFighterName != null && _headliner != null &&
         (_headliner.f1 === _normFighterName || _headliner.f2 === _normFighterName);
     // 551d: co-main title fights are 5R too, read the same way as the fight spine and predictions.
-    const isFiveRound = _isMainEventFighter || getScheduledRoundsContext(f.name).rounds === 5
-        || totalsSayFiveRounds(f.name, oppEntry?.name ?? f.opponent ?? null);
+    const _rc757 = getScheduledRoundsContext(f.name);
+    const isFiveRound = _isMainEventFighter || _rc757.rounds === 5
+        || (_rc757.source !== 'override' && totalsSayFiveRounds(f.name, oppEntry?.name ?? f.opponent ?? null));
     // Expected average actual fight durations (accounting for all finish rates in that format)
     const FIVE_ROUND_MINS = 15.0;
     const THREE_ROUND_MINS = 9.0;
@@ -39383,14 +44462,23 @@ function buildFighterRow(f, oppEntry, fightIndex = 0) {
         if (odb.avgTimeMins != null)
             chips.push(`<span class="opp-chip" title="Opponent average fight time — durability (a long average means they don't get finished early, so the fight goes rounds)">⏱ ${odb.avgTimeMins.toFixed(1)}m</span>`);
         const allows = [];
-        if (oppAvgFPAllowed != null)
-            allows.push(`FP ${oppAvgFPAllowed}`);
+        // 769b: one FP average mixed two different fights. What his opponents score when he
+        // beats them (no win bonus) and when they beat him are far apart, so show both.
+        const fpWhen = (oppWon) => {
+            const v = (odb.oppHistory ?? []).filter(h => { const r = h.result; return (r === 'win' || r === 'loss') && (r === 'win') === oppWon; }).map(h => h.fp)
+                .filter((x) => typeof x === 'number' && Number.isFinite(x) && x > 0);
+            return v.length ? { avg: parseFloat((v.reduce((a, x) => a + x, 0) / v.length).toFixed(1)), n: v.length } : null;
+        };
+        const fpInWins = fpWhen(false), fpInLosses = fpWhen(true);
+        const oppShort = prettyName(oppName || 'opp').split(' ').slice(-1)[0];
+        if (fpInWins || fpInLosses)
+            allows.push(`FP ${fpInWins ? `${fpInWins.avg} when ${oppShort} wins` : ''}${fpInWins && fpInLosses ? ' / ' : ''}${fpInLosses ? `${fpInLosses.avg} when ${oppShort} loses (${fpInLosses.n})` : ''}`);
         if (oppAvgSSAllowed != null)
             allows.push(`SS ${oppAvgSSAllowed}`);
         if (oppR1Allowed != null)
             allows.push(`R1 ${oppR1Allowed}`);
         if (allows.length)
-            chips.push(`<span class="opp-chip opp-chip-allows" title="Fantasy/strike output this opponent has historically ALLOWED (last 5) — the projection's opponent term">allows ${allows.join(' · ')}</span>`);
+            chips.push(`<span class="opp-chip opp-chip-allows" title="What past opponents did against this fighter. FP is split by result because the two are different fights: the first number is what opponents scored when he beat them (no win bonus), the second what they scored when they beat him, with how many such fights in brackets. SS and R1 are strikes landed on him per fight. Context only: the predicted line already accounts for the opponent.">allows ${allows.join(' · ')}</span>`);
         if (odb.tdDef != null)
             chips.push(`<span class="opp-chip" title="Opponent takedown defense %">TD-def ${Math.round(odb.tdDef)}%</span>`);
         if (!chips.length)
@@ -39403,37 +44491,95 @@ function buildFighterRow(f, oppEntry, fightIndex = 0) {
     const provChain = (parts) => parts.length >= 2
         ? `<div class="stat-prov">${parts.map((p, i) => `${i > 0 ? '<span class="stat-prov-arrow">→</span>' : ''}<span class="stat-prov-step">${p}</span>`).join('')}</div>`
         : '';
-    const fpProvHtml = (() => {
-        if (!db.loaded || (projFP == null && normDisplayFP == null))
-            return '';
-        const steps = [];
+    // 769 — the PROJ FP / SS tiles show the Prop Line Predictor's numbers, the same ones
+    // Archive › Forecast › Predictions lists (Generate Predictions). The tiles used to run
+    // their own older math: (ML-adjusted avg + what the opponent ALLOWS) ÷ 2 × a fight-length
+    // factor. "Allows" is what the opponent's past opponents scored on him, mostly in their
+    // losses (no win bonus), so anyone facing a fighter with a good record was cut roughly in
+    // half (Borralho vs Belgaroui both read ~33 FP on 72.5 / 68.5 lines). The length factor
+    // then shrank every 3-round decision fighter (expected 9 min) and blew up quick finishers
+    // in 5 rounds (Hokit 76 × 1.80 = 137, KO bonus included). Display only: no lean reads these.
+    // Before the predictions load (cold open) or before Generate Predictions has run for this
+    // card, the tiles fall back to the plain average and say so; fillOffForecastSlots refills them.
+    const statsMiniInner = () => {
+        const plFP = projectionForLeg(f.name, 'fp', 'pick6');
+        const plSS = projectionForLeg(f.name, 'ss', null);
+        const plTD = projectionForLeg(f.name, 'td', null);
+        const predMv = currentPredictionEvent()?.predictions.find((p) => areSameFighter(p.fighter, f.name))?.modelVersion;
+        const predTag = `Prop Line Predictor${predMv ? ` (MODEL v${predMv})` : ''}`;
+        const predSrc = `Same number as Archive › Forecast › Predictions (Generate Predictions). It is where the ${predTag} expects the books to set this line: his rates against this opponent, the moneyline, the scheduled rounds and the fight-length markets.`;
+        const fpBase = mlAdjFP ?? platformAvgFP;
+        const fpShown = plFP ?? fpBase;
+        const fpTip = plFP != null
+            ? `Predicted FP line ${plFP.toFixed(1)}. ${predSrc}${platformAvgFP != null ? ` His average: ${platformAvgFP.toFixed(1)}.` : ''}`
+            : mlAdjFP != null
+                ? `No predicted line yet (run Generate Predictions for this card). Showing his average weighted by the moneyline: ${mlAdjFP.toFixed(1)}. Raw average: ${platformAvgFP != null ? platformAvgFP.toFixed(1) : '—'}.`
+                : 'No predicted line yet (run Generate Predictions for this card). Showing his fantasy points average from UFCStats history.';
+        const fpSteps = [];
         if (platformAvgFP != null)
-            steps.push(`avg ${platformAvgFP.toFixed(1)}`);
-        if (mlAdjFP != null && platformAvgFP != null && Math.abs(mlAdjFP - platformAvgFP) >= 0.5)
-            steps.push(`ML ${mlAdjFP.toFixed(1)}`);
-        if (projFP != null && oppAvgFPAllowed != null)
-            steps.push(`opp ${oppAvgFPAllowed}`);
-        if (normDisplayFP != null)
-            steps.push(`×${roundNormFactor.toFixed(2)}`);
-        const finalFP = normDisplayFP ?? projFP ?? mlAdjFP ?? platformAvgFP;
-        if (finalFP != null)
-            steps.push(`= ${finalFP.toFixed(1)}`);
-        return provChain(steps);
-    })();
-    const ssProvHtml = (() => {
-        if (!db.loaded || (projSS == null && normDisplaySS == null))
-            return '';
-        const steps = [];
+            fpSteps.push(`avg ${platformAvgFP.toFixed(1)}`);
+        if (plFP == null && mlAdjFP != null && platformAvgFP != null && Math.abs(mlAdjFP - platformAvgFP) >= 0.5)
+            fpSteps.push(`ML ${mlAdjFP.toFixed(1)}`);
+        if (plFP != null)
+            fpSteps.push(`line ${plFP.toFixed(1)}`);
+        const fpProv = db.loaded ? provChain(fpSteps) : '';
+        const ssShown = plSS ?? avgSS;
+        const ssDeltaV = (ssShown != null && primarySSLine != null && (plSS != null || !hasNoHistory)) ? ssShown - primarySSLine : null;
+        const ssDeltaTxt = ssDeltaV == null ? '—' : `${ssDeltaV > 0 ? '+' : ''}${ssDeltaV.toFixed(1)}`;
+        const ssDeltaCls = ssDeltaV == null ? '' : ssDeltaV >= 0 ? 'delta-plus' : 'delta-minus';
+        const ssSteps = [];
         if (avgSS != null)
-            steps.push(`avg ${avgSS.toFixed(1)}`);
-        if (projSS != null && oppAvgSSAllowed != null)
-            steps.push(`opp ${oppAvgSSAllowed}`);
-        if (normDisplaySS != null)
-            steps.push(`×${roundNormFactor.toFixed(2)}`);
-        if (finalDisplaySS != null)
-            steps.push(`= ${finalDisplaySS.toFixed(1)}`);
-        return provChain(steps);
-    })();
+            ssSteps.push(`avg ${avgSS.toFixed(1)}`);
+        if (plSS != null)
+            ssSteps.push(`line ${plSS.toFixed(1)}`);
+        const ssProv = db.loaded ? provChain(ssSteps) : '';
+        const tdShown = plTD ?? avgTDraw;
+        return `
+        <div class="stat-card stat-card-fp" title="${fpTip.replace(/"/g, '&quot;')}">
+          <div class="stat-card-head">
+            <span class="stat-card-label">${plFP != null ? 'Pred FP' : 'Avg FP'}</span>
+            ${plFP != null && isFiveRound ? '<span class="round-norm-tag">5R</span>' : ''}
+          </div>
+          <div class="stat-card-big">
+            <span class="stat-card-num${hasNoHistory && plFP == null ? ' stat-nodata' : ''}">${hasNoHistory && plFP == null ? '—' : fpShown != null ? fpShown.toFixed(1) : '...'}</span>
+            <span class="stat-card-meta">${avgFPPercentileLabel}${plFP == null && mlAdjShift != null && Math.abs(mlAdjShift) >= 3 ? `<span class="ml-adj-badge ${mlAdjShift > 0 ? 'pos' : 'neg'}">${mlAdjShift > 0 ? '+' : ''}${mlAdjShift.toFixed(1)}</span>` : ''}${trendChip(fpTrend, `${_twLabel} avg: ${fpTrend.recentAvg} · Career: ${fpTrend.careerAvg}`)}</span>
+          </div>
+          ${fpProv}
+          ${(() => {
+            const v = fpShown;
+            if ((hasNoHistory && plFP == null) || v == null || db.fpFloor == null || db.fpCeiling == null || !(db.fpCeiling > db.fpFloor))
+                return '';
+            const pos = Math.max(0, Math.min(100, Math.round(((Number(v) - db.fpFloor) / (db.fpCeiling - db.fpFloor)) * 100)));
+            return `<div class="fc-gauge fc-range" style="--p:${pos}" aria-hidden="true"><i></i></div>`;
+        })()}
+          ${db.fpFloor != null ? `<div class="stat-card-foot">${fpFloor}–${fpCeiling}</div>` : ''}
+        </div>
+        <div class="stat-card stat-card-ss">
+          <div class="stat-card-head">
+            <span class="stat-card-label">SS</span>
+            ${plSS != null && isFiveRound ? '<span class="round-norm-tag">5R</span>' : ''}
+          </div>
+          <div class="stat-row" title="${(plSS != null ? `Predicted SS line ${plSS.toFixed(1)}. ${predSrc}${avgSS != null ? ` His average: ${avgSS.toFixed(1)}.` : ''}${ssSpreadTip ? ' | ' + ssSpreadTip : ''}` : `No predicted line yet (run Generate Predictions for this card). Average significant strikes landed per fight.${ssSpreadTip ? ' | ' + ssSpreadTip : ''}`).replace(/"/g, '&quot;')}">
+            <span class="stat-row-label">${plSS != null ? 'pred' : 'avg'}</span>
+            <span class="stat-row-val${hasNoHistory && plSS == null ? ' stat-nodata' : ''}">${hasNoHistory && plSS == null ? '—' : ssShown != null ? ssShown.toFixed(1) : '...'}${hasNoHistory ? '' : ssSpreadLabel ? `<span class="ss-spread-inline" style="color:${ssSpreadColor}" title="${ssSpreadTip}">${ssSpreadLabel}</span>` : ''}${trendChip(ssTrend, `SS ${_twLabel} avg: ${ssTrend.recentAvg} · Career: ${ssTrend.careerAvg}`)}</span>
+          </div>
+          ${ssProv}
+          <div class="stat-row" title="Current active platform SS betting line">
+            <span class="stat-row-label">line</span>
+            <span class="stat-row-val">${primarySSLine != null ? primarySSLine.toFixed(1) : '...'}</span>
+          </div>
+          ${ssDeltaV != null && primarySSLine != null && primarySSLine > 0 ? `<div class="fc-gauge fc-edge ${ssDeltaV >= 0 ? 'pos' : 'neg'}" style="--e:${Math.min(50, Math.round((Math.abs(ssDeltaV) / primarySSLine) * 100))}" aria-hidden="true"><i></i></div>` : ''}
+          <div class="stat-delta-block ${ssDeltaCls}" title="${plSS != null ? `Predicted SS line (${plSS.toFixed(1)}) minus the book's SS line.` : 'Average SS minus the SS line. Positive favours over, negative favours under.'}">
+            <span class="stat-delta-val">${ssDeltaTxt}</span>
+            ${(plTD != null || !hasNoHistory) && tdShown != null ? `<span class="stat-delta-td" title="${plTD != null ? `Predicted TD line ${plTD} (Prop Line Predictor, same as Predictions)` : `Average takedowns per fight ${tdShown}`}">${plTD != null ? 'P' : 'A'}TD ${tdShown}</span>` : ''}
+          </div>
+        </div>`;
+    };
+    _statsMiniFill.set(f.name, statsMiniInner);
+    // GLOW-UP 739 — on the laptop the name block and the chips under it are two boxes
+    // (.fi-head beside the stat tiles, .fi-wide across the card under them), so the chips
+    // stop stacking in one narrow column. The phone keeps the flat list its grid is built on.
+    const fiSplit = !document.documentElement.classList.contains('is-phone-web');
     const row = document.createElement('div');
     const rowRoleClass = isDog ? ' role-dog' : ' role-fav';
     const rowConfTier = displayConf >= 72 ? ' conf-tier-high' : displayConf >= 58 ? ' conf-tier-med' : displayConf > 0 ? ' conf-tier-low' : '';
@@ -39444,22 +44590,24 @@ function buildFighterRow(f, oppEntry, fightIndex = 0) {
       <div class="fighter-info">
         <div class="fighter-avatar-wrap" title="Head-to-head vs ${prettyName(f.opponent || 'opponent')}"><div class="fighter-avatar"><span class="fighter-avatar-flag">${db.country || '🏴'}</span><img class="fighter-avatar-img" alt="" /></div><span class="fighter-avatar-country">${db.country || ''}</span></div>
         <div>
-          <div class="fighter-name" title="${prettyName(f.name)}">${prettyName(f.name)}${streakEmoji}</div>
+          ${fiSplit ? '<div class="fi-head">' : ''}<div class="fighter-name" title="${prettyName(f.name)}">${prettyName(f.name)}${streakEmoji}</div>
           <div class="fighter-record">${db.record || '—'} · ${db.style || '...'}${(() => { const oppStrength = calcOpponentStrengthScore(oppEntry?.db ?? null); const emoji = oppStrength.score >= 1.45 ? '🔴' : oppStrength.score >= 0.75 ? '🟡' : oppStrength.score > -0.2 ? '⚪' : '🟢'; return oppEntry?.db?.loaded ? ` <span title="${oppStrength.label}" style="font-size:11px;opacity:0.85">${emoji}</span>` : ''; })()}</div>
           ${buildFormDotsHtml(db.history || [])}${physChipHtml(db, oppEntry?.db ?? null, oppEntry?.name ?? f.opponent ?? null)}
-          <div style="display:flex;align-items:center;gap:4px;flex-wrap:wrap;margin-top:4px">${archetypeBadgeHtml}${archetypeAlertHtml}${comebackBadgeHtml(db.history)}${ssStackBadgeHtml(f)}${fpTargetBadgeHtml(f)}<span class="stt-slot" data-stt="${f.name.replace(/"/g, '&quot;')}">${statTargetBadgesHtml(f)}</span>${offForecastSlotHtml(f)}${fanIntelBadgeHtml(f.name)}${playbookCheckChipHtml(f, oppEntry ?? null)}</div>
-          ${sameFighterPromptHtml(f)}
+          <div style="display:flex;align-items:center;gap:4px;flex-wrap:wrap;margin-top:4px">${archetypeBadgeHtml}${archetypeAlertHtml}${comebackBadgeHtml(db.history)}${ssStackBadgeHtml(f)}${fpTargetBadgeHtml(f)}<span class="stt-slot" data-stt="${f.name.replace(/"/g, '&quot;')}">${statTargetBadgesHtml(f)}</span>${offForecastSlotHtml(f)}${fanIntelBadgeHtml(f.name)}${playbookCheckChipHtml(f, oppEntry ?? null)}${apexChipHtml(f)}${signalStackChipHtml(f, oppEntry ?? null)}</div>
+          ${fiSplit ? '</div><div class="fi-wide">' : ''}${sameFighterPromptHtml(f)}
           ${sharpBadgeHtml}
           ${lineWatchChipsHtml(f)}
           ${breakdownChipHtml(f)}
           ${tapeChipHtml(f)}
           ${brainChipHtml(f)}
+          ${dossierChipHtml(f)}
           ${fighterRecordChipHtml(f)}
           ${stabilityChipHtml(f)}
+          ${leanSeenChipHtml(f)}
           ${sosChipHtml(f)}
           ${playPillHtml}
           ${heldPillHtml}${recPillHtml}
-          ${oppProfileHtml}
+          ${oppProfileHtml}${fiSplit ? '</div>' : ''}
         </div>
       </div>
       <div class="platform-lines">
@@ -39500,40 +44648,10 @@ function buildFighterRow(f, oppEntry, fightIndex = 0) {
         ${hasAnyVisibleSourceLine(f) ? '' : (preLinesMode ? '<div class="line-value-empty">Waiting on lines</div>' : '<div class="line-value-empty">No visible source lines</div>')}
         <!-- Removed spikeEvent and odds badge UI -->
       </div>
-      <div class="stats-mini">
-        <div class="stat-card stat-card-fp" title="${normDisplayFP != null ? `Round-normalized (${roundNormTag}): ${(projFP ?? mlAdjFP ?? platformAvgFP ?? 0).toFixed(1)} × ${roundNormFactor.toFixed(2)} = ${normDisplayFP}. Hist avg fight: ${histAvgMins}m, expected: ${isFiveRound ? FIVE_ROUND_MINS : THREE_ROUND_MINS}m.` : projFP != null ? `Opp-adjusted projection: (your avg ${baseAvgFP.toFixed(1)} + opp allows ${oppAvgFPAllowed.toFixed(1)}) ÷ 2 = ${projFP.toFixed(1)}. Based on ${oppFPAllowedSamples.length} opp fights.` : mlAdjFP != null ? `ML-adjusted: ${mlAdjFP.toFixed(1)} FP (win/loss FP weighted by ${f.moneyline != null ? (f.moneyline < 0 ? f.moneyline : '+' + f.moneyline) : '-'} implied win prob). Raw avg: ${platformAvgFP != null ? platformAvgFP.toFixed(1) : '—'}` : 'Recent fantasy points average from UFCStats history'}">
-          <div class="stat-card-head">
-            <span class="stat-card-label">${projFP != null ? 'Proj FP' : 'Avg FP'}</span>
-            ${roundNormTag ? `<span class="round-norm-tag">${roundNormTag}</span>` : ''}
-          </div>
-          <div class="stat-card-big">
-            <span class="stat-card-num${hasNoHistory ? ' stat-nodata' : ''}">${hasNoHistory ? '—' : normDisplayFP != null ? normDisplayFP.toFixed(1) : projFP != null ? projFP.toFixed(1) : mlAdjFP != null ? mlAdjFP.toFixed(1) : (platformAvgFP != null ? platformAvgFP.toFixed(1) : '...')}</span>
-            <span class="stat-card-meta">${avgFPPercentileLabel}${projFP != null && !normDisplayFP ? `<span class="opp-allows-badge" title="Opponent allows ${oppAvgFPAllowed} FP avg">(${oppAvgFPAllowed})</span>` : ''}${mlAdjShift != null && Math.abs(mlAdjShift) >= 3 && !normDisplayFP && !projFP ? `<span class="ml-adj-badge ${mlAdjShift > 0 ? 'pos' : 'neg'}">${mlAdjShift > 0 ? '+' : ''}${mlAdjShift.toFixed(1)}</span>` : ''}${trendChip(fpTrend, `${_twLabel} avg: ${fpTrend.recentAvg} · Career: ${fpTrend.careerAvg}`)}</span>
-          </div>
-          ${fpProvHtml}
-          ${db.fpFloor != null ? `<div class="stat-card-foot">${fpFloor}–${fpCeiling}</div>` : ''}
-        </div>
-        <div class="stat-card stat-card-ss">
-          <div class="stat-card-head">
-            <span class="stat-card-label">SS</span>
-            ${roundNormTag ? `<span class="round-norm-tag">${roundNormTag}</span>` : ''}
-          </div>
-          <div class="stat-row" title="${normDisplaySS != null ? `Round-normalized (${roundNormTag}): ${displaySS.toFixed(1)} × ${roundNormFactor.toFixed(2)} = ${normDisplaySS}.` : projSS != null ? `Opp-adjusted projection: (your avg ${avgSS.toFixed(1)} + opp allows ${oppAvgSSAllowed.toFixed(1)}) ÷ 2 = ${projSS.toFixed(1)}.${ssSpreadTip ? ' | ' + ssSpreadTip : ''}` : ssSpreadTip || 'Average significant strikes landed per fight'}">
-            <span class="stat-row-label">${projSS != null ? 'proj' : 'avg'}</span>
-            <span class="stat-row-val${hasNoHistory ? ' stat-nodata' : ''}">${hasNoHistory ? '—' : finalDisplaySS != null ? finalDisplaySS.toFixed(1) : '...'}${hasNoHistory ? '' : ssSpreadLabel ? `<span class="ss-spread-inline" style="color:${ssSpreadColor}" title="${ssSpreadTip}">${roundNormFactor !== 1.0 ? `±${(parseFloat(ssSpreadLabel.slice(1)) * roundNormFactor).toFixed(1)}` : ssSpreadLabel}</span>` : ''}${projSS != null && !normDisplaySS ? `<span class="opp-allows-badge" title="Opponent allows ${oppAvgSSAllowed} SS avg">(${oppAvgSSAllowed})</span>` : ''}${trendChip(ssTrend, `SS ${_twLabel} avg: ${ssTrend.recentAvg} · Career: ${ssTrend.careerAvg}`)}</span>
-          </div>
-          ${ssProvHtml}
-          <div class="stat-row" title="Current active platform SS betting line">
-            <span class="stat-row-label">line</span>
-            <span class="stat-row-val">${primarySSLine != null ? primarySSLine.toFixed(1) : '...'}</span>
-          </div>
-          <div class="stat-delta-block ${ssDeltaClass}" title="${normDisplaySS != null ? `Delta = Norm SS (${finalDisplaySS.toFixed(1)}) minus SS line.` : projSS != null ? `Delta = Proj SS (${projSS.toFixed(1)}) minus SS line.` : 'Delta = Avg SS minus SS line. Positive favors over, negative favors under.'}">
-            <span class="stat-delta-val">${ssDeltaText}</span>
-            ${normDisplayTD != null ? `<span class="stat-delta-td" title="${projTD != null ? `Proj TD opp-adj: (avg ${avgTDraw} + opp allows ${oppAvgTDAllowed}) ÷ 2 = ${projTD}, normalized: ${normDisplayTD}` : `TD normalized: ${avgTDraw} × ${roundNormFactor.toFixed(2)} = ${normDisplayTD}`}">${projTD != null ? 'P' : 'A'}TD ${normDisplayTD}</span>` : projTD != null && !normDisplayTD ? `<span class="stat-delta-td" title="Proj TD: (avg ${avgTDraw} + opp allows ${oppAvgTDAllowed}) ÷ 2 = ${projTD}">PTD ${projTD}</span>` : ''}
-          </div>
-        </div>
+      <div class="stats-mini" data-smini="${f.name.replace(/"/g, '&quot;')}">${statsMiniInner()}
       </div>
       <div class="lean-cell">
+        ${confPct > 0 ? `<div class="lean-dial ${leanClass}" style="--c:${Math.max(0, Math.min(100, Math.round(Number(displayConf) || 0)))}" aria-hidden="true"><b>${Math.round(Number(displayConf) || 0)}</b><i>CONF</i></div>` : ''}
         <div class="lean-badge ${leanClass}" style="${leanGradStyle}" title="${lean.verdict}">${leanText}${confInlineLabel}</div>
         ${confPct > 0 ? `<div class="confidence-meter" title="Confidence${displayGrade}: ${confPct}%${recalConf != null && recalConf !== confPct ? ' (recal: ' + recalConf + '%)' : ''}"><div class="confidence-fill" data-fill-width="${displayConf}%" style="width:0%; background: rgb(${roleRGB}); color: rgb(${roleRGB});"></div></div>` : ''}
         ${(() => {
@@ -39693,7 +44811,11 @@ function buildFighterRow(f, oppEntry, fightIndex = 0) {
         const i = verdict.indexOf(' — ');
         const head = i > 0 ? verdict.slice(0, i) : verdict;
         const rest = i > 0 ? verdict.slice(i + 3) : '';
-        return `<div class="lean-verdict ${cls}"><b class="lp-vhead">${head}</b>${rest ? `<span class="lp-vdetail">${rest}</span>` : ''}</div>`;
+        // 742: the projection's edge against the line, read from the call itself ("42.5 (proj 39.1)")
+        const m = /(\d+(?:\.\d+)?)m?\s*\((?:proj|avg)\s*(\d+(?:\.\d+)?)/.exec(head);
+        const ln = m ? Number(m[1]) : 0, pj = m ? Number(m[2]) : 0;
+        const gauge = m && ln > 0 && Number.isFinite(pj) ? `<i class="lv-gauge ${pj >= ln ? 'pos' : 'neg'}" style="--e:${Math.min(50, Math.round((Math.abs(pj - ln) / ln) * 100))}" title="Projection ${pj} against the line ${ln}" aria-hidden="true"><u></u></i>` : '';
+        return `<div class="lean-verdict ${cls}"><b class="lp-vhead">${head}</b>${rest ? `<span class="lp-vdetail">${rest}</span>` : ''}${gauge}</div>`;
     };
     // GLOW-UP 572 — data-fk names the fight tab(s) a lean panel belongs to.
     const lpPanel = (state, fk = '') => `detail-panel lean-panel lp-${state}"${fk ? ` data-fk="${fk}` : ''}`;
@@ -40116,9 +45238,15 @@ function expandRowDetailPanel(row) {
     // each of those ~200 writes made Chrome restyle the whole fight again. The
     // fill waits until the rest of the panel is in, so it runs on light frames.
     detail.classList.remove('fill-go');
+    // 742: the consoles power on once when the fight is opened (CSS does the motion). The class
+    // comes off again so a later re-render of the panel doesn't replay it.
+    detail.classList.add('hx-boot');
     const fill = () => { if (row.classList.contains('expanded'))
         detail.classList.add('fill-go'); };
     afterNextPaint(() => {
+        // 744: the clock for the power-on starts once the panel is on screen. Started before, a slow
+        // open used the whole 1.6s building the panel and the class came off before anything showed.
+        window.setTimeout(() => detail.classList.remove('hx-boot'), 1600);
         if (!grid) {
             fill();
             return;
@@ -40761,6 +45889,8 @@ function setupResearchPair(pair) {
         });
         for (const d of details)
             ro.observe(d.querySelector('.detail-grid'));
+        // GLOW-UP 691 — a top that grows (a chip loads) re-levels the tops too.
+        pair.querySelectorAll(':scope > .fighter-row > .fighter-main').forEach((m) => ro.observe(m));
         _researchObservers.set(pair, ro);
         // Anything you do inside the fight (a fold, SIGNAL ONLY, a book chip) is a
         // real change, so it clears the loop guard's memory of past sizes.
@@ -40834,7 +45964,7 @@ function scheduleResearchLevel(pair) {
 function noteResearchLevelled(pair) {
     _researchPasses.set(pair, (_researchPasses.get(pair) || 0) + 1);
     _researchLastPass.set(pair, performance.now());
-    pair.querySelectorAll(':scope > .fighter-row > .fighter-detail > .detail-grid').forEach((g) => _researchLevelledH.set(g, g.offsetHeight));
+    pair.querySelectorAll(':scope > .fighter-row > .fighter-detail > .detail-grid, :scope > .fighter-row > .fighter-main').forEach((g) => _researchLevelledH.set(g, g.offsetHeight));
 }
 // ── GLOW-UP 544j · levelling loop guard ─────────────────────────────────────
 // In some fights (seen on Jourdain vs Cuamba with that week's lines) a pass
@@ -40938,6 +46068,8 @@ function levelResearchRows(pair) {
     const reset = (el) => { el.style.marginTop = ''; el.style.minHeight = ''; };
     const all = Array.from(pair.querySelectorAll('.research-lvl'));
     all.forEach(reset);
+    const mains = Array.from(pair.querySelectorAll(':scope > .fighter-row > .fighter-main'));
+    mains.forEach((m) => m.style.removeProperty('--lvl-main-h'));
     if (details.length !== 2)
         return;
     const [dA, dB] = details;
@@ -40945,6 +46077,22 @@ function levelResearchRows(pair) {
     // fighter, the rows stack and levelling would just add gaps.
     if (dA.getBoundingClientRect().right > dB.getBoundingClientRect().left)
         return;
+    // GLOW-UP 691 — both fighters' tops (name, chips, line tiles) get the taller
+    // one's height first, so the tiles and everything under them start level.
+    // The CSS reads it only while the fight is open (1101px+, where 636 pins the
+    // tiles to the bottom of the top).
+    if (mains.length === 2) {
+        const hs = mains.map((m) => m.offsetHeight);
+        const tall = Math.max(...hs);
+        mains.forEach((m, i) => {
+            if (tall - hs[i] < 0.5)
+                return;
+            const cs = getComputedStyle(m);
+            const pb = cs.boxSizing === 'border-box' ? 0
+                : ['paddingTop', 'paddingBottom', 'borderTopWidth', 'borderBottomWidth'].reduce((s, k) => s + (parseFloat(cs[k]) || 0), 0);
+            m.style.setProperty('--lvl-main-h', `${tall - pb}px`);
+        });
+    }
     // Layout positions, not getBoundingClientRect: the panels slide in with a
     // transform on open, and measuring mid-animation would level to a moving target.
     const topOf = (el) => {
@@ -42228,6 +47376,7 @@ async function mergeAndEnrich(p6Fighters, udFighters, betrFighters, ppFighters =
     void loadBayesianPriors();
     void loadPlacedHistory();
     void loadPickemProfile();
+    void loadSlipSizeRecord(); // 684
     void loadPeCalib();
     renderFighters();
     renderLineMovementSummary();
@@ -42252,8 +47401,8 @@ async function initRecalibrationMap() {
         const allRows = Array.isArray(archivePayload[STORAGE_PROP_ARCHIVE_KEY])
             ? archivePayload[STORAGE_PROP_ARCHIVE_KEY] : [];
         const rowsForEvent = makeRowsByEvent(allRows, eventDedupeKey);
-        const aiSnapshots = Array.isArray(aiSnapshotPayload[STORAGE_AI_LEAN_SNAPSHOT_KEY])
-            ? aiSnapshotPayload[STORAGE_AI_LEAN_SNAPSHOT_KEY] : [];
+        const initCardDays = archiveCardDays(allRows, eventDedupeKey);
+        const aiSnapshots = preCardSnaps(aiSnapshotPayload[STORAGE_AI_LEAN_SNAPSHOT_KEY], eventDedupeKey, initCardDays); // 676
         if (!allRows.length || !aiSnapshots.length)
             return;
         // 552f — the rule switch reads the same settled record, once per page load
@@ -42305,7 +47454,7 @@ async function initRecalibrationMap() {
                 if (!g)
                     continue;
                 const isHit = g.isHit;
-                winRows.push({ source, lean, conf, isHit });
+                winRows.push({ source, lean, conf, isHit, day: String(snap?.cardDate || initCardDays.get(snapKey) || '') });
                 const bi = bIdx(conf);
                 globalB[bi].total++;
                 if (isHit)
@@ -43174,6 +48323,22 @@ function toWatchedStat(value) {
 if (typeof chrome !== 'undefined' && chrome.runtime?.onMessage) {
     chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
         // 556f: the background hands the Card week autopilot to an open analyzer tab.
+        // 721: the phone asked the laptop to run Generate Predictions.
+        if (msg.type === 'GEN_PREDICTIONS') {
+            void runPredictionsForPhone();
+            sendResponse({ ok: true });
+            return;
+        }
+        if (msg.type === 'DK_SGP_PROBE') {
+            refreshDkProbeStatus();
+            sendResponse({ ok: true });
+            return;
+        }
+        if (msg.type === 'DK_SGP_PRICES') {
+            dkSgpLoad();
+            sendResponse({ ok: true });
+            return;
+        }
         if (msg.type === 'CARD_WEEK_AUTO') {
             void runCardWeekAuto(msg.by === 'phone' ? 'phone' : 'auto');
             sendResponse({ ok: true });
@@ -44212,6 +49377,43 @@ let _heldSigSeen = '';
 // and again whenever the ledger changes. Until the first read every book prices at
 // the 2-pick default (_pickemProfile, in MODULE STATE). A changed profile
 // re-renders, since every EV on screen moves.
+// ── PASS 684 · slip-size note (audit S4) ────────────────────────────────────
+// Parlay Lab says, once a slip has 4+ legs, what 4+ leg slips and 2-leg slips have
+// done in the Parlay Ledger, but only while that record says the bigger slips lost
+// money and did worse on both halves of the ledger (slipSizeBacksNote). The record is
+// rebuilt each time the ledger renders and saved (laptop) so Parlay Lab and the phone
+// have it without opening the ledger first. It changes nothing on the slip.
+let _slipSizeRec = null;
+let _slipSizeSig = '';
+function noteSlipSizeRecord(rec) {
+    const sig = JSON.stringify(rec);
+    if (sig === _slipSizeSig)
+        return;
+    _slipSizeSig = sig;
+    _slipSizeRec = rec;
+    if (!fnIsPhone())
+        void storageSet({ [SLIP_SIZE_KEY]: rec }).catch(() => { });
+}
+async function loadSlipSizeRecord() {
+    try {
+        const raw = (await storageGet([SLIP_SIZE_KEY]))[SLIP_SIZE_KEY];
+        if (raw && raw.cells && raw.older && raw.newer) {
+            _slipSizeRec = raw;
+            _slipSizeSig = JSON.stringify(raw);
+        }
+    }
+    catch { /* no record yet: no note */ }
+}
+function slipSizeNoteHtml(legs) {
+    const rec = _slipSizeRec;
+    if (legs < SLIP_SIZE_BIG || !rec || !slipSizeBacksNote(rec))
+        return '';
+    const big = rec.cells['4+'], two = rec.cells['2'];
+    const usd = (x) => Math.round(x).toLocaleString('en-US');
+    const pct = (c) => `${c.net >= 0 ? '+' : '−'}${Math.round(Math.abs(c.net) / Math.max(1, c.staked) * 100)}%`;
+    const tip = `From your Parlay Ledger: every settled slip with a stake, grouped by size. 4+ leg slips returned ${pct(big)} on what you staked, 2-leg slips ${pct(two)}, and the 4+ leg slips did worse on both halves of the ledger (older slips ${pct(rec.older['4+'])} vs ${pct(rec.older['2'])}, newer ${pct(rec.newer['4+'])} vs ${pct(rec.newer['2'])}). 3-leg slips: ${slipSizeLine(rec.cells['3'], usd)}. This line goes away if your 4+ leg slips catch up. It changes nothing on this slip.`;
+    return `<div class="parlay-size-note" title="${tip.replace(/"/g, '&quot;')}"><b>📉 YOUR SLIP SIZES</b> <span>4+ legs: ${slipSizeLine(big, usd)}</span> <span>2 legs: ${slipSizeLine(two, usd)}</span></div>`;
+}
 async function loadPickemProfile() {
     try {
         const payload = await storageGet([STORAGE_PARLAY_PLACED_KEY]);
@@ -44222,6 +49424,8 @@ async function loadPickemProfile() {
             if (Array.isArray(list))
                 slips.push(...list);
         const next = buildPickemProfile(slips, PICKEM_PAYOUTS);
+        _pickemPaid2 = twoPickPaid(slips);
+        _pickemPaidN = slipPaidBySize(slips);
         const sig = pickemProfileSig(next);
         if (sig === _pickemProfileSig)
             return;
@@ -44236,6 +49440,8 @@ if (typeof chrome !== 'undefined' && chrome.storage?.onChanged) {
     chrome.storage.onChanged.addListener((changes, area) => {
         if (area === 'local' && STORAGE_PARLAY_PLACED_KEY in changes)
             void loadPickemProfile();
+        if (area === 'local' && SLIP_SIZE_KEY in changes && fnIsPhone())
+            void loadSlipSizeRecord(); // 684: the laptop's record reaching the phone
     });
 }
 const _placedHistory = new Map();
@@ -44751,6 +49957,50 @@ function toastNewLineWatch() {
     const top = [...recent].sort((a, b) => rank(b) - rank(a) || b.at - a.at)[0];
     const held = lwHeldNote(top, lwBoardFighter(top.f));
     showToast(`📡 Line Watch: ${describeLineWatchEvent(top)}${held && held.tone !== 'info' ? ` · ${held.text}` : ''}${recent.length > 1 ? ` · +${recent.length - 1} more in Line Watch` : ''}`, 8000);
+}
+// PASS 748 — scratch risk on slip legs. Line Watch already flags pulled lines on the
+// fighter card; a slip leg needs the same warning, and for BOTH corners (if the
+// opponent's lines are all gone, this leg's fight is just as likely off). One void
+// shrinks a pick'em slip, so the chip warns before a fight is built around.
+//   FIGHT AT RISK  every book pulled every line for either corner
+//   SHAKY          2+ books pulled some of either corner's lines (one book trimming
+//                  a stat is routine, so one book alone doesn't count)
+function scratchRiskChipHtml(fighter, opponent) {
+    const r = fightScratchRisk(fighter, opponent);
+    if (!r)
+        return '';
+    return r.level === 'risk'
+        ? `<span class="lw-chip lw-k-scratch sr-chip" title="${lwEsc(r.tip)}">⚠ AT RISK</span>`
+        : `<span class="lw-chip sr-chip sr-shaky" title="${lwEsc(r.tip)}">⚠ SHAKY</span>`;
+}
+/** 748's rule as data (765b reuses it for the scratch swap): 'risk' when every book
+ *  pulled every line for either corner, 'shaky' when 2+ books pulled some. */
+function fightScratchRisk(fighter, opponent) {
+    const st = _lineWatch;
+    if (!st)
+        return null;
+    const corners = [fighter, opponent].filter((n) => !!n && n !== '?');
+    const allGone = [];
+    const pulls = [];
+    const books = new Set();
+    for (const name of corners) {
+        const key = lwKeyFor(name);
+        if (!key)
+            continue;
+        const mine = Object.values(st.keys).filter(k => k.f === key);
+        const gone = mine.filter(k => k.gone);
+        if (mine.length && gone.length === mine.length)
+            allGone.push(prettyName(name));
+        for (const k of gone) {
+            books.add(k.b);
+            pulls.push(`${LW_BOOK_LABEL[k.b]} pulled ${prettyName(name)} ${LW_STAT_LABEL[k.s]} ${k.line} (${lwAgo(k.gone)})`);
+        }
+    }
+    if (allGone.length)
+        return { level: 'risk', tip: `Every book pulled ${allGone.join(' and ')}'s lines. The fight may be off: check before building a slip on it.\n${pulls.join('\n')}` };
+    if (books.size >= 2)
+        return { level: 'shaky', tip: `${books.size} books pulled lines in this fight. Often a late change or a fight in doubt: one void shrinks a pick'em slip.\n${pulls.join('\n')}` };
+    return null;
 }
 /** The fighter card's Line Watch chips: lines down now, and the latest price alert. */
 function lineWatchChipsHtml(f) {
@@ -47463,6 +52713,18 @@ async function cardWeekCards() {
     const raw = await storageGet(['upcoming_ufc_card', 'last_completed_ufc_card']);
     return pickCardWeekCards(raw['upcoming_ufc_card'], raw['last_completed_ufc_card']);
 }
+/** 808: predictions saved for a card after the finished one, made after it ended
+ *  (a Generate run by hand counts; UFCStats may not list the next card in
+ *  upcoming_ufc_card yet even when Generate found it). */
+async function cardWeekLaterPredictions(fin, next) {
+    const preds = await PropLinePredictorService.getPredictions();
+    if (next)
+        return preds.find(p => cardWeekKey(p.event) === next.key);
+    return preds
+        .filter(p => cardWeekKey(p.event) !== fin.key && Number(p.generatedAt) > fin.ts
+        && p.predictions.filter(x => cardWeekOnRoster(fin, x.fighter)).length < Math.max(4, Math.ceil(p.predictions.length / 2)))
+        .sort((a, b) => b.generatedAt - a.generatedAt)[0];
+}
 async function cardWeekState(c) {
     const raw = await storageGet([CARD_WEEK_KEY]);
     const st = raw[CARD_WEEK_KEY];
@@ -47531,6 +52793,14 @@ async function loadCardWeekView() {
         predict: next ? `Runs Generate Predictions for ${cardWeekShort(next)}, before its lines post.` : 'Runs Generate Predictions for the next card once UFCStats lists it.',
     };
     const state = finished ? await cardWeekState(finished) : null;
+    // 808: a Generate run by hand finishes the Predictions step too.
+    if (finished && state && !state.done.predict) {
+        const made = await cardWeekLaterPredictions(finished, next);
+        if (made) {
+            state.done.predict = { at: made.generatedAt, note: `${made.predictions.length} fighters for ${cardWeekShort(next ?? { event: made.event, key: '', ts: 0, roster: [] })}` };
+            await storageSet({ [CARD_WEEK_KEY]: state });
+        }
+    }
     for (const s of CARD_WEEK_STEPS) {
         const d = state?.done[s.id];
         _cw.rows[s.id] = d ? { st: 'done', note: `${d.note} · ${cardWeekAgo(d.at)}` } : { st: 'idle', note: idle[s.id] };
@@ -47559,6 +52829,13 @@ async function openCardWeek() {
         return;
     }
     await loadCardWeekView();
+    // 730: on the phone, while the laptop is still running it, watch for its next step.
+    if (document.documentElement.classList.contains('is-phone-web')) {
+        const { status } = await readCardWeekAuto();
+        if (status.outcome === 'run' && status.at && Date.now() - status.at < 2 * 3600000) {
+            window.__ufcPhone?.watchFresh?.('🗓 Card week update · tap to load');
+        }
+    }
 }
 async function cardWeekStepRun(id, fin, next, setNote) {
     const short = cardWeekShort(fin);
@@ -47648,16 +52925,17 @@ async function cardWeekStepRun(id, fin, next, setNote) {
         return { ok: true, note: `Cleared ${cleared.join(', ')}${keptNote ? `; ${keptNote}` : ''}` };
     }
     // predict
-    if (!next)
-        return { ok: false, note: 'No next card yet', msg: `UFCStats doesn't list the card after ${short} yet. Run Card week again once it does. The steps above are kept.` };
-    const saved = async () => (await PropLinePredictorService.getPredictions()).find(p => cardWeekKey(p.event) === next.key);
     // A Generate clicked by hand may still be running; let it finish and count it.
     if (_predGenRun) {
         setNote('Waiting for the Generate already running…');
         await _predGenRun;
     }
-    if (await saved())
-        return { ok: true, note: `Already saved for ${cardWeekShort(next)}` };
+    const handMade = await cardWeekLaterPredictions(fin, next);
+    if (handMade)
+        return { ok: true, note: `Already saved for ${cardWeekShort(next ?? { event: handMade.event, key: '', ts: 0, roster: [] })}` };
+    if (!next)
+        return { ok: false, note: 'No next card yet', msg: `UFCStats doesn't list the card after ${short} yet. Run Card week again once it does. The steps above are kept.` };
+    const saved = async () => (await PropLinePredictorService.getPredictions()).find(p => cardWeekKey(p.event) === next.key);
     const container = document.getElementById('cardContainer');
     if (!container)
         return { ok: false, note: 'Board not ready', msg: 'The board has not loaded yet. Wait for it, then run Card week again.' };
@@ -47725,6 +53003,9 @@ function runCardWeek() {
             state.done[s.id] = { at: Date.now(), note: r.note };
             await storageSet({ [CARD_WEEK_KEY]: state });
             _cw.rows[s.id] = { st: 'done', note: r.note };
+            // 730: a run from the phone or the autopilot shows each step on the phone soon after.
+            if (_cwAutoRun)
+                void runtimeSendMessage({ type: 'PHONE_PUSH', why: `card week ${s.id}` });
         }
         _cw.canRun = false;
         _cw.msg = `✓ ${cardWeekShort(finished)} is wrapped up${next ? ` and ${cardWeekShort(next)} has predictions` : ''}.`;
@@ -47802,6 +53083,7 @@ function runCardWeekAuto(by) {
             const card = _cw.finished;
             await storageSet({ [CARD_WEEK_AUTO_KEY]: { ...status, step: undefined, note: undefined, key: card?.key, event: card?.event, ...patch, at: Date.now(), by } });
             void paintCardWeekAuto();
+            void runtimeSendMessage({ type: 'PHONE_PUSH', why: 'card week result' }); // 730
         };
         await loadCardWeekView();
         if (!_cw.finished) {
@@ -47875,9 +53157,12 @@ function whenFree(fn) {
 async function askLaptopCardWeek() {
     const res = await runtimeSendMessage({ type: 'RUN_CARD_WEEK' });
     _cw.msg = res?.queued
-        ? '✓ Sent. Your laptop starts Card week on its next sync, within about 2 minutes, if Chrome is open there.'
+        ? '✓ Sent. Your laptop starts Card week within about a minute if Chrome is open there, and sends each step back as it finishes: tap the pill at the top to load it.'
         : 'Could not send it. Check your connection and try again.';
     paintCardWeek();
+    // 730: watch for the laptop's answer and offer it on the pill.
+    if (res?.queued)
+        window.__ufcPhone?.watchFresh?.('🗓 Card week update · tap to load');
 }
 function bindCardWeekAuto() {
     document.getElementById('cardWeekAutoOn')?.addEventListener('change', (e) => {
@@ -47886,6 +53171,15 @@ function bindCardWeekAuto() {
         showToast(on ? '🗓 Autopilot on: Card week runs by itself the morning after a card.' : '🗓 Autopilot off. Card week still runs when you press its button.');
     });
     const params = new URLSearchParams(location.search);
+    if (params.get('genpred') === 'phone') {
+        history.replaceState(null, '', location.pathname);
+        void runPredictionsForPhone();
+    }
+    // 730: the phone's "Card week update · tap to load" reloads straight back into the window.
+    if (params.get('open') === 'cardweek') {
+        history.replaceState(null, '', location.pathname);
+        void _firstDataLoad.then(() => setTimeout(() => void openCardWeek(), 300));
+    }
     if (params.get('cardweek') === 'auto') {
         // Opened by the background to run it: drop the flag so a reload doesn't repeat it.
         history.replaceState(null, '', location.pathname);
@@ -48452,6 +53746,9 @@ let _brainSig = '';
 // Every lean the model held on him in past cards, graded at its own line. Built
 // once from storage, again after a settle; the chip sits under his brain chip.
 let _fighterRecords = null;
+// PASS 709 — stats whose leans trailed always-under on each of the last 2 graded cards.
+let _benchAlarms = [];
+let _benchAlarmSig = '';
 let _fighterRecordsSig = '';
 function frDedupeKey(name) {
     const m = name.match(/:\s*(.+?)\s+vs\.?\s+(.+)/i);
@@ -48471,7 +53768,22 @@ async function loadFighterRecords() {
     catch {
         return;
     }
+    // 676: records, brain weights and lean histories read the leans as they stood at the first bell.
+    raw[STORAGE_AI_LEAN_SNAPSHOT_KEY] = preCardSnaps(raw[STORAGE_AI_LEAN_SNAPSHOT_KEY], frDedupeKey, archiveCardDays(raw[STORAGE_PROP_ARCHIVE_KEY], frDedupeKey));
     const map = buildFighterRecords(raw[STORAGE_AI_LEAN_SNAPSHOT_KEY], raw[STORAGE_PROP_ARCHIVE_KEY], frDedupeKey, frNorm);
+    // 709: the base-rate alarm over Best Picks, from the same pre-card reads.
+    try {
+        const rows = (Array.isArray(raw[STORAGE_PROP_ARCHIVE_KEY]) ? raw[STORAGE_PROP_ARCHIVE_KEY] : []);
+        const snaps = (Array.isArray(raw[STORAGE_AI_LEAN_SNAPSHOT_KEY]) ? raw[STORAGE_AI_LEAN_SNAPSHOT_KEY] : []);
+        const { legs, dates } = benchLegs(snaps, makeRowsByEvent(rows, frDedupeKey), frDedupeKey);
+        _benchAlarms = benchAlarms(legs, dates);
+    }
+    catch {
+        _benchAlarms = [];
+    }
+    const alarmSig = _benchAlarms.map(a => `${a.stat}:${a.cards.map(c => `${c.ek}${c.model.h}/${c.under.h}`).join(',')}`).join('|');
+    const alarmChanged = alarmSig !== _benchAlarmSig;
+    _benchAlarmSig = alarmSig;
     // 653: each source's record, for the size of its push.
     try {
         const more = await storageGet([SC_LEANS_KEY, BD_LEANS_KEY, SHADOW_LOG_KEY]);
@@ -48505,6 +53817,11 @@ async function loadFighterRecords() {
         _nudgeRec = rec;
         if (changed && allFighters.length)
             renderFighters();
+        // 685: promoted Challengers switch themselves off (and back on) on their recent record.
+        if (log.length && !fnIsPhone()) {
+            const rows = (Array.isArray(raw[STORAGE_PROP_ARCHIVE_KEY]) ? raw[STORAGE_PROP_ARCHIVE_KEY] : []);
+            await checkPromoSwitches(challengerDiffLegs(log, makeRowsByEvent(rows, frDedupeKey), frDedupeKey));
+        }
     }
     catch { /* fixed sizes */ }
     // 652: grade the FP brains' logged calls and save their earned weights for the next lean build.
@@ -48545,8 +53862,11 @@ async function loadFighterRecords() {
     }
     const sig = [...map.entries()].map(([k, e]) => `${k}:${Object.entries(e.stats).map(([s, c]) => `${s}${c.hit}-${c.miss}`).join(',')}`).sort().join('|');
     _fighterRecords = map;
-    if (sig === _fighterRecordsSig)
+    if (sig === _fighterRecordsSig) {
+        if (alarmChanged && allFighters.length && currentView === 'bestpicks')
+            renderFighters();
         return;
+    }
     _fighterRecordsSig = sig;
     if (allFighters.length)
         renderFighters();
@@ -48620,6 +53940,54 @@ function confBuildHtml(f, lean) {
         return `<div class="cb-row ${cls}" title="${tpEsc(x.tip)}"><span class="cb-l">${tpEsc(x.label)}</span><span class="cb-track"><i style="left:${a.toFixed(1)}%;width:${Math.max(0.8, w).toFixed(1)}%"></i></span><span class="cb-n">${num}</span></div>`;
     }).join('');
     return `<div class="conf-build"><div class="cb-head"><span>CONFIDENCE BUILD</span><em>${lo}–${hi}% scale · hover a step</em></div>${rows}</div>`;
+}
+// ── 688 · ◆ CHANGED since you last looked (services/lean-seen.ts) ───────────
+let _leanSeenBase; // the leans this device showed on its last open
+const SEEN_LABEL = { fp: 'FP', ss: 'SS', ss_r1: 'R1 SS', td: 'TD', ft: 'FT', ctrl: 'CTRL' };
+function seenLeansOf(f) {
+    const out = {};
+    for (const st of SEEN_STATS) {
+        const l = leanForStat(f, st);
+        if (l && (l.lean === 'over' || l.lean === 'under') && Number.isFinite(Number(l.conf)))
+            out[st] = [l.lean === 'over' ? 'o' : 'u', Math.round(Number(l.conf))];
+    }
+    return out;
+}
+function leanSeenChipHtml(f) {
+    if (_leanSeenBase === undefined)
+        _leanSeenBase = readSeen();
+    const base = _leanSeenBase;
+    if (!base)
+        return '';
+    const ch = leanChanges(base.f[(normalizeName(f.name) || f.name).toLowerCase()], seenLeansOf(f));
+    if (!ch.length)
+        return '';
+    const side = (x) => `${x[0] === 'o' ? 'OVER' : 'UNDER'} ${x[1]}`;
+    const when = new Date(base.at).toLocaleString('en-US', { weekday: 'short', hour: 'numeric', minute: '2-digit' });
+    const lines = ch.map(c => `${SEEN_LABEL[c.stat] || c.stat.toUpperCase()}: ${side(c.from)} → ${c.to ? side(c.to) : 'no lean'}`);
+    const flips = ch.filter(c => c.flipped).length;
+    const label = ch.slice(0, 2).map(c => `${SEEN_LABEL[c.stat] || c.stat.toUpperCase()}${c.flipped ? ' ⇄' : c.to && c.to[1] > c.from[1] ? ' ▲' : ' ▼'}`).join(' · ') + (ch.length > 2 ? ` · ${ch.length - 2} more` : '');
+    const tip = `Changed since you last looked (${when}): ${lines.join('; ')}. ⇄ = switched side, ▲ ▼ = confidence up or down 5+. Display only.`;
+    return `<div class="bd-chips"><span class="seen-chip${flips ? ' seen-flip' : ''}" title="${tpEsc(tip)}">◆ CHANGED ${tpEsc(label)}</span></div>`;
+}
+/** Remembers the leans on screen once a minute while the page is visible. */
+function startLeanSeenSaver() {
+    if (_leanSeenBase === undefined)
+        _leanSeenBase = readSeen();
+    setInterval(() => {
+        if (typeof document !== 'undefined' && document.visibilityState !== 'visible')
+            return;
+        const cur = {};
+        for (const f of allFighters) {
+            if (!isUpcomingCardFighter(f.name))
+                continue;
+            const s = seenLeansOf(f);
+            if (Object.keys(s).length)
+                cur[(normalizeName(f.name) || f.name).toLowerCase()] = s;
+        }
+        if (Object.keys(cur).length)
+            writeSeen(cur);
+    }, 60000);
 }
 function stabilityChipHtml(f) {
     const card = _leanHist?.get(frDedupeKey(upcomingEventName || ''));
@@ -49050,18 +54418,28 @@ function minerSectionHtml() {
 // built when the window opens and again after a settle.
 let _rtObs = null;
 let _rtLast = null;
+/** 784: which book's lines and which cards the tester reads (kept while he switches props). */
+let _rtFilter = { book: null, since: 'all' };
+let _rtHist = null;
 const RT_PRESETS = [
     ['SS under vs a TD threat', { stat: 'ss', side: 'under', conds: [{ field: 'opp:td', op: '>=', value: 1.5 }], model: 'any', minConf: null }],
     ['FT under, short FT line', { stat: 'ft', side: 'under', conds: [{ field: 'line', op: '<=', value: 9.5 }], model: 'any', minConf: null }],
     ['Sure FP overs', { stat: 'fp', side: 'over', conds: [], model: 'same', minConf: 70 }],
     ['SS over, line rising', { stat: 'ss', side: 'over', conds: [{ field: 'move', op: '>=', value: 1 }], model: 'any', minConf: null }],
 ];
+function rtFightRow(h, card, at) {
+    const rows = h;
+    return rows.find(x => !!x.event && frDedupeKey(String(x.event)) === card)
+        ?? (Number.isFinite(at) ? rows.find(x => { const t = factDate(x.date); return Number.isFinite(t) && Math.abs(t - at) <= 2 * 86400000; }) : undefined)
+        ?? null;
+}
 async function rtObs() {
     if (_rtObs)
         return _rtObs;
     // 659: every cached UFCStats history, for the fighter fields as of each card.
     const all = await storageGetAll();
     const hist = new Map();
+    _rtHist = hist; // 780: the THIS CARD picker reads the same histories, as of today
     for (const [k, v] of Object.entries(all)) {
         if (!k.startsWith('ufcstats_v51_') || !v || typeof v !== 'object')
             continue;
@@ -49082,9 +54460,35 @@ async function rtObs() {
         const a = hist.get(frNorm(fighter)), b = opp ? hist.get(frNorm(opp)) : undefined;
         if (!a && !b)
             return null;
-        return factFields(a ? factsAsOf(a.h, at, skip) : null, b ? factsAsOf(b.h, at, skip) : null, a?.stance, b?.stance, { me: a?.phys, op: b?.phys, at });
+        const out = factFields(a ? factsAsOf(a.h, at, skip) : null, b ? factsAsOf(b.h, at, skip) : null, a?.stance, b?.stance, { me: a?.phys, op: b?.phys, at });
+        // 781: what happened in this fight (his UFCStats row for it), for the what-if fields.
+        const row = a ? rtFightRow(a.h, card, at) : null;
+        if (row) {
+            const num = (v) => (v != null && Number.isFinite(Number(v)) ? Number(v) : null);
+            const put = (k, v) => { if (v != null)
+                out[k] = v; };
+            put('in:td', num(row.td));
+            put('in:ss', num(row.sigStr));
+            put('in:ctrl', num(row.ctrlSecs) != null ? Math.round(num(row.ctrlSecs) / 6) / 10 : null);
+            put('in:optd', num(row.oppStats?.td));
+            put('in:opss', num(row.oppStats?.sigStr));
+            put('in:opctrl', num(row.oppStats?.ctrlSecs) != null ? Math.round(num(row.oppStats?.ctrlSecs) / 6) / 10 : null);
+            put('in:mins', num(row.timeSecs) != null ? Math.round(num(row.timeSecs) / 6) / 10 : null);
+            const res = String(row.result || '').toLowerCase();
+            if (res === 'win' || res === 'loss')
+                out['in:won'] = res === 'win' ? 1 : 0;
+            if (row.method)
+                out['in:fin'] = /\b(KO|TKO|SUB)/i.test(String(row.method)) ? 1 : 0;
+        }
+        return out;
     };
-    _rtObs = buildRuleObs(all[STORAGE_PROP_ARCHIVE_KEY], all[STORAGE_AI_LEAN_SNAPSHOT_KEY], frDedupeKey, frNorm, facts);
+    // 781: an opponent the archive left as "Unknown Opponent" or a surname, from his history.
+    const resolveOpp = (fighter, card, date) => {
+        const a = hist.get(frNorm(fighter));
+        const row = a ? rtFightRow(a.h, card, Date.parse(date)) : null;
+        return row?.opponent ? String(row.opponent) : null;
+    };
+    _rtObs = buildRuleObs(all[STORAGE_PROP_ARCHIVE_KEY], preCardSnaps(all[STORAGE_AI_LEAN_SNAPSHOT_KEY], frDedupeKey, archiveCardDays(all[STORAGE_PROP_ARCHIVE_KEY], frDedupeKey)), frDedupeKey, frNorm, facts, resolveOpp); // 676
     return _rtObs;
 }
 // 654: the rule builder as a console — segmented stat / side / model switches,
@@ -49117,27 +54521,460 @@ function rtFormHtml(r) {
     const opt = (v, label, cur) => `<option value="${v}"${v === cur ? ' selected' : ''}>${tpEsc(label)}</option>`;
     const seg = (name, items, cur, cls = '') => `<div class="rt-seg ${cls}" data-rt-seg="${name}" role="radiogroup">${items.map(([v, l]) => `<button type="button" class="rt-opt${v === cur ? ' on' : ''}" data-v="${v}" role="radio" aria-checked="${v === cur}">${l}</button>`).join('')}</div>`;
     const cond = (i) => rtSlotHtml(i, r.conds[i]);
-    return `<div class="rt-presets"><span class="rt-cap">QUICK LOAD</span>${RT_PRESETS.map(([l], i) => `<button type="button" class="rt-preset" data-rt-preset="${i}">⚡ ${tpEsc(l)}</button>`).join('')}</div>
+    return `${rtCardHtml()}<div class="rt-presets"><span class="rt-cap">QUICK LOAD</span>${RT_PRESETS.map(([l], i) => `<button type="button" class="rt-preset" data-rt-preset="${i}">⚡ ${tpEsc(l)}</button>`).join('')}</div>
     <div id="rtSavedRow">${rtSavedHtml()}</div>
     <div class="rt-console">
       <div class="rt-block"><span class="rt-cap">BET</span>${seg('stat', RT_SEG_STATS, r.stat, 'rt-seg-stat')}${seg('side', [['over', '▲ OVER'], ['under', '▼ UNDER']], r.side, 'rt-seg-side')}</div>
       <div class="rt-block rt-block-conds"><span class="rt-cap">WHEN</span><div class="rt-slots">${[0, 1, 2].map(cond).join('')}</div></div>
-      <div class="rt-block"><span class="rt-cap">MODEL</span>${seg('model', [['any', 'ANY'], ['same', 'WITH IT'], ['against', 'AGAINST'], ['none', 'NO LEAN']], r.model, 'rt-seg-model')}<label class="rt-conf"><span>CONF ≥</span><input data-rt="conf" type="number" inputmode="numeric" step="1" min="0" max="100" value="${r.minConf ?? ''}" placeholder="any"></label></div>
+      <div class="rt-block"><span class="rt-cap">MODEL</span>${seg('model', [['any', 'ANY'], ['same', 'WITH IT'], ['against', 'AGAINST'], ['none', 'NO LEAN']], r.model, 'rt-seg-model')}<label class="rt-conf"><span>MIN CONF</span><input data-rt="conf" type="number" inputmode="numeric" step="1" min="0" max="100" value="${r.minConf ?? ''}" placeholder="any"></label></div>
+      <div class="rt-block rt-block-lines"><span class="rt-cap">LINES</span>${seg('book', [['', 'ALL BOOKS'], ...RT_BOOKS], (r.book !== undefined ? r.book : _rtFilter.book) || '', 'rt-seg-book')}${seg('since', [['all', 'ALL CARDS'], ['last10', 'LAST 10 CARDS']], (r.since !== undefined && r.since ? r.since : _rtFilter.since), 'rt-seg-since')}</div>
       <div class="rt-actions"><button type="button" class="rt-run" data-rt-run>▶ RUN TEST</button><button type="button" class="rt-copy" data-rt-save${_rtLast ? '' : ' disabled'}>★ SAVE</button><button type="button" class="rt-copy" data-rt-copy${_rtLast ? '' : ' disabled'}>📋 COPY FOR THE BRAIN</button></div>
     </div>`;
 }
+// ── PASS 780 · THIS CARD ─────────────────────────────────────────────────────
+// Pick a fight on the upcoming card, then one of its props: the tester loads that bet
+// (the stat, and the side the model leans; the under when it has no lean) and fills the
+// conditions with that fighter's own numbers, so the result reads "props like this one".
+// Each condition points the way he sits from the middle of the archive's props on that
+// stat (a line or a pace above the typical one reads "≥ his", below it "≤ his"), and a
+// condition is left out when it would leave fewer than 25 settled plays or narrows nothing.
+let _rtCardSel = { fight: 0, key: null };
+let _rtCardLoaded = null;
+/** 781: the prop the form was loaded from (its THIS CARD key), for filling in fields picked after. */
+let _rtCardCtx = null;
+/** The fields each stat's card load tries, in order (three at most). */
+const RT_CARD_FIELDS = {
+    fp: ['line', 'opp:fp', 'me:finish', 'op:finish'],
+    ss: ['line', 'opp:td', 'op:sapm', 'me:slpm'],
+    ss_r1: ['line', 'op:sapm', 'me:slpm', 'opp:td'],
+    td: ['line', 'me:td15', 'opp:td', 'op:td15'],
+    ft: ['line', 'me:finish', 'op:finish', 'me:avgmin'],
+    ctrl: ['line', 'me:td15', 'op:td15', 'opp:td'],
+};
+const RT_CARD_MIN_LEFT = 25;
+const RT_CARD_BOOKS = ['underdog', 'prizepicks', 'pick6', 'betr', 'draftkings_sportsbook'];
+const RT_BOOK_SHORT = { underdog: 'UD', prizepicks: 'PP', pick6: 'P6', betr: 'BTR', draftkings_sportsbook: 'DK' };
+const RT_INT_FIELD = /^(me|op):(ufc|finish|layoff|streak)$|^mx:exp$/;
+/** His prop on one stat as the board has it: the line the lean was made at (else the
+ *  books in the archive's order), the book, and the model's lean. FP uses the Pick6 /
+ *  Underdog / Betr scale the archive's FP lines are on (PrizePicks only when alone). */
+function rtLiveProp(f, stat) {
+    const all = getSourceLineEntries(f, stat).filter(e => Number.isFinite(e.value));
+    const pool = stat === 'fp' && all.some(e => e.platform !== 'prizepicks') ? all.filter(e => e.platform !== 'prizepicks') : all;
+    if (!pool.length)
+        return null;
+    const l = leanForStat(f, stat);
+    const own = Number(l?.line);
+    const rank = (b) => { const i = RT_CARD_BOOKS.indexOf(b); return i < 0 ? 99 : i; };
+    const e = pool.find(x => x.value === own) ?? pool.slice().sort((x, y) => rank(x.platform) - rank(y.platform))[0];
+    const lean = l && (l.lean === 'over' || l.lean === 'under') ? l.lean : null;
+    return { stat, line: e.value, book: e.platform, lean, conf: lean && Number.isFinite(Number(l?.conf)) ? Math.round(Number(l?.conf)) : null };
+}
+/** The upcoming card's fights in board order, each corner's props, and the fight's FT line. */
+function rtCardFights() {
+    const seen = new Set();
+    const out = [];
+    const corner = (f) => ({
+        f, ml: Number.isFinite(Number(f.moneyline ?? resolveMoneylineFromMap(f.name))) ? Number(f.moneyline ?? resolveMoneylineFromMap(f.name)) : null,
+        props: ['fp', 'ss', 'ss_r1', 'td', 'ctrl'].map(st => rtLiveProp(f, st)).filter((p) => !!p),
+    });
+    for (const f of allFighters) {
+        if (!isUpcomingCardFighter(f.name))
+            continue;
+        const k = frNorm(f.name);
+        if (seen.has(k))
+            continue;
+        const o = opponentEntryOf(f);
+        seen.add(k);
+        if (o)
+            seen.add(frNorm(o.name));
+        out.push({ a: corner(f), b: o ? corner(o) : null, ft: rtLiveProp(f, 'ft') ?? (o ? rtLiveProp(o, 'ft') : null) });
+    }
+    // Card order: the main event, then the card as UFCStats lists it (unmatched fights last).
+    const hp = findHeadlinerPair();
+    const inPair = (name, pr) => { const n = normalizeName(name) || name; return n === pr.f1 || n === pr.f2 || strictCardNameMatch(n, pr.f1) || strictCardNameMatch(n, pr.f2); };
+    const slot = (x) => {
+        const names = [x.a.f.name, x.b?.f.name].filter((n) => !!n);
+        if (hp && names.some(n => inPair(n, hp)))
+            return -1;
+        const k = upcomingCardPairs.findIndex(pr => names.some(n => inPair(n, pr)));
+        return k < 0 ? 999 : k;
+    };
+    return out.filter(x => x.a.props.length || x.b?.props.length || x.ft).map((x, i) => ({ x, i, s: slot(x) })).sort((p, q) => p.s - q.s || p.i - q.i).map(o => o.x);
+}
+/** Every field a rule reads, for him on this card: the prop's line, his and his
+ *  opponent's other lines, the FT line, and the fighter fields as of today. */
+function rtLiveFields(f, opp, prop) {
+    const out = { line: prop.line };
+    for (const st of ['fp', 'ss', 'ss_r1', 'td', 'ctrl']) {
+        const a = rtLiveProp(f, st);
+        if (a)
+            out[`own:${st}`] = a.line;
+        const b = opp ? rtLiveProp(opp, st) : null;
+        if (b)
+            out[`opp:${st}`] = b.line;
+    }
+    const ft = rtLiveProp(f, 'ft') ?? (opp ? rtLiveProp(opp, 'ft') : null);
+    if (ft)
+        out['ftline'] = ft.line;
+    const now = Date.now();
+    const hist = (x) => (x ? _rtHist?.get(frNorm(x.name)) ?? (Array.isArray(x.db?.history) ? { h: x.db.history, stance: null, phys: {} } : null) : null);
+    const a = hist(f), b = hist(opp);
+    Object.assign(out, factFields(a ? factsAsOf(a.h, now) : null, b ? factsAsOf(b.h, now) : null, a?.stance, b?.stance, { me: a?.phys, op: b?.phys, at: now }));
+    return out;
+}
+/** A condition's value: lines as posted; counts and percents whole; paces to 0.1,
+ *  rounded toward him so his own fight always passes. */
+function rtCardRound(field, v, op) {
+    if (field === 'line' || field === 'ftline' || field.startsWith('own:') || field.startsWith('opp:'))
+        return v;
+    const k = RT_INT_FIELD.test(field) ? 1 : 10;
+    return op === '>=' ? Math.floor(v * k + 1e-9) / k : Math.ceil(v * k - 1e-9) / k;
+}
+async function rtRuleForProp(f, opp, prop) {
+    const mine = rtView(await rtObs(), _rtFilter).filter(o => o.stat === prop.stat);
+    const live = rtLiveFields(f, opp, prop);
+    const rule = { stat: prop.stat, side: prop.lean ?? 'under', conds: [], model: 'any', minConf: null, book: _rtFilter.book, since: _rtFilter.since };
+    for (const field of RT_CARD_FIELDS[prop.stat] || ['line']) {
+        if (rule.conds.length >= 3)
+            break;
+        const v = live[field];
+        if (v == null || !Number.isFinite(v))
+            continue;
+        const vals = mine.map(o => rtFieldValue(o, field)).filter((x) => x != null && Number.isFinite(x)).sort((p, q) => p - q);
+        if (vals.length < RT_CARD_MIN_LEFT)
+            continue;
+        const op = v >= vals[vals.length >> 1] ? '>=' : '<=';
+        const conds = [...rule.conds, { field, op, value: rtCardRound(field, v, op) }];
+        const before = runRule(mine, rule), left = runRule(mine, { ...rule, conds });
+        const n0 = before.hit + before.miss, n1 = left.hit + left.miss;
+        // Leave it out when it leaves too few plays, or narrows nothing (TD line ≥ 0.5).
+        if (n1 < RT_CARD_MIN_LEFT || n1 >= n0 * 0.98)
+            continue;
+        rule.conds = conds;
+    }
+    return rule;
+}
+function rtCardHtml() {
+    const fights = rtCardFights();
+    if (!fights.length)
+        return '';
+    const i = Math.min(Math.max(0, _rtCardSel.fight), fights.length - 1);
+    const fx = fights[i];
+    const last = (n) => prettyName(n).split(' ').slice(-1)[0] || n;
+    const tabs = fights.map((x, j) => `<button type="button" class="rt-ftab${j === i ? ' on' : ''}" data-rt-fight="${j}" role="tab" aria-selected="${j === i}">${tpEsc(last(x.a.f.name))}<i>·</i>${tpEsc(x.b ? last(x.b.f.name) : '—')}</button>`).join('');
+    const chip = (key, p, who) => {
+        const arrow = p.lean === 'over' ? '▲' : p.lean === 'under' ? '▼' : '·';
+        const side = (p.lean ?? 'under').toUpperCase();
+        const title = `Load ${who}: ${RT_LABEL[p.stat]} ${side} ${p.line} (${RT_BOOK_SHORT[p.book] || p.book})${p.lean ? `, the side the model leans${p.conf != null ? ` at ${p.conf}` : ''}` : '. The model has no lean, so it starts on the under'}`;
+        const pk = _rtCombo.on ? _rtCombo.picks.indexOf(key) : -1;
+        const lit = _rtCombo.on ? pk >= 0 : _rtCardSel.key === key;
+        return `<button type="button" class="rt-prop ${p.lean ?? 'none'}${lit ? ' on' : ''}${pk >= 0 ? ' pick' : ''}" data-rt-prop="${key}" title="${tpEsc(_rtCombo.on ? `${pk >= 0 ? 'Drop' : 'Pick'} ${who}: ${RT_LABEL[p.stat]} ${p.line}` : title)}" aria-pressed="${lit}">${pk >= 0 ? `<em class="rt-pick-badge">${pk ? 'B' : 'A'}</em>` : ''}<b>${RT_LABEL[p.stat]}</b><span>${p.line}</span><i aria-hidden="true">${arrow}</i></button>`;
+    };
+    const corner = (c, side) => (c
+        ? `<div class="rt-corner"><div class="rt-corner-name">${tpEsc(prettyName(c.f.name))}${c.ml != null ? `<em>${c.ml > 0 ? '+' : ''}${c.ml}</em>` : ''}</div><div class="rt-props">${c.props.length ? c.props.map(p => chip(`${i}|${side}|${p.stat}`, p, prettyName(c.f.name))).join('') : '<span class="rt-noprops">no lines posted yet</span>'}</div></div>`
+        : '<div class="rt-corner"><span class="rt-noprops">opponent not on the board</span></div>');
+    const ft = fx.ft ? `<div class="rt-ftrow"><span class="rt-cap">THE FIGHT</span>${chip(`${i}|ft|ft`, fx.ft, 'the fight')}</div>` : '';
+    const note = _rtCombo.on
+        ? `<div class="rt-card-note rt-combo-note"><b>COMBO</b> Tap two props${_rtCombo.picks.length ? ` (${_rtCombo.picks.length} of 2 picked)` : ''}. In the same fight it shows how often both hit together, against what you’d expect if they had nothing to do with each other. Tap a picked prop again to drop it.</div>`
+        : _rtCardLoaded
+            ? `<div class="rt-card-note">Loaded <b>${tpEsc(_rtCardLoaded)}</b>. Each condition is his number, pointing the way he sits from the typical prop. Change or clear any of them.</div>`
+            : '<div class="rt-card-note">Pick a fight, then a prop. It loads that bet with the fighter’s own numbers and runs it. SCAN runs every prop at once; COMBO pairs two.</div>';
+    const acts = `<span class="rt-card-acts"><button type="button" class="rt-card-btn" data-rt-scan-all title="Run every prop on the card with the conditions a tap fills, in one table">▶ SCAN ALL PROPS</button><button type="button" class="rt-card-btn combo${_rtCombo.on ? ' on' : ''}" data-rt-combo aria-pressed="${_rtCombo.on}" title="Pick two props and see how often they hit together">⚭ COMBO</button></span>`;
+    return `<div class="rt-card${_rtCombo.on ? ' is-combo' : ''}" id="rtCard"><div class="rt-card-head"><span class="rt-cap">THIS CARD</span><span class="rt-card-ev">${tpEsc(upcomingEventName || 'Upcoming card')}</span><span class="rt-card-n">${fights.length} fight${fights.length === 1 ? '' : 's'}</span>${acts}</div><div class="rt-ftabs" role="tablist" aria-label="Fights on this card">${tabs}</div><div class="rt-fight">${corner(fx.a, 'a')}<span class="rt-vs" aria-hidden="true">VS</span>${corner(fx.b, 'b')}</div>${ft}${note}</div>`;
+}
+// ── 781 · fill a picked field with his number ────────────────────────────────
+// Once a THIS CARD prop is loaded, picking a field in a condition fills it with that
+// fight's number: a line field with the line (every distinct posted line is a chip,
+// with its books, so Caio Borralho's TD shows 1.5 DK and 2.5 P6 UD to choose from), a
+// what-if field with the line it's measured against (the opponent's takedowns in the
+// fight starts at his TD line, OVER: "he gets his takedowns"), and a fighter field with
+// his value, pointing the way he sits from the typical prop.
+function rtCtx() {
+    if (!_rtCardCtx)
+        return null;
+    const [fi, side, stat] = _rtCardCtx.split('|');
+    const fx = rtCardFights()[Number(fi)];
+    if (!fx)
+        return null;
+    const c = side === 'b' ? fx.b : fx.a, o = side === 'b' ? fx.a : fx.b;
+    const prop = side === 'ft' ? fx.ft : c?.props.find(p => p.stat === stat) ?? null;
+    return c && prop ? { f: c.f, opp: o?.f ?? null, prop } : null;
+}
+function rtLinesOf(xs, stat) {
+    const m = new Map();
+    for (const x of xs) {
+        if (!x)
+            continue;
+        for (const e of getSourceLineEntries(x, stat)) {
+            if (!Number.isFinite(e.value))
+                continue;
+            const l = m.get(e.value) || [];
+            const b = RT_BOOK_SHORT[e.platform] || e.platform;
+            if (!l.includes(b))
+                l.push(b);
+            m.set(e.value, l);
+        }
+    }
+    return [...m.entries()].sort((a, b) => a[0] - b[0]).map(([v, bs]) => ({ v, tag: bs.join(' ') }));
+}
+function rtSuggest(field) {
+    const ctx = rtCtx();
+    if (!ctx || !field || RT_BOOL.has(field))
+        return null;
+    const { f, opp, prop } = ctx;
+    const me = prettyName(f.name).split(' ').slice(-1)[0] || f.name, them = opp ? prettyName(opp.name).split(' ').slice(-1)[0] || opp.name : 'opponent';
+    const lines = (who, xs, stat) => { const opts = rtLinesOf(xs, stat); return opts.length ? { who, op: '>=', opts } : null; };
+    if (field === 'line')
+        return prop.stat === 'ft' ? lines('the fight', [f, opp], 'ft') : lines(me, [f], prop.stat);
+    if (field === 'ftline' || field === 'in:mins')
+        return lines('the fight', [f, opp], 'ft');
+    if (field.startsWith('own:'))
+        return lines(me, [f], field.slice(4));
+    if (field.startsWith('opp:'))
+        return lines(them, [opp], field.slice(4));
+    const IN = { 'in:optd': [true, 'td'], 'in:opctrl': [true, 'ctrl'], 'in:opss': [true, 'ss'], 'in:td': [false, 'td'], 'in:ctrl': [false, 'ctrl'], 'in:ss': [false, 'ss'] };
+    if (IN[field]) {
+        const [o, st] = IN[field];
+        return lines(o ? them : me, [o ? opp : f], st);
+    }
+    if (field.startsWith('me:') || field.startsWith('op:') || field.startsWith('mx:')) {
+        const v = rtLiveFields(f, opp, prop)[field];
+        if (v == null || !Number.isFinite(v))
+            return null;
+        const vals = (_rtObs || []).filter(o => o.stat === prop.stat).map(o => rtFieldValue(o, field)).filter((x) => x != null && Number.isFinite(x)).sort((p, q) => p - q);
+        const op = vals.length && v < vals[vals.length >> 1] ? '<=' : '>=';
+        return { who: field.startsWith('op:') ? them : field.startsWith('mx:') ? 'matchup' : me, op, opts: [{ v: rtCardRound(field, v, op), tag: '' }] };
+    }
+    return null;
+}
+function rtResolveKey(key, fights = rtCardFights()) {
+    const [fi, corner, stat] = key.split('|');
+    const fx = fights[Number(fi)];
+    if (!fx)
+        return null;
+    const c = corner === 'b' ? fx.b : fx.a, o = corner === 'b' ? fx.a : fx.b;
+    const prop = corner === 'ft' ? fx.ft : c?.props.find(p => p.stat === stat) ?? null;
+    return c && prop ? { fi: Number(fi), corner, fx, c, o, prop } : null;
+}
+const rtLastName = (n) => (n ? prettyName(n).split(' ').slice(-1)[0] || n : '—');
+const rtGrade = (o, side) => (o.result === o.line ? 'push' : (side === 'over' ? o.result > o.line : o.result < o.line) ? 'hit' : 'miss');
+// Scan: every prop on the card through its tap rule. For each it shows the side the
+// archive favours (the model's lean unless the other side beats its side by more), so
+// a row can disagree with the model. Taking the better side makes a fluke twice as
+// likely: at the 1.5-standard-error bar about 1 prop in 7.5 shows EDGE by luck alone.
+const RT_SCAN_LUCK = 0.134;
+let _rtScanHtml = null;
+let _rtCombo = { on: false, picks: [], sides: [null, null] };
+let _rtComboShown = false; // scroll to the combo once per pair, not on every side switch
+async function rtScan() {
+    const body = document.getElementById('ruleTestBody');
+    if (!body)
+        return;
+    body.classList.add('rt-scanning');
+    const obs = rtView(await rtObs(), _rtFilter);
+    const fights = rtCardFights();
+    const rows = [];
+    for (const [i, fx] of fights.entries()) {
+        const keys = [];
+        for (const [corner, c] of [['a', fx.a], ['b', fx.b]])
+            for (const p of c?.props || [])
+                keys.push(`${i}|${corner}|${p.stat}`);
+        if (fx.ft)
+            keys.push(`${i}|ft|ft`);
+        for (const key of keys) {
+            const k = rtResolveKey(key, fights);
+            if (!k)
+                continue;
+            const rule = await rtRuleForProp(k.c.f, k.o?.f ?? null, k.prop);
+            const mine = runRule(obs, rule);
+            const theirs = runRule(obs, { ...rule, side: rule.side === 'over' ? 'under' : 'over' });
+            const flip = theirs.gap > mine.gap && theirs.side !== 'few';
+            const ft = k.corner === 'ft';
+            const side = flip ? (rule.side === 'over' ? 'under' : 'over') : rule.side;
+            // The book has to take that side: Pick6 control and an underdog's Pick6/Betr FP are over only, etc.
+            const book = k.prop.book;
+            const blocked = side === 'under' && (k.prop.stat === 'fp' ? shouldSkipFpSideForFighter(k.c.f, 'fp', 'under', book) : !statUnderBookOffered(k.c.f, k.prop.stat, book));
+            rows.push({ key, who: ft ? `${rtLastName(fx.a.f.name)} · ${rtLastName(fx.b?.f.name)}` : prettyName(k.c.f.name), vs: ft ? 'the fight' : `vs ${rtLastName(k.o?.f.name)}`, stat: k.prop.stat, line: k.prop.line, book: k.prop.book, lean: k.prop.lean, side, res: flip ? theirs : mine, differs: flip && k.prop.lean != null, blocked });
+        }
+    }
+    const rank = { beats: 0, same: 1, trails: 2, few: 3 };
+    rows.sort((a, b) => rank[a.res.side] - rank[b.res.side] || b.res.gap - a.res.gap || (b.res.hit + b.res.miss) - (a.res.hit + a.res.miss));
+    const judged = rows.filter(r => r.res.side !== 'few').length;
+    const edges = rows.filter(r => r.res.side === 'beats').length;
+    const differs = rows.filter(r => r.differs).length;
+    const luck = Math.round(judged * RT_SCAN_LUCK);
+    const V = { beats: 'EDGE', same: 'NO EDGE', trails: 'TRAILS', few: 'TOO FEW' };
+    const row = (r) => {
+        const n = r.res.hit + r.res.miss, bn = r.res.base.hit + r.res.base.miss;
+        const pct = n ? Math.round((r.res.hit / n) * 100) : null, base = bn ? Math.round((r.res.base.hit / bn) * 100) : null;
+        const gap = r.res.gap;
+        return `<button type="button" class="rt-scan-row ${r.res.side}${r.differs ? ' differs' : ''}${r.blocked ? ' blocked' : ''}" data-rt-scan="${r.key}" data-rt-scan-side="${r.side}" data-f="${r.res.side === 'beats' ? 'edge' : ''} ${r.differs ? 'differs' : ''}" title="Open in the tester">`
+            + `<span class="rs-who">${tpEsc(r.who)}<i>${tpEsc(r.vs)}</i></span>`
+            + `<span class="rs-prop"><b>${RT_LABEL[r.stat]}</b> ${r.line}<i>${RT_BOOK_SHORT[r.book] || r.book}</i></span>`
+            + `<span class="rs-side ${r.side}">${r.side === 'over' ? '▲' : '▼'} ${r.side.toUpperCase()}${r.blocked ? `<em class="nb" title="${RT_BOOK_SHORT[r.book] || r.book} doesn’t take the under on this prop">not on ${RT_BOOK_SHORT[r.book] || r.book}</em>` : r.differs ? '<em>≠ model</em>' : r.lean == null ? '<em class="nl">no lean</em>' : ''}</span>`
+            + `<span class="rs-rec">${r.res.hit}–${r.res.miss}</span>`
+            + `<span class="rs-pct"><b>${pct ?? '—'}${pct != null ? '%' : ''}</b><i>side ${base ?? '—'}%</i></span>`
+            + `<span class="rs-gap ${gap > 0 ? 'pos' : gap < 0 ? 'neg' : ''}">${n && bn ? `${gap > 0 ? '+' : gap < 0 ? '−' : '±'}${Math.abs(gap).toFixed(1)}` : '—'}</span>`
+            + `<span class="rs-v ${r.res.side}">${V[r.res.side]}</span></button>`;
+    };
+    const filt = rtFilterText(_rtFilter);
+    _rtScanHtml = `<div class="rt-scan"><div class="rt-scan-head"><span class="rt-cap">SCAN · ${tpEsc(upcomingEventName || 'this card')}${filt ? ` · ${tpEsc(filt.toUpperCase())}` : ''}</span><div class="rt-scan-nums"><span><b>${rows.length}</b> props</span><span><b>${edges}</b> show an edge over their side</span><span><b>~${luck}</b> would by luck alone</span>${differs ? `<span><b>${differs}</b> where history favours the other side</span>` : ''}</div>`
+        + `<p class="rt-scan-why">Each prop runs with the conditions a tap fills, on the side the archive favours (the model’s lean unless the other side does better). Taking the better side doubles the room for flukes, so about 1 prop in 7.5 clears the bar by luck: a row is a lead to open and check, not a bet. A row marked “not on” is an under that book doesn’t take.</p>`
+        + `<div class="rt-seg rt-seg-f" data-rt-scan-filter role="radiogroup"><button type="button" class="rt-opt on" data-f="all">ALL ${rows.length}</button><button type="button" class="rt-opt" data-f="edge">EDGE ${edges}</button><button type="button" class="rt-opt" data-f="differs">≠ MODEL ${differs}</button></div></div>`
+        + `<div class="rt-scan-cols" aria-hidden="true"><span>FIGHTER</span><span>PROP</span><span>SIDE</span><span>RECORD</span><span>HIT</span><span>EDGE</span><span></span></div>`
+        + `<div class="rt-scan-list" data-f="all">${rows.map(row).join('')}</div></div>`;
+    body.classList.remove('rt-scanning');
+    body.innerHTML = _rtScanHtml;
+    rtShowBody(body);
+}
+/** Bring the result into view (the scan and combo start from the top of the window). */
+function rtShowBody(body) {
+    const still = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+    try {
+        body.scrollIntoView({ behavior: still ? 'auto' : 'smooth', block: 'start' });
+    }
+    catch { /* old engines */ }
+}
+// Combo: two props. In the same fight, every past fight with both props on that
+// relation (same fighter, or one each) is a pair; it shows each alone, both together
+// and what both would be if they had nothing to do with each other (A × B). "Lines
+// like these" keeps only pairs where each leg's line sat his way of the typical line.
+// Different fights share nothing, so both is A × B.
+async function rtComboRun() {
+    const body = document.getElementById('ruleTestBody');
+    if (!body)
+        return;
+    const fights = rtCardFights();
+    const legs = _rtCombo.picks.map(k => rtResolveKey(k, fights)).filter((x) => !!x);
+    if (legs.length < 2) {
+        body.innerHTML = `<p class="rt-empty">Pick ${legs.length ? 'one more prop' : 'two props'} on THIS CARD.</p>`;
+        return;
+    }
+    body.classList.add('rt-scanning');
+    const obs = rtView(await rtObs(), _rtFilter);
+    const rules = await Promise.all(legs.map(k => rtRuleForProp(k.c.f, k.o?.f ?? null, k.prop)));
+    rules.forEach((r, i) => { const sd = _rtCombo.sides[i]; if (sd)
+        r.side = sd; });
+    const [A, B] = legs, [rA, rB] = rules;
+    const same = A.fi === B.fi;
+    const ftA = A.corner === 'ft', ftB = B.corner === 'ft';
+    const rel = !same ? 'cross' : ftA && ftB ? 'dup' : ftA || ftB ? 'fight' : A.corner === B.corner ? 'self' : 'opp';
+    const relText = { cross: 'DIFFERENT FIGHTS', dup: 'THE SAME PROP TWICE', fight: 'SAME FIGHT · A FIGHTER PROP AND THE FIGHT’S LENGTH', self: 'SAME FIGHT · SAME FIGHTER', opp: 'SAME FIGHT · ONE EACH' };
+    const legHtml = (k, r, i) => `<div class="rt-leg"><em class="rt-pick-badge">${i ? 'B' : 'A'}</em><span class="rt-leg-who">${tpEsc(k.corner === 'ft' ? `${rtLastName(k.fx.a.f.name)} · ${rtLastName(k.fx.b?.f.name)}` : prettyName(k.c.f.name))}</span><span class="rt-leg-prop"><b>${RT_LABEL[k.prop.stat]}</b> ${k.prop.line}<i>${RT_BOOK_SHORT[k.prop.book] || k.prop.book}</i></span><div class="rt-seg rt-seg-side" role="radiogroup" data-rt-cside="${i}"><button type="button" class="rt-opt${r.side === 'over' ? ' on' : ''}" data-v="over">▲ OVER</button><button type="button" class="rt-opt${r.side === 'under' ? ' on' : ''}" data-v="under">▼ UNDER</button></div></div>`;
+    const cf = rtFilterText(_rtFilter);
+    const head = `<div class="rt-combo"><div class="rt-combo-legs">${legHtml(A, rA, 0)}<span class="rt-combo-plus">+</span>${legHtml(B, rB, 1)}</div><div class="rt-combo-rel">${relText[rel]}${cf ? ` · ${tpEsc(cf.toUpperCase())}` : ''}</div>`;
+    const pct = (h, n) => (n ? `${Math.round((h / n) * 100)}%` : '—');
+    if (rel === 'dup') {
+        body.classList.remove('rt-scanning');
+        body.innerHTML = `${head}<p class="rt-empty">That’s one prop picked twice. Pick a different second prop.</p></div>`;
+        return;
+    }
+    if (rel === 'cross') {
+        const xa = runRule(obs, rA), xb = runRule(obs, rB);
+        const na = xa.hit + xa.miss, nb = xb.hit + xb.miss;
+        const pa = na ? xa.hit / na : 0, pb = nb ? xb.hit / nb : 0;
+        body.classList.remove('rt-scanning');
+        body.innerHTML = `${head}<div class="rt-combo-grid one"><div class="rt-combo-col"><span class="rt-cap">SPOTS LIKE THESE <i>each leg with its own conditions</i></span>`
+            + `<div class="rc-row"><span>A hits</span><b>${pct(xa.hit, na)}</b><i>${xa.hit}–${xa.miss}</i></div><div class="rc-row"><span>B hits</span><b>${pct(xb.hit, nb)}</b><i>${xb.hit}–${xb.miss}</i></div>`
+            + `<div class="rc-row both"><span>BOTH</span><b>${na && nb ? `${Math.round(pa * pb * 100)}%` : '—'}</b><i>A × B</i></div></div></div>`
+            + `<p class="rt-combo-why">Different fights share nothing, so both hitting is about A × B. Same-fight pairs are where a combo can be better or worse than that.</p></div>`;
+        return;
+    }
+    // Pair the archive: the fighter-prop leg X drives; Y is on the same fighter, his opponent, or the fight.
+    const swap = ftA && !ftB;
+    const [kx, ky, rx, ry] = swap ? [B, A, rB, rA] : [A, B, rA, rB];
+    const idx = new Map(), ftIdx = new Map();
+    for (const o of obs) {
+        if (o.stat === 'ft') {
+            ftIdx.set(`${o.card}|${frNorm(o.fighter)}`, o);
+            if (o.opp)
+                ftIdx.set(`${o.card}|${frNorm(o.opp)}`, o);
+        }
+        else
+            idx.set(`${o.card}|${frNorm(o.fighter)}|${o.stat}`, o);
+    }
+    // "Lines like these": each leg's line on its side of the typical line (the tap's line
+    // condition only; every condition on both legs leaves a handful of fights).
+    const lineOnly = (r) => ({ ...r, conds: r.conds.filter(c => c.field === 'line') });
+    const pairs = [];
+    for (const x of obs) {
+        if (x.stat !== kx.prop.stat)
+            continue;
+        const y = rel === 'fight' ? ftIdx.get(`${x.card}|${frNorm(x.fighter)}`) : idx.get(`${x.card}|${frNorm(rel === 'self' ? x.fighter : x.opp)}|${ky.prop.stat}`);
+        if (!y || y === x)
+            continue;
+        const gx = rtGrade(x, rx.side), gy = rtGrade(y, ry.side);
+        if (gx === 'push' || gy === 'push')
+            continue;
+        pairs.push({ x, y, gx, gy, like: ruleMatches(x, lineOnly(rx)) && ruleMatches(y, lineOnly(ry)) });
+    }
+    const tally = (ps) => {
+        const n = ps.length, hx = ps.filter(p => p.gx === 'hit').length, hy = ps.filter(p => p.gy === 'hit').length, both = ps.filter(p => p.gx === 'hit' && p.gy === 'hit').length;
+        const exp = n ? (hx / n) * (hy / n) : 0, lift = n ? both / n - exp : 0;
+        const se = n ? Math.sqrt(Math.max(exp * (1 - exp), 0.01) / n) : 1;
+        return { n, hx, hy, both, exp, lift, verdict: n < RT_MIN ? 'few' : lift >= 1.5 * se ? 'up' : lift <= -1.5 * se ? 'down' : 'none' };
+    };
+    const all = tally(pairs), like = tally(pairs.filter(p => p.like));
+    // Leg labels follow the picks (A, B) even when Y drove the loop.
+    const [hA, hB] = swap ? ['hy', 'hx'] : ['hx', 'hy'];
+    const VV = { up: ['HIT TOGETHER', 'Both hit more often than if they were unrelated, by more than 1.5 standard errors: they tend to land together.'], down: ['PULL APART', 'Both hit less often than if they were unrelated, by more than 1.5 standard errors: when one lands the other tends to miss.'], none: ['NO CLEAR LINK', 'Both hit about as often as if they were unrelated (inside 1.5 standard errors).'], few: ['TOO FEW', `Fewer than ${RT_MIN} past pairs: too few to call.`] };
+    const col = (t, cap, sub) => `<div class="rt-combo-col"><span class="rt-cap">${cap} <i>${sub}</i></span><div class="rc-n"><b>${t.n}</b> past pairs</div>`
+        + `<div class="rc-row"><span>A hits</span><b>${pct(t[hA], t.n)}</b><i>${t[hA]} of ${t.n}</i></div><div class="rc-row"><span>B hits</span><b>${pct(t[hB], t.n)}</b><i>${t[hB]} of ${t.n}</i></div>`
+        + `<div class="rc-row both"><span>BOTH</span><b>${pct(t.both, t.n)}</b><i>${t.both} of ${t.n}</i></div><div class="rc-row"><span>if unrelated</span><b>${t.n ? `${Math.round(t.exp * 100)}%` : '—'}</b><i>A × B</i></div>`
+        + `<div class="rc-row link ${t.verdict}"><span>link</span><b>${t.n ? `${t.lift > 0 ? '+' : t.lift < 0 ? '−' : '±'}${Math.abs(Math.round(t.lift * 1000) / 10)}` : '—'}<small>pts</small></b><em title="${tpEsc(VV[t.verdict][1])}">${VV[t.verdict][0]}</em></div></div>`;
+    const shown = (like.n >= 5 ? pairs.filter(p => p.like) : pairs).sort((a, b) => b.x.date.localeCompare(a.x.date)).slice(0, 14);
+    const legRes = (o, g) => `<span class="rc-leg ${g}">${tpEsc(rtLastName(o.stat === 'ft' ? 'fight' : o.fighter))} ${RT_LABEL[o.stat]} ${o.line}<i>→</i>${Math.round(o.result * 10) / 10}</span>`;
+    const list = shown.length ? `<div class="rt-combo-list"><div class="rt-cap">PAST PAIRS <i>${like.n >= 5 ? 'lines like these' : 'every pair'}, newest first</i></div>${shown.map(p => { const [a, ga, b, gb] = swap ? [p.y, p.gy, p.x, p.gx] : [p.x, p.gx, p.y, p.gy]; return `<div class="rc-pair ${ga === 'hit' && gb === 'hit' ? 'both' : ''}"><span class="rc-d">${tpEsc(p.x.date.slice(5))}</span>${legRes(a, ga)}${legRes(b, gb)}<span class="rc-mark">${ga === 'hit' && gb === 'hit' ? '✓✓' : ga === 'hit' || gb === 'hit' ? '✓✗' : '✗✗'}</span></div>`; }).join('')}</div>` : '';
+    body.classList.remove('rt-scanning');
+    body.innerHTML = `${head}<div class="rt-combo-grid">${col(all, 'EVERY PAST PAIR', 'these two props, this relation')}${col(like, 'LINES LIKE THESE', 'each leg’s line, his way of the typical one')}</div>`
+        + `<p class="rt-combo-why">A pair is one past fight with both props posted and settled. “If unrelated” is A’s rate times B’s: a combo is worth more than its legs only when BOTH beats it.</p>${list}</div>`;
+    if (_rtCombo.picks.length === 2 && !_rtComboShown) {
+        _rtComboShown = true;
+        rtShowBody(body);
+    }
+}
+async function rtLoadProp(key, sideOverride, fromScan = false) {
+    const [fi, side, stat] = key.split('|');
+    const fx = rtCardFights()[Number(fi)];
+    if (!fx)
+        return;
+    const c = side === 'b' ? fx.b : fx.a;
+    const o = side === 'b' ? fx.a : fx.b;
+    const prop = side === 'ft' ? fx.ft : c?.props.find(p => p.stat === stat) ?? null;
+    if (!c || !prop)
+        return;
+    const form = document.getElementById('ruleTestForm');
+    if (!form)
+        return;
+    const rule = await rtRuleForProp(c.f, o?.f ?? null, prop);
+    if (sideOverride)
+        rule.side = sideOverride;
+    _rtCardSel = { fight: Number(fi), key };
+    _rtCardCtx = key;
+    _rtCardLoaded = `${side === 'ft' ? `${prettyName(fx.a.f.name)} vs ${prettyName(fx.b?.f.name || '')}` : prettyName(c.f.name)} · ${RT_LABEL[prop.stat]} ${rule.side === 'over' ? '▲' : '▼'} ${prop.line}`;
+    form.innerHTML = rtFormHtml(rule);
+    await rtRun();
+    // 782: opened from the scan: a way back to it.
+    if (fromScan && _rtScanHtml)
+        document.getElementById('ruleTestBody')?.insertAdjacentHTML('afterbegin', '<button type="button" class="rt-back" data-rt-back>◀ BACK TO THE SCAN</button>');
+}
 // 659: the condition fields in four groups (lines, him, the opponent, the matchup);
 // a yes/no field reads YES / NO instead of ≥ / ≤ and a value.
-const RT_GROUPS = [['lines', 'Lines'], ['him', 'Him (as of the card)'], ['opp', 'His opponent'], ['matchup', 'Matchup']];
+const RT_GROUPS = [['lines', 'Lines'], ['him', 'Him (as of the card)'], ['opp', 'His opponent'], ['matchup', 'Matchup'], ['fight', 'What if: in the fight (known after it)']];
 function rtSlotHtml(i, c, fieldNow) {
     const field = fieldNow ?? c?.field ?? '';
     const opt = (v, label) => `<option value="${v}"${v === field ? ' selected' : ''}>${tpEsc(label)}</option>`;
     const groups = RT_GROUPS.map(([g, label]) => `<optgroup label="${label}">${RT_FIELDS.filter(([v]) => rtFieldGroup(v) === g).map(([v, l]) => opt(v, l)).join('')}</optgroup>`).join('');
     const yn = RT_BOOL.has(field);
     const op = c?.op || '>=';
-    const segHtml = `<div class="rt-seg rt-seg-op${yn ? ' rt-seg-yn' : ''}" data-rt-seg="op${i}" role="radiogroup">${(yn ? [['>=', 'YES'], ['<=', 'NO']] : [['>=', '≥'], ['<=', '≤']]).map(([v, l]) => `<button type="button" class="rt-opt${v === op ? ' on' : ''}" data-v="${v}" role="radio" aria-checked="${v === op}">${l}</button>`).join('')}</div>`;
+    const segHtml = `<div class="rt-seg rt-seg-op${yn ? ' rt-seg-yn' : ''}" data-rt-seg="op${i}" role="radiogroup">${(yn ? [['>=', 'YES', ''], ['<=', 'NO', '']] : [['>=', 'OVER', 'This number or over'], ['<=', 'UNDER', 'This number or under']]).map(([v, l, tip]) => `<button type="button" class="rt-opt${v === op ? ' on' : ''}" data-v="${v}" role="radio" aria-checked="${v === op}"${tip ? ` title="${tip}"` : ''}>${l}</button>`).join('')}</div>`;
     const val = yn ? '' : `<input data-rt="value" type="number" inputmode="decimal" step="0.5" value="${c && c.field === field ? c.value : ''}" placeholder="value" aria-label="Value ${i + 1}">`;
-    return `<div class="rt-slot${field ? ' set' : ''}${yn ? ' is-yn' : ''}" data-rt-cond="${i}"><span class="rt-idx">${String(i + 1).padStart(2, '0')}</span><select data-rt="field" aria-label="Condition ${i + 1}">${opt('', '+ add a condition')}${groups}</select>${segHtml}${val}<span class="rt-slot-n" data-rt-slot-n></span></div>`;
+    // 781: the fight's numbers for this field, as chips (the one in the box is lit).
+    const sg = field ? rtSuggest(field) : null;
+    const cur = c && c.field === field ? Number(c.value) : NaN;
+    const chips = sg ? `<div class="rt-sugg"><span class="rt-sugg-who">${tpEsc(sg.who)}</span>${sg.opts.map(o => `<button type="button" class="rt-sug${o.v === cur ? ' on' : ''}" data-rt-sug="${o.v}" title="Use ${o.v}${o.tag ? ` (${o.tag})` : ''}">${o.v}${o.tag ? `<i>${tpEsc(o.tag)}</i>` : ''}</button>`).join('')}</div>` : '';
+    return `<div class="rt-slot${field ? ' set' : ''}${yn ? ' is-yn' : ''}${isInField(field) ? ' is-in' : ''}" data-rt-cond="${i}"><span class="rt-idx">${String(i + 1).padStart(2, '0')}</span><select data-rt="field" aria-label="Condition ${i + 1}">${opt('', '+ add a condition')}${groups}</select>${segHtml}${val}<span class="rt-slot-n" data-rt-slot-n></span>${chips}</div>`;
 }
 function rtReadForm(form) {
     const v = (sel, root = form) => (root.querySelector(`[data-rt="${sel}"]`)?.value || '').trim();
@@ -49155,7 +54992,10 @@ function rtReadForm(form) {
     });
     const conf = v('conf');
     const m = seg('model');
-    return { stat: seg('stat') || 'ss', side: seg('side') === 'under' ? 'under' : 'over', conds, model: (['same', 'against', 'none'].includes(m) ? m : 'any'), minConf: conf !== '' && Number.isFinite(Number(conf)) ? Number(conf) : null };
+    // 784: the book and card switches (remembered for the next prop he loads).
+    const book = seg('book') || null, since = seg('since') === 'last10' ? 'last10' : 'all';
+    _rtFilter = { book, since };
+    return { stat: seg('stat') || 'ss', side: seg('side') === 'under' ? 'under' : 'over', conds, model: (['same', 'against', 'none'].includes(m) ? m : 'any'), minConf: conf !== '' && Number.isFinite(Number(conf)) ? Number(conf) : null, book, since };
 }
 const RT_VERDICT = {
     beats: ['BEATS 50%', 'Hit more often than not, by more than 1.5 standard errors. Pick’em slips still need about 55–58% a leg to profit.'],
@@ -49181,11 +55021,12 @@ function rtResultHtml(r, x, steps = []) {
     const pr = n ? x.hit / n : 0, pb = bn ? x.base.hit / bn : 0;
     const pctS = (p, k) => (k ? `${Math.round(p * 100)}` : '—');
     const fields = new Map(RT_FIELDS);
-    const sideTok = `<span class="rt-tok side ${r.side}">${r.side === 'over' ? '▲' : '▼'} ${RT_LABEL[r.stat] || r.stat.toUpperCase()} ${r.side.toUpperCase()}</span>`;
+    const sideTok = `${isWhatIf(r) ? '<span class="rt-tok whatif" title="This uses what happened in the fight itself, so it answers a same-fight what-if (how this prop did when that happened), not a rule you can know before the fight.">WHAT IF</span>' : ''}<span class="rt-tok side ${r.side}">${r.side === 'over' ? '▲' : '▼'} ${RT_LABEL[r.stat] || r.stat.toUpperCase()} ${r.side.toUpperCase()}</span>`;
     const tokens = [
-        ...r.conds.map(c => RT_BOOL.has(c.field) ? `<span class="rt-tok"><b>${tpEsc(condText(c))}</b></span>` : `<span class="rt-tok">${tpEsc(fields.get(c.field) || c.field)} <b>${c.op === '>=' ? '≥' : '≤'} ${c.value}</b></span>`),
+        ...r.conds.map(c => RT_BOOL.has(c.field) ? `<span class="rt-tok"><b>${tpEsc(condText(c))}</b></span>` : `<span class="rt-tok">${tpEsc(fields.get(c.field) || c.field)} <b>${c.value} or ${c.op === '>=' ? 'over' : 'under'}</b></span>`),
         ...(r.model !== 'any' ? [`<span class="rt-tok model">model ${r.model === 'same' ? 'with it' : r.model === 'against' ? 'against it' : 'no lean'}</span>`] : []),
-        ...(r.minConf != null ? [`<span class="rt-tok model">conf ≥ ${r.minConf}</span>`] : []),
+        ...(r.minConf != null ? [`<span class="rt-tok model">conf ${r.minConf} or over</span>`] : []),
+        ...(rtFilterText(r) ? [`<span class="rt-tok filt">${tpEsc(rtFilterText(r))}</span>`] : []),
     ];
     const sv = RT_SIDE[x.side];
     const gapTxt = n && bn ? `${x.gap > 0 ? '+' : x.gap < 0 ? '−' : '±'}${Math.abs(x.gap).toFixed(1)}` : '—';
@@ -49209,7 +55050,7 @@ function rtResultHtml(r, x, steps = []) {
         }
         if (k === 'model')
             return `model ${r.model === 'same' ? 'with it' : r.model === 'against' ? 'against it' : 'no lean'}`;
-        return `conf ≥ ${r.minConf}`;
+        return `conf ${r.minConf} or over`;
     };
     const sideN = steps[0] ? steps[0].hit + steps[0].miss : 0, sideP = sideN ? steps[0].hit / sideN : 0;
     const funnel = steps.length > 1 ? `<div class="rt-funnel"><div class="rt-cap">HOW IT NARROWS <i>plays left after each step, and how often they hit</i></div>${steps.map((st, i) => {
@@ -49268,8 +55109,10 @@ async function rtRun() {
         body.innerHTML = '<p class="rt-empty">The archive didn’t load.</p>';
         return;
     }
-    const res = runRule(obs, rule);
-    const steps = ruleFunnel(obs, rule);
+    // 784: only the book's props, at its lines, and/or the newest cards; the side alone reads the same view.
+    const view = rtView(obs, rule);
+    const res = runRule(view, rule);
+    const steps = ruleFunnel(view, rule);
     _rtLast = { rule, res };
     body.innerHTML = rtResultHtml(rule, res, steps);
     // 654b: each set slot shows what's left after it.
@@ -49305,8 +55148,9 @@ async function rtRun() {
     form.querySelector('[data-rt-copy]')?.removeAttribute('disabled');
     form.querySelector('[data-rt-save]')?.removeAttribute('disabled');
     const sub = document.getElementById('ruleTestSub');
+    const filt = rtFilterText(rule);
     if (sub)
-        sub.innerHTML = `<span class="rt-pill"><b>${new Set(obs.map(o => o.card)).size}</b> settled cards</span><span class="rt-pill"><b>${obs.length.toLocaleString()}</b> props</span>`;
+        sub.innerHTML = `<span class="rt-pill"><b>${new Set(obs.map(o => o.card)).size}</b> settled cards</span><span class="rt-pill"><b>${obs.length.toLocaleString()}</b> props</span>${filt ? `<span class="rt-pill rt-pill-filt"><b>${view.length.toLocaleString()}</b> ${tpEsc(filt)}</span>` : ''}`;
 }
 function openRuleTester() {
     const modal = document.getElementById('ruleTestModal');
@@ -49332,8 +55176,81 @@ function bindRuleTester() {
         clearTimeout(soon); soon = setTimeout(() => { void rtRun(); }, 250); };
     form?.addEventListener('click', (e) => {
         const t = e.target;
+        // 780: THIS CARD: a fight tab shows its props; a prop loads its bet.
+        const fTab = t.closest('[data-rt-fight]');
+        if (fTab) {
+            _rtCardSel = { ..._rtCardSel, fight: Number(fTab.dataset['rtFight']) || 0 };
+            const card = document.getElementById('rtCard');
+            if (card)
+                card.outerHTML = rtCardHtml();
+            return;
+        }
+        // 782: SCAN ALL PROPS and COMBO.
+        if (t.closest('[data-rt-scan-all]')) {
+            if (_rtCombo.on) {
+                _rtCombo = { on: false, picks: [], sides: [null, null] };
+                const card = document.getElementById('rtCard');
+                if (card)
+                    card.outerHTML = rtCardHtml();
+            }
+            void rtScan();
+            return;
+        }
+        if (t.closest('[data-rt-combo]')) {
+            _rtCombo = { on: !_rtCombo.on, picks: [], sides: [null, null] };
+            _rtComboShown = false;
+            const card = document.getElementById('rtCard');
+            if (card)
+                card.outerHTML = rtCardHtml();
+            if (_rtCombo.on)
+                void rtComboRun();
+            else
+                void rtRun();
+            return;
+        }
+        const propB = t.closest('[data-rt-prop]');
+        if (propB && _rtCombo.on) {
+            const k = propB.dataset['rtProp'] || '';
+            const at = _rtCombo.picks.indexOf(k);
+            if (at >= 0) {
+                _rtCombo.picks.splice(at, 1);
+                _rtCombo.sides.splice(at, 1);
+                _rtCombo.sides.push(null);
+            }
+            else if (_rtCombo.picks.length < 2)
+                _rtCombo.picks.push(k);
+            else {
+                _rtCombo.picks[1] = k;
+                _rtCombo.sides[1] = null;
+            }
+            _rtComboShown = false;
+            const card = document.getElementById('rtCard');
+            if (card)
+                card.outerHTML = rtCardHtml();
+            void rtComboRun();
+            return;
+        }
+        if (propB) {
+            void rtLoadProp(propB.dataset['rtProp'] || '');
+            return;
+        }
+        // 781: a number chip under a condition puts that line in its box.
+        const sug = t.closest('[data-rt-sug]');
+        if (sug) {
+            const slot = sug.closest('.rt-slot');
+            const inp = slot?.querySelector('[data-rt="value"]');
+            if (inp) {
+                inp.value = sug.dataset['rtSug'] || '';
+                slot?.querySelectorAll('.rt-sug').forEach(b => b.classList.toggle('on', b === sug));
+                runSoon();
+            }
+            return;
+        }
         const pre = t.closest('[data-rt-preset]');
         if (pre) {
+            _rtCardLoaded = null;
+            _rtCardCtx = null;
+            _rtCardSel = { ..._rtCardSel, key: null };
             form.innerHTML = rtFormHtml(RT_PRESETS[Number(pre.dataset['rtPreset'])]?.[1] || RT_PRESETS[0][1]);
             void rtRun();
             return;
@@ -49363,6 +55280,10 @@ function bindRuleTester() {
         if (sv) {
             const x = rtSavedList()[Number(sv.dataset['rtSaved'])];
             if (x) {
+                _rtCardLoaded = null;
+                _rtCardCtx = null;
+                _rtCardSel = { ..._rtCardSel, key: null };
+                _rtFilter = { book: x.rule.book ?? null, since: x.rule.since === 'last10' ? 'last10' : 'all' };
                 form.innerHTML = rtFormHtml(x.rule);
                 void rtRun();
             }
@@ -49397,8 +55318,13 @@ function bindRuleTester() {
             slot.classList.toggle('set', !!(slot.querySelector('[data-rt="field"]')?.value));
         // 659: switching between a number field and a yes/no one redraws the slot's controls.
         const sel = e.target;
-        if (slot && sel.dataset?.['rt'] === 'field' && RT_BOOL.has(sel.value) !== slot.classList.contains('is-yn')) {
-            slot.outerHTML = rtSlotHtml(Number(slot.dataset['rtCond'] || 0), undefined, sel.value);
+        if (slot && sel.dataset?.['rt'] === 'field') {
+            // 781: a loaded THIS CARD prop fills the picked field with the fight's number.
+            const sg = rtSuggest(sel.value);
+            if (sg)
+                slot.outerHTML = rtSlotHtml(Number(slot.dataset['rtCond'] || 0), { field: sel.value, op: sg.op, value: sg.opts[0].v }, sel.value);
+            else if (RT_BOOL.has(sel.value) !== slot.classList.contains('is-yn') || slot.querySelector('.rt-sugg'))
+                slot.outerHTML = rtSlotHtml(Number(slot.dataset['rtCond'] || 0), undefined, sel.value);
         }
         runSoon();
     });
@@ -49406,6 +55332,35 @@ function bindRuleTester() {
         e.preventDefault();
         void rtRun();
     } });
+    // 782: the scan's rows, its filter, the way back, and the combo's side switches.
+    document.getElementById('ruleTestBody')?.addEventListener('click', (e) => {
+        const t = e.target;
+        const row = t.closest('[data-rt-scan]');
+        if (row) {
+            void rtLoadProp(row.dataset['rtScan'] || '', (row.dataset['rtScanSide'] === 'over' ? 'over' : 'under'), true);
+            return;
+        }
+        if (t.closest('[data-rt-back]') && _rtScanHtml) {
+            const b = document.getElementById('ruleTestBody');
+            if (b)
+                b.innerHTML = _rtScanHtml;
+            return;
+        }
+        const sf = t.closest('[data-rt-scan-filter] .rt-opt');
+        if (sf) {
+            sf.parentElement?.querySelectorAll('.rt-opt').forEach(b => b.classList.toggle('on', b === sf));
+            const l = document.querySelector('#ruleTestBody .rt-scan-list');
+            if (l)
+                l.dataset['f'] = sf.dataset['f'] || 'all';
+            return;
+        }
+        const cs = t.closest('[data-rt-cside] .rt-opt');
+        if (cs) {
+            const i = Number(cs.closest('[data-rt-cside]')?.dataset['rtCside'] || 0);
+            _rtCombo.sides[i] = cs.dataset['v'] === 'over' ? 'over' : 'under';
+            void rtComboRun();
+        }
+    });
     // 654b: ALL / HITS / MISSES on the plays.
     document.getElementById('ruleTestBody')?.addEventListener('click', (e) => {
         const o = e.target.closest('[data-rt-filter] .rt-opt');
@@ -49449,17 +55404,11 @@ function brainChipHtml(f) {
     ].filter(Boolean);
     return `<div class="bd-chips"><button type="button" class="brain-chip brain-${tone}" data-brain-open="${tpEsc(f.name)}" title="${tpEsc(`From the brain. ${bits.join(' ')} Open for everything the brain has on him.`)}">📓 ${tpEsc(label)}${e.scouting ? '<i>🔎</i>' : ''}${e.notes?.length ? `<small>${e.notes.length}</small>` : ''}</button></div>`;
 }
-function paintBrain(name) {
-    const body = document.getElementById('brainBody');
-    const title = document.getElementById('brainSub');
-    if (!body || !title)
-        return;
+/** 695: the brain's sections on him (arc, scouting, notes), shared by 📓 BRAIN and the 🪪 dossier. */
+function brainBodyHtml(name) {
     const hit = brainFor(_brain, name, tpSame);
-    title.textContent = prettyName(name);
-    if (!hit) {
-        body.innerHTML = '<p class="tape-none">The brain has nothing on him yet.</p>';
-        return;
-    }
+    if (!hit)
+        return null;
     const e = hit.e;
     const md = (t) => tpEsc(t).replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>');
     const arc = e.arc ? `<section class="brain-sec"><h4>Arc</h4><p><span class="brain-arc brain-${brainArcTone(e.arc)}">${tpEsc(e.arc.toUpperCase())}</span>${e.arcDate ? ` <small>${tpEsc(e.arcDate)}</small>` : ''} ${tpEsc(e.arcNote || '')}</p></section>` : '';
@@ -49467,7 +55416,15 @@ function paintBrain(name) {
     const scout = e.scouting ? `<section class="brain-sec"><h4>Scouting</h4>${sc.head ? `<p class="brain-head">${md(sc.head)}</p>` : ''}<dl class="brain-dl">${sc.items.map(([k, v]) => `${k ? `<dt>${tpEsc(k)}</dt>` : '<dt></dt>'}<dd>${md(v)}</dd>`).join('')}</dl></section>` : '';
     const notes = e.notes?.length ? `<section class="brain-sec"><h4>In the brain's notes</h4><ul class="brain-notes">${e.notes.map(n => `<li><span>${tpEsc(n.src.replace(/^Cards\//, '').replace(/^Lessons\//, 'Lessons · '))}</span>${md(n.text)}</li>`).join('')}</ul></section>` : '';
     const tags = e.tags?.length ? `<p class="brain-tags">${e.tags.map(t => `<span>${tpEsc(t)}</span>`).join('')}</p>` : '';
-    body.innerHTML = `${tags}${arc}${scout}${notes}<p class="tape-note">From the shared brain (ufc-brain on the laptop, ${hit.name}). The laptop pulls it every 15 minutes; the Claude sessions write it. Display only: the 🔎 scout reads are what reach the model.</p>`;
+    return `${tags}${arc}${scout}${notes}<p class="tape-note">From the shared brain (ufc-brain on the laptop, ${hit.name}). The laptop pulls it every 15 minutes; the Claude sessions write it. Display only: the 🔎 scout reads are what reach the model.</p>`;
+}
+function paintBrain(name) {
+    const body = document.getElementById('brainBody');
+    const title = document.getElementById('brainSub');
+    if (!body || !title)
+        return;
+    title.textContent = prettyName(name);
+    body.innerHTML = brainBodyHtml(name) ?? '<p class="tape-none">The brain has nothing on him yet.</p>';
 }
 function bindBrain() {
     const modal = document.getElementById('brainModal');
@@ -49493,9 +55450,388 @@ function bindBrain() {
         chrome.storage.onChanged.addListener((changes, area) => {
             if (area === 'local' && BRAIN_KEY in changes)
                 void loadBrain();
+            if (area === 'local' && (BRAIN_KEY in changes || RECAP_KEY in changes))
+                void paintGradeChip();
         });
     }
     void loadBrain();
+    bindGradeChip();
+}
+// ── 695 · 🪪 FIGHTER DOSSIER (services/dossier.ts) ────────────────────────────
+// One window per fighter with what the analyzer knows about him, which otherwise sits
+// in a dozen chips and panels: his read at a glance (arc, schedule, KO risk, pace fade,
+// the model's record on him, his bets on him), his output over his last fights against
+// tonight's line, every past prop line on him graded, his tape and the brain's notes.
+// The 🪪 chip on a fighter card opens it, on the laptop and the phone. Display only.
+const DS_TREND_N = 10;
+function dossierChipHtml(f) {
+    return `<div class="bd-chips"><button type="button" class="ds-chip" data-dossier-open="${tpEsc(f.name)}" title="${tpEsc(`Everything the analyzer knows about ${prettyName(f.name)} on one screen: his read, his output against tonight's lines, every past prop line on him, your bets on him, his tape and the brain's notes.`)}">🪪 DOSSIER</button></div>`;
+}
+/** A 10-cell lit meter, `v` from 0 to 1. */
+function dsMeter(v, tone) {
+    const lit = v == null || !Number.isFinite(v) ? 0 : Math.max(0, Math.min(10, Math.round(v * 10)));
+    return `<span class="ds-meter ds-${tone}">${Array.from({ length: 10 }, (_, i) => `<i${i < lit ? ' class="on"' : ''}></i>`).join('')}</span>`;
+}
+function dsTile(label, value, sub, meter, tip) {
+    return `<div class="ds-tile" title="${tpEsc(tip)}"><span class="ds-tl">${label}</span><b class="ds-tv">${value}</b>${meter}<small>${sub}</small></div>`;
+}
+/** His last fights (oldest left) for one stat as bars against tonight's line: green above, red below. */
+function dsTrendRow(label, vals, line, unit) {
+    if (!vals.length)
+        return '';
+    const max = Math.max(...vals.map(x => x.v), line ?? 0, 1);
+    const bars = vals.map((x) => {
+        const cls = line == null ? 'ds-n' : x.v > line ? 'ds-o' : x.v < line ? 'ds-u' : 'ds-p';
+        const h = Math.max(4, Math.round((x.v / max) * 100));
+        return `<span class="ds-bar ${cls}" style="height:${h}%" title="${tpEsc(`${x.date ? `${x.date} · ` : ''}vs ${prettyName(x.opp)}: ${tpN(x.v, unit ? 1 : 0)}${unit}`)}"><em>${tpN(x.v, unit ? 1 : 0)}</em></span>`;
+    }).join('');
+    const lineMark = line != null ? `<span class="ds-line" style="bottom:${Math.round((line / max) * 100)}%" title="Tonight's line ${line}"><small>${line}</small></span>` : '';
+    const over = line == null ? '' : `<small class="ds-rec">${vals.filter(x => x.v > line).length}/${vals.length} above ${line}</small>`;
+    const avg = vals.reduce((a, x) => a + x.v, 0) / vals.length;
+    return `<div class="ds-trend"><div class="ds-th"><span>${label}</span><b>${tpN(avg, 1)}${unit}</b><small>avg</small>${over}</div><div class="ds-bars">${lineMark}${bars}</div></div>`;
+}
+function dsPropRow(s) {
+    const last = s.cards.slice(-DS_TREND_N);
+    const cells = last.map((c) => {
+        const cls = c.result > c.line ? 'ds-o' : c.result < c.line ? 'ds-u' : 'ds-p';
+        return `<i class="${cls}" title="${tpEsc(`${c.event}: ${tpN(c.result, s.key === 'ft' ? 1 : 0)} vs ${c.line} (${c.books} book line${c.books === 1 ? '' : 's'})`)}"></i>`;
+    }).join('');
+    const n = s.over + s.under;
+    const lastC = s.cards[s.cards.length - 1];
+    const m = `${s.margin >= 0 ? '+' : ''}${tpN(s.margin, 1)}`;
+    return `<div class="ds-prow"><span class="ds-pk">${s.label}</span><span class="ds-cells">${cells}</span>`
+        + `<span class="ds-pr"><b class="ds-o-t">${s.over}</b>–<b class="ds-u-t">${s.under}</b>${s.push ? `<small>·${s.push}P</small>` : ''}</span>`
+        + `<span class="ds-pm ${s.margin > 0 ? 'ds-o-t' : s.margin < 0 ? 'ds-u-t' : ''}" title="What he did minus the line, on average">${m}</span>`
+        + `<span class="ds-pl" title="His last line and what he did">${lastC ? `${lastC.line} → ${tpN(lastC.result, s.key === 'ft' ? 1 : 0)}` : ''}</span>`
+        + `<span class="ds-pp">${n ? `${Math.round((s.over / n) * 100)}% over` : ''}</span></div>`;
+}
+const DS_BOOK_FULL = { UD: 'Underdog', PP: 'PrizePicks', P6: 'Pick6', BTR: 'Betr', DK: 'DraftKings', FD: 'FanDuel' };
+function dsBetsHtml(b) {
+    if (!b.bets.length)
+        return '<p class="tape-none">No bets on him in your ledgers yet.</p>';
+    const rows = b.bets.slice(0, 12).map((x) => {
+        const mark = x.outcome === 'hit' ? '<b class="ds-o-t">✓</b>' : x.outcome === 'miss' ? '<b class="ds-u-t">✗</b>' : x.outcome === 'push' ? '<b>P</b>' : '<b class="ds-open">…</b>';
+        // 701: the ledgers key events in lower case; show them as names ("Moicano vs. Duncan").
+        const ev = x.event.replace(/^ufc fight night:\s*/i, '').replace(/^ufc\s*/i, 'UFC ')
+            .replace(/(^|[\s(-])([a-z\u00e0-\u00ff])([a-z\u00e0-\u00ff'’.]*)/g, (m, pre, a, rest) => (a + rest === 'vs.' || a + rest === 'vs' ? m : pre + a.toUpperCase() + rest));
+        // 701: singles carry the short label (UD), slip legs the full one (Underdog); show full names.
+        const book = DS_BOOK_FULL[x.book.toUpperCase()] || x.book;
+        return `<div class="ds-bet">${mark}<span>${tpEsc(x.dir)} ${x.line} ${tpEsc(x.stat.toUpperCase().replace('_R1', ' R1'))}</span><small>${tpEsc(book)}${x.slip ? ' · slip leg' : ''}</small><em>${tpEsc(ev)}</em></div>`;
+    }).join('');
+    return `<div class="ds-bets">${rows}</div>${b.bets.length > 12 ? `<p class="tape-note">Newest 12 of ${b.bets.length}.</p>` : ''}`;
+}
+async function paintDossier(name) {
+    const body = document.getElementById('dossierBody');
+    const sub = document.getElementById('dossierSub');
+    const title = document.getElementById('dossierName');
+    if (!body || !sub || !title)
+        return;
+    const f = allFighters.find(x => tpSame(x.name, name)) || null;
+    const opp = f?.opponent ? allFighters.find(x => tpSame(x.name, f.opponent || '')) || null : null;
+    const who = prettyName(name);
+    title.textContent = who;
+    const ml = f ? Number(f.moneyline ?? resolveMoneylineFromMap(f.name)) : NaN;
+    sub.textContent = [f?.db?.record, f?.db?.style, f?.opponent ? `vs ${prettyName(f.opponent)}${Number.isFinite(ml) && ml !== 0 ? ` (${fmtOdds(ml)})` : ''}` : ''].filter(Boolean).join(' · ');
+    body.innerHTML = '<p class="tape-none">Loading…</p>';
+    const raw = await storageGet([...(_archiveRowsMemo ? [] : [STORAGE_PROP_ARCHIVE_KEY]), STORAGE_BEST_PICKS_PLACED_KEY, STORAGE_PARLAY_PLACED_KEY]);
+    if ((document.getElementById('dossierName')?.textContent || '') !== who)
+        return; // another fighter opened meanwhile
+    const rowsRaw = _archiveRowsMemo ?? raw[STORAGE_PROP_ARCHIVE_KEY];
+    const rows = Array.isArray(rowsRaw) ? rowsRaw : [];
+    const props = dossierProps(rows, name, tpSame);
+    const bets = dossierBets(raw[STORAGE_BEST_PICKS_PLACED_KEY], raw[STORAGE_PARLAY_PLACED_KEY], rows, name, tpSame);
+    const hist = (f?.db?.history || []);
+    // The read at a glance.
+    const brain = brainFor(_brain, name, tpSame);
+    const arc = brain?.e.arc;
+    const sos = f ? sosFor(f) : null;
+    const ko = f && opp && f.db?.loaded && opp.db?.loaded ? fightKoChance(f.db.history, opp.db.history, upcomingEventTs > 0 ? upcomingEventTs : Date.now()) : null;
+    const pf = hist.length ? paceFadeIndex(hist) : null;
+    const fr = frSummary(_fighterRecords?.get(frNorm(name)));
+    const pct = (h, m) => (h + m ? `${Math.round((h / (h + m)) * 100)}%` : '—');
+    const tiles = [
+        dsTile('ARC', arc ? tpEsc(arc.toUpperCase()) : '—', brain?.e.arcDate ? tpEsc(brain.e.arcDate) : 'from the brain', '', arc ? `The brain's arc on him: ${arc}. ${brain?.e.arcNote || ''}` : 'The brain has no arc on him yet.'),
+        dsTile('SCHEDULE', sos ? String(sos.sos) : '—', sos ? sosTier(sos.sos).label : 'Tapology SOS', dsMeter(sos ? sos.sos / 99 : null, 'blue'), sos ? `Tapology strength of schedule ${sos.sos} (1-99): how good his last six UFC opponents were.` : 'No Tapology read for him yet.'),
+        dsTile('KO RISK', ko ? `${Math.round(ko.fight * 100)}%` : '—', ko ? `him ${Math.round(ko.a * 100)}% · opp ${Math.round(ko.b * 100)}%` : 'this fight', dsMeter(ko ? ko.fight / 0.6 : null, ko && ko.fight >= CHIN_HIGH_CUT ? 'red' : 'gold'), `The fight's chance of ending by KO/TKO either way, from what each man has absorbed against the other's power (the chin read behind the FT checks; ${Math.round(CHIN_LOW_CUT * 100)}% and under is low, ${Math.round(CHIN_HIGH_CUT * 100)}%+ high). "him" is the chance he is the one stopped.`),
+        dsTile('PACE FADE', pf ? `${tpN(pf.index, 2)}×` : '—', pf ? (pf.index < PACE_FADE_CUT ? 'fades after R1' : 'holds his pace') : 'needs 3-round fights', dsMeter(pf ? Math.min(1, pf.index / 1.2) : null, pf && pf.index < PACE_FADE_CUT ? 'red' : 'gold'), `His strikes per minute after round 1 against round 1, over his last ${PACE_FADE_FIGHTS} fights that reached round 3. Under ${PACE_FADE_CUT}× he fades.`),
+        dsTile('MODEL ON HIM', fr ? `${fr.hit}–${fr.miss}` : '—', fr ? pct(fr.hit, fr.miss) : 'no graded leans', dsMeter(fr && fr.hit + fr.miss ? fr.hit / (fr.hit + fr.miss) : null, fr?.tone === 'blind' ? 'red' : 'gold'), fr ? `The model's leans on him on past cards, graded at their own line: ${fr.parts}.` : 'The model has no graded leans on him yet.'),
+        dsTile('YOUR BETS', bets.hit + bets.miss ? `${bets.hit}–${bets.miss}` : '—', bets.hit + bets.miss ? pct(bets.hit, bets.miss) : bets.open ? `${bets.open} open` : 'none yet', dsMeter(bets.hit + bets.miss ? bets.hit / (bets.hit + bets.miss) : null, 'gold'), 'Every leg you placed on him (singles and slip legs), graded against what he did.'),
+    ].join('');
+    // His output over his last fights against tonight's lines.
+    const lineOf = (stat) => {
+        if (!f)
+            return null;
+        const v = getSourceLineEntries(f, stat).map(e => e.value).filter(x => Number.isFinite(x) && x > 0).sort((a, b) => a - b);
+        return v.length ? v[v.length >> 1] : null;
+    };
+    const recent = hist.slice(0, DS_TREND_N).reverse();
+    const pick = (g) => recent.flatMap((h) => { const v = Number(g(h)); return h && g(h) != null && Number.isFinite(v) ? [{ v, opp: h.opp || '', date: h.date || '' }] : []; });
+    const trend = [
+        dsTrendRow('SIG STRIKES', pick(h => h.sigStr), lineOf('ss'), ''),
+        dsTrendRow('TAKEDOWNS', pick(h => h.td), lineOf('td'), ''),
+        dsTrendRow('CONTROL', pick(h => (h.ctrlSecs == null ? null : h.ctrlSecs / 60)), null, 'm'),
+        dsTrendRow('FIGHT MINUTES', pick(h => (h.timeSecs == null ? null : h.timeSecs / 60)), null, 'm'),
+    ].join('');
+    const t = f ? tapeFor(f) : null;
+    const tapeS = t ? tapeSummary(t, 5) : null;
+    const brainHtml = brainBodyHtml(name);
+    const sec = (h, inner, note = '') => `<section class="ds-sec"><h4>${h}</h4>${inner}${note ? `<p class="tape-note">${note}</p>` : ''}</section>`;
+    body.innerHTML = `<div class="ds-tiles">${tiles}</div>`
+        + sec(`Last ${recent.length || ''} fights`, trend || '<p class="tape-none">No UFC fights with stats loaded for him.</p>', 'Oldest on the left. Green is above tonight\'s line (the middle of the books\' lines), red below. Hover a bar for the fight.')
+        + sec('Props vs the books', props.length ? `<div class="ds-props"><div class="ds-prow ds-phead"><span></span><span>last ${DS_TREND_N} cards</span><span>O–U</span><span>±</span><span>last</span><span></span></div>${props.map(dsPropRow).join('')}</div>` : '<p class="tape-none">No graded prop lines on him in the archive yet.</p>', 'Every card the books posted a line on him, graded: the middle of that night\'s lines against what he did. ± is what he did minus the line, on average.')
+        + sec('Your bets on him', dsBetsHtml(bets))
+        + (tapeS ? sec('Tape', tapeSideHtml(name, tapeS)) : '')
+        + (brainHtml ? sec('Brain', `<div class="ds-brain">${brainHtml}</div>`) : '')
+        + '<p class="tape-note">Display only: the dossier changes no lean.</p>';
+}
+function bindDossier() {
+    const modal = document.getElementById('dossierModal');
+    if (!modal)
+        return;
+    const close = () => { modal.classList.add('is-hidden'); };
+    document.getElementById('dossierClose')?.addEventListener('click', close);
+    modal.addEventListener('click', (e) => { if (e.target === modal)
+        close(); });
+    document.addEventListener('click', (e) => {
+        const el = e.target?.closest('[data-dossier-open]');
+        if (!el)
+            return;
+        e.preventDefault();
+        e.stopPropagation();
+        modal.classList.remove('is-hidden');
+        const box = modal.querySelector('.modal-box');
+        if (box)
+            box.scrollTop = 0;
+        void paintDossier(el.dataset['dossierOpen'] || '');
+    }, true);
+}
+// ── 680 · LAST CARD GRADED (top bar, audit S3) ──────────────────────────────
+// Whether the last card made it into the brain as a graded card note: ✓ GRADED for
+// three days after, NOT GRADED once the recap is written (click copies "grade the
+// card" for Claude), RECAP PENDING while results settle (click writes the recap now).
+// Hidden when this device has no brain feed with card notes. The phone shows the state.
+async function paintGradeChip() {
+    const chip = document.getElementById('gradeChip');
+    if (!chip)
+        return;
+    let st = null;
+    try {
+        const { finished } = await cardWeekCards();
+        const raw = await storageGet([RECAP_KEY, BRAIN_KEY]);
+        const feed = isBrainFeed(raw[BRAIN_KEY]) ? raw[BRAIN_KEY] : null;
+        const rc = raw[RECAP_KEY];
+        st = gradeChipFor(feed, finished ? { event: finished.event, day: localDay(finished.ts), ts: finished.ts } : null, rc && finished && rc.key === finished.key ? rc : null);
+    }
+    catch {
+        st = null;
+    }
+    chip.hidden = !st;
+    if (!st)
+        return;
+    chip.dataset['state'] = st.state;
+    const v = chip.querySelector('.gc-v');
+    if (v)
+        v.textContent = st.text;
+    chip.title = st.tip + (fnIsPhone() ? '' : st.state === 'todo' ? ' Click to copy "grade the card".' : st.state === 'waiting' ? ' Click to write the recap now.' : '');
+}
+function bindGradeChip() {
+    const chip = document.getElementById('gradeChip');
+    if (!chip)
+        return;
+    chip.addEventListener('click', () => {
+        const state = chip.dataset['state'];
+        if (!fnIsPhone() && state === 'todo') {
+            void navigator.clipboard.writeText('grade the card').then(() => showToast('Copied "grade the card". Paste it to Claude in the UFC project and it writes the card note and lessons.', 6000), () => showToast('Tell Claude "grade the card" in the UFC project.', 6000));
+            return;
+        }
+        if (!fnIsPhone() && state === 'waiting') {
+            void runtimeSendMessage({ type: 'RECAP_RUN' });
+            showToast('Writing the recap now. It needs the results settled first; the chip turns to NOT GRADED once it is written.', 6000);
+            return;
+        }
+        showToast(chip.title, 8000);
+    });
+    void paintGradeChip();
+    setInterval(() => { if (document.visibilityState === 'visible')
+        void paintGradeChip(); }, 5 * 60000);
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible')
+        void paintGradeChip(); });
+}
+// ── PASS 683 · ⏱ CARD DAY (phone, audit X5) ─────────────────────────────────
+// The phone's Board opens on one panel through card week: the top 3 🔒 LOCKS (with
+// their results as fights finish), the lines on the leans that moved since yesterday,
+// the leans whose timing tag says ⏱ BET NOW, and whether the last card was graded.
+// Same locks, timing tags, line history and grade state as Best Picks, Line Movers and
+// the top bar (services/card-day.ts has the window and the move maths). Tap the header
+// to fold it. Display only.
+const CARD_DAY_LOCKS = 3;
+const CARD_DAY_ROWS = 4;
+const CARD_DAY_FOLD_KEY = 'card_day_fold_v1';
+let _cardDayTimer = 0;
+let _cardDayHtml = '';
+let _cardDayBusy = false;
+function scheduleCardDay() {
+    if (!fnIsPhone())
+        return;
+    clearTimeout(_cardDayTimer);
+    _cardDayTimer = window.setTimeout(() => { void paintCardDay(); }, 150);
+}
+function cardDayFolded() { try {
+    return localStorage.getItem(CARD_DAY_FOLD_KEY) === '1';
+}
+catch {
+    return false;
+} }
+function cardDayHost() {
+    let host = document.getElementById('cardDayPanel');
+    if (host)
+        return host;
+    const cc = document.getElementById('cardContainer');
+    if (!cc?.parentElement)
+        return null;
+    host = document.createElement('section');
+    host.id = 'cardDayPanel';
+    host.hidden = true;
+    host.setAttribute('aria-label', 'Card day');
+    // Above the board chips (All / Over / Under) when the phone has drawn them.
+    const seg = document.getElementById('phoneBoardSeg');
+    cc.parentElement.insertBefore(host, seg && seg.parentElement === cc.parentElement ? seg : cc);
+    host.addEventListener('click', (ev) => {
+        const t = ev.target;
+        if (t.closest('[data-cd-fold]')) {
+            const folded = !host.classList.contains('folded');
+            host.classList.toggle('folded', folded);
+            try {
+                localStorage.setItem(CARD_DAY_FOLD_KEY, folded ? '1' : '0');
+            }
+            catch { /* private mode */ }
+            return;
+        }
+        if (t.closest('[data-cd-picks]')) {
+            document.querySelector('.view-tabs .tab-btn[data-view="bestpicks"]')?.click();
+            window.scrollTo({ top: 0 });
+            return;
+        }
+        const row = t.closest('[data-jump]');
+        if (row)
+            jumpToFighterCard(row.dataset['jump'] || '');
+    });
+    return host;
+}
+async function paintCardDay() {
+    if (!fnIsPhone() || _cardDayBusy)
+        return;
+    _cardDayBusy = true;
+    try {
+        const host = cardDayHost();
+        if (!host)
+            return;
+        const raw = await storageGet(['upcoming_ufc_card', 'last_completed_ufc_card', RECAP_KEY, BRAIN_KEY, STORAGE_PROP_ARCHIVE_KEY]);
+        const up = raw['upcoming_ufc_card'];
+        const win = up?.date ? cardDayWindow(cardDateMs(up.date)) : null;
+        const cands = allFighters.length ? liveLockCands(allFighters) : [];
+        if (!win || !cands.length) {
+            host.hidden = true;
+            return;
+        }
+        const esc = tpEsc;
+        const now = Date.now();
+        const archiveRows = Array.isArray(raw[STORAGE_PROP_ARCHIVE_KEY]) ? raw[STORAGE_PROP_ARCHIVE_KEY] : [];
+        fitLineDrift(archiveRows); // the BET NOW tags' book drift (no-op when the archive is unchanged)
+        let live = null;
+        try {
+            live = (await loadLockReceipts(archiveRows))?.live ?? null;
+        }
+        catch {
+            live = null;
+        }
+        const statLbl = (s) => EFFECTIVE_LEAN_STAT_LABEL[s] || s.toUpperCase();
+        const bookLbl = (b) => LEAN_BOOK_LABEL[b] || b;
+        const side = (s, d) => `<em class="${d === 'over' ? 'ov' : 'un'}">${statLbl(s)} ${d.toUpperCase()}</em>`;
+        // ⏱ the leans whose book usually moves against them: bet them at this number.
+        const isNow = (c) => {
+            const book = c.book;
+            return betTimingFor(c.stat, book, c.dir, pickLineVintage(c.fighter, book, c.stat, c.line, c.dir))?.tag === 'now';
+        };
+        // 🔒 the top locks, as on Best Picks.
+        const locks = pickLocks(cands).slice(0, CARD_DAY_LOCKS);
+        const lockKeys = new Set(locks.map(x => `${x.fighter}|${x.stat}`));
+        const nowLocks = locks.map((x, i) => (isNow(x) ? i + 1 : 0)).filter(Boolean);
+        const lockRows = locks.map((x, i) => {
+            const res = live ? live(x.fighter, x.stat, x.book) : null;
+            const done = res != null && res !== x.line;
+            const hit = done ? (x.dir === 'over' ? res > x.line : res < x.line) : null;
+            const v = done ? (x.stat === 'ft' ? `${Math.floor(Math.round(res * 60) / 60)}:${String(Math.round(res * 60) % 60).padStart(2, '0')}` : String(Math.round(res * 10) / 10)) : '';
+            const nowTag = !done && nowLocks.includes(i + 1) ? '<i class="cd-now" title="⏱ BET NOW: this book usually moves the line against this side before the card">⏱</i>' : '';
+            return `<div class="cd-row" data-jump="${esc(x.fighter)}"><span class="cd-n">${i + 1}</span><span class="cd-who">${esc(prettyName(x.fighter))}</span><span class="cd-prop">${side(x.stat, x.dir)} ${x.line}</span><span class="cd-bk">${esc(bookLbl(x.book))}</span>${nowTag}${done ? `<span class="cd-res ${hit ? 'hit' : 'miss'}" title="Result ${v} against ${x.line}">${v} ${hit ? '✓' : '✗'}</span>` : `<span class="cd-conf" title="Confidence">${Math.round(x.conf)}</span>`}</div>`;
+        }).join('');
+        // ↕ lines on the leans that moved since yesterday: per lean, its stat's biggest move
+        // at any book, biggest first (by the stat's step, as on Line Movers).
+        const at = now - CARD_DAY_LOOKBACK_MS;
+        const moves = cands.flatMap(c => {
+            const series = _lineHistory.series[lineHistoryKey(c.fighter, c.stat)];
+            const step = MOVER_MIN_DELTA[c.stat] ?? 0.5;
+            let best = null;
+            for (const token of seriesBooks(series)) {
+                const book = PLAT_KEY_TO_BOOK[token];
+                const m = book ? moveSince(series, token, lineNow(series, token) ?? NaN, c.dir, at, step) : null;
+                if (!m || sanitizeDelta(c.stat, m.delta) == null)
+                    continue;
+                if (!best || Math.abs(m.delta) > Math.abs(best.m.delta) || (Math.abs(m.delta) === Math.abs(best.m.delta) && book === c.book))
+                    best = { m, book: book };
+            }
+            return best ? [{ c, m: best.m, book: best.book, size: Math.abs(best.m.delta) / step }] : [];
+        }).sort((a, b) => b.size - a.size || b.c.conf - a.c.conf);
+        const moveRows = moves.slice(0, CARD_DAY_ROWS).map(({ c, m, book }) => `<div class="cd-row" data-jump="${esc(c.fighter)}"><span class="cd-who" title="${esc(prettyName(c.fighter))}">${esc(surnameOf(prettyName(c.fighter)))}</span><span class="cd-prop">${side(c.stat, c.dir)}</span><span class="cd-mv">${m.delta > 0 ? '↑' : '↓'} ${m.then}→${m.now}</span><span class="cd-bk">${esc(bookLbl(book))}</span><span class="cd-gain ${m.gain > 0 ? 'better' : 'worse'}" title="${m.gain > 0 ? `The move made this ${c.dir.toUpperCase()} cheaper than it was yesterday.` : `The move made this ${c.dir.toUpperCase()} dearer than it was yesterday.`}">${m.gain > 0 ? 'BETTER' : 'WORSE'}</span></div>`).join('');
+        // ⏱ BET NOW beyond the locks (a lock that is BET NOW wears ⏱ on its row).
+        const nowRows0 = cands.filter(c => !lockKeys.has(`${c.fighter}|${c.stat}`) && isNow(c)).sort((a, b) => b.conf - a.conf);
+        const nowRows = nowRows0.slice(0, CARD_DAY_ROWS).map(c => `<div class="cd-row" data-jump="${esc(c.fighter)}"><span class="cd-who">${esc(prettyName(c.fighter))}</span><span class="cd-prop">${side(c.stat, c.dir)} ${c.line}</span><span class="cd-bk">${esc(bookLbl(c.book))}</span><span class="cd-conf" title="Confidence">${Math.round(c.conf)}</span></div>`).join('');
+        // 📝 the last card: the top bar's grade state, or GRADED once that chip has gone.
+        let last = '';
+        try {
+            const { finished } = pickCardWeekCards(raw['upcoming_ufc_card'], raw['last_completed_ufc_card']);
+            const feed = isBrainFeed(raw[BRAIN_KEY]) ? raw[BRAIN_KEY] : null;
+            const rc = raw[RECAP_KEY];
+            if (finished && feed) {
+                const day = localDay(finished.ts);
+                let st = gradeChipFor(feed, { event: finished.event, day, ts: finished.ts }, rc && rc.key === finished.key ? rc : null);
+                const note = st ? null : brainCardFor(feed, day);
+                if (!st && note?.graded)
+                    st = { state: 'graded', text: `✓ GRADED ${note.graded.slice(5)}`, tip: `${finished.event} is graded in the brain.` };
+                const ev = finished.event.replace(/^UFC Fight Night:\s*/i, '').replace(/^(UFC \d+):.*$/i, '$1');
+                if (st)
+                    last = `<div class="cd-last" data-state="${st.state}" title="${esc(st.tip)}"><span class="cd-h">📝 LAST CARD</span><b>${esc(st.text)}</b><span class="cd-lev">${esc(ev)}</span></div>`;
+            }
+        }
+        catch {
+            last = '';
+        }
+        const evName = (cardEventName(up?.event || upcomingEventName || '', up?.fighters) || '').replace(/^UFC Fight Night:\s*/i, '').replace(/^(UFC \d+):\s*/i, '$1 · ');
+        const nowN = nowRows0.length + nowLocks.length;
+        const sum = [`${locks.length} lock${locks.length === 1 ? '' : 's'}`, `${moves.length} moved`, `${nowN} bet now`].join(' · ');
+        const nowHead = `⏱ BET NOW${nowLocks.length ? ` <span class="cd-hn">+ lock${nowLocks.length === 1 ? '' : 's'} ${nowLocks.join(', ')}</span>` : ''}${nowRows0.length > CARD_DAY_ROWS ? ` <span class="cd-hn">${CARD_DAY_ROWS} of ${nowRows0.length}</span>` : ''}`;
+        const moveHead = `↕ MOVED SINCE YESTERDAY${moves.length > CARD_DAY_ROWS ? ` <span class="cd-hn">${CARD_DAY_ROWS} of ${moves.length}</span>` : ''}`;
+        const block = (h, tip, rows, empty) => `<div class="cd-block"><div class="cd-h" title="${esc(tip)}">${h}</div>${rows || `<div class="cd-empty">${empty}</div>`}</div>`;
+        const html = `<button type="button" class="cd-head" data-cd-fold aria-label="Fold or open the card day panel"><span class="cd-title">⏱ ${win.label}</span><span class="cd-ev">${esc(evName.toUpperCase())}</span><span class="cd-sum">${esc(sum)}</span><i class="cd-caret">▾</i></button>
+      <div class="cd-body">
+        ${last}
+        ${block('🔒 LOCKS', `The ${CARD_DAY_LOCKS} most confident leans a book will take, one per fight: the top of the 🔒 LOCKS strip on Picks, which has their records. Results show as the fights finish.`, lockRows, 'No locks yet: the books have not posted enough lines.')}
+        ${block(moveHead, 'Lines on the leans that moved in the last 24 hours (or since the book posted them, if later): each lean\'s biggest move at any book, biggest first. BETTER: the move made your side cheaper. WORSE: it made it dearer.', moveRows, 'No line on a lean has moved since yesterday.')}
+        ${block(nowHead, 'Leans whose book usually moves its line against them before the card, so this number is likely the best one (the ⏱ BET NOW tag on Picks). Highest confidence first; a lock that is BET NOW wears ⏱ on its row above.', nowRows, nowLocks.length ? 'No other lean is tagged BET NOW.' : 'No lean is tagged BET NOW right now.')}
+        <button type="button" class="cd-all" data-cd-picks>⚡ All picks</button>
+      </div>`;
+        host.classList.toggle('folded', cardDayFolded());
+        host.dataset['days'] = String(win.days);
+        if (html !== _cardDayHtml) {
+            _cardDayHtml = html;
+            host.innerHTML = html;
+        }
+        host.hidden = false;
+    }
+    catch { /* the board never waits on this panel */ }
+    finally {
+        _cardDayBusy = false;
+    }
 }
 function tapeChipHtml(f) {
     const t = tapeFor(f);
@@ -49975,7 +56311,7 @@ function bindWhatsNew() {
     // 599: an update that brought a new model rebuilds the card's predictions by itself.
     void _firstDataLoad.then(() => setTimeout(() => whenFree(() => { void regenOnNewModel(); }), 4000));
 }
-const FN_BOOK_SHORT = { pick6: 'P6', underdog: 'UD', prizepicks: 'PP', betr: 'BTR', draftkings_sportsbook: 'DK', draftkings: 'DK', fanduel: 'FD', fanatics: 'FAN', kalshi: 'KAL' };
+const FN_BOOK_SHORT = { pick6: 'P6', underdog: 'UD', prizepicks: 'PP', betr: 'BTR', draftkings_sportsbook: 'DK', draftkings: 'DK', fanduel: 'FD', fanatics: 'FAN', kalshi: 'KAL', betr_sportsbook: 'BTR SB', novig: 'NOV', thescore: 'TSB', caesars: 'CZR', betmgm: 'MGM' };
 let _fn = null;
 let _fnFromPhoneFeed = false;
 let _fnTimer = null;
@@ -50090,11 +56426,11 @@ function fnMoney(v, sign = true) {
 function fnLegHtml(l) {
     const esc = (x) => x.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
     const book = FN_BOOK_SHORT[String(l.book || '')] || (l.bookLabel || '—').split(' ')[0];
-    const most = l.stat === 'td_most';
+    const most = !!mostProp(l.stat);
     // 557b: a fight-result bet reads YES / NO and its label (ML, KO + RND R1 or R2).
     const yn = !!outcomeKind(l.stat);
-    const side = most ? '<b class="fn-side ov">MOST</b>' : yn ? `<b class="fn-side ${l.dir === 'UNDER' ? 'un' : 'ov'}">${l.dir === 'UNDER' ? 'NO' : 'YES'}</b>` : `<b class="fn-side ${l.dir === 'UNDER' ? 'un' : 'ov'}">${l.dir === 'UNDER' ? 'U' : 'O'}</b>`;
-    const what = most ? 'TD' : yn ? esc(l.label) : `${l.line ?? '—'} ${esc(l.label)}`;
+    const side = most ? `<b class="fn-side ov">${mostProp(l.stat).tie ? 'TIE' : 'MOST'}</b>` : yn ? `<b class="fn-side ${l.dir === 'UNDER' ? 'un' : 'ov'}">${l.dir === 'UNDER' ? 'NO' : 'YES'}</b>` : `<b class="fn-side ${l.dir === 'UNDER' ? 'un' : 'ov'}">${l.dir === 'UNDER' ? 'U' : 'O'}</b>`;
+    const what = most ? (mostProp(l.stat).base === 'ss' ? 'SS' : 'TD') : yn ? esc(l.label) : `${l.line ?? '—'} ${esc(l.label)}`;
     // 566: a fight still running reads from the rounds UFCStats has posted (services/live-pace.ts).
     const lv = l.outcome === 'pending' ? l.live : undefined;
     const thru = lv ? `thru R${lv.k}` : '';
@@ -50128,12 +56464,17 @@ function fnSlipHtml(x) {
     const esc = (v) => v.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
     const book = FN_BOOK_SHORT[String(x.book || '')] || (x.bookLabel || '—').split(' ')[0];
     const names = (a) => a.map(n => esc(surnameOf(n))).join(', ');
-    const money = x.stake == null ? '' : `<span class="fn-slip-money">${x.stake === 0 ? 'bonus' : `$${fmtMoney(x.stake)}`}${x.payout != null ? ` → $${fmtMoney(x.payout)}` : ''}</span>`;
+    // 807: a Pick6 purple payout shows the TO WIN struck through and what Pick6 paid.
+    const pur = !!x.purple && x.returned != null;
+    const purX = pur && x.stake ? x.returned / x.stake : null;
+    const money = x.stake == null ? '' : pur
+        ? `<span class="fn-slip-money purple">$${fmtMoney(x.stake)} → ${x.payout != null ? `<s>$${fmtMoney(x.payout)}</s> ` : ''}<b>$${fmtMoney(x.returned)}</b></span>`
+        : `<span class="fn-slip-money">${x.stake === 0 ? 'bonus' : `$${fmtMoney(x.stake)}`}${x.payout != null ? ` → $${fmtMoney(x.payout)}` : ''}</span>`;
     const pips = Array.from({ length: x.n }, (_, i) => `<i class="${i < x.hits ? 'hit' : i < x.hits + x.misses ? 'miss' : ''}"></i>`).join('');
     const net = x.stake == null ? null : (x.returned ?? (x.state === 'cashed' ? x.payout : 0)) ?? null;
     const status = x.state === 'alive' ? `<u class="fn-st alive">ALIVE</u><span class="fn-note">needs ${names(x.left)}</span>`
         : x.state === 'open' ? `<u class="fn-st open">${x.n} TO GO</u><span class="fn-note">${names(x.left)}</span>`
-            : x.state === 'cashed' ? `<u class="fn-st cashed">CASHED</u><span class="fn-note">${net != null && x.stake != null ? fnMoney(net - x.stake) : ''}</span>`
+            : x.state === 'cashed' ? `<u class="fn-st cashed">CASHED</u>${pur ? `<u class="fn-st purple" title="Pick6 purple payout">PURPLE${purX != null ? ` ${purX.toFixed(purX >= 10 ? 1 : 2)}x` : ''}</u>` : ''}<span class="fn-note">${net != null && x.stake != null ? fnMoney(net - x.stake) : ''}</span>`
                 : x.state === 'dead' ? `<u class="fn-st dead">BUSTED</u><span class="fn-note">✗ ${names(x.missed)}</span>`
                     : '<u class="fn-st void">VOID</u><span class="fn-note">the book voided it</span>';
     // 580b: the chance it cashes from here.
@@ -50159,8 +56500,8 @@ function fnOtherSide(l) {
     const who = surnameOf(l.fighter);
     if (l.stat === 'ml')
         return l.dir === 'OVER' ? `against ${who}` : `${who} ML`;
-    if (l.stat === 'td_most')
-        return `${who}'s opponent most TD`;
+    if (mostProp(l.stat))
+        return mostProp(l.stat).tie ? `no tie on most ${mostProp(l.stat).base.toUpperCase()}` : `${who}'s opponent most ${mostProp(l.stat).base.toUpperCase()}`;
     if (outcomeKind(l.stat))
         return `${l.dir === 'OVER' ? 'NO' : 'YES'} on ${who} ${l.label}`;
     return `${who} ${l.dir === 'OVER' ? 'Under' : 'Over'} ${l.line ?? ''} ${l.label}`;
@@ -50201,18 +56542,18 @@ function fnRootHtml(b) {
             winners.add(sur(l.fighter));
         if (!yes && l.stat === 'ml')
             winners.add(sur(other(l.fighter)));
-        if (l.stat === 'td_most')
-            winners.add(`${sur(l.fighter)} (most TD)`);
+        if (mostProp(l.stat) && !mostProp(l.stat).tie)
+            winners.add(`${sur(l.fighter)} (most ${mostProp(l.stat).base.toUpperCase()})`);
         const toDec = (yes && (l.stat === 'gtd' || l.stat === 'fudec' || l.stat === 'fsdec' || l.stat === 'udec' || l.stat === 'sdec' || (l.stat === 'rnd' && l.pick === 'D')))
             || (!yes && (l.stat === 'itd' || l.stat === 'g60')) || (l.stat === 'ft' && yes);
-        const finish = (yes && (l.stat === 'itd' || l.stat === 'kornd' || l.stat === 'subrnd' || l.stat === 'g60' || l.stat === 'ko' || l.stat === 'sub' || (l.stat === 'rnd' && l.pick !== 'D')))
-            || (!yes && l.stat === 'gtd') || (l.stat === 'ft' && !yes);
+        const finish = (yes && (l.stat === 'itd' || l.stat === 'kornd' || l.stat === 'subrnd' || l.stat === 'g60' || l.stat === 'fg60' || l.stat === 'frnd' || l.stat === 'frndm' || l.stat === 'ko' || l.stat === 'sub' || (l.stat === 'rnd' && l.pick !== 'D') || (l.stat === 'wrnd' && /^u/i.test(String(l.pick || '')))))
+            || (!yes && (l.stat === 'gtd' || l.stat === 'fsr')) || (l.stat === 'ft' && !yes);
         if (toDec)
             long.push(what);
         if (finish)
             short.push(what);
         // Count props: whose numbers you need up, whose down.
-        if (!k && l.stat !== 'td_most' && l.stat !== 'ft' && l.stat !== 'ko' && l.stat !== 'sub') {
+        if (!k && !mostProp(l.stat) && l.stat !== 'ft' && l.stat !== 'ko' && l.stat !== 'sub') {
             const m = yes ? overs : unders;
             if (!m.has(sur(l.fighter)))
                 m.set(sur(l.fighter), new Set());
@@ -50332,15 +56673,15 @@ function fnRecapHtml(r) {
     return `<div class="fn-sect"><span>NIGHT RECAP</span><i>every fight has a result</i></div>
     ${betsHtml}
     <div class="fn-board fn-recap">
-      <div class="fn-tile"><span>LEGS</span><b>${r.hits}<s>-${r.misses}</s></b><em>${rate}% hit</em></div>
+      <div class="fn-tile fn-legs-tile"><span>LEGS</span><b>${r.hits}<s>-${r.misses}</s></b><em>${rate}% hit</em><i class="fn-ring" style="--p:${rate}" aria-hidden="true"><s>${rate}</s></i></div>
       <div class="fn-tile"><span>BEST BET</span><b class="${r.best ? 'pos' : ''}">${r.best ? fnMoney(r.best.net) : '—'}</b><em>${r.best ? esc(r.best.what) : 'no winning bet with a stake'}</em></div>
       <div class="fn-tile"><span>WORST BET</span><b class="${r.worst ? 'neg' : ''}">${r.worst ? fnMoney(r.worst.net) : '—'}</b><em>${r.worst ? esc(r.worst.what) : 'no losing bet with a stake'}</em></div>
     </div>
     ${fightsHtml}
-    ${r.oneAway ? `<div class="fn-next"><u class="fn-st dead">ONE AWAY</u> ${r.oneAway} slip${r.oneAway === 1 ? '' : 's'} lost by a single leg${r.oneAwayPay ? ` (${fnMoney(r.oneAwayPay, false)} ${r.oneAway === 1 ? 'it' : 'they'} would have paid)` : ''}</div>` : ''}
+    ${r.oneAway ? `<div class="fn-next fn-oneaway"><u class="fn-st dead">ONE AWAY</u> ${r.oneAway} slip${r.oneAway === 1 ? '' : 's'} lost by a single leg${r.oneAwayPay ? ` (${fnMoney(r.oneAwayPay, false)} ${r.oneAway === 1 ? 'it' : 'they'} would have paid)` : ''}</div>` : ''}
     ${tkHtml}
     ${gridHtml}
-    ${near ? `<div class="fn-sub-sect">NEAR MISSES <i>lost by 2 strikes, 1 takedown, 3 points or a minute or less · saved for the weekly study</i></div><div class="fn-legs fn-off">${near}</div>` : ''}`;
+    ${near ? `<div class="fn-sub-sect">NEAR MISSES <i>lost by 2 strikes, 1 takedown, 3 points or a minute or less · saved for the weekly study</i></div><div class="fn-legs fn-off fn-near-list">${near}</div>` : ''}`;
 }
 function fnBoutHtml(b, next, live, shift = 0) {
     const esc = (x) => x.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
@@ -50428,7 +56769,12 @@ function fnFootText(st, phase) {
     if (fnIsPhone()) {
         const fed = _fnFromPhoneFeed ? st.at : 0;
         if (_fnAsked > fed && now - _fnAsked < 6 * 60000)
-            return { text: `⚡ Asked your laptop to grade ${ago(now - _fnAsked)}. It answers on its next sync, within about 2 minutes.`, warn: false };
+            return { text: `⚡ Asked your laptop to grade ${ago(now - _fnAsked)}. It answers on its next sync, within about a minute.`, warn: false };
+        // 729: the full sync can be newer than the live summary; that is still the
+        // laptop checking, so say how recent it is rather than "no live update".
+        const synced = Date.parse(fnPhone()?.syncedAt?.() || '') || 0;
+        if (!_fnFromPhoneFeed && liveNow && synced && now - synced < 15 * 60000)
+            return { text: `From your laptop's sync ${ago(now - synced)}. Each fight grades about a minute after UFCStats posts its result.`, warn: false };
         if (!_fnFromPhoneFeed)
             return liveNow
                 ? { text: 'No live update from your laptop yet; this is your last sync. ⚡ GRADE NOW asks it to check (Chrome has to be open there).', warn: true }
@@ -50438,14 +56784,14 @@ function fnFootText(st, phase) {
             return { text: `From your laptop ${ago(age)}.`, warn: false };
         if (age > 15 * 60000)
             return { text: `Your laptop last checked ${ago(age)}, longer than it should. It may be asleep, or Chrome is closed there. ⚡ GRADE NOW asks it to check.`, warn: true };
-        return { text: `Laptop checked ${ago(age)}. Each fight grades about 2 minutes after UFCStats posts its result.`, warn: false };
+        return { text: `Laptop checked ${ago(age)}. Each fight grades about a minute after UFCStats posts its result.`, warn: false };
     }
     if (!liveNow)
-        return { text: phase === 'over' ? 'Every fight has a result.' : 'On card day each fight grades about 2 minutes after UFCStats posts its result.', warn: false };
+        return { text: phase === 'over' ? 'Every fight has a result.' : 'On card day each fight grades about a minute after UFCStats posts its result.', warn: false };
     if (_fnWatch && _fnWatch.next == null)
         return { text: "Live grading isn't running (an update can stop it; it comes back within a minute). ⚡ GRADE NOW turns it on now.", warn: true };
     const next = _fnWatch?.next ? ` Next full check ${fnClock(_fnWatch.next).slice(1)}.` : '';
-    return { text: `Live grading is on: each fight grades about 2 minutes after UFCStats posts its result, with a full check every 5 minutes.${next}`, warn: false };
+    return { text: `Live grading is on: each fight grades about a minute after UFCStats posts its result, with a full check every 5 minutes.${next}`, warn: false };
 }
 function paintFightNight() {
     const body = document.getElementById('fightNightBody');
@@ -50595,7 +56941,7 @@ function bindFightNight() {
     document.getElementById('fightNightClose')?.addEventListener('click', close);
     document.getElementById('fightNightRefresh')?.addEventListener('click', () => { void refreshFightNight().then(paintFightNight); });
     // 658: ⚡ GRADE NOW. The laptop checks UFCStats at once and answers when it's done;
-    // the phone's request goes to the laptop on its next sync (within about 2 minutes).
+    // the phone's request goes to the laptop on its next sync (729: within about a minute).
     document.getElementById('fightNightGrade')?.addEventListener('click', async (e) => {
         const btn = e.currentTarget;
         if (btn.disabled)
@@ -50608,7 +56954,7 @@ function bindFightNight() {
         btn.textContent = label;
         if (res?.queued) {
             _fnAsked = Date.now();
-            showToast('⚡ Sent. Your laptop grades on its next sync, within about 2 minutes, if Chrome is open there.', 6000);
+            showToast('⚡ Sent. Your laptop grades on its next sync, within about a minute, if Chrome is open there.', 6000);
         }
         else if (res?.ok)
             showToast(res.restored ? '⚡ Graded. Live grading had stopped after an update and is back on.' : '⚡ Checked UFCStats. Every fight with a result is graded.', 5000);
@@ -50901,17 +57247,22 @@ async function downloadStorageBackup() {
 // goes through the bet outbox (554), so the laptop saves it on its next pull.
 const ADD_BET_BOOKS = [
     ['draftkings_sportsbook', 'DraftKings'], ['pick6', 'Pick6'], ['underdog', 'Underdog'], ['prizepicks', 'PrizePicks'],
-    ['betr', 'Betr'], ['fanduel', 'FanDuel'], ['fanatics', 'Fanatics'], ['kalshi', 'Kalshi'], ['other', 'Other'],
+    ['betr', 'Betr Fantasy'], ['betr_sportsbook', 'Betr Sportsbook'], ['fanduel', 'FanDuel'], ['fanatics', 'Fanatics'], ['kalshi', 'Kalshi'], ['novig', 'Novig'], ['thescore', 'theScore Bet'], ['caesars', 'Caesars'], ['betmgm', 'BetMGM'], ['other', 'Other'],
 ];
 // FT lines are minutes; KO, SUB and DEC are "wins by KO / SUB / decision" props,
 // so over 0.5. DEC (557) is a book's "by decision" or FanDuel's "by Points";
 // a fight going the distance either way is GOES THE DISTANCE (557h).
 const ADD_BET_STATS = [
     ['ss', '54.5'], ['ss_r1', '18.5'], ['fp', '80.5'], ['td', '1.5'], ['ft', '14.5'], ['ctrl', '2.5'], ['kd', '0.5'], ['ko', '0.5'], ['sub', '0.5'], ['dec', '0.5'],
+    // 692: head-to-head, no line: the fighter out-lands his opponent (FanDuel's
+    // Most Significant Strikes, DK's Most Takedowns).
+    ['ss_most', ''], ['td_most', ''],
+    // 805: DK's Tie on Most SS / Most Takedowns: both land the same number.
+    ['ss_tie', ''], ['td_tie', ''],
 ];
 // A blank line on these means 0.5.
 const ADD_BET_HALF = ['ko', 'sub', 'dec', 'kd'];
-const addBetStatLabel = (s) => outcomeKind(s)?.label || EFFECTIVE_LEAN_STAT_LABEL[s] || s.toUpperCase();
+const addBetStatLabel = (s) => mostProp(s)?.label || outcomeKind(s)?.label || EFFECTIVE_LEAN_STAT_LABEL[s] || s.toUpperCase();
 // 557b: the stat list's second group is bets on how the fight ends (moneyline,
 // method, ITD, rounds, Gone in 60, decision type). Those take YES / NO instead
 // of over / under, a round set from a list instead of a line (a round spread
@@ -50924,7 +57275,7 @@ function addBetPickHtml(l) {
     if (!k)
         return '';
     const inner = k.picks
-        ? `<select class="ab-pick"><option value="">Round…</option>${k.picks.map(([v, t]) => `<option value="${v}"${v === l.pick ? ' selected' : ''}>${t}</option>`).join('')}</select>`
+        ? `<select class="ab-pick"><option value="">${k.pickHint ? `${k.pickHint[0].toUpperCase()}${k.pickHint.slice(1)}…` : 'Round…'}</option>${k.picks.map(([v, t]) => `<option value="${v}"${v === l.pick ? ' selected' : ''}>${t}</option>`).join('')}</select>`
             + (k.spread ? `<input class="ab-line" inputmode="decimal" placeholder="-1.5" value="${abEsc(l.line)}">` : '')
         : k.hand ? `<input class="ab-pick ab-hand" placeholder="As the book words it" value="${abEsc(l.pick)}">` : '';
     return `<span class="ab-pickw${k.spread ? ' has-spread' : ''}">${inner}</span>`;
@@ -50940,7 +57291,7 @@ function addBetWhoHtml(card, l) {
     return `<select class="ab-who ab-bout" title="The fight this bet is on"><option value="">Fight…</option>${fights.map(f => `<option value="${abEsc(f.f1)}"${at && (at.name === f.f1 || at.name === f.f2) ? ' selected' : ''}>${abEsc(surnameOf(f.f1))} v ${abEsc(surnameOf(f.f2))}</option>`).join('')}</select>`;
 }
 const _ab = {
-    cards: [], card: 0, book: 'draftkings_sportsbook', legs: [], stake: '', payout: '', free: false, msg: '', saving: false, why: [],
+    cards: [], card: 0, book: 'draftkings_sportsbook', legs: [], stake: '', payout: '', free: false, msg: '', saving: false, why: [], sgp: false, sgpOdds: {},
 };
 const addBetBlankLeg = () => ({ who: '', stat: 'ss', dir: 'OVER', line: '', pick: '', odds: '' });
 const abEsc = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -50956,6 +57307,119 @@ function addBetResolve(card, who) {
             return { name: f.f2, opp: f.f1 };
     }
     return null;
+}
+/** 692: the game (bout) a leg's fighter is on, for a same game parlay. */
+function addBetGameOf(card, who) {
+    const hit = addBetResolve(card, who);
+    if (!hit || !card)
+        return null;
+    const f = card.fights.find(x => x.f1 === hit.name || x.f2 === hit.name);
+    if (!f)
+        return null;
+    return { key: `${f.f1}|${f.f2}`, label: `${surnameOf(f.f1)} v ${surnameOf(f.f2)}` };
+}
+/** 692: the SGP's games in the order their first leg appears, with the legs on each. */
+function addBetGames(card) {
+    const games = [];
+    const loose = [];
+    _ab.legs.forEach((l, i) => {
+        const g = addBetGameOf(card, l.who);
+        if (!g) {
+            if (l.who.trim())
+                loose.push(i);
+            return;
+        }
+        const cur = games.find(x => x.key === g.key);
+        if (cur)
+            cur.legs.push(i);
+        else
+            games.push({ ...g, legs: [i] });
+    });
+    return { games, loose };
+}
+const decToAmerican = (dec) => (dec >= 2 ? `+${Math.round((dec - 1) * 100).toLocaleString()}` : `${Math.round(-100 / (dec - 1))}`);
+/** 692: the SGP block: each game with its legs and a box for the game's price,
+ *  then what the prices make together. */
+function paintAddBetGames() {
+    const el = document.getElementById('addBetGames');
+    if (!el)
+        return;
+    el.hidden = !_ab.sgp;
+    if (!_ab.sgp) {
+        el.innerHTML = '';
+        delete el.dataset['sig'];
+        return;
+    }
+    const card = _ab.cards[_ab.card];
+    const { games, loose } = addBetGames(card);
+    // Rebuilt only when the games change. A name box loses focus as you click a
+    // PRICE box, and its change event lands here: rebuilding then swapped out the
+    // box being clicked, so what you typed went nowhere. If a rebuild does run
+    // while a PRICE box has focus, the cursor goes back to that game's new box.
+    const sig = JSON.stringify([games.map(g => [g.key, g.legs]), loose]);
+    if (el.dataset['sig'] === sig && el.childElementCount) {
+        paintAddBetGamesSum();
+        return;
+    }
+    el.dataset['sig'] = sig;
+    const focusKey = document.activeElement?.closest('#addBetGames .ab-game')?.dataset['game'];
+    el.innerHTML = (games.length
+        ? games.map(g => `<div class="ab-game" data-game="${abEsc(g.key)}"><span class="ab-game-name">SGP · ${abEsc(g.label)}</span><span class="ab-game-legs">leg${g.legs.length === 1 ? '' : 's'} ${g.legs.map(i => i + 1).join(', ')}</span><label class="ab-game-odds">PRICE <input class="ab-godds" inputmode="text" placeholder="+421" value="${abEsc(_ab.sgpOdds[g.key] || '')}"></label></div>`).join('')
+        : '<div class="ab-game-empty">Pick each leg\'s fighter; legs on the same fight form one game.</div>')
+        + (loose.length ? `<div class="ab-warn ab-game-loose">Leg${loose.length === 1 ? '' : 's'} ${loose.map(i => i + 1).join(', ')} ${loose.length === 1 ? "isn't" : "aren't"} on this card, so ${loose.length === 1 ? 'its' : 'their'} game is unknown.</div>` : '')
+        + '<div class="ab-game-sum" id="addBetGamesSum"></div>';
+    if (focusKey) {
+        const box = Array.from(el.querySelectorAll('.ab-game')).find(g => g.dataset['game'] === focusKey)?.querySelector('.ab-godds');
+        if (box) {
+            box.focus();
+            box.setSelectionRange(box.value.length, box.value.length);
+        }
+    }
+    paintAddBetGamesSum();
+}
+/** GLOW-UP 760: the slip's price, read back as he types the stake and the payout: the
+ *  American odds they work out to, the profit, and how often the bet has to win to break
+ *  even. A check on the two numbers before saving; nothing is stored from it. */
+function paintAddBetPrice() {
+    const el = document.getElementById('addBetPrice');
+    if (!el)
+        return;
+    const num = (id) => Number(String(document.getElementById(id)?.value ?? '').replace(/[\s$,]/g, ''));
+    const stake = num('addBetStake'), pay = num('addBetPayout');
+    const free = !!document.getElementById('addBetFree')?.checked;
+    // A bonus bet's stake isn't returned, so the whole payout is profit.
+    const profit = free ? pay : pay - stake;
+    if (!(stake > 0) || !(pay > 0) || !(profit > 0)) {
+        el.hidden = true;
+        el.innerHTML = '';
+        return;
+    }
+    const dec = 1 + profit / stake;
+    const american = dec >= 2 ? `+${Math.round((dec - 1) * 100).toLocaleString('en-US')}` : `−${Math.round(100 / (dec - 1)).toLocaleString('en-US')}`;
+    const be = 100 / dec;
+    el.hidden = false;
+    el.innerHTML = `<span class="abp-odds"><i>Odds</i><b>${american}</b></span>`
+        + `<span class="abp-cell"><i>Profit</i><b>$${profit.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</b></span>`
+        + `<span class="abp-cell"><i>Must win</i><b>${be >= 10 ? be.toFixed(0) : be.toFixed(1)}%</b><u>of the time to break even</u></span>`;
+}
+if (typeof document !== 'undefined') {
+    const onAbMoney = (e) => { if (e.target?.closest?.('#addBetModal .ab-money'))
+        paintAddBetPrice(); };
+    document.addEventListener('input', onAbMoney);
+    document.addEventListener('change', onAbMoney);
+}
+function paintAddBetGamesSum() {
+    paintAddBetPrice();
+    const el = document.getElementById('addBetGamesSum');
+    if (!el)
+        return;
+    const { games } = addBetGames(_ab.cards[_ab.card]);
+    const priced = games.map(g => ({ g, n: Number(String(_ab.sgpOdds[g.key] || '').replace(/[\s+,]/g, '')) }));
+    const dec = sgpDecimal(priced.map(x => ({ key: x.g.key, label: x.g.label, odds: x.n })));
+    const stake = Number(_ab.stake);
+    el.innerHTML = !games.length ? ''
+        : dec == null ? `<span>${games.length > 1 ? `SGP+ · ${games.length} games.` : 'One game: a same game parlay.'} Add each game's price to keep it with the slip (optional); TO WIN below is what's saved.</span>`
+            : `<span>${games.length > 1 ? `SGP+ · ${games.length} games: ` : ''}${priced.map(x => `${x.n > 0 ? '+' : ''}${x.n}`).join(' × ')}${games.length > 1 ? ` = <b>${decToAmerican(dec)}</b>` : ''}${stake > 0 ? ` · on $${fmtMoney(stake)} that's <b>$${fmtMoney(Math.round(stake * dec * 100) / 100)}</b> back` : ''}. The book's own total can differ (boosts, rounding), so TO WIN is what's saved.</span>`;
 }
 /** The upcoming card, then the one just finished; the board's card when
  *  UFCStats hasn't been read yet. */
@@ -50987,6 +57451,8 @@ async function openAddBet() {
     _ab.msg = '';
     _ab.saving = false;
     _ab.why = [];
+    _ab.sgp = false;
+    _ab.sgpOdds = {};
     const modal = document.getElementById('addBetModal');
     modal?.classList.remove('is-hidden');
     paintAddBet();
@@ -51030,6 +57496,15 @@ const ADD_BET_METHOD_SAYS = { ko: 'KO/TKO', sub: 'submission', dec: 'decision' }
 /** The line under a leg: who the name matched and the opponent, or a warning,
  *  then for KO / SUB / DEC what the leg needs. */
 function addBetNote(card, l) {
+    // 692: MOST SS / MOST TD need the opponent, so the fighter has to be on the card.
+    const most = mostProp(l.stat);
+    if (most) {
+        const tail = most.tie ? ' \u00b7 DK\u2019s Tie: either fighter names the fight' : ' \u00b7 a tie loses';
+        if (!l.who.trim())
+            return `<span class="ab-vs">${most.tie ? most.says : most.says.replace(' than', '')} his opponent${tail}</span>`;
+        const m = addBetResolve(card, l.who);
+        return m ? `<span class="ab-vs">${most.says} ${abEsc(prettyName(m.opp))}${tail}</span>` : `<span class="ab-warn">not on this card \u00b7 ${most.tie ? 'TIE' : 'MOST'} needs his opponent, so pick a fighter on the card</span>`;
+    }
     const how = ADD_BET_METHOD_SAYS[l.stat];
     const kind = outcomeKind(l.stat);
     const says = kind
@@ -51058,21 +57533,24 @@ function paintAddBet() {
             const hint = (ADD_BET_STATS.find(s => s[0] === l.stat) || ['', ''])[1];
             const ok = outcomeKind(l.stat);
             const yn = !!ok;
-            return `<div class="ab-leg${yn ? ' is-outcome' : ''}${ok && !ok.picks && !ok.hand ? ' no-pick' : ''}" data-i="${i}">
+            const most = mostProp(l.stat);
+            return `<div class="ab-leg${yn ? ' is-outcome' : ''}${most ? ' is-most' : ''}${ok && !ok.picks && !ok.hand ? ' no-pick' : ''}" data-i="${i}">
         <span class="ab-n">${i + 1}</span>
         ${addBetWhoHtml(card, l)}
         <select class="ab-stat">${addBetStatOptions(l.stat)}</select>
-        <button type="button" class="ab-dir" data-dir="${l.dir}">${yn ? (l.dir === 'OVER' ? '✓ YES' : '✗ NO') : l.dir === 'OVER' ? '▲ OVER' : '▼ UNDER'}</button>
-        ${yn ? addBetPickHtml(l) : `<input class="ab-line" inputmode="decimal" placeholder="${hint}" value="${abEsc(l.line)}">`}
+        ${most ? `<span class="ab-dir is-most" title="${most.tie ? `${most.label}: no line, both fighters land the same number` : `${most.label}: no line, he just has to out-land his opponent`}">${most.tie ? '\u2713 TIE' : '\u2713 MOST'}</span>` : `<button type="button" class="ab-dir" data-dir="${l.dir}">${yn ? (l.dir === 'OVER' ? '✓ YES' : '✗ NO') : l.dir === 'OVER' ? '▲ OVER' : '▼ UNDER'}</button>`}
+        ${most ? '<span class="ab-noline">no line</span>' : yn ? addBetPickHtml(l) : `<input class="ab-line" inputmode="decimal" placeholder="${hint}" value="${abEsc(l.line)}">`}
         <button type="button" class="ab-del" title="Remove this leg"${_ab.legs.length === 1 ? ' hidden' : ''}>✕</button>
         <div class="ab-note">${addBetNote(card, l)}</div>
-        ${_ab.legs.length > 1 ? `<label class="ab-oddsw">ODDS <input class="ab-odds" inputmode="text" placeholder="+120" value="${abEsc(l.odds)}"><span>optional · the leg's own price, so a slip with a voided leg pays out exactly</span></label>` : ''}
+        ${_ab.legs.length > 1 && !_ab.sgp ? `<label class="ab-oddsw">ODDS <input class="ab-odds" inputmode="text" placeholder="+120" value="${abEsc(l.odds)}"><span>optional · the leg's own price, so a slip with a voided leg pays out exactly</span></label>` : ''}
       </div>`;
         }).join('');
     }
-    const kind = document.getElementById('addBetKind');
-    if (kind)
-        kind.textContent = _ab.legs.length > 1 ? `${_ab.legs.length}-leg slip → My Parlay Ledger` : 'Straight bet → My Placed Ledger';
+    paintAddBetKind();
+    const sgpOn = document.getElementById('addBetSgpOn');
+    if (sgpOn)
+        sgpOn.checked = _ab.sgp;
+    paintAddBetGames();
     const stakeEl = document.getElementById('addBetStake');
     if (stakeEl) {
         stakeEl.value = _ab.free ? '' : _ab.stake;
@@ -51091,6 +57569,13 @@ function paintAddBet() {
     const save = document.getElementById('addBetSaveBtn');
     if (save)
         save.disabled = _ab.saving;
+}
+/** The LEGS line: straight bet, slip, or (692) SGP / SGP+ and its game count. */
+function paintAddBetKind() {
+    const kind = document.getElementById('addBetKind');
+    const nGames = _ab.sgp ? addBetGames(_ab.cards[_ab.card]).games.length : 0;
+    if (kind)
+        kind.textContent = _ab.sgp ? `${_ab.legs.length}-leg ${nGames > 1 ? `SGP+ · ${nGames} games` : 'SGP'} → My Parlay Ledger` : _ab.legs.length > 1 ? `${_ab.legs.length}-leg slip → My Parlay Ledger` : 'Straight bet → My Placed Ledger';
 }
 /** Reads the form, checks it, and writes the bet; problems show in the foot. */
 /** 664: the WHY chips as record fields: on time for the upcoming card, late for one that finished. */
@@ -51120,10 +57605,23 @@ async function saveAddBet() {
             paintAddBet();
             return;
         }
+        // 692: MOST SS / MOST TD grade against the opponent, so he has to be known.
+        const most = mostProp(l.stat);
+        if (most) {
+            const hitM = addBetResolve(card, l.who);
+            if (!hitM) {
+                _ab.msg = `Leg ${i + 1}: ${most.label} needs a fighter on this card (it's graded against his opponent).`;
+                paintAddBet();
+                return;
+            }
+            const bookLabelM = (ADD_BET_BOOKS.find(b => b[0] === _ab.book) || ['', 'Other'])[1];
+            legs.push({ fighter: hitM.name, opponent: hitM.opp, dir: 'OVER', stat: l.stat, statLabel: most.label, line: null, book: _ab.book, bookLabel: bookLabelM, ...(_ab.sgp ? {} : legOdds(l)) });
+            continue;
+        }
         if (kind) {
             const pick = l.pick.trim();
             if (kind.picks && !pick) {
-                _ab.msg = `Leg ${i + 1} needs its round${kind.picks.some(p => p[0].includes(',')) ? 's' : ''}.`;
+                _ab.msg = kind.pickHint ? `Leg ${i + 1} needs its ${kind.pickHint}${kind.key === 'wrnd' ? ', like Under 0.5' : ', like R1 KO/TKO/DQ'}.` : `Leg ${i + 1} needs its round${kind.picks.some(p => p[0].includes(',')) ? 's' : ''}.`;
                 paintAddBet();
                 return;
             }
@@ -51141,7 +57639,7 @@ async function saveAddBet() {
             const hitO = addBetResolve(card, l.who);
             const bookLabelO = (ADD_BET_BOOKS.find(b => b[0] === _ab.book) || ['', 'Other'])[1];
             const lineO = kind.spread ? spread : null;
-            legs.push({ fighter: hitO?.name || l.who.trim(), opponent: hitO?.opp || null, dir: l.dir, stat: l.stat, statLabel: outcomeLabel(l.stat, pick, lineO), line: lineO, book: _ab.book, bookLabel: bookLabelO, pick, ...legOdds(l) });
+            legs.push({ fighter: hitO?.name || l.who.trim(), opponent: hitO?.opp || null, dir: l.dir, stat: l.stat, statLabel: outcomeLabel(l.stat, pick, lineO), line: lineO, book: _ab.book, bookLabel: bookLabelO, pick, ...(_ab.sgp ? {} : legOdds(l)) });
             continue;
         }
         const typed = l.line.trim() || (ADD_BET_HALF.includes(l.stat) ? '0.5' : '');
@@ -51153,7 +57651,34 @@ async function saveAddBet() {
         }
         const hit = addBetResolve(card, l.who);
         const bookLabel = (ADD_BET_BOOKS.find(b => b[0] === _ab.book) || ['', 'Other'])[1];
-        legs.push({ fighter: hit?.name || l.who.trim(), opponent: hit?.opp || null, dir: l.dir, stat: l.stat, statLabel: addBetStatLabel(l.stat), line, book: _ab.book, bookLabel, ...legOdds(l) });
+        legs.push({ fighter: hit?.name || l.who.trim(), opponent: hit?.opp || null, dir: l.dir, stat: l.stat, statLabel: addBetStatLabel(l.stat), line, book: _ab.book, bookLabel, ...(_ab.sgp ? {} : legOdds(l)) });
+    }
+    // 692: a same game parlay. Every leg needs its game (a fighter on the card);
+    // the legs are kept grouped by game, in the order the games first appear,
+    // with each game's price if one was typed.
+    let sgpGames = null;
+    if (_ab.sgp) {
+        if (legs.length < 2) {
+            _ab.msg = 'A same game parlay needs at least two legs.';
+            paintAddBet();
+            return;
+        }
+        const { games, loose } = addBetGames(card);
+        if (loose.length || games.reduce((n, g) => n + g.legs.length, 0) !== legs.length) {
+            _ab.msg = `Leg ${(loose[0] ?? 0) + 1} isn't matched to a fight on this card, so its game is unknown.`;
+            paintAddBet();
+            return;
+        }
+        const bad = games.find(g => (_ab.sgpOdds[g.key] || '').trim() && decimalOdds(Number(String(_ab.sgpOdds[g.key]).replace(/[\s+,]/g, ''))) == null);
+        if (bad) {
+            _ab.msg = `The price for ${bad.label} doesn't read as American odds, like +421.`;
+            paintAddBet();
+            return;
+        }
+        sgpGames = games.map(g => { const n = Number(String(_ab.sgpOdds[g.key] || '').replace(/[\s+,]/g, '')); return { key: g.key, label: g.label, ...(decimalOdds(n) != null ? { odds: n } : {}) }; });
+        const order = games.flatMap(g => g.legs.map(i => ({ i, key: g.key })));
+        const grouped = order.map(o => ({ ...legs[o.i], sgp: o.key }));
+        legs.splice(0, legs.length, ...grouped);
     }
     const stake = _ab.free ? 0 : Number(_ab.stake);
     const payout = Number(_ab.payout);
@@ -51195,7 +57720,7 @@ async function saveAddBet() {
             }
             evLegs[key] = {
                 name: l.fighter, pretty: prettyName(l.fighter), dir: l.dir, source: l.stat, statLabel: l.statLabel, line: l.line, book: l.book, bookLabel: l.bookLabel,
-                clip: l.pick != null ? `${prettyName(l.fighter)} ${l.dir === 'OVER' ? 'YES' : 'NO'} ${l.statLabel}` : `${prettyName(l.fighter)} ${l.dir} ${l.line} ${l.statLabel}`,
+                clip: mostProp(l.stat) ? `${prettyName(l.fighter)} ${l.statLabel}` : l.pick != null ? `${prettyName(l.fighter)} ${l.dir === 'OVER' ? 'YES' : 'NO'} ${l.statLabel}` : `${prettyName(l.fighter)} ${l.dir} ${l.line} ${l.statLabel}`,
                 opponent: l.opponent, opponentRaw: l.opponent, key, placedAt: now,
                 stake, payout, ...(l.pick != null ? { pick: l.pick } : {}),
                 ...abWhyFields(card, now),
@@ -51215,7 +57740,7 @@ async function saveAddBet() {
                 paintAddBet();
                 return;
             }
-            list.unshift({ id: `${now}_${Math.random().toString(36).slice(2, 7)}`, placedAt: now, legs: legs.map(stampLeg), stake, payout, modelVersion: MODEL_VERSION, ...abWhyFields(card, now) });
+            list.unshift({ id: `${now}_${Math.random().toString(36).slice(2, 7)}`, placedAt: now, legs: legs.map(stampLeg), stake, payout, modelVersion: MODEL_VERSION, ...abWhyFields(card, now), ...(sgpGames ? { sgp: sgpGames } : {}) });
             parlays[evKey] = list;
             await storageSet({ [STORAGE_PARLAY_PLACED_KEY]: parlays });
             refresh = refreshPlacedParlaysForEvent;
@@ -51250,7 +57775,24 @@ function bindAddBet() {
         modal.classList.add('is-hidden'); });
     document.getElementById('addBetCard')?.addEventListener('change', (e) => { _ab.card = Number(e.target.value) || 0; paintAddBet(); });
     document.getElementById('addBetBook')?.addEventListener('change', (e) => { _ab.book = e.target.value; });
-    document.getElementById('addBetStake')?.addEventListener('input', (e) => { _ab.stake = e.target.value; });
+    document.getElementById('addBetStake')?.addEventListener('input', (e) => { _ab.stake = e.target.value; paintAddBetGamesSum(); });
+    // 692: same game parlay on / off, and each game's price.
+    document.getElementById('addBetSgpOn')?.addEventListener('change', (e) => {
+        _ab.sgp = e.target.checked;
+        if (_ab.sgp && _ab.legs.length < 2) {
+            const last = _ab.legs[_ab.legs.length - 1];
+            _ab.legs.push({ ...addBetBlankLeg(), stat: last?.stat || 'ss', dir: last?.dir || 'OVER' });
+        }
+        paintAddBet();
+    });
+    document.getElementById('addBetGames')?.addEventListener('input', (e) => {
+        const t = e.target;
+        const key = t.closest('.ab-game')?.dataset['game'];
+        if (!t.classList.contains('ab-godds') || !key)
+            return;
+        _ab.sgpOdds[key] = t.value;
+        paintAddBetGamesSum();
+    });
     document.getElementById('addBetPayout')?.addEventListener('input', (e) => { _ab.payout = e.target.value; });
     document.getElementById('addBetFree')?.addEventListener('change', (e) => { _ab.free = e.target.checked; paintAddBet(); });
     document.getElementById('addBetAddLeg')?.addEventListener('click', () => {
@@ -51295,15 +57837,22 @@ function bindAddBet() {
             return;
         if (t.classList.contains('ab-stat')) {
             const was = outcomeKind(_ab.legs[i].stat);
+            const wasMost = !!mostProp(_ab.legs[i].stat);
             _ab.legs[i].stat = t.value;
             const now = outcomeKind(_ab.legs[i].stat);
+            const nowMost = !!mostProp(_ab.legs[i].stat);
             // 557b: between a prop and a fight-result bet (or two result bets) the
-            // row's fields change, so that row is redrawn; its fighter stays.
-            if (was || now) {
+            // row's fields change, so that row is redrawn; its fighter stays. 692: so
+            // do a MOST prop's (no line, no side).
+            if (was || now || wasMost || nowMost) {
                 if (was !== now) {
                     _ab.legs[i].pick = '';
                     if (!now?.spread)
                         _ab.legs[i].line = '';
+                }
+                if (nowMost) {
+                    _ab.legs[i].dir = 'OVER';
+                    _ab.legs[i].line = '';
                 }
                 paintAddBet();
                 document.querySelector(`#addBetLegs .ab-leg[data-i="${i}"] .ab-stat`)?.focus();
@@ -51319,6 +57868,11 @@ function bindAddBet() {
             const note = row.querySelector('.ab-note');
             if (note)
                 note.innerHTML = addBetNote(_ab.cards[_ab.card], _ab.legs[i]);
+        }
+        // 692: a fighter picked or changed can move the leg to another game.
+        if (t.classList.contains('ab-who') && _ab.sgp) {
+            paintAddBetGames();
+            paintAddBetKind();
         }
     });
     legs?.addEventListener('click', (e) => {
@@ -52806,9 +59360,11 @@ function initAnalyzerCore() {
     bindBreakdowns(); // 615
     bindTape(); // 630
     bindBrain(); // 641
+    bindDossier(); // 695
     bindRuleTester(); // 648
     void loadMinedRules().then(() => setTimeout(() => { void runRuleMiner(); }, 45000)); // 651: after the board has loaded
     void loadPromotions(); // 649
+    startLeanSeenSaver(); // 688
     if (typeof chrome !== 'undefined' && chrome.storage?.onChanged)
         chrome.storage.onChanged.addListener((changes, area) => { if (area === 'local' && PROMO_KEY in changes)
             void loadPromotions(); });
@@ -53228,7 +59784,7 @@ function initAnalyzerCore() {
             ['mybets', '🎟', 'My Bets', 'ledger placed parlays bankroll exposure'], ['calibration', '📈', 'Calibration', 'accuracy model'], ['archive', '🗂', 'Archive', 'results history'],
         ];
         const actions = [
-            ['addBetBtn', '＋', 'Add bet', 'save outside bet dk fanduel fanatics kalshi'], ['fightNightBtn', '📺', 'Fight night', 'live tracker'],
+            ['addBetBtn', '＋', 'Add bet', 'save outside bet dk fanduel fanatics kalshi betr sportsbook novig thescore caesars betmgm mgm point deduction'], ['fightNightBtn', '📺', 'Fight night', 'live tracker'],
             ['breakdownsBtn', '🎙', 'Breakdowns', 'youtube analysts video notes predictions'],
             ['lineShopBtn', '🛒', 'Line Shop', 'odds value compare books'], ['reportCardBtn', '📊', 'Report card', 'event breakdown'],
             ['cardWeekBtn', '🗓', 'Card week', 'settle learning clear predictions'], ['nameFixBtn', '🔗', 'Name fixes', 'spelling alias'],
@@ -54069,4 +60625,117 @@ const savedPrefs = readAnalyzerPreferences();
 if (savedPrefs?.theme) {
     document.documentElement.className = savedPrefs.theme;
 }
+// GLOW-UP 741: a glare that follows the pointer across a fight card (laptop board).
+// It only sets two CSS variables on the card under the pointer; the look is in the CSS.
+(() => {
+    if (typeof document === 'undefined')
+        return;
+    let raf = 0;
+    document.addEventListener('pointermove', (e) => {
+        if (raf)
+            return;
+        const t = e.target;
+        if (!t || typeof t.closest !== 'function')
+            return;
+        // the card itself, and (742) the console panel under the pointer in an open fight
+        // 745: an open card is thousands of elements; its glare is not drawn, so it is not tracked either
+        const hit = [t.closest('.fight-pair > .fighter-row:not(.expanded), .lean-triage > .lean-view-row:not(.expanded)'), t.closest('.fighter-detail .pe-panel, .fighter-detail .lean-panel, .fighter-detail .fvl-panel')].filter(Boolean);
+        const tilt = t.closest('.fighter-detail .lean-panel, .fighter-detail .fpx-card');
+        if (!hit.length && !tilt)
+            return;
+        const x = e.clientX, y = e.clientY;
+        raf = requestAnimationFrame(() => {
+            raf = 0;
+            for (const el of hit) {
+                const r = el.getBoundingClientRect();
+                el.style.setProperty('--mx', `${Math.round(x - r.left)}px`);
+                el.style.setProperty('--my', `${Math.round(y - r.top + el.scrollTop)}px`);
+            }
+            if (tilt) {
+                const r = tilt.getBoundingClientRect();
+                if (r.width > 0 && r.height > 0) {
+                    tilt.style.setProperty('--tx', String(Math.round(((x - r.left) / r.width - 0.5) * 200) / 100));
+                    tilt.style.setProperty('--ty', String(Math.round(((y - r.top) / r.height - 0.5) * 200) / 100));
+                }
+            }
+        });
+    }, { passive: true });
+})();
+// GLOW-UP 745: the holo loops (turning rings, scan lines, the VS pulse) run only on fights that
+// are on screen. Every fight on the card used to animate all the time, which the browser paid
+// for on each frame of a scroll. A fight gets .fc-live while it is in or near the viewport; the
+// CSS holds the loops still without it. Checked after a scroll settles and on a slow timer, since
+// the board rebuilds its rows.
+(() => {
+    if (typeof document === 'undefined' || typeof window === 'undefined')
+        return;
+    let timer = 0;
+    const sync = () => {
+        timer = 0;
+        const vh = window.innerHeight || 0;
+        document.querySelectorAll('.fight-pair, .lean-triage > .lean-view-row').forEach((p) => {
+            const r = p.getBoundingClientRect();
+            const on = r.bottom > -120 && r.top < vh + 120;
+            if (on !== p.classList.contains('fc-live'))
+                p.classList.toggle('fc-live', on);
+        });
+    };
+    const kick = () => { if (!timer)
+        timer = window.setTimeout(sync, 120); };
+    window.addEventListener('scroll', kick, { passive: true });
+    window.addEventListener('resize', kick, { passive: true });
+    window.setInterval(kick, 1500);
+    kick();
+})();
+// GLOW-UP 764: rate meters in the Archive's record tables. A cell that reads "11/16 69%"
+// gets a thin meter under it, green from 58%, red under 50%, faint when it holds fewer than
+// 8 results, so a table of records can be read down a column at a glance. Display only: it
+// reads the cell's own text after the Archive paints and stores nothing.
+(() => {
+    if (typeof document === 'undefined' || typeof MutationObserver === 'undefined')
+        return;
+    // 768: the ledgers' facet cells (BY BOOK, BY STAT, BY SIDE, BY TIMING) take the meter too.
+    // 774: so do the You vs the Board and You vs the Model tables.
+    const SEL = '.vl-row:not(.head) > span, .stab-row:not(.head) > span, .mine-row:not(.head) > span, .promo-r, .plg-bd-cell, .vsb-row:not(.head) > span, .vsm-row:not(.head) > span';
+    let timer = 0;
+    const paint = () => {
+        timer = 0;
+        const root = document.getElementById('cardContainer');
+        if (!root)
+            return;
+        root.querySelectorAll(SEL).forEach((c) => {
+            if (c.dataset['rc'] != null)
+                return;
+            // Child by child, so "6/16" and "38%" in neighbouring tags are not read as one number.
+            const txt = Array.from(c.childNodes).map(n => n.textContent || '').join(' ');
+            const pct = /(?:^|[^\d])(\d{1,3})%/.exec(txt);
+            // 776: the record from the cell's <b> first, so a label like "2-3D" is not read as one.
+            const bTxt = c.querySelector('b')?.textContent || '';
+            const rec = /(\d+)\s*[\/\u2013-]\s*(\d+)/.exec(bTxt) || /(\d+)\s*[\/\u2013-]\s*(\d+)/.exec(txt);
+            if (!pct || !rec) {
+                c.dataset['rc'] = '';
+                return;
+            }
+            const p = Math.max(0, Math.min(100, Number(pct[1])));
+            // "11/16" is hits of total; "56–6" (the miner) is wins and losses.
+            const n = /\//.test(rec[0]) ? Number(rec[2]) : Number(rec[1]) + Number(rec[2]);
+            c.dataset['rc'] = p >= 58 ? 'hi' : p < 50 ? 'lo' : 'mid';
+            if (n < 8)
+                c.dataset['rcThin'] = '1';
+            c.style.setProperty('--rc', String(p));
+        });
+    };
+    const start = () => {
+        const root = document.getElementById('cardContainer');
+        if (!root)
+            return;
+        new MutationObserver(() => { if (!timer)
+            timer = window.setTimeout(paint, 80); }).observe(root, { childList: true, subtree: true });
+        paint();
+    };
+    if (document.readyState === 'loading')
+        document.addEventListener('DOMContentLoaded', start);
+    else
+        start();
+})();
 //# sourceMappingURL=analyzer.js.map

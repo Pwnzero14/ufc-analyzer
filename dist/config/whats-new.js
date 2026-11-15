@@ -6,6 +6,671 @@
 //   open: a selector the window's OPEN button clicks (a More menu item, a tab).
 export const WHATS_NEW = [
     {
+        id: '808', date: '2026-11-15', title: 'Card week counts a Generate you ran by hand',
+        text: 'If you run \u26a1 Generate Predictions yourself, the Predictions step in 🗓 Card week now shows DONE for that card, even when UFCStats hasn\u2019t listed the next card yet. Before, the step only counted a run Card week did itself, so it stayed on READY.',
+    },
+    {
+        id: '807', date: '2026-11-15', title: 'Pick6 purple payouts',
+        text: 'When you type in what a Pick6 slip paid back (tap its money chip in the Parlay Ledger, then RETURNED), the analyzer asks whether it was a purple payout. Say yes and the slip shows it the way Pick6 does: PURPLE with the real multiplier in the slip\u2019s header, and the money chip in purple with the TO WIN struck through and what Pick6 paid (say $100 \u2192 $250). The amount Pick6 paid counts everywhere money does: the ledger\u2019s P/L, Bankroll and the Fight Night recap. The slip\u2019s TO WIN stays its normal price, so the Pick6 payouts the model learns from your slips aren\u2019t thrown off by a boost. Say no and it\u2019s saved as a regular payout.',
+        where: 'Bets \u203a Parlays \u203a a Pick6 slip\u2019s money chip',
+    },
+    {
+        id: '806', date: '2026-11-15', title: 'Draws settle, and the phone\u2019s Bets match Fight Night',
+        text: 'A draw now settles your bets instead of leaving them pending. A moneyline at most books is void on a draw (stake back), but a moneyline inside a DraftKings same game parlay is DraftKings\u2019 Moneyline (3 Way), where Draw is its own outcome, so it loses and the slip loses with it. Every other bet that needs your fighter to win (decision, method, rounds, win + rounds, inside the distance) loses on a draw, and its NO side wins. Going the distance still wins. On the phone, Bets now takes Fight Night\u2019s newer grades for any leg its copy still has pending (that copy can be a few hours behind on card night), so a leg can\u2019t show \u2717 in the recap and \u25cb GRADE in Bets. Those grades aren\u2019t saved from the phone; the laptop saves its own.',
+        where: 'Bets \u203a Placed / Parlays, and Fight Night',
+    },
+    {
+        id: '805', date: '2026-11-14', title: 'Add bet: Most Takedowns Tie',
+        text: 'Add bet has two new head-to-head legs for DraftKings\u2019 Tie outcome: TD TIE (Most Takedowns: Tie) and SS TIE (Most Significant Strikes: Tie). Pick either fighter in the bout (that names the fight); it wins when both fighters land the same number of takedowns (or significant strikes), 0-0 included, and settles on its own from both fighters\u2019 numbers. The ledgers show it as TIE.',
+        where: 'Add bet \u203a TD TIE / SS TIE',
+    },
+    {
+        id: '804', date: '2026-11-14', title: 'DK SGP prices wait for fight week\u2019s Friday',
+        text: 'The extension no longer looks for DraftKings SGPs early in the week, when most fights have no SGP builder or fight props yet and opening DraftKings finds nothing. It starts on its own at midnight the day before the card (Friday for a Saturday card) and stops the morning after. Until then the SGP Finder\u2019s status line says when it starts, and typed prices work as before. If you see DraftKings\u2019 SGP fight props up for every fight sooner, tap DK props are up: start now on that line and it starts for this card right away.',
+        where: 'Parlay Lab \u203a DK SGP Finder (status line)',
+    },
+    {
+        id: '803', date: '2026-11-14', title: 'SGP Finder report card',
+        text: 'Under Best DK SGPs, the SGP Finder now grades itself. Every slip it suggested (saved with its chance and DraftKings\u2019 price before each fight) settles against the results: hit, miss, void for a no contest, or pending. The report card shows how often the slips it called 10-20%, 20-35% and so on actually landed, a Brier score against calling every slip at the night\u2019s own hit rate, and what one unit on each DraftKings-priced slip would have returned. It fills in as tonight\u2019s fights settle, and on the phone too. One card is a small sample; it gets useful over several.',
+        where: 'Parlay Lab \u203a DK SGP Finder \u203a SGP Finder report card',
+    },
+    {
+        id: '802', date: '2026-11-14', title: 'Best DK SGPs tonight',
+        text: 'The top of the SGP Finder now lists every slip DraftKings has priced, sorted by edge (the model\u2019s chance against DraftKings\u2019 price), with the legs, chance, fair odds, DK price and how many of both fighters\u2019 fights fit it. Tap a fight\u2019s name to open it below. Your own Check-your-slip combo shows there too once it has a price. The laptop also keeps a book of every suggested slip with its chance and DK price, saved up to each fight\u2019s start, so the morning after the card can grade the Finder: did the slips it called 20% land about 20%, and what would they have paid at DK\u2019s prices.',
+        where: 'Parlay Lab \u203a DK SGP Finder \u203a Best DK SGPs tonight',
+    },
+    {
+        id: '801', date: '2026-11-14', title: 'Add bet: Fight Starts Round',
+        text: 'Add bet has a new fight result: FIGHT STARTS, for FanDuel\u2019s "Fight To Start Round 3" (DraftKings\u2019 "Fight to Reach Round 3"). Pick the bout and the round (R2 to R5), then YES or NO. It settles on its own: YES when that round began, so a finish in an earlier round is a NO, a stoppage between rounds is a NO, and a decision is a YES. The model\u2019s chance for it is the fight running past that round\u2019s start, and a NO counts as a bet on an early finish when the ledger checks your slips for legs that need opposite fights.',
+        where: 'Add bet \u203a Fight result \u203a FIGHT STARTS',
+    },
+    {
+        id: '800', date: '2026-11-14', title: 'DraftKings\u2019 SGP prices, filled in for you',
+        text: 'The SGP Finder now fills in DraftKings\u2019 own price for each suggested slip and for the slip in Check your slip, with the edge worked out from it. The extension reads every card fight\u2019s legs from DraftKings\u2019 SGP builder, then asks DraftKings\u2019 bet slip what each slip pays, from a DraftKings tab in the background, a few seconds apart. It only asks for prices and never places a bet. A ladder rung DraftKings doesn\u2019t post moves to its nearest rung at or below it (or its lowest), and the chance is worked out again for that rung. Each price shows when it was asked; a price you type always wins, and slips DraftKings won\u2019t put together say so. Prices refresh when Parlay Lab opens (at most every 10 minutes) and every hour, and the phone shows the laptop\u2019s.',
+        where: 'Parlay Lab \u203a DK SGP Finder',
+    },
+    {
+        id: '799', date: '2026-11-13', title: 'Learning DraftKings\u2019 SGP prices',
+        text: 'DraftKings prices a same-game parlay live, as legs go on the slip, and doesn\u2019t publish those prices. So the SGP Finder can price its slips without typing, the extension now learns how DraftKings\u2019 own site asks for that price: two minutes after an update (then hourly until it works) it opens one card fight\u2019s DraftKings page in a background tab, puts two legs on the slip, keeps what the page sent and got back, takes both legs off and closes the tab. While it watches, any place-bet request is refused, so nothing can be placed, and no cookies or login details are kept. The SGP Finder shows whether it has learned it yet; the next update uses it to fill in DraftKings\u2019 price on every suggested slip.',
+        where: 'Parlay Lab \u203a DK SGP Finder (status line)',
+    },
+    {
+        id: '798', date: '2026-11-13', title: 'DK SGP Finder',
+        text: 'Parlay Lab now finds DraftKings same-game parlays whose legs win the same way: winner, method, total rounds, each fighter\u2019s SS ladder (35+, 40+ \u2026) and most strikes. Each fight is played out 24,000 times with both fighters in the same fights: who wins, how and in which round from DK\u2019s round-and-method prices, the minute from the length markets, and each man\u2019s strikes from his line pace, the winner\u2019s extra output and the finishing burst, with the two paces moving together. Every slip shows its chance, fair odds and how many of both fighters\u2019 own UFC fights fit it; type DraftKings\u2019 price for the edge, or build your own slip in Check your slip.',
+        where: 'Parlay Lab \u203a DK SGP Finder',
+    },
+    {
+        id: '797', date: '2026-11-13', title: 'Same-Fight Finder: both-under pairs have to make sense past R1',
+        text: 'A pair with both legs under now shows only when each under would still hold over a full fight at that fighter\u2019s normal pace (strikes or takedowns per minute over the scheduled rounds, within 1.2x the line). The rest mostly cash only when the fight ends early. On past cards the pairs that pass hit 25 of 41 (61%), and 12 of 27 (44%) when the fight got past R1; the others hit about 40%, and about 22% past R1. A fight time under below 7.5 minutes counts as an early finish; an FP under passes (a decision loss keeps it under).',
+        where: 'Parlay Lab \u203a Same-Fight Finder',
+    },
+    {
+        id: '796', date: '2026-11-13', title: 'Betr unders only where Betr posts them',
+        text: 'Betr posts the under on some lines only: Harrison\u2019s TD 2.5 has a Less button, Diaz\u2019s and Hokit\u2019s are More only, and tonight no Betr SS line has one. Best Picks already read Betr\u2019s side flags; the Same-Fight Finder, the board\u2019s lean book, Challengers, the placement breakdown, the line shop and the Rule Tester scan used an older check that let every Betr under through. They now use the same rules, so an under shows on a book that takes it (Gurule\u2019s SS under no longer shows Betr\u2019s 28.5).',
+        where: 'Parlay Lab \u203a Same-Fight Finder \u00b7 board \u00b7 Challengers \u00b7 line shop',
+    },
+    {
+        id: '795', date: '2026-11-13', title: 'Fight Time and SS from the same fight: alt lines only',
+        text: 'Underdog, PrizePicks and Betr won\u2019t put a fight\u2019s Fight Time leg in a slip with a standard SS line from that fight; only an alt SS line goes with it, and alt lines aren\u2019t in the analyzer. The Same-Fight Finder no longer lists those pairs (on UFC 334 they filled up to five of its six rows, on Underdog and Betr), and a Parlay Lab slip holding one marks those books not on X with a \u26d4 FT + SS: ALT LINES ONLY chip, so the star goes to a book that takes the slip as built.',
+        where: 'Parlay Lab \u203a Same-Fight Finder \u00b7 slip payouts',
+    },
+    {
+        id: '794', date: '2026-11-13', title: 'Line-move chips now say what moves like that did',
+        text: 'The line-move chips on the SS stacks, stack slips and dog pairs used to color a move by the number alone, so a dropped SS line read as harder for an under. Your archive says the side a line moves toward has kept winning: SS unders at a dropped line hit 66% (70% after a big drop) against 59% when the line didn\u2019t move, and SS overs at a raised line 47% against 41%. FP lines that moved either way went over about 50% against 38%, and a dropped fight-time line went over 57% against 44%. Each chip is now green when that kind of move (stat, direction, size) helped the leg\u2019s side by 4 points or more on past cards, red when it hurt by 4 or more, and grey when there\u2019s no clear effect or too few past lines; hover it for the numbers. The rates are measured fresh from the archive each time it loads. So UFC 334\u2019s under-stack legs whose Underdog lines dropped now read green.',
+        where: 'AI Best Picks \u203a SS stacks \u00b7 DOG PAIRS',
+    },
+    {
+        id: '793', date: '2026-11-13', title: 'Stack slips: the top over stack plus the best dog pair as one Pick6 4-pick',
+        text: 'A new row in ▣ STACK SLIPS: the top SS over stack and the best dog pair from another fight (the favourite\u2019s FP under plus the underdog\u2019s FP over, from 🐾 DOG PAIRS, not a pair the moneyline beats) as one Pick6 4-pick at 8x. Pick6 doesn\u2019t cut same-fight pairs, so two pairs from different fights multiply: the stack\u2019s record (17 of 27, 63%) times the dog pair\u2019s chance (the underdog\u2019s no-vig win chance times 91%, the share of underdog wins where both FP legs hit). On UFC 334 that\u2019s about 63% x 39% = 25% against the 12.5% an 8x 4-pick needs. The row says it\u2019s an estimate from two small records, and + LOAD puts all four legs in Parlay Lab. The dog pairs also get 792\u2019s safety now: a fight with its lines pulled is left out, a shaky one flagged, and each leg shows its line move.',
+        where: 'AI Best Picks \u203a SS stacks \u203a STACK SLIPS',
+    },
+    {
+        id: '792', date: '2026-11-13', title: 'Stack safety for fight day: pulled lines and moved lines',
+        text: 'A stack is two legs on one fight, so a scratch voids both and a line move moves both. The SS stacks (over and under) now use Line Watch: a fight where every book pulled every line for a corner is left out, so the next fight moves up, and is named under the strip (⚠ LEFT OUT, LINES PULLED); a fight where two or more books are pulling some lines stays but wears ⚠ SHAKY, and so does any stack slip that uses it. Each stack leg also shows when its line moved since it opened on that book, like ↗ 43.5→45.5, red when the move makes the side the stack needs harder and green when it makes it easier, and each stack slip names its moved legs. The stacks\u2019 records were built on the lines as posted, so a big move changes the chance.',
+        where: 'AI Best Picks \u203a SS stacks',
+    },
+    {
+        id: '791', date: '2026-11-13', title: 'Dog pairs: back an underdog through Pick6\u2019s fantasy lines',
+        text: 'A new strip in Best Picks, 🐾 DOG PAIRS \u00b7 PICK6, for every underdog from +100 to +250 with Pick6 FP lines on both fighters: the favourite\u2019s FP under plus the underdog\u2019s FP over, a Pick6 2-pick at 2.7x (+170) with no same-fight tax. Pick6 is the only book with FP lines on both fighters. When the underdog won on Pick6 cards since April, the favourite\u2019s FP went over in a loss only 2 times in 116, but the underdog\u2019s own FP stayed under 9 times (fast finishes, quiet decisions), so the pair cashed in 105 of 116 underdog wins (91%): it pays like the underdog at about +144. Each row shows the two legs, that real price, the win chance it needs (about 41%) next to the moneylines\u2019 no-vig chance, and a flag: BEATS ML when his moneyline is shorter than +144 (the pair pays more for the same win), CLOSE up to +165, ML PAYS MORE past that. It also says when the breakdowns, scout reads or the model\u2019s FP leans pick the underdog, and + LOAD puts both legs in Parlay Lab. Blind, the pair hit 111 of 334 (33%), and 47 of 118 (40%) when the two FP lines were within 15 points, so use it when you think the underdog wins. Each card\u2019s pairs are saved and graded on Pick6\u2019s results.',
+        where: 'AI Best Picks \u203a DOG PAIRS \u00b7 PICK6',
+    },
+    {
+        id: '790', date: '2026-11-13', title: 'Model v88: Pick6 in Parlay Lab, and the same-fight tax as the apps really cut it',
+        text: 'Parlay Lab now prices every slip on Pick6 too (the P6 row). Pick6 pays the same with or without same-fight pairs: 2.7x, 5x, 8x, 10x and 18x for 2 to 6 picks, from your own Pick6 slips (the app read 8x for every 4-pick shape). The same-fight tax is now what your screenshots showed instead of a guess. Underdog cuts about x0.73 per pair of both fighters\u2019 SS going the same way: a 2-pick 3.5x to 2.55x, a 4-pick 12x to 8.76x with one pair and 6.39x with two. PrizePicks cuts by slip size: a 2-pick 3x to 2x, a 4-pick 10x to 8.75x with one pair and 5.25x with two (the old guess said 4.44x). Both SS overs are taxed like both unders. So Parlay Lab shows where a slip pays most: the two-stack 4-pick pays 8x on Pick6 against 6.39x on Underdog and 5.25x on PrizePicks, while a 4-pick with both fights split pays 12x on Underdog. A slip size the screenshots didn\u2019t cover uses the nearest measured cut and the tax chip shows ≈. A book that won\u2019t take the slip as built (no line for a leg there, or the side isn\u2019t offered, like a Pick6 SS under on an underdog) is dimmed, marked not on P6 / UD / PP, and never starred as the best book. The Underdog 4-pick stack slip loses its ~ (6.39x is confirmed), and Pick6 legs are priced from the table.',
+        where: 'Parlay Lab \u00b7 AI Best Picks \u203a SS stacks', open: '[data-view="parlaylab"]',
+    },
+    {
+        id: '789', date: '2026-11-13', title: 'Stack slips: one tap loads the slip into Parlay Lab',
+        text: 'Each row in ▣ STACK SLIPS (Best Picks \u203a SS stacks) now has a + LOAD button. It replaces Parlay Lab\u2019s slip with that row\u2019s legs, on that app\u2019s lines and sides (Pick6 for the over stacks, Underdog for the under stacks), and opens Parlay Lab, which prices it with the same-fight tax. A leg Parlay Lab has no line for on that app won\u2019t show in the slip, and the message says how many. Parlay Lab has no Pick6 payout table, so for a Pick6 stack slip its prices are Underdog\u2019s and PrizePicks\u2019: Pick6 pays what the row says (your own Pick6 slips\u2019 payout).',
+        where: 'AI Best Picks \u203a SS stacks \u203a STACK SLIPS',
+    },
+    {
+        id: '788', date: '2026-11-13', title: 'Stack slips: each SS stack as the slip you\u2019d enter',
+        text: 'Under the SS stacks in Best Picks, ▣ STACK SLIPS shows the card\u2019s stacks as slips, priced at what each app pays: the top over stack as a Pick6 2-pick, the top two over stacks as a Pick6 4-pick (Pick6 doesn\u2019t cut same-fight pairs, so they pay like any other: what your own Pick6 2- and 4-picks paid), the top under stack as an Underdog 2-pick (about 2.55x after the same-fight tax) and the top two under stacks as an Underdog 4-pick (the tax on a 4-pick is assumed, marked ~). Each row shows the payout, the rate it needs and how often that slip cashed on past cards with each app\u2019s own lines: the top over stack 17 of 27 (needs about 37% at 2.7x), the top two over stacks together 5 of 27 (needs 12.5% at 8x), the top under stack 12 of 26, the top two under stacks together 5 of 26. The #2 over stack on its own was weak (6 of 27), so the 4-pick leans on the #1. These are under 30 cards each: records to weigh, not a model. Once cards are graded, each row also shows its live record from the stack log.',
+        where: 'AI Best Picks \u203a SS stacks \u203a STACK SLIPS',
+    },
+    {
+        id: '787', date: '2026-11-13', title: 'A weekly cloud copy of the line archive',
+        text: 'The line archive (every line each book posted on every card, openers to closes) lived only on this laptop: the phone snapshot leaves it out because it is big. Now once a week the laptop uploads a copy to your phone site, which keeps the last 4 weekly copies, and the 3-hourly snapshot drop carries the newest one into your private snapshots repo, so a wiped Chrome profile no longer loses it and the cloud can finally test ideas that need line movement (Market Ripple). The Archive tab has a ☁ Line archive button that says when it last copied and copies now on a click. To restore, ⇪ Import line history takes the copied file. Laptop only, nothing on the board changes. Needs this update to reach the phone site before the first copy works.',
+        where: 'Archive › ☁ Line archive (next to ⇪ Import line history)',
+    },
+    {
+        id: '786', date: '2026-11-13', title: 'SS under stacks in Best Picks',
+        text: 'Your SS stacks section now has a second list: ⇊ SS UNDER STACKS, the card’s best 3 fights for both fighters going under their SS lines. Both unders land together because a finish takes both: on 28 past cards both fighters went under together in 111 of 252 fights (44%), against 31% if the two had nothing to do with each other. It only lists pairs one app takes on one slip, Underdog or PrizePicks, with each app’s two lines, what it pays the pair after the same-fight tax (Underdog about 2.55x, PrizePicks 2x) and the hit rate that needs (39% and 50%). Fights are ranked by the higher of the two fighters’ finish rates over their last 8: the top three per card went both under 38 of 78 (49%). That ranking adds only a little over any fight, so most of the edge is the pair itself, and on PrizePicks at 2x only a strong pair clears. Fights where neither fighter finishes much went both under only 4 of 20 and are left out. Each card’s under stacks are saved and graded in Archive › SS Stack Scorecard, like the over stacks. And the board no longer warns “Lean ONE side” on two same-fight SS legs going the same way: the chip now says they land together.',
+        where: 'AI Best Picks › SS stacks · Archive › SS Stack Scorecard',
+    },
+    {
+        id: '785', date: '2026-11-13', title: 'Model v87: pick’em payouts as the apps pay them, and the same-fight tax',
+        text: 'Four fixes from your screenshots. Underdog’s 2-, 3- and 4-picks pay 3.5x, 6.5x and 12x (the analyzer had 3x, 6x and 10x), so an Underdog leg in a 2-pick now needs about 53.5% instead of 57.7% and its EV reads higher. PrizePicks’ 2-pick Flex (2x, 0.5x for 1 of 2) is in Parlay Lab. The same-fight tax: Underdog and PrizePicks cut the payout when a slip holds both fighters’ SS in one fight going the same way, because those legs land together (Gane SS under with Hokit SS under paid about 2.55x on Underdog and 2x on PrizePicks; Gane over with Hokit under paid the full 3.5x and 3x). Parlay Lab now cuts the payout the same way and marks the slip ⚖ SAME-FIGHT TAX, and the Same-Fight Finder prices each pair at what its app really pays a 2-pick instead of 3x for everything (Pick6 at what your own 2-picks there paid, untaxed; Betr’s pick’em won’t take both fighters’ SS, so those are left out). The tax was seen on both SS unders; both SS overs and bigger slips are assumed to match, so check the app. Other props are priced at the full payout and marked ⚖? TAX NOT CHECKED when both legs go the same way, so check those in the app. And Underdog SS unders count as placeable for favourites too, not only underdogs.',
+        where: 'Parlay Lab · AI Best Picks', open: '[data-view="parlaylab"]',
+    },
+    {
+        id: '784', date: '2026-11-13', title: 'Rule Tester: test a rule on one book’s lines, or on the last 10 cards',
+        text: 'Two new switches under LINES in the Rule Tester. The book switch (ALL BOOKS, P6, UD, PP, DK, BTR) keeps only the props that book posted and grades each one at that book’s own line, so you see how a rule does on the lines you can actually play (PrizePicks FP is graded on its own scale). ALL BOOKS works as before, on the archive’s preferred line. The cards switch (ALL CARDS, LAST 10 CARDS) keeps only the newest 10 settled cards, to check whether an edge still holds lately. The side alone is read on the same props, so the edge stays a fair comparison. The result line names the filter (“on P6 lines, the last 10 cards”), and SCAN ALL PROPS, COMBO, a prop loaded from THIS CARD and your saved rules all follow the switches. Example: SS under when the opponent’s TD line is 1.5 or over went 110–74 on every book, and 46–30 (61%) on Pick6 lines over the last 10 cards.',
+        where: '⋯ More › Rule tester',
+    },
+    {
+        id: '783', date: '2026-11-13', title: 'Rule Tester and Rule Miner: no card counted twice',
+        text: 'Some cards reached the prop archive under two or three event names, because the books name a card after different bouts (Aug 29 was both \u201cNurmagomedov vs. Song\u201d and \u201cBilal Hasan vs Nilson Rojas\u201d; Jul 25 had three names). The Rule Tester and the Rule Miner treated each name as its own card, so about one past prop in ten was counted twice. UFC runs one card a day, so every name on one day is now one card, under the UFCStats-style name. The tester now reads 28 settled cards (it said 34) and 2,975 props (it said 3,346), and every record moves a little toward the truth. The model\u2019s leans in the archive are unchanged.',
+        where: '\u22ef More \u203a Rule tester \u00b7 Rule Miner',
+    },
+    {
+        id: '782', date: '2026-11-13', title: 'Rule Tester: scan every prop on the card at once, and test two props as a combo',
+        text: 'Two buttons at the top of THIS CARD. SCAN ALL PROPS runs every prop on the card with the conditions a tap fills and lists them in one table, best edge first: the fighter, the prop, the side the archive favours (marked \u2260 model when it isn\u2019t the model\u2019s lean), the record, the hit rate against the side alone, the edge and the verdict. Tap a row to open it in the tester, then BACK TO THE SCAN. It says how many rows would show an edge by luck alone (about 1 in 7.5, since it takes the better side), so treat a row as a lead to check, not a bet, and it marks an under the book doesn\u2019t take (a Pick6 control under reads \u201cnot on P6\u201d). COMBO: turn it on and tap two props. In the same fight it pairs every past fight that had both props posted (the same fighter, or one each) and shows each leg alone, BOTH, and what both would be if they had nothing to do with each other, with a verdict: HIT TOGETHER, PULL APART or NO CLEAR LINK. A second column keeps only fights where each leg\u2019s line sat the same way it does now, and the past pairs are listed. Yousri Belgaroui SS over with Caio Borralho TD over: both hit 16% of 490 past pairs against 12% if unrelated. Borralho\u2019s own TD over with his control over: 27% against 14%. Props in different fights share nothing, so it shows A \u00d7 B.',
+        where: '\u22ef More \u203a Rule tester \u203a THIS CARD',
+    },
+    {
+        id: '781', date: '2026-11-13', title: 'Rule Tester: picked conditions fill in the fight\u2019s numbers, and what-if conditions',
+        text: 'Three changes to the Rule Tester. FILLS IN: after you load a prop from THIS CARD, picking any condition fills its box with that fight\u2019s number. Every line the books posted shows as a chip with its books, so you can choose: load Yousri Belgaroui\u2019s SS and pick the opponent\u2019s TD line, and Caio Borralho\u2019s 1.5 (DK) and 2.5 (P6, UD) are both there. WHAT IF: a new group of conditions on what happened in the fight itself: the opponent\u2019s takedowns, control and strikes, his own, how long it lasted, whether he won and whether it ended early. Picking one fills in the line it\u2019s measured against, so \u201cthe opponent\u2019s takedowns in the fight 1.5 or over\u201d is \u201cif Caio gets his takedowns\u201d. A test that uses one is marked WHAT IF: it tells you how a prop did when that happened in the same fight, which is not something you can know before the fight, and the Rule Miner never uses them. OPPONENTS: past props saved as \u201cUnknown Opponent\u201d or a surname are now matched to the real opponent, so the opponent conditions reach far more of the archive (SS props with the opponent\u2019s lines: 73% to 97%).',
+        where: '\u22ef More \u203a Rule tester',
+    },
+    {
+        id: '780', date: '2026-11-13', title: 'Rule Tester: pick a fight and a prop from this card instead of typing',
+        text: 'The Rule Tester now opens with THIS CARD at the top: every fight on the upcoming card as a tab, main event first. Pick a fight and both fighters show their props as chips (FP, SS, R1 SS, TD and CTRL with the line, plus the fight\u2019s FT line), each with the model\u2019s lean as \u25b2 or \u25bc. Tap a chip and it loads that bet on the side the model leans (the under when it has no lean), fills the conditions with that fighter\u2019s own numbers, and runs it. So tapping Charles Radtke\u2019s SS 33.5 \u25bc tests SS unders on lines of 33.5 or less against opponents who absorb 3 strikes a minute or fewer, like Stephen Thompson. Each condition points the way the fighter sits from the typical prop, and one is left out when it would leave fewer than 25 settled plays or narrow nothing. Everything stays editable, and Quick Load and your saved rules work as before. The conditions now read OVER and UNDER instead of \u2265 and \u2264 (the number itself counts), and the results say \u201c33.5 or under\u201d.',
+        where: '\u22ef More \u203a Rule tester',
+    },
+    {
+        id: '779', date: '2026-11-13', title: 'Model v86: Best Picks follows the FP over check, and Pick6 control unders count as unplaceable',
+        text: 'Two fixes from today\u2019s audit of UFC 334. First, the v85 check (an FP over the learned model rates 65% or more under is called under) changed the fighter cards but never reached AI Best Picks, because Best Picks works out each book\u2019s FP lean on its own. So Bilal Hasan\u2019s card read FP UNDER 108.5 (the learned model gave the under 79%) while Best Picks still listed his over. Best Picks now runs the same check on every book\u2019s FP line and no longer lists an over it vetoes. The fighter card still shows the under. Second, Pick6 posts control time as over only, so a control under on Pick6 now counts as unplaceable everywhere the analyzer asks which books take an under (Challengers, the book breakdown). Best Picks already listed control overs only, and PrizePicks control unders still count.',
+        where: 'AI Best Picks · Archive \u203a Challengers',
+    },
+    {
+        id: '778', date: '2026-11-13', title: 'New Challenger: matchup control below the line \u2192 CTRL under',
+        text: 'A new Challenger in the Archive tracks one idea from today\u2019s tests. It takes a fighter\u2019s control pace, scales it by how much control his opponent has given up, and stretches it over the posted fight-time line. When that comes out 0.3 minutes or more below his PrizePicks CTRL line, it calls the under. It only calls on PrizePicks, because Pick6 control lines are over only. On 155 Pick6 CTRL lines from April to October these unders hit 40 of 52 (77%), against 61% for any CTRL under, and where this read and the fighter\u2019s own pace disagreed it was right 31 times to 15, in both halves. It would have changed only 3 of the live model\u2019s CTRL picks on the last 7 cards, too few to call, so it is TRACK ONLY: it records its calls from this card on and changes no pick. Its record builds in Archive \u203a Challengers.',
+        where: 'Archive \u203a Challengers',
+    },
+    {
+        id: '777', date: '2026-11-13', title: 'Fresh data for Claude: the laptop now copies your latest snapshot to a private GitHub repo',
+        text: 'Claude\u2019s cloud sessions can\u2019t reach the phone site, and the laptop link drops, so audits and tests kept running on backups a week old. Now the laptop\u2019s auto-update copies the newest phone-site snapshot (the same file as More \u203a Backup) into a private GitHub repo, Pwnzero14/ufc-snapshots, every 3 hours and right after each update. Any Claude session can then read it and work from data that is hours old, not days. The repo keeps one copy only, each new one replaces the last. Before anything goes up it is checked: if the phone-site address or sync key appears anywhere in it, or a saved setting looks like a password or key, nothing is sent. It never goes to the public analyzer repo or the brain. One step from you: on GitHub, create a new repository named ufc-snapshots, set it to Private, and leave it empty. Until it exists the laptop logs that once and carries on with updates as normal. npm run auto-update:status shows when the last copy went up.',
+        where: 'Laptop auto-update (behind the scenes) · npm run auto-update:status',
+    },
+    {
+        id: '776', date: '2026-11-13', title: 'Hedge Desk for slips one leg from cashing, and an Edge Finder in your ledger',
+        text: 'Two new tools in My Bets. HEDGE DESK: when a slip in the Parlay Ledger is down to its last open leg and every other leg has landed, a desk appears at the foot of the slip. Type the price on the other side of that leg and it tells you how much to bet there so the result is the same whichever way the leg goes, what that locks in, and what riding it pays. For a winner leg on this week\u2019s card the price is filled in from DraftKings\u2019 moneyline for the opponent (marked DK); type over it if your book is better. It also says the shortest price that still locks a profit. Nothing is placed for you, and the price you type is kept in this browser only. EDGE FINDER: a new row under By Timing in the Placed Ledger that crosses two filters at once (book and side, stat and side, book and stat and side, timing and side) and lists the pairs that really stand out, best and worst, with the money on your straight bets there. It uses the same rule as the rows above, at least 15 legs and 1.5 standard errors from your overall rate, so luck does not light anything up. On your record the standouts are all unders (DraftKings unders, PrizePicks unders, Underdog SS unders, unders placed 4+ days early), and no over pair is proven worse yet, so the weakest two show dimmed. Tap a cell to see only its legs.',
+        where: 'My Bets › My Parlay Ledger (Hedge Desk) · My Placed Ledger (Edge Finder)',
+    },
+    {
+        id: '774', date: '2026-11-13', title: 'You vs the Board, You vs the Model and Same-Fight Scorecard in the board look',
+        text: 'The last plain sections in My Bets. Their tiles already matched, but the tables under them were flat rows of numbers. You vs the Board and You vs the Model are now plated tables with a gold header and a rail on the row under the pointer, and every record has a small meter under it: green from 58%, gold in between, red under 50%, faint when it holds fewer than 8 results. The gap column is a green or red chip, each stat and side in You vs the Model carries its side colour as a rail, and the verdicts are cut chips. Skip Regret is a ruled plate with its fighters as tags. In the Same-Fight Scorecard the four chances are readouts with a bar, and each group is a row with a green or red rail for how it went and a small bar under the deck and engine chances. Why I Took It has its how-to as a ruled brief and a dashed slot until the first tagged bet settles. Phone layouts for all. Display only, no numbers change.',
+        where: 'My Bets › You vs the Board · You vs the Model · Why I Took It · Same-Fight Scorecard',
+    },
+    {
+        id: '773b', date: '2026-11-13', title: 'LINE FIT: how close the predicted lines land to the books',
+        text: 'A LINE FIT strip in the Learning Summary shows, card by card, how far the predicted SS, TD and FP lines were from the line books opened at (the median across books). Shorter bars are closer; the number on the right is the newest card against the average of the ones before it. On the last 8 cards the newest read SS 5.0 against 6.4, TD 0.08 against 0.35 and FP 5.7 against 8.3. The Time Machine line model behind the predicted lines now retrains each week with the TRUST refit, and only replaces itself when the retrained one misses the books by no more than the current one on the newest cards. It now includes the Nov 7 card.',
+        where: 'Archive › Learning Summary',
+    },
+    {
+        id: '773', date: '2026-11-13', title: 'Three Challengers for fighters who keep going under their line',
+        text: 'Some fighters keep finishing under their line even though the line already counts their averages. The Time Machine now rebuilds the line for each of a fighter\'s past UFC fights, and if he went over in at most 1 of his last 5 (or none of his last 3 or 4), three new Challengers call him under: SS, R1 SS and TD. On this year\'s 28 cards those unders hit SS 39 of 60 (65%, against 57% for any SS under), R1 SS 51 of 79 (65% against 57%) and TD 96 of 123 (78% against 69%), and they held in both halves of the year. Fighters on a run of overs showed nothing, so there is no over side. Like every Challenger they never move a lean: they are graded as cards settle and show a ⚑ CHECK when the board leans over on one of them. The table refreshes with the weekly TRUST refit.',
+        where: 'Archive › Challengers',
+    },
+    {
+        id: '772', date: '2026-11-13', title: 'Bet Check in the board look',
+        text: 'Bet Check reads at a glance now. The top is a readout: the number of open legs large, and a strip with one lit cell per leg in its colour (red, gold, blue for no reads, green), so you see how the whole card stands before reading a row. The legs sit under a divider for each level (LOOK AGAIN, ONE AGAINST, NO READS, BACKED) with its count and what it means. Each row is a slim plate: the fighter, the bet with a green ▲ for an over or a red ▼ for an under, then a tally of how many sources back the leg and how many are against it as lit pips, then the chips. The chips are cut tags with a lit edge, and the MODEL chip keeps one width so the chips after it line up down the column. Phone layout too. Display only: nothing about the checks or your bets changes.',
+        where: 'My Bets › Bet Check',
+    },
+    {
+        id: '771', date: '2026-11-12', title: 'Add Bet takes Winning Round of Either Fighter, and Round and Method',
+        text: 'Add Bet has two new fight bets, the ones Fanatics lists as "Winning Round of Either Fighter" and "Winning Round and Method" (either fighter). FIGHT ROUND: pick R1 to R5, and the leg wins when the fight ends inside the distance in that round, whoever wins it. FIGHT RND + METHOD: pick a round and a method, like R1 KO/TKO/DQ or R2 SUB, and the leg wins when the fight ends that way in that round, whoever wins it. Choose either one on a leg and the fighter box turns into a list of the fights on the card. Both grade themselves after the card from the settled method and round; a decision is a loss. They work in slips and same game parlays, show in My Bets and on the fight night tracker, and count toward Exposure as bets on a short fight.',
+        where: 'More › ＋ Add bet › leg › FIGHT ROUND / FIGHT RND + METHOD',
+    },
+    {
+        id: '770', date: '2026-11-12', title: 'Sharper 🎲 engine, Scenario Dial and fantasy chances',
+        text: 'Three changes, each tested on past cards with the real closing odds, one card held out at a time. The 🎲 Probability Engine\'s FP rows now take the 🧮 fantasy line predictor\'s chance at each book. On 586 past FP lines that chance read better than the engine\'s own (Brier .2398 to .2333, side 59.9% to 61.6%). The engine\'s R1 SS and TD rows now follow the result: his pace in the fights he wins and the fights he loses, mixed by his win chance. R1 SS beat the base rate by 3.4% instead of 2.3% (both halves of the season), TD by 4.0% instead of 3.9%. SS stays as it was, because nothing beat it. In the 🎬 Scenario Dial, each fighter\'s wins-by-decision script now takes the predictor\'s FP chance for a decision win (on 81 past lines it read better in both halves of the season). The Engine Backtest prices FP lines the same way. The leans are unchanged. A board change was also tested: the FP side following the predictor when it gives a side 58% or more. It did not ship, because the v85 check already makes 7 of its 9 flips and the rest split 3-3.',
+        where: 'Open a fight › 🎲 PROBABILITY ENGINE · 🎬 SCENARIO DIAL · Archive › Engine Backtest',
+    },
+    {
+        id: '769', date: '2026-11-12', title: 'Fight card FP and SS tiles show the predicted lines',
+        text: 'The PROJ FP and SS boxes on each fighter card ran their own older math and disagreed with Archive › Forecast › Predictions. That math averaged his number with what the opponent "allows", which is mostly what losers scored against the opponent (no win bonus), so anyone facing a fighter with a good record was cut about in half (Borralho and Belgaroui both read about 33 FP on 72.5 and 68.5 lines). A fight-length factor then shrank decision fighters in 3-round fights and blew up quick finishers in 5 rounds (Hokit 137 FP). The boxes now show the Prop Line Predictor\'s numbers, the same ones as Predictions: PRED FP, pred SS, the SS gap to the line and PTD. Before Generate Predictions has run for a card they show his plain average and say AVG. The "allows" chip under each card now splits FP by result: what opponents scored when he beat them, and what they scored when they beat him (with the number of such fights), so one low average no longer hides the two. Display only: no lean used the old numbers.',
+        where: 'All Fighters › each fighter card',
+    },
+    {
+        id: '768', date: '2026-11-12', title: 'My Placed Ledger and My Parlay Ledger in the board look',
+        text: 'The two ledgers had the board shell but their working parts were still the older flat chips. The facet rails (Selection, By Book, By Stat, By Side, By Timing, Middles) are plated rows with a lit label, and every cell carries a meter of its hit rate: green or red once it sits 1.5 standard errors from your overall rate, gold when it is flat. The All / Hits / Misses / Pending switch is a cut bar. A card head is a plate with a gold rail when open and a blue one when collapsed. Each placed leg has a rail on its left edge in the colour of its result, so a run of misses reads down the column without reading the chips. A parlay slip is a plate with its leg count on a badge coloured by outcome, its money as a gold readout, and a green, red or gold rail for cashed, busted or pending. Phone layouts for both. Display only, no numbers change.',
+        where: 'My Bets › My Placed Ledger · My Parlay Ledger',
+    },
+    {
+        id: '767', date: '2026-11-12', title: 'Trust Slips, Trust Check and 100% Agreed in the board look',
+        text: 'A pass over the newest sections. The three under the Locks shipped plainer than the Locks above them. Trust Slips: each book is now a ticket with a perforated stub, each leg a cut row with its number on a green or red rail for the side, a meter under every TRUST number, and the size tiles as readouts whose cash chance is a bar along the bottom, the best size lit gold. Trust Check: each TRUST band is a readout with a track. The promised rate is a white tick on it, and the real rate fills toward the tick once cards are graded, green when it holds up and red when it needs retraining. Before the first graded card the three bands show with their promised rates. 100% Agreed: the count is a gold badge with one lit cell per read, so 6 of 6 reads as more than 3 of 3 at a glance. The explainer under each section is a ruled brief, the record chip waits as a readout until the first graded card, and Trust Check has a title plate like the strips above it. Phone layouts for all three. Display only, nothing changes in what they pick.',
+        where: 'Best Picks › Trust Slips · Trust Check · 100% Agreed',
+    },
+    {
+        id: '766b', date: '2026-11-12', title: '100% Agreed drops Pick6 FP unders on underdogs',
+        text: 'Pick6 has no FP under on an underdog, so the ≡ 100% AGREED list no longer shows those. An FP under moves to another book that takes it, and if none does it stays off (named on one line under the list). Other stats are unchanged.',
+        where: 'Best Picks › ≡ 100% Agreed',
+    },
+    {
+        id: '766', date: '2026-11-12', title: '100% Agreed: every prop where all the reads side with the lean',
+        text: 'A new ≡ 100% AGREED section in Best Picks, under 🎟 Trust Slips. It lists every prop where all of the analyzer\'s other reads (the Challengers, the line predictor, the scout reads and the breakdowns) side with the board\'s lean, with at least two of them: the ≡ chips on the fight cards that read 2/2, 3/3 or 4/4, gathered in one place. Most reads first, then TRUST. Hover a row to see who agrees, tap it to open the fight. Each card\'s list is saved before the prelims and graded after, so the section builds its own record.',
+        where: 'Best Picks › ≡ 100% Agreed (under Trust Slips)',
+    },
+    {
+        id: '765c', date: '2026-11-12', title: 'Trust Check: is the learned confidence keeping its word?',
+        text: 'A new 🧭 TRUST CHECK line sits under 🎟 Trust Slips in Best Picks. Every lean saved since 11-12 carries its TRUST, and once a card is graded each lean is checked on the line its TRUST was read at. The line shows each band (80+, 70-79, under 70) with its record so far, a small bar per card, and the hit rate the test promised on 28 unseen cards (78%, 72% and about 57%). If a band\'s last three cards fall more than 10 points short on 12 or more legs, it turns into ⚠ RETRAIN. It fills in after UFC 334 is graded. From then on, the Thursday study loop also refits TRUST on the newest fights and lines after each card and opens a pull request with the model gate\'s result, so nothing changes until you merge it.',
+        where: 'Best Picks › 🧭 Trust Check (under Trust Slips)',
+    },
+    {
+        id: '765b', date: '2026-11-12', title: 'Scratch swap: a safe leg ready when a fight looks shaky',
+        text: 'When the books start pulling lines in a fight, the slips now help you fix it before lock. In 🎟 TRUST SLIPS, a fight where every book pulled every line for one corner (the ⚠ AT RISK fights) is left out, so the next leg moves up, and the strip names the fights it left out. A fight where two or more books pulled some lines keeps its leg with a ⚠ SHAKY chip, and under the list a dashed ⇄ SWAP IN row offers the best leg on that book from a fight that isn\'t shaky. In Parlay Lab, a slip leg on a pick\'em book with ⚠ AT RISK or ⚠ SHAKY gets a gold ⇄ button naming the swap: tap it and that leg is replaced by the best leg on the same book by TRUST, from a fight that isn\'t already in your slip and isn\'t at risk. Only R1 SS, TD and FP legs have TRUST, so the swap only offers those, and it never changes a lean\'s side.',
+        where: 'Best Picks › 🎟 Trust Slips · Parlay Lab › your slip',
+    },
+    {
+        id: '765', date: '2026-11-12', title: 'Trust Slips: ready pick\'em entries from the learned confidence',
+        text: 'Under the 🔒 Locks in Best Picks there is now a 🎟 TRUST SLIPS strip with one card per pick\'em book (Pick6, Underdog, PrizePicks, Betr). Each card lists the legs that TRUST, the learned confidence behind the locks, rates highest on that book\'s own lines, one leg per fight so no two legs ride on the same bout. Under them are the 2-, 3- and 4-pick entries those legs make (a 2-pick is legs 1 and 2, a 3-pick legs 1 to 3), each with what it pays, how often every leg should hit, and the expected return. Gold marks the best size on that book and ·YOU marks the size you play most there. Underdog\'s own multipliers (×0.86, ×1.16) count in the payout. TRUST runs a little high at the top, so the chances use it pulled slightly toward 50%. Only R1 SS, TD and FP have TRUST (PrizePicks FP is on another scale), and a leg is always the lean\'s own side. The entries as they stood before the prelims are saved and graded after the card, so the strip\'s record (legs, and how many 2- and 3-picks cashed) starts after UFC 334. Tap a leg to open its fight. Display only: no lean changes.',
+        where: 'Best Picks › 🎟 Trust Slips (under the Locks)',
+    },
+    {
+        id: '764', date: '2026-11-12', title: 'Archive record tables you can read at a glance, and Card Week as a pipeline',
+        text: 'Another pass over every screen. The Archive scoreboards under the Challengers (Promotion Board, Rule Miner, Reason Scorecard, Lean Stability, Model Versions) were still plain: rounded tiles, an explainer squeezed into a third of the panel, and tables of records with nothing to carry the eye. They now share one look. Tiles are cut readouts with the display numeral. The explainer is a ruled brief that uses the width of the panel. Tables have a plated header, a rail on the row under the pointer, and a small meter under every record: green from 58%, gold in between, red under 50%, and faint when it holds fewer than 8 results, so a weak column or a lucky row shows without reading every number. Card Week is now a pipeline: the five jobs joined by a line, green when done, gold while running, orange when one stops and needs you. The phone gets both. Display only, no numbers change.',
+        where: 'Data › Archive › Scoreboards · More › Card Week',
+    },
+    {
+        id: '763', date: '2026-11-12', title: 'FP overs the learned model doubts are now called under (model v85)',
+        text: 'A full check of the leans against the shared brain on 13 graded cards (476 legs). Unders hit 66% and overs 49%, and fantasy points is the weak stat: 114 of 236, below a coin flip, with its overs at 35 of 81. The learned confidence added this morning for the Locks was only used to order them. It is right when it is sure: on 28 cards it had never seen, the sides it rated 65% or better hit 65 to 78%. So an FP over is now called under when that model gives the under 65% or more on the posted line. On the 13 cards those overs hit 5 of 24, so the under went 19 of 24, and FP leans go from 114 to 128 of 236. The fighter keeps an FP pick and most FP overs stay (57 of 236 leans). Caveat: the model in the app has already seen those 13 cards, so that record flatters it; the real test starts with UFC 334. It grades itself on the Rule Scoreboard and switches itself off if its unders hit 50% or less over 20 legs, like the v62 and v64 flips. PrizePicks FP lines and debutants are untouched, and takedown and round 1 overs keep their side (too few to judge).',
+        where: 'Board › FP lean · Data › Archive › Model › Rule Scoreboard',
+    },
+    {
+        id: '761', date: '2026-11-12', title: 'Locks are now ranked by a learned confidence',
+        text: 'The hand-set confidence on a lean barely told good leans from bad ones: on the board\'s own leans over 7 cards its top third hit 68% and its bottom third 65%. So a model was trained on tens of thousands of past UFC lines to answer one question: how likely is this side to hit on this line? It does not pick sides (there it only ties always-under), but it sorts them: on 28 real cards it had never seen, the legs it rated 80%+ hit 78%, 70 to 80 hit 72%, and under 60 about 54%. The 🔒 Locks now rank by that number for R1 SS, TD and FP (shown as TRUST on the lock), and by the stat-and-side hit rate for the other stats. On the last 7 cards the top five by TRUST went 30 of 35 against 26 of 35 for the old order. No lean changes side. Expect more unders among the locks: the model rarely trusts an over.',
+        where: 'Best Picks › 🔒 Locks',
+    },
+    {
+        id: '760', date: '2026-11-12', title: 'Add Bet reads your price back, and three plain windows join the board look',
+        text: 'A pass over every screen to find the ones still in the older plain look. Three were. Add Bet is rebuilt as a slip: the card and book sit in a lit bar, each leg is a cut plate with its number on a gold rail, and the side is a switch that is green for OVER or YES and red for UNDER or NO. New: once you type the stake and the total back, a readout under them shows the odds that works out to, the profit, and how often the slip has to win to break even, so a mistyped payout shows before you save. Nothing extra is stored. The More menu is now a cut panel with a gold rail on the row under the pointer and a labelled upkeep group. In the Archive, the Model calibration curve matches the Calibration tab: a taller ruled plot, a dashed frame for what the model predicted, a lit bar for what happened, the breakeven line named, and the per-stat strip drawn as cells you can read across. No change to the model.',
+        where: 'Add Bet · More menu · Data › Archive › Model › Calibration',
+    },
+    {
+        id: '758', date: '2026-11-12', title: 'Phone jump rails you can see swipe, and the Recalibration table on one screen',
+        text: 'On the phone, the jump rail at the top of My Bets, the Archive and Calibration hid most of its chips behind the two action buttons with nothing to say more existed. The screen\'s own name has left the rail (the tab bar already says it), the chips are cut plates that snap as you swipe, the one you are reading is solid in its group colour and the rail slides to keep it in view, a lit chevron sits at the rail\'s edge until you reach the end, and the two action buttons are smaller. The Recalibration table in Calibration had GRADE and N cut off at the phone edge; all six columns now fit on one screen, with the raw rate under each recalibrated number. The digest\'s tool buttons also ran past the right edge on the phone, which let the whole page scroll sideways; they wrap now.',
+        where: 'Phone · My Bets · Archive · Calibration',
+    },
+    {
+        id: '757', date: '2026-11-12', title: 'The Post-Card Digest, rebuilt as a console you can navigate',
+        text: 'The digest at the top of My Bets and the Archive is now one console in the fight-card look: cut corners, a neon outline in the result colour (green when the card paid, red when it lost), the six head stats as lit plates with the net number the one bold thing. A JUMP TO bar under the cards rail (THE READ, LEGS, KILLERS, SLIPS, FACETS, with counts) scrolls to any section in one tap and lights the one you are in. The sections run in reading order: the read as three plates with count pills, last card, the legs missed and hit, then killers, slips and facets, which start folded to one titled bar with their summary (tap the bar, the chip or the fold button to open them; ↺ resets the folds). Every section opens with a gold plate and a thin gold rule, killers and slips are rows, facets have a label column, the help line is a small ? tag, and the type is 11px and up throughout. Same colours, same numbers, same clicks. On the phone the tiles go two per row, the tools take their own row, the jump chips scroll sideways and everything is one column.',
+        where: 'My Bets · Archive › Post-Card Digest',
+    },
+    {
+        id: '759', date: '2026-11-12', title: 'Title fights are five rounds, and you can set a fight\'s rounds yourself',
+        text: 'Only the main event used to count as five rounds unless the books had already posted a fight time over 15 minutes, so a co-main title fight like Harrison vs. Nunes read as 3 rounds in the leans, on its fight card, in the fight night tracker and in the card file the breakdowns use. Three changes. The card scrape now spots a title fight on UFCStats and marks it five rounds. The 3R / 5R chip in the middle of every fight card (except the main event) is now a button: tap it to switch that fight between 3 and 5 rounds when the card has it wrong. Your choice shows a check mark, is kept for that card, and comes back after every card refresh. And a Total Rounds line above 3 on DraftKings or BetOnline now moves the leans to five rounds, as it already did for the fight card. Hovering the chip says where the number came from: the main event, a title fight, the books, the usual three, or you. Model v83.',
+        where: 'Board › fight card › 3R / 5R chip',
+    },
+    {
+        id: '756', date: '2026-11-11', title: 'A calibration trend that means something, a clearer digest, and Breakdowns in the board look',
+        text: 'Three follow-ups from the last review. First, the Calibration trend line was flat at about 50 on every card and disagreed with the score at the top of the page. It was measuring each single pick against its confidence, which lands near 50 whatever the model does. It now plots the same score the top of the page shows, worked out on every pick graded up to each card, so you can see it move (on the current record it ran 71, 77, 87, 91 and has settled around 80) and its last point matches the top score. Second, the post-card digest in the Archive read as one wall of small chips. Each block (killers, slips, facets, last card, the read, missed, hit) is now its own plate with a lit label, THE READ is three plates in red, green and blue for hurt, worked and context, the missed and hit lists have solid headers and striped rows, and on the laptop the blocks above the lists are drawn a little larger. Third, the Breakdowns window matches the board: each fight is a cut panel with the names in the display type, the analysts consensus as a solid plate, their read in its own inset and the stat signals as tags. The phone has the Breakdowns look too. Apart from the trend line, no number changed.',
+        where: 'Data › Calibration › Trend · Data › Archive · More › Breakdowns',
+    },
+    {
+        id: '755', date: '2026-11-11', title: 'Calibration, rebuilt as a console',
+        text: 'After a pass over every screen, Calibration was the one still in the older rounded look, so it is rebuilt to match the board. The top is now a console: the calibration score on the same dial the fight cards use, the verdict in plain words, and three readouts (picks graded, cards, hit rate). The curve is taller and easier to read: each confidence range shows the predicted mark as a dashed frame and the actual hit rate as a lit bar, on a ruled plot with the breakeven line labelled. The per-stat strip is a row of cells, one per confidence range, instead of small dots. Diagnosis findings are alert plates with the size of the gap in large type. The trend chart now fills the panel (it was drawn small in the middle) and its guide lines sit on the same scale as the points, which they missed by a few pixels before. The recalibration table has compact rows with the change shown as a chip. The phone has the same look. No number changed.',
+        where: 'Data › Calibration',
+    },
+    {
+        id: '754', date: '2026-11-11', title: 'Add Bet takes "Either Fighter to Win in the First 60 Seconds"',
+        text: 'Add Bet has a new fight bet: FIGHT GONE IN 60, the market books list as "Either Fighter to Win in the First 60 Seconds" under Gone in 60 Seconds. Choose FIGHT GONE IN 60 on a leg and the fighter box turns into a list of the fights on the card; pick the fight and the leg covers both fighters. It grades itself after the card: a KO, TKO or submission at or before 1:00 of round 1 wins, whoever lands it; anything later loses. GONE IN 60 (one named fighter to win inside 60 seconds) was already there, so a slip with one of each can now be entered. It works in slips and same game parlays, shows in My Bets and on the fight night tracker, and counts toward Exposure as a bet on a short fight.',
+        where: 'More › ＋ Add bet › leg › FIGHT GONE IN 60',
+    },
+    {
+        id: '753', date: '2026-11-11', title: 'Lean Over and Lean Under, rebuilt as a ranked rack',
+        text: 'The two lean lists were the last board views in the old rounded rows. Each fighter is now a bay in the same look as the fight cards: a cut-corner panel lit green for an over or red for an under, the rank as a large number down the left edge, the hexagon photo, and the confidence dial beside the lean. New in the middle of each bay is THE PLAY: the side, the line, the stat and the book to take it at, in large type, so you can read the bet without hunting for it. The chips run in one row across the bay and the book lines sit in a strip along the bottom with the pick\'s line lit gold. SLIM ROWS is now really slim: one line per fighter (rank, name, form, the play, EV, the lean), so a whole list fits on one screen; before, the chips stacked each slim row as tall as a full one. The phone has the same look. Nothing about the leans, ranks or numbers changed.',
+        where: 'Board › ▲ Lean Over / ▼ Lean Under',
+    },
+    {
+        id: '752', date: '2026-11-11', title: 'A fighter\'s card can lead with his TD under instead of a weak FP over',
+        text: 'Lean audit, 13 graded cards. The lean on a fighter\'s card was the weak spot: when it was an FP over it hit 7 of 23 on the cards that save every stat, while TD unders hit about 8 in 10. So when the model has him FP over and TD under, and TD unders like his have the better record (15+ graded, and a book takes the under), his card now leads with the TD under and says why. His FP over stays on the board and in Best Picks, nothing is dropped and no lean changes side. Tested a card at a time on 6 cards: 77 right became 81 of 125, with 15 leans moved (8 right before, 12 after). That is a small sample, so the Rule Scoreboard keeps grading it. Model v82.',
+        where: 'Board › fighter card › lean',
+    },
+    {
+        id: '751', date: '2026-11-11', title: 'Add Bet takes "To Win Fight and Total Rounds"',
+        text: 'Add Bet has a new bet type under Fight result: WIN + RNDS, the sportsbook market called "To Win Fight and Total Rounds" (Fanatics) or "Winner + Total Rounds". Pick the fighter, choose WIN + RNDS, then pick the total rounds from the list: Under or Over 0.5, 1.5, 2.5, 3.5 or 4.5. The line under the leg says what it needs, for example "wins, and the fight ends before 2:30 of R1". It grades itself after the card: the fighter has to win, and the fight has to end before the half-round mark for an Under or reach it for an Over (0.5 is 2:30 of round 1, 1.5 is 2:30 of round 2, and so on; a decision counts as the full fight, so it is an Over). A loss is a miss. A draw, a no contest, or a fight that ends exactly on the half-round mark is left for you to grade ✓/✗, since books treat those differently. It works in slips and same game parlays like any other leg, shows in My Bets and on the fight night tracker, and counts toward Exposure as a bet on that fighter (an Under also as a bet on a finish). On the phone, long result labels on slip legs now wrap instead of being cut off.',
+        where: 'More › ＋ Add bet › leg › WIN + RNDS',
+    },
+    {
+        id: '750', date: '2026-11-11', title: 'Easier to read, and Best Picks, Parlay Lab and My Bets match the board',
+        text: 'From a full review of every screen. Two changes. First, the dim grey used for small labels and secondary text was too faint against the dark background: it is now a lighter blue-grey everywhere, so that text is easier to read (it now meets the usual 4.5 to 1 contrast guideline; about a quarter of the text on each screen was under it). Second, AI Best Picks and Parlay Lab now wear the same look as the board: panels with cut corners and a lit rule in their own colour (green overs, red unders, gold for your parlay, violet for synergy pairs), hexagon photos, squared tags, slanted confidence bars, headings in the display face, and a coloured rail on each row by confidence. A few of the smallest labels in those two views are slightly larger. Nothing here moves or glows, so it costs no speed. The same look reaches the top of Best Picks (SS Stacks, FP Targets) and My Bets: the Pulse tiles, the Post-Card Digest, Bet Check rows with a rail in their warning colour, parlay slips and the vs Board panels. The phone gets all of it too, cut corners included. The main tabs are now angled plates, every pop-up window (What\'s New, the Tape and the rest) has cut corners with a gold rule and its title in the display face, and the Tape\'s panels match. Nothing about the picks changes.',
+        where: 'Everywhere (text colour) · AI Best Picks · Parlay Lab',
+    },
+    {
+        id: '749', date: '2026-11-11', title: 'Rule Scoreboard and Challengers, rebuilt as holo consoles',
+        text: 'The Archive\'s Rule Scoreboard and Challengers cards now use the holo look from the fight cards. Each card is a cut-corner console lit in its own status colour (blue on track, gold behind, red failing; early and waiting rules sit in a softer blue, not grey). The result, the hexagon and meter, sits on its own lit glass panel so it leads each card; row labels step back so the numbers stand out (live numbers in glowing blue, the promise in gold), PROMISED is the one gold row, and the small text is brighter. Each title sits on a lit header plate, the meter\'s two marks are full-height beams (white for the side to beat, gold for the promise on a solid gold tag), the numbers are bigger, and chrome corner brackets, glass day chips and a bolder verdict finish each card. The meter also shows the zone each rule has to clear: a gold striped band from the old side (50, or v55\'s 52) up to the promise, so you can see at a glance whether the fill has passed it. Rows light up when you point at them. The hit-rate ring sits inside a lit hexagon whose light runs round it on the laptop. Titles and numbers use the fight-card display face, the meter is slanted with a lit head, and the rows, day chips and verdict are cut-corner plates. Every row, number and colour is where it was.',
+        where: 'Archive › Rule Scoreboard · Challengers',
+    },
+    {
+        id: '748', date: '2026-11-11', title: 'Fights that may be off are flagged on your picks',
+        text: 'Best Picks rows and Parlay Lab slip legs now warn when a fight looks shaky, for either fighter in it. ⚠ AT RISK (red) means every book pulled one corner\'s lines, so the fight may be off. ⚠ SHAKY (gold) means two or more books pulled some lines in that fight, which often comes before a late change. One void shrinks a pick\'em slip, so check the fight before building around it. Hover the chip to see which books pulled what. It reads the same Line Watch the fighter cards already use.',
+        where: 'Best Picks rows · Parlay Lab › YOUR PARLAY',
+    },
+    {
+        id: '746', date: '2026-11-11', title: 'Place a Parlay Lab slip as a bonus bet',
+        text: 'YOUR PARLAY now has a BONUS tick between the stake and TO WIN boxes, the same choice Add bet gives you. Tick it when a bonus bet pays for the slip, type the TO WIN the book shows, and hit PLACE PARLAY. The slip saves with no stake (the ledger shows it as bonus), so nothing counts as risked and the whole payout counts as profit if it cashes.',
+        where: 'Parlay Lab › YOUR PARLAY',
+    },
+    {
+        id: '745', date: '2026-11-11', title: 'Scrolling is fast again',
+        text: 'The holo updates made scrolling and pointing slow, most of all with a fight open. Fixed: scrolling and moving the pointer are back to the speed they had before the holo look. The pointer glare no longer makes the browser rework a whole card on every move. The scan lines move more cheaply. The turning rings, scan lines and VS pulse now run only on fights that are on screen, not on every fight on the card. Three small things changed to pay for it: the beam between the fighters only moves on the fight you are pointing at, the flowing lines in the fight banner and panel headings and the beam between Head-to-Head halves now stand still, and Probability Engine rows with a read keep their lit edge without pulsing. The glow behind the small history and chance bars is gone; the bars keep their colour.',
+        where: 'Laptop and phone › Board, and any open fight',
+    },
+    {
+        id: '744', date: '2026-11-11', title: 'Motion on the phone, and four effects that never ran',
+        text: 'The phone now moves like the laptop. On fight cards the ring round each photo turns, the VS pulses, a line of light drifts down each card, the dial\'s tick ring turns and a High-confidence card has a light running round its outline. In an open fight the panels rise into place, lean cards have their scan line and verdict sheen, Probability Engine rows with a read pulse, and the headings blink and flow. The effects that need a mouse pointer (the glare, the tilt and rows lighting up) stay laptop only. Four effects described in the last two updates were not actually running on either device, because older rules that calm the board switched them off: the VS pulse, the beam down the centre column (laptop), the sheen across a verdict, and the power-on for lean cards. The power-on could also finish before a slow-opening fight had appeared. All four now run. Nothing about the picks changes.',
+        where: 'Phone and laptop › Board, and any open fight',
+    },
+    {
+        id: '743', date: '2026-11-11', title: 'The phone gets the holo look',
+        text: 'The phone now matches the laptop. Fight cards are angular panels with a lit outline in the fighter\'s colour (teal favourite, orange underdog), a hexagon photo, the name in the display face, cut-corner projection tiles with their two gauges, and the confidence dial above the lean. Open a fight and every panel is a console in its own colour: lean cards with their dial, factor pips and verdict bar, Form vs Line, the Probability Engine, the Scenario Dial with its endings bar and round columns, the Fantasy Line Predictor with its range bar, the Stat Head-to-Head with its hit-rate dial, and the rest. The phone keeps the look but not the motion, to save battery on fight night: no scan lines, pulses or power-on, and the how-it-works notes stay open because there is no pointer to hover with. Same numbers and same leans.',
+        where: 'Phone › Board, and any open fight',
+    },
+    {
+        id: '742', date: '2026-11-11', title: 'Open fight, rebuilt as holo consoles',
+        text: 'The Leans view of an open fight (laptop) now matches the new fight cards. The lean cards, Form vs Line, the Probability Engine, the Scenario Dial and the Fantasy Line Predictor (with Decision History, the Ending Report Card and What If) are cut-corner consoles, each with a lit outline in its own colour: green or red for a lean, cyan for the engine, violet for the dial and gold for the predictor. Headings and key numbers use the display face, the chance bars and the Fight Theater tracks are slanted, the script buttons are angled plates, and rows light up as you point at them. A soft glare follows your pointer across each console. Lean cards with a side have a slow scan line and a sheen across the verdict, Engine rows that carry a read pulse along their edge, the Fight Theater has a screen sweep, and the predictor\'s endings table draws each ending\'s chance as a small bar. The rest of the open fight follows suit: every other panel gets cut corners, the centre column\'s matchup, common opponents and trends sit in modules, and the fight\'s tabs are angled plates. When you open a fight its consoles now rise into place one after another. On lean cards with a side the confidence ring is a larger dial with a bright cap on its arc. In the other tabs the history bars are slanted and glow, rows light up as you point at them, and titles use the display face. Three small gauges are new. The Scenario Dial opens with one bar showing how the fight ends: each fighter\'s knockouts, submissions and decisions, sized by their chance. Each lean card shows its factors as a row of pips, green for and red against, with the count. Each predictor card has a bar marking his score in a loss, his line and his score in a win along the range to his ceiling. The Scenario Dial also draws when the fight ends as columns, one per round and one for a decision, and each lean\'s verdict has a bar showing how far the projection is over (green) or under (red) the line. Lean cards and predictor cards also tilt slightly toward your pointer. The Stat Head-to-Head panels join in: each stat is a duel console, his history in cyan and what the opponent allows in orange, with a moving beam and a gold hexagon between them. The hit rate against the line is now a dial (green at 60% or more, red at 40% or less, gold between), the gold line marker glows, and the newest fight is picked out. Every remaining panel of an open fight (Fight by Fight, the Matchup Analyzers, Career Data, the Archetype Learner, the Line Movement Timeline and the rest of the Models tab) now wears the same console shell, each in its own colour. The long how-it-works notes at the foot of each panel now fold to two lines; point at one to read it in full. Same numbers and same leans: nothing about the picks changes, and the phone is untouched.',
+        where: 'Board (laptop) › open a fight › LEANS',
+    },
+    {
+        id: '741', date: '2026-11-10', title: 'Fight cards, rebuilt as holo panels',
+        text: 'The fight cards on the Board (laptop) are redrawn. Each card is now an angular panel with two cut corners and a lit outline in the fighter\'s colour, teal for the favourite and orange for the underdog, and a light sweeps across it when you hover. The photo sits in a hexagon with a slowly turning ring, and the name is set in a wide display face. The projection tiles are cut-corner readouts with the projection in large gold numerals. The lean now has a confidence dial beside it: a ring that fills to the lean\'s confidence, green for an over, red for an under and gold for a push, with the number in the middle (it replaces the thin confidence bar). The signal chips sit under a lit rule, and the book lines sit in a hatched tray across the foot of the card. Between the two fighters a beam runs down the centre with VS in a pulsing ring. Two small gauges are new: under the FP projection, a bar shows where it sits between his worst and best game, and under the SS line a bar shows how far the projection is over (green) or under (red) the line. The chips are squared-off tags, the book lines are tiles that lift when you point at them, each fight has its number ghosted under the VS, and a slow scan line passes down each card. The centre column of a closed fight now shows the matchup bars (strikes per fight, strikes absorbed and finish chance, side by side) that used to appear only when a fight was open. A soft glare follows your pointer across a card, the top corner glows in the lean\'s colour, the dial has a bright cap at the end of its arc, and High-confidence cards have a light running round their outline. Cards are a little taller than before. Same numbers and same leans: nothing about the picks changes, and the phone is untouched. The motion turns off if your system asks for reduced motion.',
+        where: 'Board (laptop)',
+    },
+    {
+        id: '740', date: '2026-11-10', title: 'Locks, rebuilt as a rack of cards',
+        text: 'The five locks were five full-width rows with everything bunched on the left. On the laptop each lock is now a card in a row of five: the fighter and matchup, a confidence dial that fills to the lean\'s confidence, the prop with its line in large type, and the record and recent results under it. The card\'s edge and dial are green for an over and red for an under, and the slot number sits in the corner in gold with that slot\'s record. Clicking a card still opens the fight. On narrow windows and the phone the locks stay as rows with the new look. Same picks, same numbers: it changes no lean.',
+        where: 'Best Picks › Locks',
+    },
+    {
+        id: '739', date: '2026-11-10', title: 'Shorter fighter cards on the Board',
+        text: 'On the laptop, the chips under a fighter\'s name used to stack in one narrow column while the space beside them stayed empty. They now run side by side across the card, under the name and the stat tiles. Nothing was removed: every chip, pill and line is still there. A fight is about a third shorter (roughly 555px to 370px at 1400px wide), so you see more of the card per screen and an open fight\'s details start sooner. The phone is unchanged. It changes no lean.',
+        where: 'Board (laptop)',
+    },
+    {
+        id: '738', date: '2026-11-10', title: 'UI glow-up 4: fixes from a sweep of every tab',
+        text: 'A check of every tab on the laptop and the phone. Parlay Lab: the lit line no longer runs through "SLIP standing by". Best Overs and Best Unders: at laptop widths the header readouts broke inside themselves ("avg" over "55%"); they stay whole now. Correlated pairs: the "both %" chip sits at the right of its row instead of dropping to a third line. Calibration: the per-stat block is padded and its rate sits next to its dots. Text that was under 8px is now 8px. On the phone: the digest\'s killer chips wrap inside the card instead of running off the right edge, the MY SLATE bar on Picks takes two lines instead of three, and the ALL / NONE buttons on the section rails are icons so more section chips fit. It changes no lean.',
+        where: 'Parlay Lab, Best Picks, Calibration, My Bets digest (phone), section rails (phone)',
+    },
+    {
+        id: '737', date: '2026-11-09', title: 'The probability engine\'s R1 SS side is now a Challenger',
+        text: 'A new Challenger takes the 🎲 probability engine\'s round 1 SS side at the board\'s R1 line when the engine is confident (62%+ either way once calibrated) and grades itself each card. Tested card by card on 621 settled R1 SS lines, those calls hit 100 of 150 (66.7%) against 55.7% for always-under, in both halves of the archive. The engine\'s FP and SS sides lost the same test, so they stay display only. It only grades until you promote it: nothing on the board changes.',
+        where: 'Archive › Scoreboards › Challengers',
+    },
+    {
+        id: '736', date: '2026-11-08', title: 'Main event and co-main R1 SS unders are now tracked',
+        text: 'A new Challenger takes the round 1 SS under for both fighters in the main event and the co-main and grades itself each card. On 28 cards of posted R1 SS lines, unders hit 63% in main events and 71% in co-mains against 49% on the prelims, in both halves of the archive. SS, TD, FP, fight time and control showed no such slot effect. Track only: nothing on the board changes.',
+        where: 'Archive › Scoreboards › Challengers',
+    },
+    {
+        id: '735', date: '2026-11-08', title: 'Fight night recap glow-up',
+        text: 'The Night Recap in 📺 Fight night gets the HUD look: corner brackets and lit top edges on the money tiles, a hit-rate ring on LEGS, a lit divider between BEST FIGHT and COSTLIEST, glass strips for ONE AWAY and the takeaways, lit meter cells in Legs by stat and glass rows for near misses. Same rows, same order, same colours. Looks only, on laptop and phone.',
+        where: '⋯ More › 📺 Fight night',
+    },
+    {
+        id: '734', date: '2026-11-08', title: 'Predicted TD lines sit closer to the books',
+        text: 'The line predictor\'s takedown number now lets the opponent\'s TD defence take more off (70%, was 50%) and drops the +15% grappler and +5% vs-striker boosts, which double-counted what a fighter\'s own takedown rate already carries. Replayed on your last 9 cards, the average miss against the posted TD line fell from 0.40 to 0.33 after book calibration. The OFF FORECAST TD chip was refit for the new numbers. Board leans don\'t read this line, so they don\'t change; run Generate Predictions to see the new TD lines.',
+        where: 'Archive › Predictions (TD column, ≋ BUILD)',
+    },
+    {
+        id: '733', date: '2026-11-08', title: 'Body and leg strike unders are now tracked',
+        text: 'Two new Challengers take the under on every posted body and leg strike line (PrizePicks first, else Underdog) and grade themselves each card. On the 74 lines since June, leg went under 29 of 39 and body 21 of 35, and a lean from each fighter\'s last 6 fights did worse, so these stay track only: nothing on the board changes.',
+        where: 'Archive › Scoreboards › Challengers',
+    },
+    {
+        id: '732', date: '2026-11-08', title: 'See how each predicted line was built, and where the model reads each division',
+        text: 'Predictions rows have a ≋ BUILD button (or tap any stat number): it opens a strip per stat showing each stage of the predictor, from pace × minutes through style and form, how books priced him, win chance and rounds, the Time Machine blend, the market anchor and the book calibration, with the posted line marked, so you can see which stage opens the gap. Lines fill in from your next Generate Predictions. New in Scoreboards: the Division Heat Grid, the model\'s graded leans by weight class and stat, gold where it reads a division better than usual and chrome blue where worse.',
+        where: 'Archive › Predictions (≋ BUILD) · Archive › Scoreboards › Division Heat Grid',
+    },
+    {
+        id: '731', date: '2026-11-08', title: 'Point deducted bets grade themselves',
+        text: 'After the card your laptop reads the fight\'s official ufc.com scorecard (the same reader that grades round spreads) and grades POINT DEDUCTED legs from it: the Point Deductions box under the cards and each judge\'s Point Deduct. column. It works on finishes too. A tap of ✓/✗ still wins, and a card that doesn\'t read stays for your tap.',
+        where: 'Placed Ledger · Parlay Ledger',
+    },
+    {
+        id: '730', date: '2026-11-08', title: 'Card week from your phone reports back faster',
+        text: 'When you tap ▶ RUN ON LAPTOP, the laptop now sends your phone a fresh copy as soon as it picks the run up and again after each step (at most every 2 minutes), instead of at the next 15-minute sync. The phone watches for it: the pill at the top says "🗓 Card week update · tap to load", and a tap reopens Card week with the new steps ticked.',
+        where: '⋯ More › 🗓 Card week',
+    },
+    {
+        id: '729', date: '2026-11-08', title: 'Fight night grades faster',
+        text: 'On card night your laptop now checks UFCStats every minute (was 2) and always reads a fresh copy of the fight pages, so a quick finish grades about a minute after UFCStats posts it. A graded fight also sends your full sync to the phone right away, and the laptop picks up ⚡ GRADE NOW within a minute. The Fight night footer no longer says "no live update" while your laptop is syncing.',
+        where: '📺 Fight night',
+    },
+    {
+        id: '727b', date: '2026-11-07', title: 'BetMGM in Add bet',
+        text: 'Add bet\'s book list now has BetMGM (MGM in the fight night tracker).',
+        where: '⋯ More › ＋ Add bet',
+        open: '#addBetBtn',
+    },
+    {
+        id: '727', date: '2026-11-07', title: 'Point deducted bets (and Caesars) in Add bet',
+        text: 'Add bet\'s Fight result list now has POINT DEDUCTED: a Yes/No bet on the referee taking a point from either fighter during the fight. Like GOES THE DISTANCE, it picks the fight, not a fighter. The settled data doesn\'t record deductions, so it stays ○ GRADE after the card and you tap it ✓ or ✗ in the Placed or Parlay Ledger. Caesars is in the book list too (CZR in the fight night tracker).',
+        where: '⋯ More › ＋ Add bet',
+        open: '#addBetBtn',
+    },
+    {
+        id: '726', date: '2026-11-07', title: 'Best Picks rows line up in COMPACT',
+        text: 'With ▤ COMPACT on, every row in Best Overs and Best Unders is now the same height (64px), on both sides. The #1 and #2 rows and the HIGH and MED rows had their own padding, so their names, chips and line boxes sat 2-4px off, and a chip row that wrapped made its row taller. Now the name, the chip row, the line box and WIN/EV each start at the same spot on every row; the chips sit in a two-line box ending on the name\'s line (a longer chip row scrolls inside it, nothing is dropped). Looks only: no lean, rank, line or confidence changes.',
+        where: 'AI Best Picks (laptop, ▤ COMPACT on)',
+    },
+    {
+        id: '725', date: '2026-11-07', title: 'theScore Bet in Add bet',
+        text: 'Add bet\'s book list now has theScore Bet, so parlays and singles placed there save to your ledgers like any other book (shown as TSB in the fight night tracker).',
+        where: '⋯ More › ＋ Add bet',
+        open: '#addBetBtn',
+    },
+    {
+        id: '724', date: '2026-11-07', title: '✨ UI glow-up 4: today\'s new features in the HUD look',
+        text: 'A pass over the features added today, looks only. The base-rate alarm over Best Picks is a bracketed amber bar, and each card in it shows two thin meters: its leans and always-under on the same legs. ⚠ WEAK OVER is hatched chrome blue so it stands apart from the book tags. The Parlay Lab\'s 📚 HISTORY line has a gold label and a meter on each pair (how often both hit, with a white tick at what they\'d do if unrelated). The Fight Theater has glass tracks with glowing fill heads and lit result pills, and on the phone each row is two lines so the meters are full width (they were about 10px wide). Challenger caveats from 716 read as a SKIPS pill under the description. The phone\'s ⚡ GENERATE ON LAPTOP status line is lit by state (gold done, blue running, grey failed). The Control and PrizePicks FP scorecard has the Report Card look. No lean, rank, line or confidence changes.',
+        where: 'Best Picks, Parlay Lab, 🎬 Scenario Dial, Archive › Challengers and Learning Summary, phone Predictions',
+    },
+    {
+        id: '723', date: '2026-11-07', title: '🕰 Scorecard for the Control and PrizePicks FP projections',
+        text: 'Prediction Accuracy now grades the 720 projections for Pick6 Control and PrizePicks FP after each card: how far each sat from the posted line, its miss against what happened next to the line\'s own miss (gold when the projection beat the line), and a side record (projection 10%+ under the line: how often it went under; 10%+ over: how often it went over). It fills in from tonight\'s card on. Nothing reads these projections yet; this is how we\'ll know when something should.',
+        where: 'Archive › Predictions › Learning Summary › 🕰 CTRL & PP FP PROJECTIONS',
+    },
+    {
+        id: '722', date: '2026-11-07', title: '🛡 Updates can\'t freeze the extension any more',
+        text: 'On 11-07 Chrome reloaded the extension while an update was still rebuilding it, hit half-written files and froze on "Error Loading Extension", so nothing fetched, synced or ran from the phone for hours. Now an update builds in a side folder and only swaps a finished, error-free build in, the extension waits to reload until the update is done, and the old committed build no longer lands on disk mid-update. At the end `npm run update` watches the phone site for up to 5 minutes and says whether the extension came back on the new code, is waiting for ↻ UPDATE READY, or isn\'t syncing at all (then Chrome needs a Retry or a reload at chrome://extensions).',
+        where: 'Laptop: npm run update (and the automatic update)',
+    },
+    {
+        id: '721', date: '2026-11-07', title: '⚡ Generate Predictions from the phone',
+        text: 'The phone\'s Predictions panel now has ⚡ GENERATE ON LAPTOP. Tap it and your laptop runs Generate Predictions on its next sync (about 2 minutes) as long as Chrome is open there: it uses the analyzer tab if one is open, or opens one in the background. The new lines reach the phone on the sync after the run (tap 📱 Sync now to hurry it), and the line under the button says how the laptop\'s last run went.',
+        where: 'Phone › Archive › Predictions › ⚡ GENERATE ON LAPTOP',
+    },
+    {
+        id: '720', date: '2026-11-07', title: '🕰 Projections for Control and PrizePicks FP',
+        text: 'Generate Predictions now also projects Pick6 Control (minutes) and PrizePicks FP with the Time Machine line model, so those legs show a model number like SS and FP do. Tested forward on past cards (each card predicted only from earlier lines): Control missed the posted line by 0.94 min vs 1.20 for the average line and 1.30 for his last-5 control, PrizePicks FP by 5.6 vs 7.3 (only 100 PP lines so far, so treat it as thin). Fight Time was tested too and didn\'t beat a plain average of both fighters\' fight lengths, so it isn\'t shown. Display only: no lean, Challenger or Signal Stack reads these two yet.',
+        where: 'Ledger and slip rows on Control and PrizePicks FP legs',
+    },
+    {
+        id: '719', date: '2026-11-07', title: '🕰 Predicted lines blend in the Time Machine model',
+        text: 'Generate Predictions now blends every predicted SS, R1 SS, TD and FP line 50/50 with the Time Machine line model, a model trained on the lines books posted this year that reads both fighters\' last 5, last 3 and career numbers, rounds, layoffs and the win chance. Replayed on the 9 cards since September (each card predicted by a model trained only on earlier lines), the blend missed the posted line by less than the predictor alone on every stat and in both halves: SS 6.3 → 6.0 (DK 6.2 → 5.3), R1 SS 2.8 → 2.2, TD 0.44 → 0.40, FP 8.0 → 6.9. Each line\'s reasons say what the model said. Debuts keep the old number. Run Generate Predictions to get the new lines. The leans don\'t read predicted lines, so no lean changes; the two predictor Challengers, R1 SS / TD TARGETS and the Signal Stack do.',
+        where: 'Predictions panel, and the projection on Best Picks rows',
+    },
+    {
+        id: '718', date: '2026-11-07', title: '⚠ WEAK OVER gets style caveats',
+        text: 'The ⚠ WEAK OVER tag now skips the matchups where those overs hit about as often as any over. TD overs aren\'t tagged for a big underdog or a high line when the opponent gives up a lot of takedowns (1.5+ per 15 minutes), and not for a high line when he\'s the favourite. FP overs aren\'t tagged for a high line when he\'s the favourite or a grappler (those went over 42-51%), or for a KO win last time when the opponent is a finisher. Each caveat held in all three eras of past fights. With them, tagged TD overs hit 19% on your 2026 lines (was 26%) and FP overs 27% (was 37%). SS is unchanged. It changes no lean.',
+        where: 'Best Picks › ⚠ WEAK OVER, and the History read on fight panels',
+    },
+    {
+        id: '717', date: '2026-11-07', title: '🎭 Fight Theater',
+        text: 'The 🎬 Scenario Dial now has a FIGHT THEATER under its round-by-round strip. Tap ▶ PLAY and each fighter\'s SS, R1 SS and TD meters fill a round at a time toward his lowest posted line, on the same corrected scale as the 🎲 panel. At the final bell the right column lights green or red with the share of that script\'s 12,000 simulated fights that cleared the line. Pick another script (a KO, a decision, the distance) and play it again to see how the props win or lose that way. It changes no lean.',
+        where: 'Open a fight › 🎬 SCENARIO DIAL › 🎭 FIGHT THEATER',
+    },
+    {
+        id: '716', date: '2026-11-07', title: 'Challengers get style caveats',
+        text: 'Nine Challengers now skip the fights where the matchup works against them, the way 715 does. Each caveat was kept only if leaving those fights out raised the hit rate in all three eras of past fights (2017-20, 2021-24, 2025-26) and didn\'t lower it on your 2026 lines. Big favourite TD over skips striking favourites (they went over only 20-33%) and finisher opponents. Out-reached wrestler TD over skips grappling opponents and strong takedown defence. Keeps shooting, lands few TD over skips strong takedown defence. 3″+ shorter SS under, older FP under, low non-win FP under and layoff FP under skip favourites (the win bonus props up FP). Layoff FP under also skips opponents who absorb 4.5+ SS a minute. 6′3″+ TD under skips tall grapplers. Out-grappled FP under skips finisher opponents. They change no lean.',
+        where: 'Archive › Challengers, and the Promotion Board',
+    },
+    {
+        id: '715', date: '2026-11-07', title: 'Big favourite R1 SS over Challenger',
+        text: 'A new Challenger calls round 1 SS over for a big favourite (71%+ to win, about −250 or shorter) who isn\'t a heavy grappler (under 2 takedowns per 15 and under 30 seconds of control a minute over his last 5) facing an opponent who absorbs 4+ SS a minute and isn\'t a heavy grappler himself (his takedowns can slow round 1), both over the last 5. In about 15 years of rebuilt lines these went over 50-52% in every era against 44% for everyone, and 53% vs 44% on your real 2026 lines; grappling favourites went over only 37-45%, so they\'re left out. It earns a live record from tonight\'s card and changes no lean.',
+        where: 'Archive › Challengers, and the Promotion Board',
+    },
+    {
+        id: '714', date: '2026-11-07', title: '⚠ WEAK OVER tag',
+        text: 'An FP, SS or TD over now wears ⚠ WEAK OVER when the fighter is a big underdog (35% or less to win), the line sits 10%+ above his last-5 average, or he won his last fight by KO. Overs like that hit 36% on your real 2026 lines against 46% without, 38% vs 45% on past fights since 2017 (every era), and 41% vs 59% on the board\'s own overs. Hover it to see which mark applies. The lean keeps its side, confidence and rank; the Chip Scorecard grades the tag after each card. R1 SS is left out (it didn\'t hold there).',
+        where: 'Best Picks rows, and the HISTORY READ box on each fight panel',
+    },
+    {
+        id: '713', date: '2026-11-07', title: 'Correlation Atlas in the Parlay Lab',
+        text: 'When your slip has two legs from the same fight, a 📚 HISTORY line now shows how often that pair both hit in the 150 past UFC fights most like this one (similar odds, weight class, rounds, height and reach gaps, and both fighters\' pace, damage taken, wrestling, control, finishing and fight length), blended with every fight with that kind of favourite, at lines the Time Machine rebuilt from real posted lines. Green means the legs move together, red means they work against each other. Example: both fighters\' SS unders hit together about 39-42% of the time in history and 48% on your 2026 lines, well above the 33% a 3x 2-pick needs; one fighter\'s SS over with the other\'s SS under hit only about 15-19%. It changes no price on the slip.',
+        where: 'Parlay Lab › YOUR PARLAY (2+ legs from one fight)',
+    },
+    {
+        id: '712', date: '2026-11-07', title: 'Six Challengers found by the Rule Forge',
+        text: 'The Rule Forge tried 2,846 rules on about 15 years of rebuilt lines, found them on 2007-2020 and kept only those that won again in 2021-24, 2025-26 and on real 2026 lines. Six now run as Challengers and earn a live record: opponent 6′3″ or taller (or a 77″+ reach) SS and R1 SS under; a fighter 6′3″+ TD under; out-grappled (opponent averages 16.5+ more seconds of control per minute) TD and FP under; out-wrestled (opponent lands 1.6+ more takedowns per 15) TD and SS under; a Pick6/UD/Betr FP line of 51.5 or lower under; and a fighter who scores little FP outside the win bonus FP under. It changes no lean.',
+        where: 'Archive › Challengers, and the Promotion Board',
+    },
+    {
+        id: '711', date: '2026-11-07', title: 'Three FP Challengers from the history check',
+        text: 'The Time Machine now rebuilds FP lines too (Pick6, Underdog and Betr scoring, about 14,800 past fights). Three FP unders that beat the usual FP under rate (about 64%) now run as Challengers and earn a live record: big underdogs (+250 or longer) FP under (78% in history, 77% on 2026 lines), a fighter 5+ years older FP under (70%), and a fighter back after a year or more out FP under (67%). They call on a Pick6, Underdog or Betr line only, since PrizePicks scores FP on its own scale. It changes no lean.',
+        where: 'Archive › Challengers, and the Promotion Board',
+    },
+    {
+        id: '710', date: '2026-11-07', title: 'Challengers: 7 new from the history check, 3 retired',
+        text: 'The Time Machine checked every Challenger against about 14,000 rebuilt UFC lines since 2007 with real closing moneylines. Seven reads that held up now run as Challengers on every card and earn their own live record: big underdogs (+250 or longer) SS under, big favourites (-250 or shorter) TD over, a wrestler giving up 4"+ of reach TD over, a fighter who shoots 5+ takedowns per 15 but lands only 1 to 2.5 TD over, a fighter 3"+ shorter SS under and R1 SS under, and a fighter 5+ years older SS under. Three that looked like luck on that check are switched off: Wrestler unders → over, Win-streak SS unders → over and Grappler vs grappler SS unders → over. The three TD overs are edges over how often TD overs usually hit (about 34%), so they can show LOSING at even money while still saying the TD under is weaker there. It changes no lean.',
+        where: 'Archive › Challengers, and the Promotion Board',
+    },
+    {
+        id: '709', date: '2026-11-07', title: 'Base-rate alarm over Best Picks',
+        text: 'On pick\'em lines the under wins most of the time, so a stat can quietly do worse than just taking the under. When a stat\'s leans did worse than "always under" on the same legs on each of the last 2 graded cards, an amber ⚠ line now sits at the top of Best Picks with both cards\' numbers (its leans, always under, and how its overs went). The two agree on every under lean, so the gap is always that stat\'s overs losing: a hint to go lighter on those overs. It needs 3+ leans on that stat on each card and clears once a card brings it level. Today it shows R1 SS (5/9 vs 6/9 on Oct 31, 7/11 vs 8/11 on Oct 24). Hover a line for the details; the full table stays in Archive › Scoreboards › Base Rate Benchmark. It changes no lean.',
+        where: 'AI Best Picks, top (only while a stat trails)',
+    },
+    {
+        id: '708', date: '2026-11-07', title: 'Sharper target strips: pairs, R1 SS, FP and SS stacks',
+        text: 'Four strips under Best Picks now follow what held up on your past cards. ⛓ CORRELATED PAIRS shows only FP under + opponent FP over, and only in the two shapes that paid: the two FP lines within 10% of each other with the under on the higher line (both hit 25/44, 57%), or 10%+ apart with the under on the lower line (98/188, 52%). Other pairs hit about 28%. The SS and TD partner legs are gone, because they hit 24% and 19%, below the 33% a 3x two-pick needs. A card can show fewer pairs. ◇ R1 SS TARGETS ranks unders in 5-round fights first, with a 5R tag (unders replay 17/26 → 19/26), and any column whose record is no better than the plain rate for that stat is muted with a "no edge yet" note. Right now that is the R1 overs (11/24 against 46%). ◆ FP TARGETS no longer lists unders on big FP favourites, whose FP line is 25%+ above the opponent\'s at the same book (those went under 45%, against 59% for any FP line). ⇈ SS STACKS shows its live record from your logged cards next to the old replay numbers. It changes no lean.',
+        where: 'AI Best Picks › ⛓ CORRELATED PAIRS, ◇ R1 SS TARGETS, ◆ FP TARGETS, ⇈ SS STACKS',
+    },
+    {
+        id: '707', date: '2026-11-07', title: 'Best Picks: fight time shows once per fight',
+        text: 'Fight time is one bet per fight, but both fighters carry the line, so Best Overs could list the same FT OVER twice (Petroski #1 and Kondratavicius #2). Each column now keeps only the higher-ranked row for a fight\'s fight time, and the freed spot goes to the next pick. The board itself still shows both sides.',
+        where: 'AI Best Picks › Best Overs / Best Unders',
+    },
+    {
+        id: '706', date: '2026-11-06', title: 'UI glow-up 3: scorecards on the phone, tidier Archive tables',
+        text: 'A sweep over today\'s new Archive sections and the scorecards around them. On the phone, the scorecard rows (Apex Unders, FP Target, SS Stack) squeezed five laptop columns into one line, so a fighter and his line showed as a single letter; each row now reads as a small card with the detail under the name and the result on the right. On the laptop those lists hold to a readable width instead of spreading a row across the whole screen, and the Base Rate Benchmark\'s tables keep their columns together, with the SIDE and PICK EDGE tiles green or red by sign. The Challenger meters line up with their card\'s edges, the Promotion Board\'s intro lines up with its list, and the small ✓ / ✗ reason chips on Best Picks are a size bigger. It changes no lean.',
+        where: 'Archive › Scoreboards (phone and laptop); Best Picks rows',
+    },
+    {
+        id: '705', date: '2026-11-06', title: 'New Challenger: no lean → under (SS, FT, CTRL)',
+        text: 'The Base Rate Benchmark showed that where the model has no lean, the under still won: on the six cards since Sep 26 those legs went under 61% for SS, 63% for fight time and 73% for control. A new Challenger tracks that from Saturday on: wherever the model has no lean on SS, FT or CTRL, it takes the under at the highest line a book takes it at (FT once a fight). R1 SS (55%) sits below the 2-pick breakeven and TD had too few legs, so they\'re left out. It is graded with the other Challengers in the Archive. It is marked TRACK ONLY on the Promotion Board: promoting a source pushes an existing lean, and these legs have none, so if it holds up, turning it into leans would be its own tested model change. It changes no lean.',
+        where: 'Archive › Scoreboards › Challengers and Promotion Board',
+    },
+    {
+        id: '704', date: '2026-11-06', title: 'Base Rate Benchmark: the model against always-under',
+        text: 'On pick\'em lines the under is the default winner, so a hit rate alone says little. Archive › Scoreboards › Base Rate Benchmark grades the model against two plain bars, per stat and per card. SIDE: its leans against taking the under on the same legs. The two agree on every under lean, so only its overs can make a gap, and an over has to hit more than half the time to earn it. PICK: its under leans against every posted line\'s under on the same cards, which asks whether it chooses better unders than the pile. There\'s also how the legs it passed on went. The per-stat reads in the snapshots start on Sep 26, so it begins with six cards: the model picks clearly better unders than the lines (TD and R1 SS most), and its overs are where it gives ground (FP overs about 40%). It changes no lean.',
+        where: 'Archive › Scoreboards › Base Rate Benchmark',
+    },
+    {
+        id: '703', date: '2026-11-06', title: 'Chip Scorecard: does each Best Picks chip point the right way?',
+        text: 'The Best Picks rows carry a lot of chips: ▲ HIGH LINE, 🏟 APEX, ⚠ PROJ SAYS, ⚠ NEEDS ROUNDS, THIN OVER, ⬇ corr, 🎙 and 🔎 marks, ★ TOP PICK and more, about 35 in all. Most were never graded on their own. From now on each board saves which chips its rows showed, up to the first bell, and once the card settles Archive › Scoreboards › Chip Scorecard grades every chip against the legs that didn\'t wear it on the same side and stats. Each chip says which way it should point (a warning should mark legs that hit less), and the read is KEEP when it does, BACKWARDS when it points the wrong way, SIGNAL for an info chip that turns out to tell something, NOISE after 40+ legs with no gap (a drop candidate), else WATCH or THIN. The bar is strict because so many chips are tested at once. Logging starts with Saturday\'s card, so the first grades land Sunday. It changes no lean, rank or chip.',
+        where: 'Archive › Scoreboards › Chip Scorecard',
+    },
+    {
+        id: '702', date: '2026-11-06', title: '🏟 APEX caution chip on TD, CTRL and FT unders',
+        text: 'Cards at the Meta APEX (25 ft cage, 30 ft elsewhere) see more takedowns and control and longer fights. On the books\' own lines from April to October, TD unders hit 63% there against 71% on other cards, CTRL 59% against 68% and FT 48% against 58%. So on an Apex card, a TD, CTRL or FT under now wears a coral 🏟 APEX chip on the fighter and on its Best Picks row, with those numbers in the hover. It is a caution, not a rule: the model\'s own TD unders held up there (15 of 18), so the lean keeps its side. The Archive\'s new 🏟 Apex Unders section grades every flagged under against the same unders on other cards, card by card, so you can see whether the chip earns its place. The background now reads each card\'s location, used for this chip only. Saturday\'s Cortes Acosta vs. Walker card is at the Apex. It changes no lean.',
+        where: 'Fighter chip row and Best Picks rows (Apex cards only); Archive › 🏟 Apex Unders',
+    },
+    {
+        id: '701', date: '2026-11-06', title: 'UI glow-up 2: Scenario Dial on the phone, Dossier polish',
+        text: 'A second sweep, mostly over what shipped today. On the phone the Scenario Dial was squeezed into each fighter\'s 162px column twice: one ending chip per line, the build list\'s chances on top of the leg names and the table cut to three columns. It now shows once across the open card, and its table lists both fighters\' lines under a name row. Lean panels on the phone show their whole read instead of a small box cut mid-line. In the Dossier, tonight\'s line sits beside the bars instead of on the newest bar\'s number, past events read "Moicano vs. Duncan" and books show full names, and the Tape keeps its numbers next to their labels. The Scenario Dial\'s round strip shows a dim dash for a round the script never reaches (it said 0.0), and the Fantasy Line Predictor\'s ending tables fit a narrow panel on the laptop. It changes no lean.',
+        where: 'Open fight › 🎬 Scenario Dial; 🪪 Dossier; phone lean panels',
+    },
+    {
+        id: '700', date: '2026-11-06', title: 'Scenario Dial: round by round, market vs record, build for this script',
+        text: 'Three adds to the 🎬 Scenario Dial. ROUND BY ROUND: under the story, each fighter\'s strikes and takedowns in every round for the script you tap (a round the fight never reaches counts 0, so a KO script fades late). MARKET VS RECORD: when DK\'s method prices set the endings, a chip carries a small ▲ or ▼ when DK prices that ending 10+ points above or below what the two records say (hover for both numbers). BUILD FOR THIS SCRIPT: pick a script and it lists the best same-book 2- and 3-leg combos of posted lines that lean 60%+ the same way in it, with their joint chance in that script and across all fights (FP unders only on the favourite; no FT or CTRL). It changes no lean.',
+        where: 'Open a fight › 🎬 SCENARIO DIAL',
+    },
+    {
+        id: '699', date: '2026-11-06', title: 'Scenario Dial: YOUR BETS in every script',
+        text: 'The 🎬 Scenario Dial now lists your open bets on that fight: straight bets from the Placed Ledger and every open slip from the Parlay Ledger with a leg on it. Each one shows its chance to cash across all simulated fights, then when the fight ends the way you tap (WALKER KO, DISTANCE, and so on), so you see which endings sink your card before it starts. Result bets (ML, ITD, decision, rounds, KO or SUB + round, gone in 60, goes the distance, MOST SS and MOST TD) are read straight off how each simulated fight ended. For a slip it is the chance its legs on this fight all land; legs on other fights are counted beside it, not priced. Bets the simulation can\'t grade (round spreads, typed bets) show greyed. It changes no lean.',
+        where: 'Open a fight › 🎬 SCENARIO DIAL › YOUR BETS',
+    },
+    {
+        id: '698', date: '2026-11-06', title: 'TD lean: a mislabelled reason removed',
+        text: 'The takedown lean had a reason saying "Opponent has strong TD defense" (or weak) that was really reading the fighter\'s own takedown defence, and it moved the lean by half a point. His own defence has nothing to do with how many takedowns he lands: on 427 past TD lines the over hit 29-34% whatever his own defence was, the same as the 31% for all lines. That reason is gone. The opponent\'s real takedown defence still counts, as before. A few TD leans that sat right on a threshold can change side or tier. Model v81: press Generate Predictions after updating.',
+        where: 'Board · TD leans',
+    },
+    {
+        id: '697', date: '2026-11-06', title: 'New Challenger: grappler vs grappler SS',
+        text: 'A Challenger from the style matchup test. When both fighters are tagged grappler and the board leans SS under, it calls the over. Of every style pairing (striker, grappler, balanced) on 13 cards, only this one held in both halves: those SS lines went over 60% and 59% of the time, against 48% and 38% for all SS lines, and the board\'s unders there went 29–34. Like every Challenger it is graded as cards settle and never moves a lean by itself. When it disagrees with the board it shows in the ⚑ CHECK chip and the ≡ stack. Moneylines are also now saved over time, so Market Ripple can be tested once a few cards are in.',
+        where: 'Archive › Challengers; ⚑ CHECK and ≡ chips on fighter cards',
+    },
+    {
+        id: '695b', date: '2026-11-06', title: 'Signal Stack: how many reads back the lean',
+        text: 'Fighter cards have a new ≡ chip that counts how many of the analyzer\'s other reads side with the board\'s lean on a stat. Those reads are every Challenger, the line predictor\'s number when it sits 8%+ off the line, the scout reads and the breakdowns. "≡ TD ▼ 3/3" means three reads have something to say on his takedown under and all three agree. Each lit cell is one read: gold agrees, red disagrees. The chip is gold when every read agrees and red when none do, and +1 means another stat has reads too. Hover it for every read on every stat, plus the record so far: how the board did when a Challenger agreed with it and when one went against it. That record grows each card. Display only: it changes no lean.',
+        where: 'Board · ≡ chip under a fighter\'s name',
+    },
+    {
+        id: '695', date: '2026-11-06', title: 'Fighter Dossier: everything on one fighter in one window',
+        text: 'Every fighter card has a gold 🪪 DOSSIER chip. It opens one window with what the analyzer knows about him, which used to be spread over a dozen chips and panels. At the top are six tiles: his arc from the brain, his Tapology schedule, the fight\'s KO risk, his pace fade, the model\'s record on him and your record betting on him. Below them are his last 10 fights as bars against tonight\'s line (green above, red below) for strikes and takedowns, plus control and fight minutes. Then comes every past prop line the books posted on him, graded (over–under, how far he beat or missed the line on average, his last line and what he did), and every bet you placed on him, singles and slip legs, with ✓ or ✗. His tape and the brain\'s notes finish it. Works on the laptop and the phone. Display only: it changes no lean.',
+        where: 'Board · 🪪 DOSSIER chip on any fighter card',
+    },
+    {
+        id: '694', date: '2026-11-06', title: 'Scenario Dial: real finishing bursts and DK\'s ending odds',
+        text: 'The 🎬 Scenario Dial is more realistic in two ways. First, a fighter who finishes the fight now lands like it: he bursts in the round he finishes in, a KO winner shoots fewer takedowns, and a submission winner lands a few fewer strikes. Before, the dial gave KO winners about 27 strikes when real KO winners averaged 41; now it says about 35, and their takedown overs drop from 30% to 17% (real: 19%). Second, how often each script happens (KO, SUB, decision, each round) now comes from the same table as the fantasy predictor: DK\'s round and method prices when posted, else DK\'s method prices, else the fight-time line. Without them the dial called the distance 46% of the time when it really went 39%. The header says where the endings came from. Display only: it changes no lean.',
+        where: 'Open a fight › 🎬 SCENARIO DIAL',
+    },
+    {
+        id: '693', date: '2026-11-06', title: 'UI glow-up: nothing cut off',
+        text: 'A sweep of the board, open fights, My Bets and the Data views on a laptop and the phone. On a laptop window around 1400px wide, an open fight\'s W.Avg, FV and EV now show in full, a closed card\'s lean badge no longer runs under its ▼, and ⚙ stays on the tab row. The Probability Engine and Scenario Dial tables fit a narrow panel, so UNDER, READ, ± and SIDE show. An open fight\'s line-tile strip no longer has a dark block at its right end. On the phone, every lean panel\'s ▲ ▼ buttons sit under the book chip instead of running off the edge, the CARDS chips in the post-card digest have their text centred, My Slate\'s ▲ sits on its title line (no empty band), the jump bar over My Bets is solid, and a long sync message in the header ends in "…". It changes no lean.',
+        where: 'Board, open fights, My Bets, Data; on the phone too',
+    },
+    {
+        id: '692', date: '2026-11-06', title: 'Add bet: same game parlays, MOST SS and MOST TD',
+        text: 'Tick SAME GAME PARLAY in ＋ Add bet for a FanDuel SGP or SGP+. Legs group by fight on their own, and each fight gets a PRICE box for the price the book quoted for that game (+421 and so on). The window shows what the prices make together and on your stake; TO WIN is still what\'s saved, since the book\'s total can include a boost. In the Parlay Ledger the slip reads SGP or SGP+ and lists each game\'s legs under its price, and if every leg of one game is voided it drops at that game\'s own price. The Props list also has MOST SS (most significant strikes) and MOST TD (most takedowns): no line, the fighter just has to out-land his opponent. They grade from both fighters\' counts; a tie loses, and a slip leg that tied can be graded by hand. It changes no lean.',
+        where: 'More menu › ＋ Add bet › SAME GAME PARLAY, and the stat list', open: '#addBetBtn',
+    },
+    {
+        id: '691', date: '2026-11-06', title: 'Open fights line up again',
+        text: 'Opening a fight could leave a big empty gap under one fighter: his line tiles, leans and everything below them sat far lower than his opponent\'s, by as much as several screens when one side had many more lean panels. Both fighters\' tops now take the same height, so the line tiles, LEANS — THE PLAY and the head-to-head rows start on the same line on both sides, the way closed cards already do. Laptop board only; the phone was not affected. It changes no lean.',
+        where: 'Board · click a fighter to open the fight',
+    },
+    {
+        id: '689', date: '2026-11-04', title: 'Archive: how each model version did',
+        text: 'A new Model Versions table in the Archive shows each model version\'s record on the cards it ran, from its last Best Picks board before each card, split into overs and unders. When two versions both left a board on the same card, the head-to-head column counts the legs where they took opposite sides on the same fight and line, and who won them. That is the fair comparison, since cards swing far more than versions do. A gold ⚠ line appears if the newest version is losing to the one before it. Hover a row to see its cards. It changes no lean.',
+        where: 'Archive · Scoreboards · Model Versions',
+    },
+    {
+        id: '688', date: '2026-11-04', title: '◆ CHANGED: what moved since you last looked',
+        text: 'Each device now remembers the leans it showed you. When you come back, a fighter whose FP, SS, R1 SS, TD, FT or CTRL lean switched side (⇄), or moved 5 or more points of confidence (▲ ▼), gets a gold ◆ CHANGED chip with the stat beside it. Hover or tap it to see each change, from what it was to what it is now, and when you last looked. The chips stay until you next open the analyzer, and the laptop and the phone each keep their own. It changes no lean.',
+        where: 'Fighter cards · in the chip column, under the tape chip',
+    },
+    {
+        id: '685', date: '2026-11-04', title: 'Challengers: WINNING has to beat luck',
+        text: 'With 40-odd Challengers graded side by side, a few would look like winners by luck alone. They are now judged together: a Challenger keeps WINNING only if its lead holds up once every Challenger\'s record is counted (a 10% false-discovery rate). One that is ahead but doesn\'t clear that shows LUCKY? and can\'t be promoted on the Promotion Board yet. A promoted Challenger now also switches itself off when its last 10 cards hit 50% or less (20+ legs), the way the flip rules do, and back on at 55%. You get a ⚙ note when it happens. One you took out by hand stays out. Model v80; with nothing promoted the leans are the same as before.',
+        where: 'Archive · Scoreboards · Challengers and Promotion Board',
+    },
+    {
+        id: '684', date: '2026-11-04', title: 'Parlay Lab: what slip size has done for you',
+        text: 'Once a slip in Parlay Lab has 4 or more legs, a quiet 📉 YOUR SLIP SIZES line under it shows what your 4+ leg slips and your 2-leg slips have done in the Parlay Ledger: how many cashed and what they made or lost on what you staked. It only shows while your own ledger says the 4+ leg slips lost money and did worse than 2-leg slips on both its older and newer halves, and it goes away if that stops being true. Hover it for the returns by half and your 3-leg slips. It changes nothing on the slip. The numbers refresh each time the Parlay Ledger is opened.',
+        where: 'Parlay Lab · under YOUR PARLAY (phone: Parlay)',
+        open: '.tab-btn[data-view="parlaylab"]',
+    },
+    {
+        id: '683', date: '2026-11-03', title: 'Phone: the card on one screen',
+        text: 'Through card week the phone\'s Board opens on a ⏱ CARD DAY panel (CARD IN 4 DAYS, TOMORROW, CARD DAY). It shows whether the last card was graded, the top 3 🔒 locks (with ✓ / ✗ as their fights finish), the lines on your leans that moved since yesterday (BETTER when the move made your side cheaper, WORSE when it made it dearer), and the leans tagged ⏱ BET NOW. A ⏱ on a lock means that lock is BET NOW too. Tap a row to open that fight. Tap the header to fold the panel to one line; it remembers. ⚡ All picks opens Picks. It uses the same locks, tags and line history as Picks and Line Movers, and moves no pick.',
+        where: 'Phone · top of the Board in card week',
+    },
+    {
+        id: '681', date: '2026-11-03', title: 'Best Picks: stat record at a glance',
+        text: 'A 📊 STAT RECORD line under the locks shows how the model\'s calls did on the last 10 graded cards, by stat and side (TD ▼, SS ▼, FP ▲ …). Gold: 60% or better on 8 or more calls. Grey: under 50%, or too few calls to read. These are the records behind the WIN % on each pick. Checked on 9 past cards: board picks in a gold cell hit 62% (29 of 47) on the next card, in a grey cell 43% (15 of 35). Hover a cell for its record. It moves no pick.',
+        where: 'Best Picks · under 🔒 LOCKS',
+        open: '.tab-btn[data-view="bestpicks"]',
+    },
+    {
+        id: '680', date: '2026-11-03', title: 'Top bar: was the last card graded?',
+        text: 'A 📝 LAST CARD chip in the top bar says whether the last card made it into the brain. NOT GRADED (gold) means the recap is written but no Claude has turned it into the card note and lessons yet; click it on the laptop to copy "grade the card" and paste that to Claude. RECAP PENDING means the results are still settling; a click writes the recap now. ✓ GRADED (blue) shows for three days after the card is graded, then the chip goes away until the next card. The phone shows the same state. It reads the brain\'s card notes, which the laptop pulls every 15 minutes.',
+        where: 'Top bar · 📝 LAST CARD',
+    },
+    {
+        id: '679', date: '2026-11-03', title: 'New Challengers: knockout risk on FT',
+        text: 'Two new Challengers read each fight\'s chance of ending by KO/TKO: what each fighter has absorbed over the last 3 years (knockdowns, KO losses and head strikes, recent fights counting most) against the other\'s KO wins and knockdowns. The weights come from every UFC fight from 2015 to mid-April and were checked only on the fights since. On FT lines of 10 minutes or more, fights under a 25% chance went over 49 of 73 times (67%, against 52% for any FT over), and fights at 32% or more went under 26 of 41 (63%, against 48%). Both held in the older and the newer half of the 27 cards. Shorter FT lines showed nothing, so they are left out. They are Challengers, so they never move a lean: they are graded as cards settle and show a ⚑ CHECK when the model\'s FT lean says the other side. With Saturday\'s lines as they stand, five 12.5-minute FT lines get an over call; the high-risk fights all sit at 7.5, so none of them fire.',
+        where: 'Archive › Challengers · ⚑ CHECK on fighter cards',
+    },
+    {
+        id: '678', date: '2026-11-03', title: 'New Challenger: Pace Fade Index on SS',
+        text: 'A new Challenger reads how much of a fighter\'s striking lasts past round 1: his strikes per minute after round 1 over his round-1 rate, across his last 5 fights that reached round 3. Below 0.8 his volume dies late, and in a 3-round fight it calls his SS under. On 44 past cards those SS unders hit 47 of 67 (70%), against 59% for any SS under, and it held in both the older and the newer half. It is a Challenger, so it never moves a lean: it is graded as cards settle and shows a ⚑ CHECK on a fighter card when the model leans over. Nobody on Saturday\'s 3-round fights falls under 0.8.',
+        where: 'Archive › Challengers · ⚑ CHECK on fighter cards',
+    },
+    {
+        id: '676', date: '2026-11-03', title: 'Records read the leans from before the first bell',
+        text: 'The analyzer saves its leans and the board once a day through fight week, and nothing stopped a save once the fights had begun. Now that the laptop re-renders by itself, the last three cards each got one save during or after the card, and everything that takes "the last save" (the WIN % cells, the calibration, fighter records, brain weights, rule checks, the night recap) graded that one instead of the leans you could have bet: 16 of the Moicano card\'s picks and 20 of UFC 333\'s differed. Those saves now drop out, and no new save is made once a card starts. Each save also keeps the card\'s real date and the books\' first-bell time, since the date it carried was the day it was saved. On the last 14 cards the model\'s record moves from 56.0% to 55.0% and the WIN % numbers barely move. The 🔒 Locks record already froze at 21:00 UTC on fight day; it now reads the card\'s date to find that day, so the Moicano card shows 10-31, not 11-01.',
+        where: 'Archive · Calibration · Best Picks › 🔒 Locks',
+    },
+    {
+        id: '675', date: '2026-11-03', title: 'A fighter\'s lean leads with the stat that hits (model v79)',
+        text: 'Each fighter\'s main lean used to be his FP lean whenever a book took that side. Over the last 14 cards those FP leans hit 49%, while SS, TD and FT unders that got the main spot hit 80%. Now an SS, TD or FT lean on the same side leads when its stat and side have the better record (the WIN % cells) and at least 15 graded leans behind it. The side never changes, only which stat carries it, and the lean\'s first reason says why ("Leads with SS: …"). Tested a card at a time on the 6 cards that keep every stat\'s lean: 57.8% to 60.8%. Best Picks already ranks every stat, so the board itself is unchanged; the fighter cards, the LEAN OVER and LEAN UNDER lists, and the lean history move. Hit Generate Predictions once after updating.',
+        where: 'Fighter cards · LEAN OVER / LEAN UNDER',
+    },
+    {
+        id: '674', date: '2026-11-03', title: 'Grading fixes: same-surname bouts and scout reads',
+        text: 'Two grading bugs from the 10-31 card are fixed. Santos vs. Santos was settled with both fighters getting the same numbers, so Yana Santos carried Luana\'s takedowns, fantasy points and win. The settle no longer matches a fighter by surname alone when two fighters on the card share it, and this update settles any card from the last three weeks with such a bout once more, from its final pages. Scout reads and breakdown leans were graded once, on fight night, and never again, so a fight read after round 2 or a half-posted page stayed wrong after the archive was put right. They now follow the archive for a week after the card. On 10-31 the scout record moves from 16–7 to 18–5.',
+        where: 'Archive › Scout record, Breakdown leans',
+    },
+    {
+        id: '673', date: '2026-11-03', title: 'Betr Sportsbook and Novig in Add bet',
+        text: 'Add bet\'s book list now has Betr Sportsbook and Novig. The old Betr choice is now called Betr Fantasy, so pick\'em slips and sportsbook bets stay apart in the ledgers and in the night recap\'s by-book rows.',
+        where: '⋯ More › ＋ Add bet',
+        open: '#addBetBtn',
+    },
+    {
         id: '672', date: '2026-11-02', title: 'You vs the Board + Miss Autopsy, lit',
         text: 'The Archive\'s You vs the Board and Miss Autopsy sections get the Report Card look: glass tiles with corner brackets and a lit top edge, a faint grid behind the hit-rate chart with both lines softly glowing, lit-line labels, glass table rows, and segmented glowing bars for each miss cause. Same rows, same order, same colours, same numbers.',
         where: 'Archive › You vs the Board, Miss Autopsy',

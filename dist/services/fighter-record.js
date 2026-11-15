@@ -78,7 +78,7 @@ export function buildFighterRecords(snaps, archive, keyOf, norm) {
                 if (!graded) {
                     e.cards++;
                     graded = true;
-                    const d = String(s.eventDate || s.capturedAt || '').slice(0, 10);
+                    const d = String(s.cardDate || s.eventDate || s.capturedAt || '').slice(0, 10);
                     if (d > e.last)
                         e.last = d;
                 }

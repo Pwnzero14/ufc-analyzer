@@ -16,6 +16,24 @@
 //
 // Pure: the analyzer hands in the archive, the snapshots and its keys.
 import { FACT_FIELDS, FACT_BOOL } from './fighter-facts.js';
+/** 781: what happened in the fight itself, for same-fight what-ifs ("if he lands 2+
+ *  takedowns and goes over on control, how does the opponent's SS do?"). Known only
+ *  after the fight, so the Rule Miner never uses them and a rule holding one reads as
+ *  a what-if, not a pre-fight rule. Filled from both fighters' UFCStats rows for it. */
+export const IN_FIELDS = [
+    { field: 'in:optd', label: 'the opponent’s takedowns in the fight' },
+    { field: 'in:opctrl', label: 'the opponent’s control in the fight (min)' },
+    { field: 'in:opss', label: 'the opponent’s sig strikes in the fight' },
+    { field: 'in:td', label: 'his takedowns in the fight' },
+    { field: 'in:ctrl', label: 'his control in the fight (min)' },
+    { field: 'in:ss', label: 'his sig strikes in the fight' },
+    { field: 'in:mins', label: 'how long the fight lasted (min)' },
+    { field: 'in:won', label: 'he won the fight', yes: 'he won the fight', no: 'he lost the fight' },
+    { field: 'in:fin', label: 'the fight ended early', yes: 'the fight ended early', no: 'the fight went the distance' },
+];
+export const isInField = (field) => field.startsWith('in:');
+/** 781: a rule that conditions on the fight's own results. */
+export const isWhatIf = (r) => r.conds.some(c => isInField(c.field));
 export const RT_STATS = ['fp', 'ss', 'ss_r1', 'td', 'ft', 'ctrl'];
 export const RT_PROP_TYPES = {
     fp: ['Fantasy', 'Fantasy_PP'], ss: ['SS'], ss_r1: ['SS_R1'], td: ['TD'], ft: ['FightTime'], ctrl: ['ctrl', 'Control'],
@@ -24,26 +42,70 @@ export const RT_LABEL = { fp: 'FP', ss: 'SS', ss_r1: 'R1 SS', td: 'TD', ft: 'FT'
 const BOOK_PREF = ['underdog', 'prizepicks', 'pick6', 'betr', 'draftkings'];
 /** Settled plays a verdict needs. */
 export const RT_MIN = 15;
+/** 783: the card's day (YYYY-MM-DD) from an archive date: ISO as written, else parsed. */
+export function cardDay(d) {
+    const s = String(d || '');
+    if (/^\d{4}-\d{2}-\d{2}/.test(s))
+        return s.slice(0, 10);
+    const t = Date.parse(s);
+    if (!Number.isFinite(t))
+        return '';
+    const x = new Date(t);
+    return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`;
+}
 /** One observation per card, fighter and stat with a line and a settled result. */
-export function buildRuleObs(archive, snaps, keyOf, norm, facts) {
+export function buildRuleObs(archive, snaps, keyOf, norm, facts, resolveOpp) {
     const typeToStat = new Map();
     for (const [st, ts] of Object.entries(RT_PROP_TYPES))
         for (const t of ts)
             if (!typeToStat.has(t))
                 typeToStat.set(t, st);
+    const oppScore = (s) => (!s || /unknown/i.test(s) ? 0 : s.trim().includes(' ') ? 2 : 1);
     const cards = new Map();
-    for (const r of (Array.isArray(archive) ? archive : [])) {
-        const stat = typeToStat.get(String(r?.propType || ''));
+    const rows = (Array.isArray(archive) ? archive : []).filter(r => {
         const line = Number(r?.line);
-        if (!stat || r?.line == null || !Number.isFinite(line))
+        return typeToStat.has(String(r?.propType || '')) && r?.line != null && Number.isFinite(line);
+    });
+    // 783: one card can reach the archive under more than one event name (the feeds name
+    // it after different bouts: "UFC Fight Night: Bilal Hasan vs Nilson Rojas" and "UFC
+    // Fight Night: Nurmagomedov vs. Song", both 08-29), which split it into two cards and
+    // counted its props twice (about a tenth of the observations on 11-13: 34 cards read as 28). UFC runs one card a
+    // day, so every name on one day is one card, under the name UFCStats would use ("vs."
+    // with surnames) when there is one, else the name with the most rows.
+    const names = new Map();
+    for (const r of rows) {
+        const day = cardDay(r.date), ev = String(r.event || ''), ck = keyOf(ev);
+        if (!day || !ck)
             continue;
-        const ck = keyOf(String(r.event || ''));
+        const m = names.get(day) || new Map();
+        const e = m.get(ev) || { ck, n: 0 };
+        e.n++;
+        m.set(ev, e);
+        names.set(day, m);
+    }
+    const canonOf = new Map(), eventOf = new Map(), aliasCk = new Map();
+    const official = (e) => (/\bvs\.\s/i.test(e) ? 1 : 0);
+    for (const [day, m] of names) {
+        const list = [...m.entries()].sort((a, b) => official(b[0]) - official(a[0]) || b[1].n - a[1].n);
+        const [bestEv, best] = list[0];
+        for (const [, v] of list) {
+            canonOf.set(`${v.ck}|${day}`, best.ck);
+            aliasCk.set(v.ck, best.ck);
+        }
+        eventOf.set(`${best.ck}|${day}`, bestEv);
+    }
+    for (const r of rows) {
+        const stat = typeToStat.get(String(r?.propType || ''));
+        const line = Number(r.line);
+        const day = cardDay(r.date);
+        const raw = keyOf(String(r.event || ''));
+        const ck = canonOf.get(`${raw}|${day}`) ?? raw;
         const fk = norm(String(r.fighter || ''));
         if (!ck || !fk)
             continue;
         let c = cards.get(ck);
         if (!c) {
-            c = { event: String(r.event || ''), date: String(r.date || '').slice(0, 10), f: new Map() };
+            c = { event: eventOf.get(`${ck}|${day}`) ?? String(r.event || ''), date: day || String(r.date || '').slice(0, 10), f: new Map() };
             cards.set(ck, c);
         }
         let f = c.f.get(fk);
@@ -51,25 +113,56 @@ export function buildRuleObs(archive, snaps, keyOf, norm, facts) {
             f = { name: String(r.fighter || ''), opp: String(r.opponent || ''), p: new Map() };
             c.f.set(fk, f);
         }
-        if (!f.opp && r.opponent)
+        // 781: keep the best opponent any row names (a full name over a surname over "Unknown Opponent").
+        if (r.opponent && oppScore(String(r.opponent)) > oppScore(f.opp))
             f.opp = String(r.opponent);
         const bi = BOOK_PREF.indexOf(String(r.platform || '').toLowerCase());
         const rank = (bi < 0 ? 99 : bi) + (stat === 'fp' && String(r.propType) === 'Fantasy_PP' ? 50 : 0);
         const res = Number(r.result);
         const prev = f.p.get(stat);
         const open = r.openLine != null && Number.isFinite(Number(r.openLine)) ? Number(r.openLine) : null;
+        const bk = String(r.platform || '').toLowerCase();
+        const books = prev?.books || {};
+        if (bk && !(bk in books))
+            books[bk] = { line, open, result: r.result != null && Number.isFinite(res) ? res : null };
         if (!prev || rank < prev.rank)
-            f.p.set(stat, { line, open, result: r.result != null && Number.isFinite(res) ? res : null, rank });
+            f.p.set(stat, { line, open, result: r.result != null && Number.isFinite(res) ? res : null, rank, books });
     }
     // The model's lean per card, fighter and stat (newest snapshot of each card).
     const snapBy = new Map();
     for (const s of (Array.isArray(snaps) ? snaps : [])) {
-        const ck = keyOf(String(s?.event || ''));
+        const raw = keyOf(String(s?.event || ''));
+        const ck = aliasCk.get(raw) ?? raw;
         if (!ck || !Array.isArray(s?.picks))
             continue;
         const prev = snapBy.get(ck);
         if (!prev || String(s.capturedAt || '') > String(prev.capturedAt || ''))
             snapBy.set(ck, s);
+    }
+    // 781: Pick6 rows name the opponent by surname and some rows by "Unknown Opponent".
+    // Resolve them on the card (a unique surname, or the fighter who names this one as his
+    // opponent), else from his fight history, so the opponent's lines reach the rule.
+    const last = (n) => norm(n).split(' ').pop() || '';
+    for (const [ck, c] of cards) {
+        for (const [fk, f] of c.f) {
+            if (oppScore(f.opp) === 2 && c.f.has(norm(f.opp)))
+                continue;
+            let hit = null;
+            if (oppScore(f.opp) >= 1) {
+                const m = [...c.f.entries()].filter(([gk]) => gk !== fk && last(gk) === last(f.opp));
+                if (m.length === 1)
+                    hit = m[0][1].name;
+            }
+            if (!hit) {
+                const m = [...c.f.entries()].filter(([gk, g]) => gk !== fk && oppScore(g.opp) >= 1 && (norm(g.opp) === fk || (oppScore(g.opp) === 1 && last(g.opp) === last(f.name))));
+                if (m.length === 1)
+                    hit = m[0][1].name;
+            }
+            if (!hit && resolveOpp)
+                hit = resolveOpp(f.name, ck, c.date);
+            if (hit)
+                f.opp = hit;
+        }
     }
     const out = [];
     for (const [ck, c] of cards) {
@@ -103,13 +196,14 @@ export function buildRuleObs(archive, snaps, keyOf, norm, facts) {
                 if (st === 'ft' && of && norm(f.opp) < fk)
                     continue;
                 const m = model.get(`${fk}|${st}`);
-                out.push({ card: ck, event: c.event, date: c.date, fighter: f.name, opp: f.opp, stat: st, line: p.line, open: p.open, result: p.result, own, oppLines, ft, model: m?.lean ?? null, conf: m?.conf ?? null, ...(fx ? { fx } : {}) });
+                out.push({ card: ck, event: c.event, date: c.date, fighter: f.name, opp: f.opp, stat: st, line: p.line, open: p.open, result: p.result, own, oppLines, ft, model: m?.lean ?? null, conf: m?.conf ?? null, books: p.books, ...(fx ? { fx } : {}) });
             }
         }
     }
     return out;
 }
-function fieldValue(o, field) {
+/** A field's value on one observation (780: exported for the THIS CARD picker's medians). */
+export function rtFieldValue(o, field) {
     if (field === 'line')
         return o.line;
     if (field === 'move')
@@ -120,7 +214,7 @@ function fieldValue(o, field) {
         return o.own[field.slice(4)] ?? null;
     if (field.startsWith('opp:'))
         return o.oppLines[field.slice(4)] ?? null;
-    if (field.startsWith('me:') || field.startsWith('op:') || field.startsWith('mx:'))
+    if (field.startsWith('me:') || field.startsWith('op:') || field.startsWith('mx:') || isInField(field))
         return o.fx?.[field] ?? null;
     return null;
 }
@@ -128,7 +222,7 @@ export function ruleMatches(o, r) {
     if (o.stat !== r.stat)
         return false;
     for (const c of r.conds) {
-        const v = fieldValue(o, c.field);
+        const v = rtFieldValue(o, c.field);
         if (v == null || !Number.isFinite(c.value))
             return false;
         if (c.op === '>=' ? v < c.value : v > c.value)
@@ -191,6 +285,31 @@ export function runRule(obs, r) {
     plays.sort((a, b) => b.o.date.localeCompare(a.o.date));
     return { hit, miss, push: plays.length - hit - miss, cards: cards.size, verdict: rtVerdict(hit, miss), ...rtSideVerdict(hit, miss, base), base, plays, byCard: [...cards.values()].sort((a, b) => b.date.localeCompare(a.date)) };
 }
+/** 784: the observations a rule's book and card filters leave: the newest 10 cards,
+ *  and/or only props one book posted, regraded at that book's own line (and result:
+ *  PrizePicks FP is scored on its own scale). The side alone is read on the same view,
+ *  so the comparison stays fair. */
+export const RT_BOOKS = [['pick6', 'P6'], ['underdog', 'UD'], ['prizepicks', 'PP'], ['draftkings_sportsbook', 'DK'], ['betr', 'BTR']];
+export function rtView(obs, r) {
+    let out = obs;
+    if (r.since === 'last10') {
+        const days = new Set([...new Set(obs.map(o => o.date))].sort().slice(-10));
+        out = out.filter(o => days.has(o.date));
+    }
+    if (r.book) {
+        const b = r.book;
+        out = out.flatMap(o => { const x = o.books?.[b]; return x && x.result != null ? [{ ...o, line: x.line, open: x.open, result: x.result }] : []; });
+    }
+    return out;
+}
+export function rtFilterText(r) {
+    const parts = [];
+    if (r.book)
+        parts.push(`on ${RT_BOOKS.find(([k]) => k === r.book)?.[1] || r.book} lines`);
+    if (r.since === 'last10')
+        parts.push('the last 10 cards');
+    return parts.join(', ');
+}
 export function ruleFunnel(obs, r) {
     const mine = obs.filter(o => o.stat === r.stat);
     const tally = (rule) => {
@@ -221,20 +340,25 @@ export const RT_FIELDS = [
     ...['fp', 'ss', 'ss_r1', 'td', 'ctrl'].map((s) => [`opp:${s}`, `opponent’s ${RT_LABEL[s]} line`]),
     // 659: the fighter fields.
     ...FACT_FIELDS.map((f) => [f.field, f.label]),
+    // 781: what happened in the fight (what-ifs).
+    ...IN_FIELDS.map((f) => [f.field, f.label]),
 ];
 /** 659: yes/no fields: "≥ 1" is yes, "≤ 0" is no. */
-export const RT_BOOL = FACT_BOOL;
+export const RT_BOOL = new Set([...FACT_BOOL, ...IN_FIELDS.filter(f => f.yes).map(f => f.field)]);
 /** 659: which group a field is listed under in the tester. */
 export function rtFieldGroup(field) {
+    if (isInField(field))
+        return 'fight';
     return FACT_FIELDS.find(f => f.field === field)?.group || 'lines';
 }
 /** The rule in words, for the result line and the brain. */
 /** One condition in words (659: a yes/no field reads as its yes or no wording). */
 export function condText(c) {
-    const b = FACT_BOOL.has(c.field) ? FACT_FIELDS.find(x => x.field === c.field) : undefined;
+    const b = RT_BOOL.has(c.field) ? [...FACT_FIELDS, ...IN_FIELDS].find(x => x.field === c.field) : undefined;
     if (b)
         return c.op === '>=' ? b.yes : b.no;
-    return `${RT_FIELDS.find(([k]) => k === c.field)?.[1] || c.field} ${c.op === '>=' ? '≥' : '≤'} ${c.value}`;
+    // 780: words, not symbols: "this prop's line 33.5 or under" (the number itself counts).
+    return `${RT_FIELDS.find(([k]) => k === c.field)?.[1] || c.field} ${c.value} or ${c.op === '>=' ? 'over' : 'under'}`;
 }
 export function ruleText(r) {
     const parts = r.conds.map(condText);
@@ -245,7 +369,9 @@ export function ruleText(r) {
     if (r.model === 'none')
         parts.push('the model has no lean');
     if (r.minConf != null)
-        parts.push(`model confidence ≥ ${r.minConf}`);
-    return `${RT_LABEL[r.stat] || r.stat.toUpperCase()} ${r.side.toUpperCase()}${parts.length ? ` when ${parts.join(' and ')}` : ''}`;
+        parts.push(`model confidence ${r.minConf} or over`);
+    const filt = rtFilterText(r);
+    const text = `${RT_LABEL[r.stat] || r.stat.toUpperCase()} ${r.side.toUpperCase()}${parts.length ? ` when ${parts.join(' and ')}` : ''}${filt ? ` (${filt})` : ''}`;
+    return isWhatIf(r) ? `What if: ${text} (uses what happened in the fight)` : text;
 }
 //# sourceMappingURL=rule-test.js.map

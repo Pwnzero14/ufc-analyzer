@@ -13,7 +13,15 @@ export interface TargetLine {
     line: number;
     overOk?: boolean;
     underOk?: boolean;
+    rounds?: number;
 }
+/**
+ * 708: R1 SS unders in 5-round fights rank first. Main events open slower: on
+ * 8 cards with stored predictions the strip's unders went 16/23 → 18/23 with
+ * this boost (halves 9/12 → 11/12, 7/11 → 7/11), and 5-round R1 lines went over
+ * 17/46 (37%; the 11-06 audit had 19/58) against 44% for any R1 line.
+ */
+export declare const R1_5R_UNDER_BOOST = 0.3;
 export interface StatTarget {
     name: string;
     stat: TargetStat;
@@ -25,6 +33,8 @@ export interface StatTarget {
     gap: number;
     /** gap / line. */
     rel: number;
+    /** 708: added to the ranking score (R1 SS unders in 5-round fights). */
+    boost?: number;
 }
 /** The qualifying side at one book, or null. */
 export declare function targetAt(name: string, stat: TargetStat, pred: number, l: TargetLine): StatTarget | null;
@@ -63,6 +73,12 @@ export declare const emptyRecord: () => TargetRecord;
  * book offered isn't archived, so every side counts here.
  */
 export declare function replayTargets(events: PredictionEvent[], rows: PropArchiveRecord[], stat: TargetStat, now?: number): TargetRecord;
+/**
+ * 708: a column has no edge yet when 15+ graded targets hit no more than 3
+ * points above the plain rate for that side (R1 SS overs: 11/24, 46%, against
+ * 44% of all R1 lines going over).
+ */
+export declare function sideHasNoEdge(rec: TargetRecord | null | undefined, side: TargetSide): boolean;
 /** "12/30 (40%)", or "none yet". */
 export declare function fmtRec(c: {
     hit: number;

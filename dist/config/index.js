@@ -353,6 +353,11 @@ export const NAME_ALIASES = {
     // Pick6 line, and a phantom PRELIM card carrying her Underdog SS and TD lines.
     'Ana Talita De Oliviera Alencar': 'Talita Alencar',
     'Ana Talita De Oliveira Alencar': 'Talita Alencar',
+    // 2026-11-07 (vs. Jonny Parsons): Betr lists him as "Jose Henrique" and UFCStats
+    // as "Jose Henrique Nascimento De Souza"; the card and the other books use "Jose
+    // Souza". His Betr SS line stuck Card week's settle as off the card.
+    'Jose Henrique': 'Jose Souza',
+    'Jose Henrique Nascimento De Souza': 'Jose Souza',
 };
 // GLOW-UP 556b — name fixes saved from the analyzer (✓ SAME FIGHTER on a name
 // split, or ⋯ More > Name fixes) live in storage under this key, in the same
@@ -936,7 +941,79 @@ export const FP_LEAGUE_MEAN_PP = 50.8;
 //      (p - 0.5)/0.08 clamped 0-1.5, rounded to whole points (a 0 push is left off).
 //      Challengers are counted where they differ from the live lean, as on the board.
 //      Below 40 calls the sizes are v77's.
-export const MODEL_VERSION = 78;
+//  v79 (2026-11-03) The headline stat by its record (pass 675). FP led every fighter
+//      whose FP side was placeable. An SS, TD or FT lean on FP's side now leads when its
+//      v68 WIN % cell beats FP's and its stat and side have 15+ graded leans. Held out a
+//      card at a time (6 cards, 102 fighters): 57.8% -> 60.8%. Best Picks unchanged.
+//  v80 (2026-11-04) Promoted Challengers switch themselves off (pass 685, audit II).
+//      A promoted Challenger whose calls where it differs from the live lean hit 50% or
+//      less on its last 10 graded cards (20+ legs) comes out of the model by itself, and
+//      goes back in at 55%; one taken out by hand stays out. A Challenger can be
+//      promoted only once its WINNING survives every Challenger judged together
+//      (Benjamini-Hochberg, FDR 10%). With nothing promoted the leans are v79's.
+//  v81 (2026-11-06) The TD lean's own-defence term is gone (pass 698, blind spot audit).
+//      calcTDLean added -0.5 when the fighter's OWN TD defence was above 75% (+0.5 below
+//      50%) and called it the opponent's. Own TDD had no link to his TD line: overs 29% /
+//      30% / 34% by band vs 31% on 427 lines. The opponent's real TDD stays in the
+//      matchup edge. Leans move only where that 0.5 decided the side or the tier.
+//  v82 (2026-11-11) A TD under can lead an FP over (pass 752, lean audit). v79 kept the
+//      headline on FP's side; FP overs were the weakest headline left (7/23). A TD under
+//      now leads an FP over when its WIN % cell beats FP's (15+ graded leans, a book
+//      takes it). Held out a card at a time (6 cards, 125 fighters): 61.6% -> 64.8%,
+//      15 headlines moved (8 -> 12 hits). Gate: THIN (no leg changes side). The FP over
+//      stays on the board; Best Picks unchanged.
+//  v83 (2026-11-11) Title fights are five rounds (pass 757). Only the main event counted
+//      as 5R unless the books posted a fight-time line above 15; UFC 334's co-main title
+//      fight (Harrison vs. Nunes) read 3R everywhere. Now a title fight on UFCStats (the
+//      belt icon) is 5R, he can set any fight's rounds on its fight card (kept per card),
+//      and a Total Rounds line above 3 counts for the leans as it already did for the
+//      fight cards. Leans move only on a fight whose rounds change.
+//  v84 (2026-11-12) Learned confidence orders the 🔒 Locks (pass 761). A model per stat
+//      (R1 SS, TD, FP), trained on 40-70 thousand rebuilt past lines, gives each lean's
+//      side a chance to hit. Scored on 28 real cards it had never seen (1,944 legs) it
+//      only ties always-under as a side picker (60%), so no lean changes side; as a
+//      confidence it sorts (80%+ hit 78%, 70-80 72%, under 60 about 54%; the board's own
+//      leans, 7 cards: top third 80%, bottom 49%, against 68% and 65% by the hand-set
+//      confidence). Locks now rank by it where it speaks and by the stat-and-side WIN %
+//      elsewhere. Top 5 a card on those 7 cards: 30/35 against 26/35. Gate: THIN (no
+//      leg changes side).
+//  v85 (2026-11-12) An FP over the learned model (761) rates 65%+ under is called under
+//      (pass 763). FP is the board's weakest stat (114/236 on 13 graded cards) and its
+//      overs the weak half (35/81). Those overs hit 5 of 24, the under 19 of 24; FP
+//      leans 114 -> 128 of 236, every graded leg 276 -> 290 of 476. The app's trees have
+//      seen those cards' fights (trained through 11-07), so that record is optimistic;
+//      on 28 unseen cards the model's 65%+ sides hit 65-78%. Switched like v62/v64
+//      (off at 50% or less over 20 live legs). TD and R1 SS overs keep their side (3/5
+//      and 0/4, too few). Gate: PASS, the new sides won the split legs 12-2 on the last
+//      8 cards (19-5 on all 13).
+//   86 — v85 reaches Best Picks, and Pick6 CTRL unders read as unplaceable (11-13 audit).
+//      Best Picks re-runs calcLean per book for its FP rows, so the v85 check (made on the
+//      board's FP lean after the other passes) never reached them: Bilal Hasan's card read
+//      FP UNDER 108.5 (learned under 79%) while Best Picks listed the over. Best Picks now
+//      drops an FP over the check vetoes at that book's line, and adds no FP under in its
+//      place (an FP candidate holds its fight in a column; adding the unders moved other
+//      fights' picks, e.g. Radtke's SS under). And statUnderBookOffered says
+//      no to a CTRL under on Pick6 (More only; PrizePicks takes both), which Challengers
+//      and the placement breakdown read; Best Picks already listed CTRL overs only. Gate:
+//      THIN, no settled card has the learned check saved yet (UFC 334 is the first).
+//   87 — pick'em payouts as the apps pay them (Abdi's screenshots, 11-13). Underdog's
+//      2/3/4-picks are 3.5x / 6.5x / 12x (were 3x / 6x / 10x here), PrizePicks gets its
+//      2-pick Flex (2x / 0.5x), and the apps' tax on both fighters' SS going the same way
+//      is priced: on Gane SS under + Hokit SS under Underdog paid ~2.55x and PrizePicks 2x Power / 1.7x Flex,
+//      while Gane over + Hokit under paid the full 3.5x / 3x (SAME_FIGHT_TAX below; his
+//      ledger shows no tax on Pick6). Parlay Lab's slip EV and the Same-Fight Finder use
+//      it (the finder priced every pair at 3x). And Underdog SS unders count as placeable
+//      for favourites too, read from the side flag Underdog's feed records, as TD already
+//      was (it took Gane's and Hokit's unders; every fighter on UFC 334 has the flag).
+//   88 — Pick6 in the payout table, and the same-fight tax as measured (Abdi's 4-pick
+//      screenshots, 11-13). Pick6 pays the same with or without same-fight pairs (2-pick
+//      2.7x, 3-pick 5x, 4-pick 8x, 5-pick 10x, 6-pick 18x from his own Pick6 slips; the
+//      4-pick read 8x in-app for every shape), so Parlay Lab gets a P6 row and Pick6 legs
+//      are priced from the table. The tax: Underdog about x0.73 per same-way SS pair
+//      (2-pick 3.5x to 2.55x; 4-pick 12x to 8.76x to 6.39x), PrizePicks by size, not per
+//      pair (2-pick 3x to 2x; 4-pick 10x to 8.75x with one pair, 5.25x with two). Both SS
+//      overs are taxed the same as both unders (the all-overs 4-picks were cut).
+export const MODEL_VERSION = 88;
 /** GLOW-UP 649: a promoted source's pull on a lean's confidence (points). */
 export const PROMO_AGREE_CONF = 3;
 export const PROMO_AGAINST_CONF = 4;
@@ -961,23 +1038,41 @@ export const FP_CONFIDENCE_CEILING = 92;
 // ── PICK-EM PAYOUT TABLES ───────────────────────────────────────────────
 // Stake-inclusive multiplier by slip size: byLegs[legCount][hitCount] → payout.
 // Standard published tables — VERIFY IN-APP before big slips; promos, boosts,
-// and state rules shift them. Betr and Pick6 are intentionally absent until
-// their multipliers are confirmed in-app; adding an entry here is all it takes
-// to light them up in Parlay Lab's slip EV row.
+// and state rules shift them. Betr is intentionally absent until its multipliers are
+// confirmed in-app; adding an entry here is all it takes to light it up in Parlay Lab's
+// slip EV row. Pick6 is in since 790 (MODEL v88).
 // GLOW-UP 605 — also prices single pick'em legs (services/pickem-ev.ts). A Pick6 or Betr
 // table added here under the key 'pick6' / 'betr' replaces the stand-in those books use.
 export const PICKEM_PAYOUTS = {
     ud_standard: { label: 'UD', byLegs: {
-            2: { 2: 3 }, 3: { 3: 6 }, 4: { 4: 10 }, 5: { 5: 20 },
+            // 785: Underdog raised these this year (Abdi, 11-13): 2-pick 3.5x, 3-pick 6.5x,
+            // 4-pick 12x (his slips paid a median 3.5x, 6.5x and 12x). 5-pick not checked.
+            2: { 2: 3.5 }, 3: { 3: 6.5 }, 4: { 4: 12 }, 5: { 5: 20 },
         } },
     pp_power: { label: 'PP Power', byLegs: {
             2: { 2: 3 }, 3: { 3: 5 }, 4: { 4: 10 }, 5: { 5: 20 }, 6: { 6: 37.5 },
         } },
     pp_flex: { label: 'PP Flex', byLegs: {
+            2: { 2: 2, 1: 0.5 }, // 785: in-app 11-13
             3: { 3: 2.25, 2: 1.25 },
             4: { 4: 5, 3: 1.5 },
             5: { 5: 10, 4: 2, 3: 0.4 },
             6: { 6: 25, 5: 2, 4: 0.4 },
         } },
+    // 790: Pick6, from his own Pick6 slips (median TO WIN ÷ stake by size) and the in-app
+    // 4-pick (8x for every shape, 11-13). Pick6 shows "8x or more": boosted legs pay more.
+    // No same-fight tax on Pick6.
+    pick6: { label: 'P6', byLegs: {
+            2: { 2: 2.7 }, 3: { 3: 5 }, 4: { 4: 8 }, 5: { 5: 10 }, 6: { 6: 18 },
+        } },
 };
+export const SAME_FIGHT_TAX = {
+    ud_standard: { perPair: Math.sqrt(6.39 / 12), measuredSizes: [2, 4] },
+    pp_power: { bySize: { 2: { 1: 2 / 3 }, 4: { 1: 0.875, 2: 0.525 } } },
+    pp_flex: { bySize: { 2: { 1: 1.7 / 2 } } }, // bigger Flex slips: not measured (assumed from the 2-pick)
+};
+// PASS 795 (his word, 11-13): the pick'em apps won't put a fight's Fight Time leg in a
+// slip with a standard SS line from that fight; only alt SS lines go with it, and the
+// analyzer carries no alt lines. Pick6 posts no FT lines, so it isn't listed.
+export const FT_SS_BLOCKED_BOOKS = ['underdog', 'prizepicks', 'betr'];
 //# sourceMappingURL=index.js.map

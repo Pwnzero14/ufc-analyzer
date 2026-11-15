@@ -43,6 +43,37 @@ const ROUND_ONE = [['1', 'R1'], ['2', 'R2'], ['3', 'R3'], ['4', 'R4'], ['5', 'R5
 const ROUND_SETS = [
     ...ROUND_ONE, ['1,2', 'R1 or R2'], ['2,3', 'R2 or R3'], ['1,2,3', 'R1-R3'], ['3,4', 'R3 or R4'], ['4,5', 'R4 or R5'],
 ];
+// 751: "To Win Fight and Total Rounds" (Fanatics' "Winner + Total Rounds"): the
+// fighter wins AND the fight's length is under / over a Total Rounds point. X.5
+// rounds is X full rounds and half the next, so 0.5 is 2:30 of R1, 1.5 is 2:30 of
+// R2 (7:30 in), and so on; a decision counts as the full scheduled length.
+const WIN_ROUNDS_LINES = [0.5, 1.5, 2.5, 3.5, 4.5];
+const WIN_ROUNDS = WIN_ROUNDS_LINES.flatMap(n => [[`u${n}`, `Under ${n}`], [`o${n}`, `Over ${n}`]]);
+/** A WIN + ROUNDS pick ("u0.5", "o2.5") as its side and Total Rounds point. */
+export function winRoundsPick(pick) {
+    const m = /^([uo])(\d+(?:\.5))$/i.exec(String(pick || '').trim());
+    if (!m)
+        return null;
+    const line = Number(m[2]);
+    if (!(line > 0))
+        return null;
+    return { under: m[1].toLowerCase() === 'u', line, mins: line * 5, mark: `2:30 of R${Math.floor(line) + 1}` };
+}
+const winRoundsSays = (p) => {
+    const w = winRoundsPick(p);
+    if (!w)
+        return 'wins, and the fight is under / over a Total Rounds point';
+    return w.under ? `wins, and the fight ends before ${w.mark} (under ${w.line} rounds)` : `wins, and the fight reaches ${w.mark} (over ${w.line} rounds; a decision counts)`;
+};
+// 771: Fanatics' "Winning Round of Either Fighter" and "Winning Round and Method"
+// (either fighter): the fight ends inside the distance in that round, whoever
+// wins; the method pick also needs KO/TKO/DQ or submission. A pick is "1:ko".
+const FIGHT_ROUND_METHOD = [1, 2, 3, 4, 5].flatMap(r => [[`${r}:ko`, `R${r} KO/TKO/DQ`], [`${r}:sub`, `R${r} SUB`]]);
+/** A FIGHT RND + METHOD pick ("1:ko") as its round and method. */
+export function fightRoundMethodPick(pick) {
+    const m = /^([1-5]):(ko|sub)$/i.exec(String(pick || '').trim());
+    return m ? { round: Number(m[1]), how: m[2].toLowerCase() } : null;
+}
 const pickText = (pick) => pick.split(',').map(p => (p === 'D' ? 'by decision' : `R${p}`)).join(' or ');
 export const OUTCOME_KINDS = [
     { key: 'ml', label: 'ML', says: () => 'wins the fight (moneyline)' },
@@ -54,10 +85,24 @@ export const OUTCOME_KINDS = [
         picks: [['1,2', 'R1 or R2'], ['2,3', 'R2 or R3'], ['3,4', 'R3 or R4'], ['4,5', 'R4 or R5'], ['3,D', 'R3 or DEC'], ['5,D', 'R5 or DEC'], ['4,5,D', 'R4, R5 or DEC'], ['1,2,3', 'R1-R3']] },
     { key: 'kornd', label: 'KO + RND', says: p => `wins by KO/TKO in ${pickText(p)}`, picks: ROUND_SETS },
     { key: 'subrnd', label: 'SUB + RND', says: p => `wins by submission in ${pickText(p)}`, picks: ROUND_SETS },
+    { key: 'wrnd', label: 'WIN + RNDS', says: winRoundsSays, picks: WIN_ROUNDS, pickHint: 'total rounds' },
     { key: 'g60', label: 'GONE IN 60', says: () => 'wins in the first 60 seconds' },
+    // 754: the fight-level Gone in 60 Seconds ("Either Fighter to Win in the First 60 Seconds").
+    { key: 'fg60', label: 'FIGHT GONE IN 60', says: () => 'either fighter wins in the first 60 seconds', fight: true },
+    // 771: either fighter wins in that round (a finish; a decision is a NO).
+    { key: 'frnd', label: 'FIGHT ROUND', says: p => (p === '…' ? 'the fight ends inside the distance in that round, whoever wins' : `the fight ends inside the distance in R${p}, whoever wins (Winning Round of Either Fighter)`), picks: ROUND_ONE, fight: true },
+    { key: 'frndm', label: 'FIGHT RND + METHOD', says: p => { const f = fightRoundMethodPick(p); return f ? `the fight ends by ${f.how === 'ko' ? 'KO/TKO or DQ' : 'submission'} in R${f.round}, whoever wins (Winning Round and Method)` : 'the fight ends in that round by that method, whoever wins'; }, picks: FIGHT_ROUND_METHOD, fight: true, pickHint: 'round and method' },
     { key: 'gtd', label: 'GOES THE DISTANCE', says: () => 'the fight goes the distance, whoever wins (a draw counts)', fight: true },
+    // 801: FanDuel's "Fight To Start Round 3" (DK: "Fight to Reach Round 3"): YES when that
+    // round begins, whoever wins. A finish in an earlier round, or a stoppage between
+    // rounds (UFCStats: the earlier round at 5:00), is a NO; a decision is a YES.
+    { key: 'fsr', label: 'FIGHT STARTS', says: p => (p === '\u2026' || !p ? 'the fight reaches the start of that round, whoever wins' : `the fight reaches the start of R${p}, whoever wins (no finish in R1${Number(p) > 2 ? `-R${Number(p) - 1}` : ''})`), picks: [['2', 'R2'], ['3', 'R3'], ['4', 'R4'], ['5', 'R5']], fight: true, pickHint: 'round' },
     { key: 'fsdec', label: 'FIGHT S/M-DEC', says: () => 'fight is won by split or majority decision (either fighter)', fight: true },
     { key: 'fudec', label: 'FIGHT U-DEC', says: () => 'fight is won by unanimous decision (either fighter)', fight: true },
+    // 727: a point taken by the referee at any time in the fight (either fighter).
+    // UFCStats doesn't record deductions; 731 reads them from the fight's official
+    // scorecard (its Point Deduct. columns) into PTD rows, and a ✓/✗ tap still wins.
+    { key: 'ptded', label: 'POINT DEDUCTED', says: () => 'a point is deducted during the fight (either fighter); graded from the official scorecard after the card, or by your ✓/✗', fight: true },
     { key: 'rsprd', label: 'RND SPREAD', says: p => `wins ${p === '…' ? 'the round' : `R${p}`} inside the distance, or covers the spread on the judges' cards for it`, picks: ROUND_ONE, spread: true },
     { key: 'hand', label: 'OTHER', says: () => 'type the bet as the book words it; you grade it ✓/✗ in the ledger', hand: true },
 ];
@@ -121,16 +166,97 @@ export function voidReducedPayout(stake, payout, n, voids, keptOdds) {
         return payout;
     return Math.round(stake * Math.pow(payout / stake, (n - voids) / n) * 100) / 100;
 }
+export const MOST_PROPS = {
+    ss_most: { base: 'ss', label: 'MOST SS', says: 'lands more significant strikes than' },
+    td_most: { base: 'td', label: 'MOST TD', says: 'lands more takedowns than' },
+    ss_tie: { base: 'ss', label: 'SS TIE', says: 'lands the same number of significant strikes as', tie: true },
+    td_tie: { base: 'td', label: 'TD TIE', says: 'lands the same number of takedowns as', tie: true },
+};
+export const mostProp = (stat) => MOST_PROPS[String(stat || '').toLowerCase()];
+/** A MOST leg from the two fighters' counts. `manual` (a hand grade) wins. */
+export function gradeMost(mine, theirs, dir, manual, tie = false) {
+    if (manual === 'hit' || manual === 'miss')
+        return { outcome: manual, actual: mine, oppActual: theirs };
+    if (mine == null || theirs == null)
+        return { outcome: 'pending', actual: null, oppActual: null };
+    // 805: a TIE leg wins only on equal counts (0-0 included).
+    const yes = tie ? mine === theirs : mine > theirs;
+    const hit = String(dir).toUpperCase() === 'UNDER' ? !yes : yes;
+    return { outcome: hit ? 'hit' : 'miss', actual: mine, oppActual: theirs, ...(!tie && mine === theirs ? { note: `a ${mine}-${theirs} tie, which loses here (as at DK); if your book voided it, grade it by hand` } : {}) };
+}
+/** What an SGP slip pays once some legs are voided. A game whose legs are all
+ *  void drops out, and the rest pay at their own game prices, exactly. A game
+ *  with only some legs void is repriced by the book in a way we can't know, so
+ *  that falls back to voidReducedPayout's average-price estimate. */
+export function sgpVoidPayout(stake, payout, legs, games) {
+    const voids = legs.filter(l => l.void).length;
+    if (!voids)
+        return payout;
+    if (stake == null || !(stake > 0))
+        return payout;
+    if (voids >= legs.length)
+        return stake;
+    if (!games?.length)
+        return voidReducedPayout(stake, payout, legs.length, voids);
+    let mult = 1;
+    for (const g of games) {
+        const mine = legs.filter(l => l.sgp === g.key);
+        const v = mine.filter(l => l.void).length;
+        if (!mine.length || v === mine.length)
+            continue;
+        const dec = decimalOdds(g.odds);
+        if (v > 0 || dec == null)
+            return voidReducedPayout(stake, payout, legs.length, voids);
+        mult *= dec;
+    }
+    return Math.round(stake * mult * 100) / 100;
+}
+/** A slip's payout after its voided legs drop: by game for a same game parlay,
+ *  otherwise by each kept leg's own price (588) or the slip's average (587).
+ *  `voided[i]` is whether `legs[i]` was voided. */
+export function slipPayoutAfterVoids(stake, payout, legs, voided, games) {
+    const voids = voided.filter(Boolean).length;
+    if (!voids)
+        return payout;
+    if (games?.length)
+        return sgpVoidPayout(stake, payout, legs.map((l, i) => ({ sgp: l.sgp, void: !!voided[i] })), games);
+    return voidReducedPayout(stake, payout, legs.length, voids, legs.filter((_, i) => !voided[i]).map(l => l.odds));
+}
+/** The slip price the game prices give, decimal, or null if any game has none. */
+export function sgpDecimal(games) {
+    if (!games.length)
+        return null;
+    let d = 1;
+    for (const g of games) {
+        const x = decimalOdds(g.odds);
+        if (x == null)
+            return null;
+        d *= x;
+    }
+    return d;
+}
 /** Grades one outcome leg. `get` returns the fighter's settled archive value for
  *  a prop type (WIN, MTH, RND, FightTime), or null. NO flips a YES. A no
- *  contest, or a draw on a bet that needs a winner named, stays pending so it
- *  can be graded by hand (books usually void those). */
-export function gradeOutcome(stat, pick, dir, get, manual, line) {
+ *  contest stays pending so it can be graded by hand (books void those).
+ *  806: a draw settles. A 2-way moneyline is void (stake back); DK's same game
+ *  parlay moneyline is "Moneyline (3 Way)", where Draw is its own outcome, so
+ *  there (`threeWay`) it loses. Every other bet that names a winner (method,
+ *  round, win + rounds, inside the distance, Gone in 60) loses on a draw. */
+export function gradeOutcome(stat, pick, dir, get, manual, line, opts) {
     if (manual === 'hit' || manual === 'miss')
         return { outcome: manual, actual: null };
     const k = outcomeKind(stat);
     if (!k || k.hand)
         return { outcome: 'pending', actual: null };
+    // 731: the PTD row comes from the fight's official scorecard (its Point Deduct.
+    // columns), read after the card like round spreads.
+    if (stat === 'ptded') {
+        const ptd = get('PTD');
+        if (ptd == null)
+            return { outcome: 'pending', actual: null, note: 'waiting on the official scorecard (read from ufc.com after the card); you can grade it ✓/✗ by hand' };
+        const hit = String(dir).toUpperCase() === 'UNDER' ? ptd !== 1 : ptd === 1;
+        return { outcome: hit ? 'hit' : 'miss', actual: null };
+    }
     const win = get('WIN');
     const mth = get('MTH');
     if (mth === MTH.NC)
@@ -140,13 +266,53 @@ export function gradeOutcome(stat, pick, dir, get, manual, line) {
         if (mth == null || win == null)
             return { outcome: 'pending', actual: null };
         // 557h: going the distance is any decision, a draw included.
-        yes = stat === 'gtd' ? isDec(mth) : win !== 0.5 && (stat === 'fudec' ? mth === MTH.UDEC : mth === MTH.SDEC || mth === MTH.MDEC);
+        if (stat === 'fg60') {
+            // 754: a finish at or before 1:00 of round 1, whoever lands it. Settle's FightTime row is
+            // the minutes the fight ran (some rows carry seconds).
+            let ft = get('FightTime');
+            if (ft == null)
+                return { outcome: 'pending', actual: null };
+            if (ft > 25)
+                ft /= 60;
+            yes = (mth === MTH.KO || mth === MTH.SUB) && ft * 60 <= 60;
+        }
+        else if (stat === 'frnd' || stat === 'frndm') {
+            // 771: a finish (KO/TKO, SUB or DQ) in the picked round, whoever wins.
+            const want = stat === 'frndm' ? fightRoundMethodPick(pick) : { round: Number(pick), how: null };
+            if (!want || !(want.round >= 1))
+                return { outcome: 'pending', actual: null };
+            if (!isFinish(mth))
+                yes = false;
+            else {
+                const rnd = roundEnded(get);
+                if (rnd == null)
+                    return { outcome: 'pending', actual: null };
+                const howOk = want.how == null || (want.how === 'ko' ? mth === MTH.KO || mth === MTH.DQ : mth === MTH.SUB);
+                yes = howOk && rnd === want.round;
+            }
+        }
+        else if (stat === 'fsr') {
+            // 801: the round the fight ended in is the last one that started (a decision
+            // ends in the last scheduled round), so the picked round began when it's at least that.
+            const want = Number(pick);
+            const rnd = roundEnded(get);
+            if (!(want >= 2) || rnd == null)
+                return { outcome: 'pending', actual: null };
+            yes = rnd >= want;
+        }
+        else
+            yes = stat === 'gtd' ? isDec(mth) : win !== 0.5 && (stat === 'fudec' ? mth === MTH.UDEC : mth === MTH.SDEC || mth === MTH.MDEC);
     }
     else {
         if (win == null)
             return { outcome: 'pending', actual: null };
-        if (win === 0.5)
-            return { outcome: 'pending', actual: null };
+        // A round spread is the judges' round scores, whoever won; everything else on a draw:
+        if (win === 0.5 && stat !== 'rsprd') {
+            if (stat === 'ml' && !opts?.threeWay)
+                return { outcome: 'pending', actual: null, void: true, note: 'a draw: a 2-way moneyline is void (stake back); a 3-way one (DK\u2019s SGP moneyline) loses, so grade it \u2717 if yours was 3-way' };
+            const hitDraw = String(dir).toUpperCase() === 'UNDER';
+            return { outcome: hitDraw ? 'hit' : 'miss', actual: null, note: hitDraw ? 'a draw: he didn\u2019t win, so NO wins' : stat === 'ml' ? 'a draw: Moneyline (3 Way) loses' : 'a draw: he didn\u2019t win, so this loses' };
+        }
         if (stat === 'rsprd') {
             const round = Number(pick);
             const rnd = roundEnded(get);
@@ -178,6 +344,20 @@ export function gradeOutcome(stat, pick, dir, get, manual, line) {
                 yes = mth === MTH.UDEC;
             else if (stat === 'sdec')
                 yes = mth === MTH.SDEC || mth === MTH.MDEC;
+            else if (stat === 'wrnd') {
+                // 751: he won; now the length. Settle's FightTime row is the minutes the fight ran
+                // (a decision is the full 15 or 25). Ending exactly on the half-round mark is left
+                // to a hand grade: books word that edge differently.
+                const w = winRoundsPick(pick);
+                let ft = get('FightTime');
+                if (!w || ft == null)
+                    return { outcome: 'pending', actual: null };
+                if (ft > 25)
+                    ft /= 60;
+                if (Math.abs(ft - w.mins) < 0.5 / 60)
+                    return { outcome: 'pending', actual: null, note: `ended exactly at ${w.mark}; books differ on that edge, so grade it ✓/✗ by hand` };
+                yes = w.under ? ft < w.mins : ft > w.mins;
+            }
             else if (stat === 'g60') {
                 let ft = get('FightTime');
                 if (ft == null)

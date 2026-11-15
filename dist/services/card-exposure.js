@@ -86,6 +86,17 @@ export function legNeeds(leg) {
         case 'gtd':
             len(over ? 'long' : 'short');
             break;
+        case 'fg60':
+        case 'frnd':
+        case 'frndm':
+            if (over)
+                len('short');
+            break;
+        case 'fsr':
+            // 801: a NO needs a finish before that round; a YES says little about the end.
+            if (!over)
+                len('short');
+            break;
         case 'rnd':
         case 'altrnd':
             if (!over)
@@ -94,6 +105,14 @@ export function legNeeds(leg) {
             if (pick === 'D')
                 len('long');
             else if (ROUND_PICK.test(pick))
+                len('short');
+            break;
+        case 'wrnd':
+            // 751: win + total rounds. An under needs a finish; an over says little about length.
+            if (!over)
+                break;
+            win(me);
+            if (/^u/i.test(pick))
                 len('short');
             break;
         case 'rsprd':
