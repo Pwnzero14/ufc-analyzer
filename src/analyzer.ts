@@ -57,7 +57,7 @@ import { LOCK_COUNT, pickLocks, lockRank, lockConfBand, lockKindKey, lockCutoffM
 import { archiveCardDays, cardDayOf, cardHasStarted, localDay, preCardSnaps } from './services/snap-cutoff.js';
 import { atlasFightsReady, atlasMatch, atlasPair, loadAtlasFights, ATLAS_K, type AtlasStat } from './services/corr-atlas.js';
 import { loadTmLines, tmFeatures, tmHistory, tmLine, TM_BLEND, type TmStat } from './services/tm-lines.js';
-import { loadSenses, sensesReady, sensesR1, sensesCtrl, sensesTd, type SensesRead, type SensesCtrlRead, type SensesTdRead } from './services/senses.js';
+import { loadSenses, sensesReady, sensesR1, sensesCtrl, sensesTd, sensesFightMap, type SensesRead, type SensesCtrlRead, type SensesTdRead, type FightMap } from './services/senses.js';
 import { loadLeanTrust, leanTrustReady, trustSidePct, isTrustStat } from './services/lean-trust.js';
 import { isFullAgree, rankFaPicks, faRecord, FA_MIN_SRCS, FA_LOG_MAX, type FaPick, type FaLog, type FaLogLeg, type FaLogCard, type FaRecord, type FaCount } from './services/full-agree.js';
 import { buildTrustSlips, rankTsLegs, tsRecord, tsBreakEven, TS_SIZES, trustBandCheck, TRUST_BANDS, TRUST_DRIFT_PTS, TRUST_DRIFT_CARDS, TRUST_DRIFT_MIN_N, type TrustLeg, type TsLeg, type TsBook, type TsLog, type TsLogCard, type TsRecord } from './services/trust-slips.js';
@@ -52306,7 +52306,11 @@ async function loadBrain(): Promise<void> {
   let raw: unknown;
   try { raw = (await storageGet<Record<string, unknown>>([BRAIN_KEY]))[BRAIN_KEY]; } catch { return; }
   const feed = isBrainFeed(raw) ? raw : null;
-  if ((feed?.sig || '') === _brainSig) return;
+  // 823: the fight map reads the round-by-round data, so have it in before the chips are drawn.
+  const hadSenses = sensesReady();
+  await loadSenses();
+  const sensesNew = !hadSenses && sensesReady();
+  if ((feed?.sig || '') === _brainSig && !sensesNew) return;
   _brain = feed;
   _brainSig = feed?.sig || '';
   if (allFighters.length) renderFighters();
@@ -52319,18 +52323,51 @@ function brainMatchup(name: string): { opp: string; notes: MatchupNote[] } | nul
   const notes = matchupNotes(brainFor(_brain, f.name, tpSame)?.e, brainFor(_brain, o.name, tpSame)?.e, prettyName(o.name));
   return notes.length ? { opp: prettyName(o.name), notes } : null;
 }
+/** 823: the fight map for a fighter on the board (where his fight is likely to happen). */
+function brainFightMap(name: string): { opp: string; m: FightMap } | null {
+  const f = allFighters.find(x => tpSame(x.name, name));
+  const o = f ? opponentEntryOf(f) : null;
+  if (!f || !o) return null;
+  const cardMs = upcomingEventTs > Date.now() - 2 * 864e5 ? upcomingEventTs : Date.now();
+  const m = sensesFightMap(f.name, o.name, cardMs);
+  return m ? { opp: prettyName(o.name), m } : null;
+}
+const fmLast = (n: string): string => n.trim().split(/\s+/).slice(-1)[0] || n;
+/** The one-line read of a map: whose fight it is, or that it stays open. */
+function fightMapVerdict(m: FightMap, me: string, opp: string): string {
+  const pc = (v: number): string => `${Math.round(v * 100)}%`;
+  if (m.open >= 0.75 && Math.abs(m.ctrl - m.oppCtrl) < 0.1) return `Mostly open: about ${pc(m.open)} of it on the feet or scrambling.`;
+  if (m.ctrl >= 0.15 && m.oppCtrl >= 0.15) return `Grappling both ways: each should hold the other for a real share.`;
+  if (m.ctrl - m.oppCtrl >= 0.1) return `${me}'s fight when it hits the mat or the fence: about ${pc(m.ctrl)} in his control.`;
+  if (m.oppCtrl - m.ctrl >= 0.1) return `${opp}'s fight when it hits the mat or the fence: about ${pc(m.oppCtrl)} in his control.`;
+  return `Mixed: about ${pc(m.open)} open, with spells of control each way.`;
+}
+function fightMapHtml(name: string, fm: { opp: string; m: FightMap }): string {
+  const m = fm.m, me = fmLast(prettyName(name)), opp = fmLast(fm.opp);
+  const pc = (v: number): number => Math.round(v * 100);
+  const a = pc(m.ctrl), b = pc(m.oppCtrl), o = 100 - a - b;
+  const r1 = m.r1 >= 0.6 ? `${me} likelier to land more (${pc(m.r1)}%)` : m.r1 <= 0.4 ? `${opp} likelier to land more (${pc(1 - m.r1)}%)` : 'close to even';
+  return `<section class="brain-sec"><h4>Fight map <small>vs ${tpEsc(fm.opp)}</small></h4>`
+    + `<p>${tpEsc(fightMapVerdict(m, me, opp))}</p>`
+    + `<div class="fmap" role="img" aria-label="${tpEsc(`${me} in control ${a}%, open ${o}%, ${opp} in control ${b}%`)}"><i class="fmap-a" style="flex:${Math.max(a, 1)}"></i><i class="fmap-o" style="flex:${Math.max(o, 1)}"></i><i class="fmap-b" style="flex:${Math.max(b, 1)}"></i></div>`
+    + `<div class="fmap-key"><span class="fmap-ka">${tpEsc(me)} in control <b>${a}%</b></span><span>Open <b>${o}%</b></span><span class="fmap-kb">${tpEsc(opp)} in control <b>${b}%</b></span></div>`
+    + `<dl class="brain-dl brain-ident"><dt>Takedown tries</dt><dd>${tpEsc(me)} about ${m.tda.toFixed(1)} per 15 minutes, ${tpEsc(opp)} about ${m.oppTda.toFixed(1)}.</dd><dt>Round 1 strikes</dt><dd>${tpEsc(r1)}.</dd></dl>`
+    + `<p class="fmap-note">From each fighter's last ${m.n === m.oppN ? m.n : `${m.n} and ${m.oppN}`} UFC fights. On past fights the control share missed by 14 points on average, and the side given 10+ points more control had more 77% of the time. A read, not a pick.</p></section>`;
+}
 function brainChipHtml(f: AnalyzerFighter): string {
   const hit = brainFor(_brain, f.name, tpSame);
   const mu = brainMatchup(f.name);
-  if (!hit && !mu) return '';
+  const fm = brainFightMap(f.name);
+  if (!hit && !mu && !fm) return '';
   const e: BrainFighter = hit?.e ?? {};
   const tone = brainArcTone(e.arc);
-  const label = e.arc ? e.arc.toUpperCase() : e.scouting ? 'SCOUTED' : e.notes?.length ? 'NOTES' : e.identity?.length ? 'PROFILE' : 'MATCHUP';
+  const label = e.arc ? e.arc.toUpperCase() : e.scouting ? 'SCOUTED' : e.notes?.length ? 'NOTES' : e.identity?.length ? 'PROFILE' : mu ? 'MATCHUP' : 'FIGHT MAP';
   const sc = brainBullets(e.scouting);
   const keys = sc.items.find(([k]) => /^keys/i.test(k));
   const bits = [
     e.arc ? `Arc: ${e.arc}${e.arcDate ? ` (${e.arcDate})` : ''}${e.arcNote ? `: ${e.arcNote}` : ''}` : '',
     e.identity?.length ? `Identity: ${e.identity.map(([t]) => t).join(', ')}.` : '',
+    fm ? `Fight map: ${fightMapVerdict(fm.m, fmLast(prettyName(f.name)), fmLast(fm.opp))}` : '',
     mu ? `Matchup vs ${mu.opp}: ${mu.notes.map(n => n.title.toLowerCase()).join(', ')}.` : '',
     keys ? `Keys: ${keys[1]}` : '',
     e.notes?.length ? `${e.notes.length} brain note${e.notes.length === 1 ? '' : 's'} name him.` : '',
@@ -52341,7 +52378,8 @@ function brainChipHtml(f: AnalyzerFighter): string {
 function brainBodyHtml(name: string): string | null {
   const hit = brainFor(_brain, name, tpSame);
   const mu = brainMatchup(name);
-  if (!hit && !mu) return null;
+  const fm = brainFightMap(name);
+  if (!hit && !mu && !fm) return null;
   const e: BrainFighter = hit?.e ?? {};
   const md = (t: string): string => tpEsc(t).replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>');
   const arc = e.arc ? `<section class="brain-sec"><h4>Arc</h4><p><span class="brain-arc brain-${brainArcTone(e.arc)}">${tpEsc(e.arc.toUpperCase())}</span>${e.arcDate ? ` <small>${tpEsc(e.arcDate)}</small>` : ''} ${tpEsc(e.arcNote || '')}</p></section>` : '';
@@ -52352,7 +52390,7 @@ function brainBodyHtml(name: string): string | null {
   // 821: who he is by the round-by-round data. Each tag carried over to the next fight when tested.
   const ident = e.identity?.length ? `<section class="brain-sec"><h4>Identity${e.identityFights ? ` <small>last ${e.identityFights} UFC fights</small>` : ''}</h4><dl class="brain-dl brain-ident">${e.identity.map(([t, why]) => `<dt>${tpEsc(t)}</dt><dd>${tpEsc(why)}</dd>`).join('')}</dl></section>` : '';
   const match = mu ? `<section class="brain-sec"><h4>Matchup <small>vs ${tpEsc(mu.opp)}</small></h4><dl class="brain-dl brain-ident">${mu.notes.map(n => `<dt>${tpEsc(n.title)} <small>${n.stat}</small></dt><dd>${tpEsc(n.text)}</dd>`).join('')}</dl></section>` : '';
-  return `${tags}${match}${ident}${arc}${scout}${notes}<p class="tape-note">From the shared brain (ufc-brain on the laptop, ${hit?.name ?? prettyName(name)}). The laptop pulls it every 15 minutes; the Claude sessions write it. Display only: the 🔎 scout reads are what reach the model.</p>`;
+  return `${tags}${fm ? fightMapHtml(name, fm) : ''}${match}${ident}${arc}${scout}${notes}<p class="tape-note">From the shared brain (ufc-brain on the laptop, ${hit?.name ?? prettyName(name)}). The laptop pulls it every 15 minutes; the Claude sessions write it. Display only: the 🔎 scout reads are what reach the model.</p>`;
 }
 function paintBrain(name: string): void {
   const body = document.getElementById('brainBody');

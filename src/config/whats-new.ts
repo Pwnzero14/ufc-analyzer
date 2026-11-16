@@ -16,6 +16,11 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: '823', date: '2026-11-16', title: 'Fight map: where the fight will happen',
+    text: 'The brain panel now opens with a Fight map for the bout: a bar showing how much of the fight each man should spend in control and how much stays open (on the feet or scrambling), a one-line read of whose fight it is, takedown tries each way and who is likelier to land more in round 1. It reads both fighters\u2019 last 6 UFC fights: what each usually takes and what the other usually gives up. Graded on 2021-on fights it had not seen: the control share missed by 14 points on average (16 for a flat guess), the man it gave 10 or more points more control had more 77% of the time, and the round 1 call was right 70% when it said 60% or more. Fighters with under 3 UFC fights get no map. Display only: it does not move a lean.',
+    where: 'Fighter cards \u203a \ud83d\udcd3 chip',
+  },
+  {
     id: '822', date: '2026-11-16', title: 'Matchup notes: when two identities meet',
     text: 'The \ud83d\udcd3 chip on a fighter card now carries a \u2694 when his identity and his opponent\u2019s clash in a way that tested, and the brain panel opens with a Matchup section that says what usually happens. A fighter who gets held down against one who holds people down: the holder controlled a quarter or more of the fight 61% of the time. A hard-to-hold-down fighter against a holder: only 27%. Facing a hard-to-hit fighter, opponents landed 5 or more a minute 15% of the time; facing one who takes a lot of strikes, 52%. The \u201che always struggles with wrestlers\u201d kind of read was tested first and does not repeat, so it is not shown. Display only.',
     where: 'Fighter cards \u203a \ud83d\udcd3 chip',
