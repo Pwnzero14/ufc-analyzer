@@ -16,6 +16,11 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: '824', date: '2026-11-16', title: 'Step-down spot: a favourite against a hittable, durable opponent',
+    text: 'Your Hooker read, tested. A favourite facing an opponent who takes 4.5 or more strikes a minute, has no knockout win or knockdown in his last 5 and is hard to put away went over his strike line 65% of the time (164 fights since 2012, the same in 2012-2020 and 2021 on), and still 60% when the book had already raised the line above his average. The opponent sliding, moving up in weight or being a submission man did nothing on its own. The app now spots it: the \ud83d\udcd3 chip\u2019s Matchup section opens with a Step-down spot note, the SS lean lists it in its reasons, and a new Challenger (step-down SS over) keeps its live record. Real 2026 lines held only 8 such fights, so the lean keeps its side until the Challenger proves it on posted lines.',
+    where: 'Fighter cards \u203a \ud83d\udcd3 chip \u00b7 Challengers',
+  },
+  {
     id: '823', date: '2026-11-16', title: 'Fight map: where the fight will happen',
     text: 'The brain panel now opens with a Fight map for the bout: a bar showing how much of the fight each man should spend in control and how much stays open (on the feet or scrambling), a one-line read of whose fight it is, takedown tries each way and who is likelier to land more in round 1. It reads both fighters\u2019 last 6 UFC fights: what each usually takes and what the other usually gives up. Graded on 2021-on fights it had not seen: the control share missed by 14 points on average (16 for a flat guess), the man it gave 10 or more points more control had more 77% of the time, and the round 1 call was right 70% when it said 60% or more. Fighters with under 3 UFC fights get no map. Display only: it does not move a lean.',
     where: 'Fighter cards \u203a \ud83d\udcd3 chip',
