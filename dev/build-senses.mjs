@@ -1,7 +1,7 @@
 // 818 · Writes src/data/senses-fights.ts: every UFC fight of each fighter active since
 // 2024, with what the fighter cache doesn't keep: strikes landed in each of the first
 // three rounds (his and the opponent's), takedown attempts for and against, control, and
-// height / reach / birth date. The round 1 SS model (services/senses.ts) reads it.
+// height / reach / birth date. The round 1 SS and control models (services/senses.ts) read it.
 // Source: the public daily UFCStats copy (github.com/Greco1899/scrape_ufc_stats).
 //   node dev/build-senses.mjs [dir with the four CSVs] [--all out.json]
 // --all also writes every fighter's fights since 2007 as JSON (the offline lab trains on it).
@@ -79,7 +79,8 @@ for (const r of parseCsv(await read('ufc_fighter_tott.csv'))) {
 }
 // One row per fighter per fight (see SensesRow in services/senses.ts):
 // [yyyymmdd, rounds scheduled, seconds fought, won, SS, opp SS, TD, TD attempts, opp TD,
-//  opp TD attempts, control seconds, R1 SS, R2 SS, R3 SS, opp R1 SS, opp R2 SS, opp R3 SS]
+//  opp TD attempts, control seconds, R1 SS, R2 SS, R3 SS, opp R1 SS, opp R2 SS, opp R3 SS,
+//  opp control seconds]
 const fights = new Map();
 for (const [k, m] of per) {
   const names = Object.keys(m), event = k.split('|')[0], R = results.get(k), date = dates.get(event);
@@ -88,7 +89,7 @@ for (const [k, m] of per) {
     const me = m[names[i]], op = m[names[1 - i]];
     if (!fights.has(names[i])) fights.set(names[i], []);
     fights.get(names[i]).push([Number(date.replace(/-/g, '')), R.sched, R.secs, R.win[names[i]] === 'W' ? 1 : 0,
-      me.ss, op.ss, me.td, me.tda, op.td, op.tda, me.ctrl, ...me.r, ...op.r]);
+      me.ss, op.ss, me.td, me.tda, op.td, op.tda, me.ctrl, ...me.r, ...op.r, op.ctrl]);
   }
 }
 const pack = (minDate) => {

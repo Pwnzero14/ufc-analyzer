@@ -16,6 +16,11 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: '819', date: '2026-11-16', title: 'Model v91: control time leans get a second opinion',
+    text: 'Control time overs were the weakest lean on the board: 21 of 51 on the last 29 cards. The round-by-round data from 818 now also keeps how much control each fighter gives up, and a second model trained on every UFC fight since 2015 reads each control line with it, along with takedown attempts and pace on both sides. It turned out to be good at spotting control lines that go under and no better than a coin at finding overs, so it only takes leans away: when it disagrees with a control lean, that fighter shows no control lean and the reason says why. It never flips a lean or adds one. On 29 cards it had not seen, control leans went from 86 of 142 (61%) to 76 of 109 (70%), the overs from 21 of 51 to 13 of 24. The 33 leans it removed had hit 10. Expect fewer control overs on the board.',
+    where: 'Fighter cards (CTRL lean and its reasons), Best Picks',
+  },
+  {
     id: '818', date: '2026-11-15', title: 'Model v90: new senses on round 1 strikes',
     text: 'The analyzer used to know a fight’s totals and round 1 strikes. It now also reads, for every fighter, how many strikes he lands and takes in each round (who starts fast, who builds, who fades) and how often he and his opponents shoot for takedowns, not only how many land. A model trained on about 48 thousand past round 1 lines reads those and checks every round 1 SS lean. When it disagrees with the lean, the fighter gets no round 1 lean (those leans had hit 11 of 35). When the old read had nothing and the model is sure, it gives the lean and says why. It never flips a lean. Replayed on the 29 cards since April with a copy that had not seen them, round 1 SS leans went from 76 of 131 (58%) to 102 of 149 (68%), overs from 48% to 61%, better on 17 cards and worse on 3. Full-fight SS was tested the same way and the lines held, so SS is unchanged. Press Generate Predictions to pick it up.',
     where: 'Fighter cards (R1 SS lean and its reasons), Best Picks',
