@@ -16,6 +16,11 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: '825', date: '2026-11-16', title: 'Role swing: the favourite again after a run of tougher fights (MODEL v93)',
+    text: 'The strikes lean now reads the level of competition from the closing odds. When a fighter is the favourite with a win chance 25 or more points above the average of his last fights, and his opponent takes 4.5 or more strikes a minute, an SS under or no-lean becomes an OVER. That spot went over 67% of 103 fights since 2012 (63% in 2012-2020, 69% since 2021), and 13 of 17 legs on this year\u2019s posted lines. The swing alone did nothing, and the opposite swing, a step up of 25 or more points, went over only 41%. On this card it moves Dan Hooker\u2019s strikes to the over: about 63% to win after an average of 20% against Tsarukyan, Saint Denis and Parnasse, facing an opponent who takes 6.5 a minute. The rule has an off switch on the Rule Scoreboard like the other flips. Press Generate Predictions after updating.',
+    where: 'Fight Board \u203a SS lean \u00b7 Rule Scoreboard',
+  },
+  {
     id: '824', date: '2026-11-16', title: 'Step-down spot: a favourite against a hittable, durable opponent',
     text: 'Your Hooker read, tested. A favourite facing an opponent who takes 4.5 or more strikes a minute, has no knockout win or knockdown in his last 5 and is hard to put away went over his strike line 65% of the time (164 fights since 2012, the same in 2012-2020 and 2021 on), and still 60% when the book had already raised the line above his average. The opponent sliding, moving up in weight or being a submission man did nothing on its own. The app now spots it: the \ud83d\udcd3 chip\u2019s Matchup section opens with a Step-down spot note, the SS lean lists it in its reasons, and a new Challenger (step-down SS over) keeps its live record. Real 2026 lines held only 8 such fights, so the lean keeps its side until the Challenger proves it on posted lines.',
     where: 'Fighter cards \u203a \ud83d\udcd3 chip \u00b7 Challengers',
