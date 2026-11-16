@@ -57,7 +57,7 @@ import { LOCK_COUNT, pickLocks, lockRank, lockConfBand, lockKindKey, lockCutoffM
 import { archiveCardDays, cardDayOf, cardHasStarted, localDay, preCardSnaps } from './services/snap-cutoff.js';
 import { atlasFightsReady, atlasMatch, atlasPair, loadAtlasFights, ATLAS_K, type AtlasStat } from './services/corr-atlas.js';
 import { loadTmLines, tmFeatures, tmHistory, tmLine, TM_BLEND, type TmStat } from './services/tm-lines.js';
-import { loadSenses, sensesReady, sensesR1, sensesCtrl, type SensesRead, type SensesCtrlRead } from './services/senses.js';
+import { loadSenses, sensesReady, sensesR1, sensesCtrl, sensesTd, type SensesRead, type SensesCtrlRead, type SensesTdRead } from './services/senses.js';
 import { loadLeanTrust, leanTrustReady, trustSidePct, isTrustStat } from './services/lean-trust.js';
 import { isFullAgree, rankFaPicks, faRecord, FA_MIN_SRCS, FA_LOG_MAX, type FaPick, type FaLog, type FaLogLeg, type FaLogCard, type FaRecord, type FaCount } from './services/full-agree.js';
 import { buildTrustSlips, rankTsLegs, tsRecord, tsBreakEven, TS_SIZES, trustBandCheck, TRUST_BANDS, TRUST_DRIFT_PTS, TRUST_DRIFT_CARDS, TRUST_DRIFT_MIN_N, type TrustLeg, type TsLeg, type TsBook, type TsLog, type TsLogCard, type TsRecord } from './services/trust-slips.js';
@@ -8267,6 +8267,21 @@ function sensesWhy(s: SensesRead): string {
   return bits.length ? ` (last 5: ${bits.join(', ')})` : '';
 }
 
+// MODEL v92: the takedown model's cut. Takedown lines go over about 3 times in 10, so a
+// line the model gives 45%+ is a clear lean to the over and one under it a lean to the under.
+const SENSES_TD_CUT = 0.45;
+function sensesTdRead(name: string, oppName: string | null | undefined, db: FighterDB, line: number): SensesTdRead | null {
+  if (!sensesReady()) return null;
+  const cardMs = upcomingEventTs > Date.now() - 2 * 864e5 ? upcomingEventTs : Date.now();
+  return sensesTd(name, oppName, cardMs, getScheduledRoundsContext(name).rounds ?? 3, line, tmHistory(db.history, cardMs).length);
+}
+function sensesTdWhy(s: SensesTdRead): string {
+  const bits: string[] = [];
+  if (s.tdAtt != null) bits.push(`he shoots ${s.tdAtt.toFixed(1)} takedowns per 15 minutes`);
+  if (s.tdAcc != null && s.tdAtt != null && s.tdAtt > 0) bits.push(`lands ${Math.round(s.tdAcc * 100)}% of them`);
+  if (s.oppTdDef != null) bits.push(`the opponent stops ${Math.round(s.oppTdDef * 100)}% of takedowns`);
+  return bits.length ? ` (last 5: ${bits.join(', ')})` : '';
+}
 // MODEL v91: the control model's cut. Under it the line goes under about 7 times in 10;
 // at or over it the line is a coin, which is the best an over gets.
 const SENSES_CTRL_CUT = 0.45;
@@ -8683,13 +8698,14 @@ function bestTdLean(
   availableLines: number[],
   moneyline: number|null,
   fallbackLine: number|null,
+  oppName: string | null = null,
 ): LeanResult|null {
   let best: LeanResult|null = null;
   for (const candidate of [...new Set(availableLines)]) {
-    const r = calcTDLean(name, db, candidate, oppDB, dkLine, availableLines, moneyline);
+    const r = calcTDLean(name, db, candidate, oppDB, dkLine, availableLines, moneyline, oppName);
     if (r && r.lean !== 'none' && (!best || r.conf > best.conf)) best = r;
   }
-  return best ?? calcTDLean(name, db, fallbackLine, oppDB, dkLine, availableLines, moneyline);
+  return best ?? calcTDLean(name, db, fallbackLine, oppDB, dkLine, availableLines, moneyline, oppName);
 }
 
 function calcTDLean(
@@ -8700,6 +8716,7 @@ function calcTDLean(
   dkLine?: number|null,
   availableLines: number[] = [],
   moneyline: number | null = null,
+  oppName: string | null = null,
 ): LeanResult|null {
   if (!line_td || !db || !db.loaded) return null;
   const history = (db.history || []).filter(h => h.td != null);
@@ -8856,6 +8873,31 @@ function calcTDLean(
       conf = 60;
       tdRule = 'v64-td';
       reasons.unshift({ icon: 'pos', text: `Under, not over: TD overs below 63 confidence have hit about 34% (n=29), so the under has hit 66%` });
+    }
+  }
+
+  // MODEL v92: the new-senses takedown model checks the lean (after the v64 flip, so it
+  // judges the side the board would show). It reads takedown attempts and how many land,
+  // the opponent's takedown defence and control given up, and pace by round on both sides.
+  // On 29 cards it had not seen (a copy trained before April) lines it gave under 45% went
+  // over 55 of 210 and lines it gave 45%+ went over 31 of 56. A lean on the other side of
+  // that cut becomes no lean. It never calls a side itself, but where the strongest lean is
+  // removed, a lean it agrees with at another posted line can take its place (2 in the
+  // replay). Replayed through this code, TD leans go from 167 of 241 (69%) to 149 of 202
+  // (74%): overs 24 of 47 -> 16 of 28, unders 143 of 194 -> 133 of 174, ahead in each
+  // third of the season (76 / 71 / 74% against 70 / 70 / 68%), 9 cards better, 6 worse.
+  // The 39 leans it removed had hit 20, a coin. Smaller than the round 1 and control
+  // gains: the hand TD lean was already the best of the stat leans.
+  if (lean !== 'push') {
+    const s = sensesTdRead(name, oppName, db, line_td);
+    if (s) {
+      const pct = Math.round(s.p * 100);
+      if (lean === 'over' ? s.p >= SENSES_TD_CUT : s.p < SENSES_TD_CUT) {
+        reasons.push({ icon: lean === 'over' ? 'pos' : 'neg', text: `Round-by-round model agrees: it gives the over ${pct}%${sensesTdWhy(s)}` });
+      } else {
+        reasons.unshift({ icon: 'neu', text: `No takedown lean: the record says ${lean}, but the round-by-round model gives the over ${pct}%${sensesTdWhy(s)}. When the two disagreed the record's side hit 20 of 39 (model v92)` });
+        lean = 'push'; conf = 50; tdRule = undefined;
+      }
     }
   }
 
@@ -44937,7 +44979,7 @@ async function mergeAndEnrich(p6Fighters: RawLineFighter[], udFighters: RawLineF
     const ssR1LinesA = [f.line_pp_ss_r1, f.line_ud_ss_r1, f.line_dk_ss_r1].filter((value): value is number => value != null);
     const leanSSA   = calcSSLean(f.name, dbA, ssLineA, dbB, f.line_dk_ss ?? null, ssLinesA, moneylineA);
     const leanSSR1A = calcSSR1Lean(f.name, dbA, ssR1LinesA, dbB, moneylineA, opp?.name ?? null);
-    const leanTDA   = bestTdLean(f.name, dbA, dbB, f.line_dk_td ?? null, tdLinesA, moneylineA, tdLineA);
+    const leanTDA   = bestTdLean(f.name, dbA, dbB, f.line_dk_td ?? null, tdLinesA, moneylineA, tdLineA, opp?.name ?? null);
     const leanFTA   = calcFTLean(f.name, dbA, ftLineA, dbB, f.line_dk_ft ?? null, ftLinesA, moneylineA);
     const leanCTRLA = calcCTRLLean(f.name, dbA, ctrlLineA, dbB, f.line_dk_ctrl ?? null, ctrlLinesA, moneylineA, f.line_pp_ctrl != null ? true : (f.ctrl_under_available ?? null), opp?.name ?? null);
     const leanKDA   = calcKDLean(f.name, dbA, f.line_pp_kd ?? null, dbB);
@@ -44957,7 +44999,7 @@ async function mergeAndEnrich(p6Fighters: RawLineFighter[], udFighters: RawLineF
       const ssR1LinesB = [opp.line_pp_ss_r1, opp.line_ud_ss_r1, opp.line_dk_ss_r1].filter((value): value is number => value != null);
       const leanSSB   = calcSSLean(opp.name, dbB, ssLineB, dbA, opp.line_dk_ss ?? null, ssLinesB, moneylineB);
       const leanSSR1B = calcSSR1Lean(opp.name, dbB, ssR1LinesB, dbA, moneylineB, f.name);
-      const leanTDB   = bestTdLean(opp.name, dbB, dbA, opp.line_dk_td ?? null, tdLinesB, moneylineB, tdLineB);
+      const leanTDB   = bestTdLean(opp.name, dbB, dbA, opp.line_dk_td ?? null, tdLinesB, moneylineB, tdLineB, f.name);
       const leanFTB   = calcFTLean(opp.name, dbB, ftLineB, dbA, opp.line_dk_ft ?? null, ftLinesB, moneylineB);
       const leanCTRLB = calcCTRLLean(opp.name, dbB, ctrlLineB, dbA, opp.line_dk_ctrl ?? null, ctrlLinesB, moneylineB, opp.line_pp_ctrl != null ? true : (opp.ctrl_under_available ?? null), f.name);
       const leanKDB   = calcKDLean(opp.name, dbB, opp.line_pp_kd ?? null, dbA);
