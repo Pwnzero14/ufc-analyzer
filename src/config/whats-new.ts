@@ -16,6 +16,11 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: '818', date: '2026-11-15', title: 'Model v90: new senses on round 1 strikes',
+    text: 'The analyzer used to know a fight’s totals and round 1 strikes. It now also reads, for every fighter, how many strikes he lands and takes in each round (who starts fast, who builds, who fades) and how often he and his opponents shoot for takedowns, not only how many land. A model trained on about 48 thousand past round 1 lines reads those and checks every round 1 SS lean. When it disagrees with the lean, the fighter gets no round 1 lean (those leans had hit 11 of 35). When the old read had nothing and the model is sure, it gives the lean and says why. It never flips a lean. Replayed on the 29 cards since April with a copy that had not seen them, round 1 SS leans went from 76 of 131 (58%) to 102 of 149 (68%), overs from 48% to 61%, better on 17 cards and worse on 3. Full-fight SS was tested the same way and the lines held, so SS is unchanged. Press Generate Predictions to pick it up.',
+    where: 'Fighter cards (R1 SS lean and its reasons), Best Picks',
+  },
+  {
     id: '817', date: '2026-11-15', title: 'Fit and finish: narrow windows, More menu, Ranked Legs',
     text: 'Five touch-ups. On a narrow laptop window (about 1440px or less) the top bar now stays on one line and the lean column on the fight cards stays inside the card instead of being cut off. The row of line tiles on a fight card shows a gold \u203a on its right edge while there are more tiles to scroll to. The More menu is two columns in four groups: Card day, Study, Upkeep and Backups. In Parlay Lab\u2019s Ranked Legs the pick now sits next to the fighter and the confidence is a full-width bar, so the list reads like a ranking. In Best Picks the reason text no longer loses its last letters where it wraps. Looks only: nothing moved between menus and no pick changed.',
     where: 'Board, \u22ef More, Parlay Lab \u203a Ranked Legs, AI Best Picks',
