@@ -52316,11 +52316,12 @@ function brainChipHtml(f: AnalyzerFighter): string {
   if (!hit) return '';
   const e = hit.e;
   const tone = brainArcTone(e.arc);
-  const label = e.arc ? e.arc.toUpperCase() : e.scouting ? 'SCOUTED' : 'NOTES';
+  const label = e.arc ? e.arc.toUpperCase() : e.scouting ? 'SCOUTED' : e.notes?.length ? 'NOTES' : 'PROFILE';
   const sc = brainBullets(e.scouting);
   const keys = sc.items.find(([k]) => /^keys/i.test(k));
   const bits = [
     e.arc ? `Arc: ${e.arc}${e.arcDate ? ` (${e.arcDate})` : ''}${e.arcNote ? `: ${e.arcNote}` : ''}` : '',
+    e.identity?.length ? `Identity: ${e.identity.map(([t]) => t).join(', ')}.` : '',
     keys ? `Keys: ${keys[1]}` : '',
     e.notes?.length ? `${e.notes.length} brain note${e.notes.length === 1 ? '' : 's'} name him.` : '',
   ].filter(Boolean);
@@ -52337,7 +52338,9 @@ function brainBodyHtml(name: string): string | null {
   const scout = e.scouting ? `<section class="brain-sec"><h4>Scouting</h4>${sc.head ? `<p class="brain-head">${md(sc.head)}</p>` : ''}<dl class="brain-dl">${sc.items.map(([k, v]) => `${k ? `<dt>${tpEsc(k)}</dt>` : '<dt></dt>'}<dd>${md(v)}</dd>`).join('')}</dl></section>` : '';
   const notes = e.notes?.length ? `<section class="brain-sec"><h4>In the brain's notes</h4><ul class="brain-notes">${e.notes.map(n => `<li><span>${tpEsc(n.src.replace(/^Cards\//, '').replace(/^Lessons\//, 'Lessons · '))}</span>${md(n.text)}</li>`).join('')}</ul></section>` : '';
   const tags = e.tags?.length ? `<p class="brain-tags">${e.tags.map(t => `<span>${tpEsc(t)}</span>`).join('')}</p>` : '';
-  return `${tags}${arc}${scout}${notes}<p class="tape-note">From the shared brain (ufc-brain on the laptop, ${hit.name}). The laptop pulls it every 15 minutes; the Claude sessions write it. Display only: the 🔎 scout reads are what reach the model.</p>`;
+  // 821: who he is by the round-by-round data. Each tag carried over to the next fight when tested.
+  const ident = e.identity?.length ? `<section class="brain-sec"><h4>Identity${e.identityFights ? ` <small>last ${e.identityFights} UFC fights</small>` : ''}</h4><dl class="brain-dl brain-ident">${e.identity.map(([t, why]) => `<dt>${tpEsc(t)}</dt><dd>${tpEsc(why)}</dd>`).join('')}</dl></section>` : '';
+  return `${tags}${ident}${arc}${scout}${notes}<p class="tape-note">From the shared brain (ufc-brain on the laptop, ${hit.name}). The laptop pulls it every 15 minutes; the Claude sessions write it. Display only: the 🔎 scout reads are what reach the model.</p>`;
 }
 function paintBrain(name: string): void {
   const body = document.getElementById('brainBody');
