@@ -213,3 +213,44 @@ export function sensesTd(name: string, oppName: string | null | undefined, cardM
   if (!Number.isFinite(p)) return null;
   return { p, tdAtt: f.h_l5_tdap15 ?? null, tdAcc: f.h_l5_tdacc ?? null, oppTdDef: f.o_l5_tddef ?? null, n: f.nH };
 }
+
+// 823 · Fight map. Where a fight is likely to happen, from both fighters' last 6 UFC
+// fights (3 at least each): the share of the fight each spends in control and the share
+// left open (on the feet or scrambling), takedown attempts each way, and who is likelier
+// to land more in round 1. Display only: it does not move a lean.
+// Fitted on 2012-2020 fights and graded on 2021 on (3,164 fighter-fights, lab script
+// engine-diag/senses-818/fight-map/fm2.py): the control share missed by 14 points on
+// average against 16 for a flat guess, and was calibrated (called 5-10% -> 8% happened,
+// 20-30% -> 27%, 30%+ -> 41%); the fighter it gave 10+ points more control had more 77%
+// of the time; the round 1 call was right 64% overall and 70% when it said 60%+.
+export interface FightMap {
+  /** Share of the fight: him in control, the opponent in control, neither. They sum to 1. */
+  ctrl: number; oppCtrl: number; open: number;
+  /** Takedown attempts per 15 minutes each way. */
+  tda: number; oppTda: number;
+  /** Chance he lands more significant strikes in round 1. */
+  r1: number;
+  n: number; oppN: number;
+}
+const MAP_WINDOW = 6, MAP_MIN = 3;
+function mapProfile(H: SensesRow[]): { c: number; oc: number; tda: number; otda: number; r1: number; or1: number } | null {
+  H = H.slice(-MAP_WINDOW);
+  if (H.length < MAP_MIN || H.some(x => x.length < 18)) return null;
+  const M = sum(H, 2) / 60, m1 = H.reduce((a, x) => a + Math.min(x[2], 300), 0) / 60;
+  if (!(M > 0) || !(m1 > 0)) return null;
+  return { c: sum(H, 10) / 60 / M, oc: sum(H, 17) / 60 / M, tda: sum(H, 7) / M * 15, otda: sum(H, 9) / M * 15, r1: sum(H, 11) / m1, or1: sum(H, 14) / m1 };
+}
+const clamp01 = (v: number): number => Math.max(0, Math.min(1, v));
+export function sensesFightMap(name: string, oppName: string | null | undefined, cardMs: number): FightMap | null {
+  if (!_data || !oppName) return null;
+  const HA = sensesHistory(_data.fighters[sensesKey(name)], cardMs), HB = sensesHistory(_data.fighters[sensesKey(oppName)], cardMs);
+  const a = mapProfile(HA), b = mapProfile(HB);
+  if (!a || !b) return null;
+  // Control share = what he usually takes and what the opponent usually gives up.
+  let ctrl = clamp01(-0.004 + 0.489 * a.c + 0.423 * b.oc), oppCtrl = clamp01(-0.004 + 0.489 * b.c + 0.423 * a.oc);
+  if (ctrl + oppCtrl > 0.95) { const k = 0.95 / (ctrl + oppCtrl); ctrl *= k; oppCtrl *= k; }
+  const tda = Math.max(0, 0.01 + 0.631 * a.tda + 0.264 * b.otda), oppTda = Math.max(0, 0.01 + 0.631 * b.tda + 0.264 * a.otda);
+  // Round 1: his round 1 pace against the opponent's, and what each lets through.
+  const r1 = 1 / (1 + Math.exp(-(0.315 * (a.r1 - b.r1) + 0.312 * (b.or1 - a.or1))));
+  return { ctrl, oppCtrl, open: 1 - ctrl - oppCtrl, tda, oppTda, r1, n: Math.min(HA.length, MAP_WINDOW), oppN: Math.min(HB.length, MAP_WINDOW) };
+}
