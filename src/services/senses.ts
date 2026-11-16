@@ -112,22 +112,31 @@ export function sensesCtrlVector(f: Record<string, number>, line: number): numbe
   return [...SENSES_CTRL_FEATURES.map(k => fin(f[k])), line, a5 ? line / a5 : NaN];
 }
 
+/** Takedowns landed per fight over a window (from takedowns per 15 minutes and minutes per fight). */
+const tdPerFight = (f: Record<string, number>, w: string): number => fin(f[`h_${w}_tdp15`]) * fin(f[`h_${w}_mins`]) / 15;
+/** The takedown model's input row: the control model's features, the line, line - last-5
+ *  takedowns per fight, line - career takedowns per fight (same order as the fit). */
+export function sensesTdVector(f: Record<string, number>, line: number): number[] {
+  return [...SENSES_CTRL_FEATURES.map(k => fin(f[k])), line, line - tdPerFight(f, 'l5'), line - tdPerFight(f, 'all')];
+}
+
 let _data: SensesData | null = null;
 let _model: TmModel[] | null = null;
 let _ctrlModel: TmModel[] | null = null;
+let _tdModel: TmModel[] | null = null;
 let _loading: Promise<boolean> | null = null;
 export function loadSenses(): Promise<boolean> {
   if (_data && _model) return Promise.resolve(true);
   if (!_loading) {
-    _loading = Promise.all([import('../data/senses-fights.js'), import('../data/senses-r1-model.js'), import('../data/senses-ctrl-model.js')])
-      .then(([d, m, c]: [{ default: SensesData }, { default: TmModel[] }, { default: TmModel[] }]) => { _data = d.default; _model = m.default; _ctrlModel = c.default; return true; })
+    _loading = Promise.all([import('../data/senses-fights.js'), import('../data/senses-r1-model.js'), import('../data/senses-ctrl-model.js'), import('../data/senses-td-model.js')])
+      .then(([d, m, c, t]: [{ default: SensesData }, { default: TmModel[] }, { default: TmModel[] }, { default: TmModel[] }]) => { _data = d.default; _model = m.default; _ctrlModel = c.default; _tdModel = t.default; return true; })
       .catch(() => false);
   }
   return _loading;
 }
 export const sensesReady = (): boolean => _data != null && !!_model?.length;
 /** Test hook: hand the data and model in (the replay scripts use it). */
-export function setSenses(d: SensesData | null, m: TmModel[] | null, c: TmModel[] | null = null): void { _data = d; _model = m; _ctrlModel = c; }
+export function setSenses(d: SensesData | null, m: TmModel[] | null, c: TmModel[] | null = null, t: TmModel[] | null = null): void { _data = d; _model = m; _ctrlModel = c; _tdModel = t; }
 export const sensesAsOf = (): string | null => _data?.asOf ?? null;
 
 export interface SensesRead {
@@ -179,4 +188,28 @@ export function sensesCtrl(name: string, oppName: string | null | undefined, car
   const p = _ctrlModel.reduce((a, m) => a + 1 / (1 + Math.exp(-tmEval(m, x))), 0) / _ctrlModel.length;
   if (!Number.isFinite(p)) return null;
   return { p, oppCtrlGiven: f.o_l5_octrlpm != null ? f.o_l5_octrlpm / 60 * 15 : null, tdAtt: f.h_l5_tdap15 ?? null, oppTdDef: f.o_l5_tddef ?? null, n: f.nH };
+}
+
+export interface SensesTdRead {
+  /** Chance the takedown line goes over. */
+  p: number;
+  /** Last 5: his takedown attempts per 15 minutes and how many of them land (0-1), the
+   *  opponent's takedown defence (0-1). */
+  tdAtt: number | null; tdAcc: number | null; oppTdDef: number | null;
+  n: number;
+}
+/** The model's read of a takedown line, or null when it can't speak: not loaded, no UFC
+ *  fight before the card, not in the data, or the data is behind the cache. */
+export function sensesTd(name: string, oppName: string | null | undefined, cardMs: number, rounds: number, line: number, cacheFights?: number | null): SensesTdRead | null {
+  if (!_data || !_tdModel?.length || !Number.isFinite(line) || line <= 0) return null;
+  const me = _data.fighters[sensesKey(name)];
+  if (!me) return null;
+  const opp = oppName ? _data.fighters[sensesKey(oppName)] ?? null : null;
+  const f = sensesFeatures(me, opp, cardMs, rounds);
+  if (!(f.nH >= 1)) return null;
+  if (cacheFights != null && cacheFights > f.nH) return null;
+  const x = sensesTdVector(f, line);
+  const p = _tdModel.reduce((a, m) => a + 1 / (1 + Math.exp(-tmEval(m, x))), 0) / _tdModel.length;
+  if (!Number.isFinite(p)) return null;
+  return { p, tdAtt: f.h_l5_tdap15 ?? null, tdAcc: f.h_l5_tdacc ?? null, oppTdDef: f.o_l5_tddef ?? null, n: f.nH };
 }

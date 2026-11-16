@@ -1046,7 +1046,10 @@ export const FP_LEAGUE_MEAN_PP = 50.8;
 //      line as over or under. It can tell which lines go under but not which go over, so
 //      it only removes: a control lean it disagrees with (cut 0.45) becomes no lean. It
 //      never flips or adds one. Numbers in analyzer.ts inside calcCTRLLean.
-export const MODEL_VERSION = 91;
+//   92 — the new-senses takedown model checks the TD lean (pass 820), after the v64 flip.
+//      A TD lean it disagrees with (cut 0.45) becomes no lean; it never calls a side
+//      itself. Numbers in analyzer.ts inside calcTDLean.
+export const MODEL_VERSION = 92;
 
 /** GLOW-UP 649: a promoted source's pull on a lean's confidence (points). */
 export const PROMO_AGREE_CONF = 3;
