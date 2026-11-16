@@ -52,6 +52,26 @@ export function brainBullets(md: string | undefined): { head: string; items: Arr
   return { head: head.replace(/\*\*/g, ''), items };
 }
 
+// ── 822 · MATCHUP NOTES ─────────────────────────────────────────────────────
+// What happens when two identities meet. A fighter's own record against a kind of
+// opponent (his "kryptonite") was tested and does not repeat; these pairings do, in both
+// 2012-2020 and 2021 on (ufc-brain Rules/Identity tags has the numbers per period).
+// Rates below pool the two periods. Display only.
+export interface MatchupNote { stat: 'CTRL' | 'SS'; title: string; text: string }
+export function matchupNotes(me: BrainFighter | null | undefined, opp: BrainFighter | null | undefined, oppName: string): MatchupNote[] {
+  const mine = new Set((me?.identity ?? []).map(([t]) => t));
+  const his = new Set((opp?.identity ?? []).map(([t]) => t));
+  const out: MatchupNote[] = [];
+  const HOLD = 'holds people down', HELD = 'gets held down', SLIP = 'hard to hold down';
+  if (mine.has(HELD) && his.has(HOLD)) out.push({ stat: 'CTRL', title: 'Bad matchup on the mat', text: `He gets held down and ${oppName} holds people down. In fights like this the holder controlled a quarter or more of the fight 61% of the time (345 fights), against 45% for holders in general.` });
+  if (mine.has(HOLD) && his.has(HELD)) out.push({ stat: 'CTRL', title: 'Good matchup on the mat', text: `He holds people down and ${oppName} gets held down. In fights like this the holder controlled a quarter or more of the fight 61% of the time (345 fights), against 45% for holders in general.` });
+  if (mine.has(SLIP) && his.has(HOLD)) out.push({ stat: 'CTRL', title: 'Hard to hold', text: `${oppName} holds people down, but he is hard to hold down. In fights like this the holder got a quarter or more of the fight only 27% of the time (165 fights), against 45% for holders in general.` });
+  if (mine.has(HOLD) && his.has(SLIP)) out.push({ stat: 'CTRL', title: 'Control may stall', text: `He holds people down, but ${oppName} is hard to hold down. In fights like this the holder got a quarter or more of the fight only 27% of the time (165 fights), against 45% for holders in general.` });
+  if (his.has('hard to hit')) out.push({ stat: 'SS', title: 'Hard target', text: `${oppName} is hard to hit. Opponents landed 5 or more strikes a minute on fighters like him 15% of the time (1,338 fights), against 25% in all fights.` });
+  if (his.has('takes a lot of strikes')) out.push({ stat: 'SS', title: 'Open target', text: `${oppName} takes a lot of strikes. Opponents landed 5 or more a minute on fighters like him 52% of the time (443 fights), against 25% in all fights.` });
+  return out;
+}
+
 /** The arc's tone for the chip colour. */
 export function brainArcTone(arc: string | undefined): 'up' | 'down' | 'flat' | 'none' {
   const a = String(arc || '').toLowerCase();
