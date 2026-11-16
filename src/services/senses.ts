@@ -20,7 +20,8 @@
 import { tmEval, type TmModel } from './tm-lines.js';
 
 /** [yyyymmdd, rounds scheduled, seconds fought, won, SS, opp SS, TD, TD attempts, opp TD,
- *  opp TD attempts, control seconds, R1 SS, R2 SS, R3 SS, opp R1 SS, opp R2 SS, opp R3 SS] */
+ *  opp TD attempts, control seconds, R1 SS, R2 SS, R3 SS, opp R1 SS, opp R2 SS, opp R3 SS,
+ *  opp control seconds] */
 export type SensesRow = number[];
 export interface SensesFighter { h: number | null; r: number | null; b: string | null; f: SensesRow[] }
 export interface SensesData { asOf: string; fighters: Record<string, SensesFighter> }
@@ -35,6 +36,10 @@ const AGG = ['n', 'ss', 'sspm', 'abspm', 'mins', 'fin', 'wins', 'tdp15', 'tdcp15
 export const SENSES_FEATURES: string[] = ['sched',
   ...['h', 'o'].flatMap(t => ['height', 'reach', 'age', 'days'].map(k => `${t}_${k}`)),
   ...['h', 'o'].flatMap(t => WINDOWS.flatMap(([w]) => AGG.map(k => `${t}_${w}_${k}`)))];
+/** 819: the control model also reads control GIVEN UP per minute and the share of the fight
+ *  spent out of anyone's control (appended, so the round 1 model's inputs keep their order). */
+export const SENSES_CTRL_FEATURES: string[] = [...SENSES_FEATURES,
+  ...['h', 'o'].flatMap(t => WINDOWS.flatMap(([w]) => ['octrlpm', 'standshare'].map(k => `${t}_${w}_${k}`)))];
 
 const ymdMs = (ymd: number): number => Date.UTC(Math.floor(ymd / 10000), Math.floor(ymd / 100) % 100 - 1, ymd % 100);
 const sum = (H: SensesRow[], i: number): number => H.reduce((a, x) => a + x[i], 0);
@@ -67,6 +72,11 @@ function agg(H: SensesRow[], into: Record<string, number>, p: string): void {
   into[`${p}_tdfp15`] = otda / mins * 15;
   if (tda > 0) into[`${p}_tdacc`] = td / tda;
   if (otda > 0) into[`${p}_tddef`] = 1 - otd / otda;
+  const octrl = sum(H, 17);
+  if (Number.isFinite(octrl)) {
+    into[`${p}_octrlpm`] = octrl / mins;
+    into[`${p}_standshare`] = Math.max(mins - (sum(H, 10) + octrl) / 60, 0.5) / mins;
+  }
 }
 /** A fighter's fights before the card (half a day of slack, like the line model), oldest first. */
 export const sensesHistory = (f: SensesFighter | null | undefined, cardMs: number): SensesRow[] =>
@@ -93,21 +103,31 @@ export function sensesVector(f: Record<string, number>, line: number): number[] 
   return [...SENSES_FEATURES.map(k => fin(f[k])), line, a5 ? line / a5 : NaN, aa ? line / aa : NaN, Number.isNaN(a5) ? NaN : line - a5];
 }
 
+/** Control minutes per fight over a window (from control per minute and minutes per fight). */
+const ctrlPerFight = (f: Record<string, number>, w: string): number => fin(f[`h_${w}_ctrlpm`]) * fin(f[`h_${w}_mins`]) / 60;
+/** The control model's input row: the features, the line (minutes), line / last-5 control
+ *  minutes per fight (same order as the fit). */
+export function sensesCtrlVector(f: Record<string, number>, line: number): number[] {
+  const a5 = ctrlPerFight(f, 'l5');
+  return [...SENSES_CTRL_FEATURES.map(k => fin(f[k])), line, a5 ? line / a5 : NaN];
+}
+
 let _data: SensesData | null = null;
 let _model: TmModel[] | null = null;
+let _ctrlModel: TmModel[] | null = null;
 let _loading: Promise<boolean> | null = null;
 export function loadSenses(): Promise<boolean> {
   if (_data && _model) return Promise.resolve(true);
   if (!_loading) {
-    _loading = Promise.all([import('../data/senses-fights.js'), import('../data/senses-r1-model.js')])
-      .then(([d, m]: [{ default: SensesData }, { default: TmModel[] }]) => { _data = d.default; _model = m.default; return true; })
+    _loading = Promise.all([import('../data/senses-fights.js'), import('../data/senses-r1-model.js'), import('../data/senses-ctrl-model.js')])
+      .then(([d, m, c]: [{ default: SensesData }, { default: TmModel[] }, { default: TmModel[] }]) => { _data = d.default; _model = m.default; _ctrlModel = c.default; return true; })
       .catch(() => false);
   }
   return _loading;
 }
 export const sensesReady = (): boolean => _data != null && !!_model?.length;
 /** Test hook: hand the data and model in (the replay scripts use it). */
-export function setSenses(d: SensesData | null, m: TmModel[] | null): void { _data = d; _model = m; }
+export function setSenses(d: SensesData | null, m: TmModel[] | null, c: TmModel[] | null = null): void { _data = d; _model = m; _ctrlModel = c; }
 export const sensesAsOf = (): string | null => _data?.asOf ?? null;
 
 export interface SensesRead {
@@ -135,4 +155,28 @@ export function sensesR1(name: string, oppName: string | null | undefined, cardM
   const p = _model.reduce((a, m) => a + 1 / (1 + Math.exp(-tmEval(m, x))), 0) / _model.length;
   if (!Number.isFinite(p)) return null;
   return { p, r1pm: f.h_l5_r1pm ?? null, oppR1Allowed: f.o_l5_ar1pm ?? null, oppTdAtt: f.o_l5_tdap15 ?? null, n: f.nH };
+}
+
+export interface SensesCtrlRead {
+  /** Chance the control line goes over. */
+  p: number;
+  /** Last 5: the opponent's control given up per 15 minutes, his takedown attempts per 15
+   *  minutes, the opponent's takedown defence (0-1). */
+  oppCtrlGiven: number | null; tdAtt: number | null; oppTdDef: number | null;
+  n: number;
+}
+/** The model's read of a control line (minutes), or null when it can't speak: not loaded,
+ *  fewer than 2 UFC fights before the card, not in the data, or the data is behind the cache. */
+export function sensesCtrl(name: string, oppName: string | null | undefined, cardMs: number, rounds: number, line: number, cacheFights?: number | null): SensesCtrlRead | null {
+  if (!_data || !_ctrlModel?.length || !Number.isFinite(line) || line <= 0) return null;
+  const me = _data.fighters[sensesKey(name)];
+  if (!me) return null;
+  const opp = oppName ? _data.fighters[sensesKey(oppName)] ?? null : null;
+  const f = sensesFeatures(me, opp, cardMs, rounds);
+  if (!(f.nH >= 2)) return null;
+  if (cacheFights != null && cacheFights > f.nH) return null;
+  const x = sensesCtrlVector(f, line);
+  const p = _ctrlModel.reduce((a, m) => a + 1 / (1 + Math.exp(-tmEval(m, x))), 0) / _ctrlModel.length;
+  if (!Number.isFinite(p)) return null;
+  return { p, oppCtrlGiven: f.o_l5_octrlpm != null ? f.o_l5_octrlpm / 60 * 15 : null, tdAtt: f.h_l5_tdap15 ?? null, oppTdDef: f.o_l5_tddef ?? null, n: f.nH };
 }

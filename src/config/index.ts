@@ -1041,7 +1041,12 @@ export const FP_LEAGUE_MEAN_PP = 50.8;
 //      hand-set round 1 SS lean: a lean it disagrees with becomes no lean, and where the
 //      hand lean has nothing and the model gives the over under 40% or 60%+, the model
 //      gives the lean. It never flips a lean. Numbers in analyzer.ts above calcSSR1Lean.
-export const MODEL_VERSION = 90;
+//   91 — the new-senses control model checks the control lean (pass 819). It adds control
+//      given up and time spent out of anyone's control to the 818 data and reads a control
+//      line as over or under. It can tell which lines go under but not which go over, so
+//      it only removes: a control lean it disagrees with (cut 0.45) becomes no lean. It
+//      never flips or adds one. Numbers in analyzer.ts inside calcCTRLLean.
+export const MODEL_VERSION = 91;
 
 /** GLOW-UP 649: a promoted source's pull on a lean's confidence (points). */
 export const PROMO_AGREE_CONF = 3;

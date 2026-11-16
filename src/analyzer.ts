@@ -57,7 +57,7 @@ import { LOCK_COUNT, pickLocks, lockRank, lockConfBand, lockKindKey, lockCutoffM
 import { archiveCardDays, cardDayOf, cardHasStarted, localDay, preCardSnaps } from './services/snap-cutoff.js';
 import { atlasFightsReady, atlasMatch, atlasPair, loadAtlasFights, ATLAS_K, type AtlasStat } from './services/corr-atlas.js';
 import { loadTmLines, tmFeatures, tmHistory, tmLine, TM_BLEND, type TmStat } from './services/tm-lines.js';
-import { loadSenses, sensesReady, sensesR1, type SensesRead } from './services/senses.js';
+import { loadSenses, sensesReady, sensesR1, sensesCtrl, type SensesRead, type SensesCtrlRead } from './services/senses.js';
 import { loadLeanTrust, leanTrustReady, trustSidePct, isTrustStat } from './services/lean-trust.js';
 import { isFullAgree, rankFaPicks, faRecord, FA_MIN_SRCS, FA_LOG_MAX, type FaPick, type FaLog, type FaLogLeg, type FaLogCard, type FaRecord, type FaCount } from './services/full-agree.js';
 import { buildTrustSlips, rankTsLegs, tsRecord, tsBreakEven, TS_SIZES, trustBandCheck, TRUST_BANDS, TRUST_DRIFT_PTS, TRUST_DRIFT_CARDS, TRUST_DRIFT_MIN_N, type TrustLeg, type TsLeg, type TsBook, type TsLog, type TsLogCard, type TsRecord } from './services/trust-slips.js';
@@ -8267,6 +8267,22 @@ function sensesWhy(s: SensesRead): string {
   return bits.length ? ` (last 5: ${bits.join(', ')})` : '';
 }
 
+// MODEL v91: the control model's cut. Under it the line goes under about 7 times in 10;
+// at or over it the line is a coin, which is the best an over gets.
+const SENSES_CTRL_CUT = 0.45;
+function sensesCtrlRead(name: string, oppName: string | null | undefined, db: FighterDB, line: number): SensesCtrlRead | null {
+  if (!sensesReady()) return null;
+  const cardMs = upcomingEventTs > Date.now() - 2 * 864e5 ? upcomingEventTs : Date.now();
+  return sensesCtrl(name, oppName, cardMs, getScheduledRoundsContext(name).rounds ?? 3, line, tmHistory(db.history, cardMs).length);
+}
+function sensesCtrlWhy(s: SensesCtrlRead): string {
+  const bits: string[] = [];
+  if (s.tdAtt != null) bits.push(`he shoots ${s.tdAtt.toFixed(1)} takedowns per 15 minutes`);
+  if (s.oppCtrlGiven != null) bits.push(`the opponent gives up ${s.oppCtrlGiven.toFixed(1)} minutes of control per 15`);
+  if (s.oppTdDef != null) bits.push(`the opponent stops ${Math.round(s.oppTdDef * 100)}% of takedowns`);
+  return bits.length ? ` (last 5: ${bits.join(', ')})` : '';
+}
+
 // Round-1-only significant-strikes lean (PrizePicks + Underdog + DK Sportsbook).
 // Deliberately conservative vs the full-fight SS lean: R1 is a single-round sample
 // with built-in early-finish risk, so confidence is capped lower and the weak ±0.5
@@ -12780,6 +12796,7 @@ function calcCTRLLean(
   availableLines: number[] = [],
   moneyline: number | null = null,
   underAvailable: boolean | null = null,  // Pick6: whether Less button is offered
+  oppName: string | null = null,
 ): LeanResult|null {
   if (!line_ctrl || !db || !db.loaded) return null;
   const history = (db.history || []).filter(h => Number.isFinite(Number(h.ctrlSecs)));
@@ -13001,6 +13018,29 @@ function calcCTRLLean(
   else if (score <= -1.5){ lean = 'under'; conf = Math.min(74, 56 + Math.abs(score) * 5); }
   else if (score <= -0.5){ lean = 'under'; conf = 54; }
   else                   { lean = 'push';  conf = 50; }
+
+  // MODEL v91: the new-senses control model checks the lean. It is trained on every UFC
+  // fight since 2015 with control given up, takedown attempts and round-by-round pace on
+  // both sides. On 29 cards it had not seen (a copy trained before April) it could tell
+  // which control lines go under (lines it gave under 45% went over 42 of 131) but never
+  // found an over worth more than a coin. So it only removes: a lean it sits on the other
+  // side of (0.45) becomes no lean. It never flips and never adds a lean. Replayed through
+  // this code on those cards, control leans go from 86 of 142 (61%) to 76 of 109 (70%):
+  // overs 21 of 51 -> 13 of 24, unders 65 of 91 -> 63 of 85, ahead in each third of the
+  // season (71 / 60 / 81% against 64 / 53 / 65%), 10 cards better, 6 worse. The 33 leans
+  // it removed had hit 10 (the overs 8 of 27).
+  if (lean !== 'push') {
+    const s = sensesCtrlRead(name, oppName, db, line_ctrl);
+    if (s) {
+      const pct = Math.round(s.p * 100);
+      if (lean === 'over' ? s.p >= SENSES_CTRL_CUT : s.p < SENSES_CTRL_CUT) {
+        reasons.push({ icon: lean === 'over' ? 'pos' : 'neg', text: `Round-by-round model agrees: it gives the over ${pct}%${sensesCtrlWhy(s)}` });
+      } else {
+        reasons.unshift({ icon: 'neu', text: `No control lean: the record says ${lean}, but the round-by-round model gives the over ${pct}%${sensesCtrlWhy(s)}. When the two disagreed the record's side hit 10 of 33 (model v91)` });
+        lean = 'push'; conf = 50;
+      }
+    }
+  }
 
   // Pick6 doesn't always offer the Less/UNDER side for CTRL. When the scraper
   // confirmed Less is missing for this fighter, suppress UNDER recommendations
@@ -44899,7 +44939,7 @@ async function mergeAndEnrich(p6Fighters: RawLineFighter[], udFighters: RawLineF
     const leanSSR1A = calcSSR1Lean(f.name, dbA, ssR1LinesA, dbB, moneylineA, opp?.name ?? null);
     const leanTDA   = bestTdLean(f.name, dbA, dbB, f.line_dk_td ?? null, tdLinesA, moneylineA, tdLineA);
     const leanFTA   = calcFTLean(f.name, dbA, ftLineA, dbB, f.line_dk_ft ?? null, ftLinesA, moneylineA);
-    const leanCTRLA = calcCTRLLean(f.name, dbA, ctrlLineA, dbB, f.line_dk_ctrl ?? null, ctrlLinesA, moneylineA, f.line_pp_ctrl != null ? true : (f.ctrl_under_available ?? null));
+    const leanCTRLA = calcCTRLLean(f.name, dbA, ctrlLineA, dbB, f.line_dk_ctrl ?? null, ctrlLinesA, moneylineA, f.line_pp_ctrl != null ? true : (f.ctrl_under_available ?? null), opp?.name ?? null);
     const leanKDA   = calcKDLean(f.name, dbA, f.line_pp_kd ?? null, dbB);
     const leanKOA   = calcMethodLean('ko',  f.name, dbA, f.line_p6_ko  ?? null, f.p6_ko_mult  ?? null, dbB, moneylineA);
     const leanSUBA  = calcMethodLean('sub', f.name, dbA, f.line_p6_sub ?? null, f.p6_sub_mult ?? null, dbB, moneylineA);
@@ -44919,7 +44959,7 @@ async function mergeAndEnrich(p6Fighters: RawLineFighter[], udFighters: RawLineF
       const leanSSR1B = calcSSR1Lean(opp.name, dbB, ssR1LinesB, dbA, moneylineB, f.name);
       const leanTDB   = bestTdLean(opp.name, dbB, dbA, opp.line_dk_td ?? null, tdLinesB, moneylineB, tdLineB);
       const leanFTB   = calcFTLean(opp.name, dbB, ftLineB, dbA, opp.line_dk_ft ?? null, ftLinesB, moneylineB);
-      const leanCTRLB = calcCTRLLean(opp.name, dbB, ctrlLineB, dbA, opp.line_dk_ctrl ?? null, ctrlLinesB, moneylineB, opp.line_pp_ctrl != null ? true : (opp.ctrl_under_available ?? null));
+      const leanCTRLB = calcCTRLLean(opp.name, dbB, ctrlLineB, dbA, opp.line_dk_ctrl ?? null, ctrlLinesB, moneylineB, opp.line_pp_ctrl != null ? true : (opp.ctrl_under_available ?? null), f.name);
       const leanKDB   = calcKDLean(opp.name, dbB, opp.line_pp_kd ?? null, dbA);
       const leanKOB   = calcMethodLean('ko',  opp.name, dbB, opp.line_p6_ko  ?? null, opp.p6_ko_mult  ?? null, dbA, moneylineB);
       const leanSUBB  = calcMethodLean('sub', opp.name, dbB, opp.line_p6_sub ?? null, opp.p6_sub_mult ?? null, dbA, moneylineB);
