@@ -56,7 +56,8 @@ import { buildVsModel, vmSnapshotLean, vmRate, VM_MIN_AGAINST } from './services
 import { LOCK_COUNT, pickLocks, lockRank, lockConfBand, lockKindKey, lockCutoffMs, snapUnderBlocked, buildLockReceipts } from './services/locks.js';
 import { archiveCardDays, cardDayOf, cardHasStarted, localDay, preCardSnaps } from './services/snap-cutoff.js';
 import { atlasFightsReady, atlasMatch, atlasPair, loadAtlasFights, ATLAS_K, type AtlasStat } from './services/corr-atlas.js';
-import { loadTmLines, tmFeatures, tmLine, TM_BLEND, type TmStat } from './services/tm-lines.js';
+import { loadTmLines, tmFeatures, tmHistory, tmLine, TM_BLEND, type TmStat } from './services/tm-lines.js';
+import { loadSenses, sensesReady, sensesR1, type SensesRead } from './services/senses.js';
 import { loadLeanTrust, leanTrustReady, trustSidePct, isTrustStat } from './services/lean-trust.js';
 import { isFullAgree, rankFaPicks, faRecord, FA_MIN_SRCS, FA_LOG_MAX, type FaPick, type FaLog, type FaLogLeg, type FaLogCard, type FaRecord, type FaCount } from './services/full-agree.js';
 import { buildTrustSlips, rankTsLegs, tsRecord, tsBreakEven, TS_SIZES, trustBandCheck, TRUST_BANDS, TRUST_DRIFT_PTS, TRUST_DRIFT_CARDS, TRUST_DRIFT_MIN_N, type TrustLeg, type TsLeg, type TsBook, type TsLog, type TsLogCard, type TsRecord } from './services/trust-slips.js';
@@ -8226,6 +8227,46 @@ function calcSSLean(
   };
 }
 
+// ── MODEL v90 · NEW SENSES on the round 1 SS lean (services/senses.ts) ─────────────────
+// A second, independent read of every round 1 SS line: a model trained on ~48 thousand
+// rebuilt past lines that sees what the fighter cache never kept, each fighter's pace
+// round by round and takedown ATTEMPTS for and against, beside the usual record. Scored
+// on the 29 cards since April with a copy trained only on fights before them (264 lines
+// with a main-book round 1 line, the app's own code end to end):
+//   - the hand-set lean below hit 76 of 131 (58%);
+//   - where the model gave the over under 40% or 60%+, its side hit 70 of 99 (unders 53
+//     of 77, overs 17 of 22); year by year on rebuilt lines (2022-2025, each year unseen)
+//     those unders hit 62-67% and the overs 50-63% against a 40-45% over rate;
+//   - when the hand lean and the model sat on opposite sides of 50%, the hand lean hit
+//     11 of 35.
+// So: (1) a hand lean the model disagrees with becomes no lean; (2) where the hand lean
+// has nothing and the model is sure, the model gives the lean. It never flips a lean
+// (its flips went 8 of 15). Replayed through this code on those cards, round 1 SS leans
+// go from 76 of 131 (58%) to 102 of 149 (68%): overs 32 of 66 -> 31 of 51, unders 44 of
+// 65 -> 71 of 98, ahead in each third of the season (71 / 67 / 67% against 52 / 60 /
+// 62%), 17 cards better, 3 worse. The leans it added hit 37 of 53. Full-fight SS was
+// tested the same way and did not beat always-under, so SS keeps its own lean. The model
+// in the app is trained through October and has seen those cards' fights (on rebuilt
+// lines), so its own record there would be optimistic; the numbers above are the copy
+// that had not.
+// The model cannot speak for a debutant, a fighter missing from the data file, or one
+// whose cache holds a newer UFC fight than the file (the lean then stays as it was).
+const SENSES_SURE_UNDER = 0.4;
+const SENSES_SURE_OVER = 0.6;
+const sensesConf = (side: number): number => Math.max(58, Math.min(72, Math.round(58 + (side - 0.6) * 80)));
+function sensesR1Read(name: string, oppName: string | null | undefined, db: FighterDB, line: number): SensesRead | null {
+  if (!sensesReady()) return null;
+  const cardMs = upcomingEventTs > Date.now() - 2 * 864e5 ? upcomingEventTs : Date.now();
+  return sensesR1(name, oppName, cardMs, getScheduledRoundsContext(name).rounds ?? 3, line, tmHistory(db.history, cardMs).length);
+}
+function sensesWhy(s: SensesRead): string {
+  const bits: string[] = [];
+  if (s.r1pm != null) bits.push(`he lands ${s.r1pm.toFixed(1)} a minute in round 1`);
+  if (s.oppR1Allowed != null) bits.push(`the opponent gives up ${s.oppR1Allowed.toFixed(1)} a minute in round 1`);
+  if (s.oppTdAtt != null && s.oppTdAtt >= 3) bits.push(`the opponent shoots ${s.oppTdAtt.toFixed(1)} takedowns per 15 minutes`);
+  return bits.length ? ` (last 5: ${bits.join(', ')})` : '';
+}
+
 // Round-1-only significant-strikes lean (PrizePicks + Underdog + DK Sportsbook).
 // Deliberately conservative vs the full-fight SS lean: R1 is a single-round sample
 // with built-in early-finish risk, so confidence is capped lower and the weak ±0.5
@@ -8238,6 +8279,7 @@ function calcSSR1Lean(
   availableLines: number[] = [],
   oppDB: FighterDB|null,
   moneyline: number | null = null,
+  oppName: string | null = null,
 ): LeanResult|null {
   const lines = availableLines.filter((l): l is number => l != null && Number.isFinite(l));
   if (!lines.length || !db || !db.loaded) return null;
@@ -8378,13 +8420,41 @@ function calcSSR1Lean(
     }
   }
 
+  // MODEL v90: the new-senses model checks the hand lean, and speaks where it has none.
+  let outLine = line;
+  let sensesLead: string | null = null;
+  if (lean === 'push') {
+    const u = sensesR1Read(name, oppName, db, maxL);
+    const o = u && u.p < SENSES_SURE_UNDER ? null : sensesR1Read(name, oppName, db, minL);
+    if (u && u.p < SENSES_SURE_UNDER) {
+      lean = 'under'; outLine = maxL; conf = sensesConf(1 - u.p);
+      sensesLead = `Round-by-round model: under. It gives the over ${Math.round(u.p * 100)}% at ${maxL}${sensesWhy(u)}. Sides it rated this sure hit 70 of 99 on 29 cards it had not seen (model v90)`;
+      reasons.unshift({ icon: 'neg', text: sensesLead });
+    } else if (o && o.p >= SENSES_SURE_OVER) {
+      lean = 'over'; outLine = minL; conf = sensesConf(o.p);
+      sensesLead = `Round-by-round model: over. It gives the over ${Math.round(o.p * 100)}% at ${minL}${sensesWhy(o)}. Sides it rated this sure hit 70 of 99 on 29 cards it had not seen (model v90)`;
+      reasons.unshift({ icon: 'pos', text: sensesLead });
+    }
+  } else {
+    const s = sensesR1Read(name, oppName, db, line);
+    if (s) {
+      const pct = Math.round(s.p * 100);
+      if (lean === 'over' ? s.p >= 0.5 : s.p < 0.5) {
+        reasons.push({ icon: lean === 'over' ? 'pos' : 'neg', text: `Round-by-round model agrees: it gives the over ${pct}%${sensesWhy(s)}` });
+      } else {
+        reasons.unshift({ icon: 'neu', text: `No round 1 lean: the record says ${lean}, but the round-by-round model gives the over ${pct}%${sensesWhy(s)}. When the two disagreed the record's side hit 11 of 35 (model v90)` });
+        lean = 'push'; conf = 50;
+      }
+    }
+  }
+
   const vtxt = proj != null ? `proj ${proj.toFixed(1)}` : `avg ${avgR1.toFixed(1)}`;
-  const headline = reasons.find(r => r.icon !== 'neu')?.text ?? reasons[0]?.text ?? '';
+  const headline = sensesLead ?? reasons.find(r => r.icon !== 'neu')?.text ?? reasons[0]?.text ?? '';
   const verdict = lean === 'over'
-    ? `R1 SS OVER ${line} (${vtxt}) — ${headline}`
+    ? `R1 SS OVER ${outLine} (${vtxt}) — ${headline}`
     : lean === 'under'
-      ? `R1 SS UNDER ${line} (${vtxt}) — ${headline}`
-      : `R1 SS NO LEAN at ${line} (${vtxt})`;
+      ? `R1 SS UNDER ${outLine} (${vtxt}) — ${headline}`
+      : `R1 SS NO LEAN at ${outLine} (${vtxt})`;
 
   void name; void moneyline;
   return {
@@ -8395,7 +8465,7 @@ function calcSSR1Lean(
     reasons,
     verdict,
     avg: effective,
-    line,
+    line: outLine,
     type: 'ss_r1',
   };
 }
@@ -44764,6 +44834,8 @@ async function mergeAndEnrich(p6Fighters: RawLineFighter[], udFighters: RawLineF
     }
   }
 
+  // v90: the round 1 SS lean reads the new-senses data and model; load them before the leans are built.
+  await loadSenses();
   const paired = new Set<string>();
   entries.forEach((f) => {
     if (paired.has(f.name)) return;
@@ -44824,7 +44896,7 @@ async function mergeAndEnrich(p6Fighters: RawLineFighter[], udFighters: RawLineF
     const ctrlLinesA = [f.line_p6_ctrl, f.line_ud_ctrl, f.line_pp_ctrl, f.line_betr_ctrl, f.line_dk_ctrl].filter((value): value is number => value != null);
     const ssR1LinesA = [f.line_pp_ss_r1, f.line_ud_ss_r1, f.line_dk_ss_r1].filter((value): value is number => value != null);
     const leanSSA   = calcSSLean(f.name, dbA, ssLineA, dbB, f.line_dk_ss ?? null, ssLinesA, moneylineA);
-    const leanSSR1A = calcSSR1Lean(f.name, dbA, ssR1LinesA, dbB, moneylineA);
+    const leanSSR1A = calcSSR1Lean(f.name, dbA, ssR1LinesA, dbB, moneylineA, opp?.name ?? null);
     const leanTDA   = bestTdLean(f.name, dbA, dbB, f.line_dk_td ?? null, tdLinesA, moneylineA, tdLineA);
     const leanFTA   = calcFTLean(f.name, dbA, ftLineA, dbB, f.line_dk_ft ?? null, ftLinesA, moneylineA);
     const leanCTRLA = calcCTRLLean(f.name, dbA, ctrlLineA, dbB, f.line_dk_ctrl ?? null, ctrlLinesA, moneylineA, f.line_pp_ctrl != null ? true : (f.ctrl_under_available ?? null));
@@ -44844,7 +44916,7 @@ async function mergeAndEnrich(p6Fighters: RawLineFighter[], udFighters: RawLineF
       const ctrlLinesB = [opp.line_p6_ctrl, opp.line_ud_ctrl, opp.line_pp_ctrl, opp.line_betr_ctrl, opp.line_dk_ctrl].filter((value): value is number => value != null);
       const ssR1LinesB = [opp.line_pp_ss_r1, opp.line_ud_ss_r1, opp.line_dk_ss_r1].filter((value): value is number => value != null);
       const leanSSB   = calcSSLean(opp.name, dbB, ssLineB, dbA, opp.line_dk_ss ?? null, ssLinesB, moneylineB);
-      const leanSSR1B = calcSSR1Lean(opp.name, dbB, ssR1LinesB, dbA, moneylineB);
+      const leanSSR1B = calcSSR1Lean(opp.name, dbB, ssR1LinesB, dbA, moneylineB, f.name);
       const leanTDB   = bestTdLean(opp.name, dbB, dbA, opp.line_dk_td ?? null, tdLinesB, moneylineB, tdLineB);
       const leanFTB   = calcFTLean(opp.name, dbB, ftLineB, dbA, opp.line_dk_ft ?? null, ftLinesB, moneylineB);
       const leanCTRLB = calcCTRLLean(opp.name, dbB, ctrlLineB, dbA, opp.line_dk_ctrl ?? null, ctrlLinesB, moneylineB, opp.line_pp_ctrl != null ? true : (opp.ctrl_under_available ?? null));

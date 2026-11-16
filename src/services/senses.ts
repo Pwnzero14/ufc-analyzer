@@ -1,0 +1,138 @@
+// 818 · New senses (MODEL v90). The fighter cache keeps a fight's totals and round 1
+// strikes. This reads what it never kept, from the public UFCStats copy
+// (src/data/senses-fights.ts, written by dev/build-senses.mjs): strikes landed and taken
+// in each of the first three rounds, so the model sees who starts fast and who builds or
+// fades, and takedown ATTEMPTS for and against, so it sees who will spend round 1
+// shooting or defending shots even when few takedowns land.
+//
+// A gradient-boosted model, trained offline on ~48 thousand rebuilt round 1 SS lines from
+// past UFC fights (the Time Machine), reads those plus the usual record (output, damage
+// taken, minutes, finishes, takedowns, control, wins; career / last 5 / last 3, both
+// fighters), height, reach, age, layoff and the posted line, and gives the chance the
+// round 1 SS line goes over. The sense groups were chosen on history alone (fights from
+// July 2024 on, model trained on earlier ones): round-by-round pace and takedown attempts
+// each sharpened it; strike location, accuracy and knockdowns did not and are left out.
+// The analyzer lets it call the round 1 SS side only where it is sure (see analyzer.ts).
+//
+// The SAME sensesFeatures() builds the training rows offline, so the model sees exactly
+// what it is fed here. The trees live in src/data/senses-r1-model.ts (generated; three
+// fits with different seeds, averaged, because one fit's read of a line moves a few points).
+import { tmEval, type TmModel } from './tm-lines.js';
+
+/** [yyyymmdd, rounds scheduled, seconds fought, won, SS, opp SS, TD, TD attempts, opp TD,
+ *  opp TD attempts, control seconds, R1 SS, R2 SS, R3 SS, opp R1 SS, opp R2 SS, opp R3 SS] */
+export type SensesRow = number[];
+export interface SensesFighter { h: number | null; r: number | null; b: string | null; f: SensesRow[] }
+export interface SensesData { asOf: string; fighters: Record<string, SensesFighter> }
+
+export function sensesKey(n: string): string {
+  return String(n || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z ]/g, '').replace(/\s+/g, ' ').trim();
+}
+const WINDOWS: Array<['all' | 'l5' | 'l3', number | null]> = [['all', null], ['l5', 5], ['l3', 3]];
+const AGG = ['n', 'ss', 'sspm', 'abspm', 'mins', 'fin', 'wins', 'tdp15', 'tdcp15', 'ctrlpm', 'r1',
+  'r1pm', 'r2pm', 'r3pm', 'ar1pm', 'ar2pm', 'ar3pm', 'fade', 'afade', 'r1fin',
+  'tdap15', 'tdfp15', 'tdacc', 'tddef'] as const;
+export const SENSES_FEATURES: string[] = ['sched',
+  ...['h', 'o'].flatMap(t => ['height', 'reach', 'age', 'days'].map(k => `${t}_${k}`)),
+  ...['h', 'o'].flatMap(t => WINDOWS.flatMap(([w]) => AGG.map(k => `${t}_${w}_${k}`)))];
+
+const ymdMs = (ymd: number): number => Date.UTC(Math.floor(ymd / 10000), Math.floor(ymd / 100) % 100 - 1, ymd % 100);
+const sum = (H: SensesRow[], i: number): number => H.reduce((a, x) => a + x[i], 0);
+function agg(H: SensesRow[], into: Record<string, number>, p: string): void {
+  const N = H.length;
+  if (!N) return;
+  const mins = sum(H, 2) / 60 || 1e-9, ss = sum(H, 4), ab = sum(H, 5), td = sum(H, 6), tda = sum(H, 7), otd = sum(H, 8), otda = sum(H, 9);
+  into[`${p}_n`] = N;
+  into[`${p}_ss`] = ss / N;
+  into[`${p}_sspm`] = ss / mins;
+  into[`${p}_abspm`] = ab / mins;
+  into[`${p}_mins`] = mins / N;
+  into[`${p}_fin`] = H.filter(x => x[2] < x[1] * 300 - 0.6).length / N;
+  into[`${p}_wins`] = sum(H, 3) / N;
+  into[`${p}_tdp15`] = td / mins * 15;
+  into[`${p}_tdcp15`] = otd / mins * 15;
+  into[`${p}_ctrlpm`] = sum(H, 10) / mins;
+  into[`${p}_r1`] = sum(H, 11) / N;
+  // Pace in each round, over the fights that went through that whole round.
+  for (let i = 0; i < 3; i++) {
+    const full = H.filter(x => x[2] >= (i + 1) * 300 - 0.6);
+    if (!full.length) continue;
+    into[`${p}_r${i + 1}pm`] = sum(full, 11 + i) / (5 * full.length);
+    into[`${p}_ar${i + 1}pm`] = sum(full, 14 + i) / (5 * full.length);
+  }
+  if (into[`${p}_r3pm`] != null && into[`${p}_r1pm`] > 0) into[`${p}_fade`] = into[`${p}_r3pm`] / into[`${p}_r1pm`];
+  if (into[`${p}_ar3pm`] != null && into[`${p}_ar1pm`] > 0) into[`${p}_afade`] = into[`${p}_ar3pm`] / into[`${p}_ar1pm`];
+  into[`${p}_r1fin`] = H.filter(x => x[2] < 300).length / N;
+  into[`${p}_tdap15`] = tda / mins * 15;
+  into[`${p}_tdfp15`] = otda / mins * 15;
+  if (tda > 0) into[`${p}_tdacc`] = td / tda;
+  if (otda > 0) into[`${p}_tddef`] = 1 - otd / otda;
+}
+/** A fighter's fights before the card (half a day of slack, like the line model), oldest first. */
+export const sensesHistory = (f: SensesFighter | null | undefined, cardMs: number): SensesRow[] =>
+  (f?.f || []).filter(x => ymdMs(x[0]) < cardMs - 12 * 3600e3);
+/** Feature map for one fighter on a card. Missing values stay out (NaN in the vector). */
+export function sensesFeatures(me: SensesFighter | null | undefined, opp: SensesFighter | null | undefined, cardMs: number, rounds: number): Record<string, number> {
+  const H = sensesHistory(me, cardMs), O = sensesHistory(opp, cardMs);
+  const f: Record<string, number> = { sched: rounds === 5 ? 5 : 3, nH: H.length, nO: O.length };
+  for (const [t, who, src] of [['h', me, H], ['o', opp, O]] as Array<[string, SensesFighter | null | undefined, SensesRow[]]>) {
+    if (who?.h != null) f[`${t}_height`] = who.h;
+    if (who?.r != null) f[`${t}_reach`] = who.r;
+    const born = who?.b ? Date.parse(who.b) : NaN;
+    if (Number.isFinite(born)) f[`${t}_age`] = (cardMs - born) / (365.25 * 864e5);
+    if (src.length) f[`${t}_days`] = Math.round((cardMs - ymdMs(src[src.length - 1][0])) / 864e5);
+    for (const [w, n] of WINDOWS) agg(n ? src.slice(-n) : src, f, `${t}_${w}`);
+  }
+  return f;
+}
+const fin = (v: number | undefined): number => (v != null && Number.isFinite(v) ? v : NaN);
+/** The model's input row: the features, then the line, line / last-5 round 1 average,
+ *  line / career round 1 average, line - last-5 round 1 average (same order as the fit). */
+export function sensesVector(f: Record<string, number>, line: number): number[] {
+  const a5 = fin(f.h_l5_r1), aa = fin(f.h_all_r1);
+  return [...SENSES_FEATURES.map(k => fin(f[k])), line, a5 ? line / a5 : NaN, aa ? line / aa : NaN, Number.isNaN(a5) ? NaN : line - a5];
+}
+
+let _data: SensesData | null = null;
+let _model: TmModel[] | null = null;
+let _loading: Promise<boolean> | null = null;
+export function loadSenses(): Promise<boolean> {
+  if (_data && _model) return Promise.resolve(true);
+  if (!_loading) {
+    _loading = Promise.all([import('../data/senses-fights.js'), import('../data/senses-r1-model.js')])
+      .then(([d, m]: [{ default: SensesData }, { default: TmModel[] }]) => { _data = d.default; _model = m.default; return true; })
+      .catch(() => false);
+  }
+  return _loading;
+}
+export const sensesReady = (): boolean => _data != null && !!_model?.length;
+/** Test hook: hand the data and model in (the replay scripts use it). */
+export function setSenses(d: SensesData | null, m: TmModel[] | null): void { _data = d; _model = m; }
+export const sensesAsOf = (): string | null => _data?.asOf ?? null;
+
+export interface SensesRead {
+  /** Chance the round 1 SS line goes over. */
+  p: number;
+  /** His round 1 pace (landed per minute) and the opponent's round 1 pace allowed, last 5. */
+  r1pm: number | null; oppR1Allowed: number | null;
+  /** Takedown attempts per 15 minutes: the opponent's own, last 5. */
+  oppTdAtt: number | null;
+  n: number;
+}
+/** The model's read of this round 1 SS line, or null when it can't speak: not loaded, the
+ *  fighter isn't in the data or has no UFC fight before the card, or the data is behind
+ *  the fighter cache (`cacheFights` = his UFC fights before the card in the cache). */
+export function sensesR1(name: string, oppName: string | null | undefined, cardMs: number, rounds: number, line: number, cacheFights?: number | null): SensesRead | null {
+  if (!_data || !_model?.length || !Number.isFinite(line) || line <= 0) return null;
+  const me = _data.fighters[sensesKey(name)];
+  if (!me) return null;
+  const opp = oppName ? _data.fighters[sensesKey(oppName)] ?? null : null;
+  const f = sensesFeatures(me, opp, cardMs, rounds);
+  if (!(f.nH >= 1)) return null;
+  if (cacheFights != null && cacheFights > f.nH) return null;
+  // Three fits of the same model (different seeds); their chances are averaged.
+  const x = sensesVector(f, line);
+  const p = _model.reduce((a, m) => a + 1 / (1 + Math.exp(-tmEval(m, x))), 0) / _model.length;
+  if (!Number.isFinite(p)) return null;
+  return { p, r1pm: f.h_l5_r1pm ?? null, oppR1Allowed: f.o_l5_ar1pm ?? null, oppTdAtt: f.o_l5_tdap15 ?? null, n: f.nH };
+}

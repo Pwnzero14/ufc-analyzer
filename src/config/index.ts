@@ -1035,7 +1035,13 @@ export const FP_LEAGUE_MEAN_PP = 50.8;
 //      overs. It has a rule switch like v85. Same study: a fighter's own FP average against
 //      the line predicts nothing, and a walk-forward role rule on the other FP cells only
 //      moved FP 47.5% to 51%, so nothing else in FP changes.
-export const MODEL_VERSION = 89;
+//   90 — new senses on the round 1 SS lean (pass 818, services/senses.ts). A model that
+//      reads each fighter's pace round by round and takedown attempts for and against
+//      (data the fighter cache never kept, from the public UFCStats copy) checks the
+//      hand-set round 1 SS lean: a lean it disagrees with becomes no lean, and where the
+//      hand lean has nothing and the model gives the over under 40% or 60%+, the model
+//      gives the lean. It never flips a lean. Numbers in analyzer.ts above calcSSR1Lean.
+export const MODEL_VERSION = 90;
 
 /** GLOW-UP 649: a promoted source's pull on a lean's confidence (points). */
 export const PROMO_AGREE_CONF = 3;
