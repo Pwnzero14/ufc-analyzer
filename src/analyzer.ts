@@ -8199,6 +8199,13 @@ function calcSSLean(
     }
   }
 
+  // 824: say so when this is a step-down spot. The lean keeps its side: the spot is proven
+  // on rebuilt lines only, and the step-down-ss-over Challenger tracks it on posted ones.
+  const stepDown = moneyline != null && Number.isFinite(moneyline) && moneyline <= -135 && history.length >= 3 ? stepDownOpp(oppDB) : null;
+  if (stepDown) {
+    reasons.push({ icon: 'neu', text: `Step-down spot: ${stepDownText('his opponent', stepDown)}.${lean === 'under' ? ' The lean stays under until this proves itself on posted lines' : ''}` });
+  }
+
   // Show the EFFECTIVE projection (opp-adjusted, v6 duration-adjusted AND v37
   // market-anchored), so the headline matches the reasons and the value the score was
   // actually built from. Unconditional since v37: the anchor always applies, so the old
@@ -26888,6 +26895,33 @@ function shadowLeanLeg(f: AnalyzerFighter, stat: Exclude<ShadowStat, 'ss_body' |
 
 /** 710: the fighter's chance to win from the moneylines, vig removed when both sides
  *  are posted (one side alone gives its raw implied chance). */
+// 824 · Step-down spot (Abdi's Hooker v Ortega read, 2026-11-16). An opponent who takes a
+// lot of strikes, carries no knockout threat and is hard to put away lets a favourite
+// stack strikes. Every UFC fight since 2012 against rebuilt SS lines
+// (engine-diag/step-down-1116): a favourite (55%+) against an opponent who takes 4.5+ SS a
+// minute, has no KO win and no knockdown in his last 5, and is durable (0-1 KO losses in
+// the last 5, 60%+ of them to a decision) went over 65% of 164 (65% in 2012-2020 and in
+// 2021 on), and 60% of 63 when the line was already 10%+ above his own average. The
+// opponent sliding, moving up in weight or being a submission man did nothing alone.
+// Real 2026 lines hold only 8 such fights (5 over), so it is tracked, not a lean rule.
+const STEP_DOWN_FAV = 0.55;
+interface StepDownOpp { abspm: number; koLosses: number; decisions: number; n: number }
+/** The opponent's side of the spot from his last 5 fights (3 at least), or null. */
+function stepDownOpp(oppDb: FighterDB | null | undefined): StepDownOpp | null {
+  const h = (oppDb?.history || []).slice(0, 5).filter(x => Number(x.timeSecs) > 0);
+  const mins = h.reduce((a, x) => a + Number(x.timeSecs) / 60, 0);
+  if (h.length < 3 || !(mins > 0)) return null;
+  const ko = (x: typeof h[number]): boolean => /KO/i.test(String(x.method || ''));
+  const abspm = h.reduce((a, x) => a + (Number(x.oppStats?.sigStr) || 0), 0) / mins;
+  const koWins = h.filter(x => x.result === 'win' && ko(x)).length;
+  const kds = h.reduce((a, x) => a + (Number(x.kd) || 0), 0);
+  const koLosses = h.filter(x => x.result === 'loss' && ko(x)).length;
+  const decisions = h.filter(x => /DEC/i.test(String(x.method || ''))).length;
+  if (abspm < 4.5 || koWins > 0 || kds > 0 || koLosses > 1 || decisions / h.length < 0.6) return null;
+  return { abspm, koLosses, decisions, n: h.length };
+}
+const stepDownText = (opp: string, o: StepDownOpp): string =>
+  `${opp} takes ${o.abspm.toFixed(1)} strikes a minute, has no knockout win or knockdown in his last ${o.n} and went to a decision in ${o.decisions} of them. Favourites against an opponent like that went over their strike line 65% of the time (164 fights since 2012), and 60% when the line was already raised above their average`;
 function shadowWinChance(f: AnalyzerFighter, opp: AnalyzerFighter | null): number | null {
   const imp = (ml: number): number | null => (!Number.isFinite(ml) || ml === 0 ? null : ml < 0 ? -ml / (-ml + 100) : 100 / (ml + 100));
   const p = imp(Number(f.moneyline ?? resolveMoneylineFromMap(f.name)));
@@ -27266,6 +27300,17 @@ const SHADOW_CHALLENGERS: ShadowChallengerSpec[] = [
       const leg = shadowLeanLeg(f, 'td');
       const l = leanForStat(f, 'td');
       return leg ? [{ stat: 'td', ...leg, side: 'over', live: shadowSide(l), conf: l?.conf ?? null }] : [];
+    } },
+  { id: 'step-down-ss-over', tag: 'SS', title: 'Favourite vs hittable, durable, no-KO-threat opponent → SS over',
+    what: 'A fighter the moneyline gives 55% or more (vig removed) against an opponent who takes 4.5+ SS a minute, has no knockout win and no knockdown in his last 5, and is durable (at most one KO loss and 60%+ decisions in those fights) is called over on SS',
+    built: 65, builtNote: 'Every UFC fight since 2012 against rebuilt SS lines: these went over 65% of 164 (65% of 51 in 2012-2020, 65% of 113 since 2021) against 49% for everyone, and 60% of 63 when the line was already 10%+ above his own average (all such raised lines: 47%). The opponent sliding, moving up a weight class or having submission wins added nothing alone. Real 2026 lines held only 8 such fights (5 over), so this tracks it before any lean moves',
+    calls: (f, opp) => {
+      const p = shadowWinChance(f, opp);
+      if (p == null || p < STEP_DOWN_FAV) return [];
+      if ((f.db?.history || []).filter(x => Number(x.timeSecs) > 0).length < 3 || !stepDownOpp(opp?.db)) return [];
+      const leg = shadowLeanLeg(f, 'ss');
+      const l = leanForStat(f, 'ss');
+      return leg ? [{ stat: 'ss', ...leg, side: 'over', live: shadowSide(l), conf: l?.conf ?? null }] : [];
     } },
   { id: 'big-fav-r1-over', tag: 'R1 SS', title: 'Big favourite striker vs hittable opponent → R1 SS over',
     what: 'A fighter the moneyline gives 71% or more (about −250 or shorter, vig removed) who is not a heavy grappler (under 2 takedowns per 15 and under 30 s of control a minute, last 5) against an opponent who absorbs 4+ SS a minute and is not a heavy grappler himself (last 5) is called over on round 1 SS',
@@ -52321,6 +52366,9 @@ function brainMatchup(name: string): { opp: string; notes: MatchupNote[] } | nul
   const o = f ? opponentEntryOf(f) : null;
   if (!f || !o) return null;
   const notes = matchupNotes(brainFor(_brain, f.name, tpSame)?.e, brainFor(_brain, o.name, tpSame)?.e, prettyName(o.name));
+  // 824: the step-down spot, read from the fighter cache (no brain entry needed).
+  const p = shadowWinChance(f, o), sd = p != null && p >= STEP_DOWN_FAV ? stepDownOpp(o.db) : null;
+  if (sd) notes.unshift({ stat: 'SS', title: 'Step-down spot', text: `${stepDownText(prettyName(o.name), sd)}.` });
   return notes.length ? { opp: prettyName(o.name), notes } : null;
 }
 /** 823: the fight map for a fighter on the board (where his fight is likely to happen). */
