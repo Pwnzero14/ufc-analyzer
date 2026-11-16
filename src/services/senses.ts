@@ -23,7 +23,7 @@ import { tmEval, type TmModel } from './tm-lines.js';
  *  opp TD attempts, control seconds, R1 SS, R2 SS, R3 SS, opp R1 SS, opp R2 SS, opp R3 SS,
  *  opp control seconds] */
 export type SensesRow = number[];
-export interface SensesFighter { h: number | null; r: number | null; b: string | null; f: SensesRow[] }
+export interface SensesFighter { n?: string | null; h: number | null; r: number | null; b: string | null; f: SensesRow[] }
 export interface SensesData { asOf: string; fighters: Record<string, SensesFighter> }
 
 export function sensesKey(n: string): string {

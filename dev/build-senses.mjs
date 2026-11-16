@@ -1,7 +1,7 @@
 // 818 · Writes src/data/senses-fights.ts: every UFC fight of each fighter active since
 // 2024, with what the fighter cache doesn't keep: strikes landed in each of the first
 // three rounds (his and the opponent's), takedown attempts for and against, control, and
-// height / reach / birth date. The round 1 SS and control models (services/senses.ts) read it.
+// height / reach / birth date (and the name as UFCStats spells it, for the brain's identity tags). The round 1 SS and control models (services/senses.ts) read it.
 // Source: the public daily UFCStats copy (github.com/Greco1899/scrape_ufc_stats).
 //   node dev/build-senses.mjs [dir with the four CSVs] [--all out.json]
 // --all also writes every fighter's fights since 2007 as JSON (the offline lab trains on it).
@@ -58,12 +58,14 @@ for (const r of parseCsv(await read('ufc_fight_results.csv'))) {
   const win = names.length === 2 && o.length === 2 ? { [key(names[0])]: o[0], [key(names[1])]: o[1] } : {};
   results.set(`${r.EVENT}|${bout(r.BOUT)}`, { sched, secs: (rd - 1) * 300 + secs(r.TIME), win });
 }
+const shown = new Map(); // fighter key -> the name as UFCStats spells it
 const per = new Map(); // event|bout -> { fighter key: totals }
 for (const r of parseCsv(await read('ufc_fight_stats.csv'))) {
   const k = `${r.EVENT}|${bout(r.BOUT)}`;
   if (!r.FIGHTER || !results.has(k)) continue;
   const m = per.get(k) || {};
   const f = key(r.FIGHTER);
+  if (!shown.has(f)) shown.set(f, r.FIGHTER.replace(/\s+/g, ' ').trim());
   const d = m[f] || (m[f] = { ss: 0, td: 0, tda: 0, ctrl: 0, r: [0, 0, 0] });
   const [s] = xOf(r['SIG.STR.']), [t, ta] = xOf(r.TD);
   d.ss += s; d.td += t; d.tda += ta; d.ctrl += secs(r.CTRL);
@@ -99,7 +101,7 @@ const pack = (minDate) => {
     list.sort((a, b) => a[0] - b[0]);
     if (list[list.length - 1][0] < cut) continue;
     const t = tott.get(f) || {};
-    o[f] = { h: t.h ?? null, r: t.r ?? null, b: t.b ?? null, f: list };
+    o[f] = { n: shown.get(f) ?? null, h: t.h ?? null, r: t.r ?? null, b: t.b ?? null, f: list };
   }
   return o;
 };

@@ -16,6 +16,11 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: '821', date: '2026-11-16', title: 'Fighter identity in the brain',
+    text: 'The brain now knows what kind of fighter each man is from the round-by-round data: fast starter, slow starter, builds late, holds people down, gets held down, hard to hold down, hard or easy to take down, hard to hit, takes a lot of strikes. Each tag reads his last 6 UFC fights and shows the numbers behind it. A tag was kept only if tagged fighters did the same thing again in their next fight, in both 2012-2020 and 2021 on; three that did not (fades late among them) were dropped. About 600 fighters get at least one, so many more fighter cards now carry the \ud83d\udcd3 chip. Display only: it does not move a lean.',
+    where: 'Fighter cards \u203a \ud83d\udcd3 chip, \ud83e\udeaa Dossier',
+  },
+  {
     id: '820', date: '2026-11-16', title: 'Model v92: takedown leans get the same second opinion',
     text: 'The round-by-round data knows how often each fighter shoots for a takedown, how many land, and how well his opponent stops them. A third model trained on about 25 thousand past takedown lines now checks every takedown lean, the way v90 checks round 1 strikes and v91 checks control. When it disagrees, that fighter shows no takedown lean and the reason says why. It never picks a side by itself. On 29 cards it had not seen, takedown leans went from 167 of 241 (69%) to 149 of 202 (74%), the overs from 24 of 47 to 16 of 28. The leans it removed had hit 20 of 39, a coin flip. This is a smaller step than the last two because takedown leans were already the strongest on the board.',
     where: 'Fighter cards (TD lean and its reasons), Best Picks',

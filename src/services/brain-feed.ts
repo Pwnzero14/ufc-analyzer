@@ -20,6 +20,9 @@ export interface BrainFighter {
   scouting?: string;
   notes?: BrainNote[];
   tags?: string[];
+  /** 821: identity tags from the round-by-round data, each with the numbers behind it. */
+  identity?: Array<[string, string]>;
+  identityFights?: number;
 }
 /** 680: a card note in the brain's Cards/: its card's date and the day it was graded (null until then). */
 export interface BrainCard { name: string; date: string; graded: string | null }
