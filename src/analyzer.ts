@@ -23,10 +23,10 @@ import { LINE_RECORD } from './data/line-record.js';
 import type { TapeCard, TapeFighter, TapeRow, TapeSummary, TapeStats } from './services/tape-index.js';
 import { bcLineMove, bcLevel, bcCounts, bcSort, bcBoardThen } from './services/bet-check.js';
 import { RECAP_KEY } from './services/card-recap.js';
-import { BRAIN_KEY, isBrainFeed, brainFor, brainBullets, brainArcTone, gradeChipFor, brainCardFor } from './services/brain-feed.js';
+import { BRAIN_KEY, isBrainFeed, brainFor, matchupNotes, type MatchupNote, brainBullets, brainArcTone, gradeChipFor, brainCardFor } from './services/brain-feed.js';
 import { SCOUT_INBOX_KEY } from './services/scouting-inbox.js';
 import type { ScoutInbox } from './services/scouting-inbox.js';
-import type { BrainFeed } from './services/brain-feed.js';
+import type { BrainFeed, BrainFighter } from './services/brain-feed.js';
 import { statRecordStrip, STAT_RECORD_MIN_N, STAT_RECORD_TRUST, STAT_RECORD_WEAK } from './services/stat-record.js';
 import type { BcLeg, BcSignal, BcLevel, BcRead } from './services/bet-check.js';
 import { SOS_KEY, isSosStore, sosTier } from './services/tapology-sos.js';
@@ -52311,27 +52311,38 @@ async function loadBrain(): Promise<void> {
   _brainSig = feed?.sig || '';
   if (allFighters.length) renderFighters();
 }
+/** 822: the matchup notes for a fighter on the board (his identity against his opponent's). */
+function brainMatchup(name: string): { opp: string; notes: MatchupNote[] } | null {
+  const f = allFighters.find(x => tpSame(x.name, name));
+  const o = f ? opponentEntryOf(f) : null;
+  if (!f || !o) return null;
+  const notes = matchupNotes(brainFor(_brain, f.name, tpSame)?.e, brainFor(_brain, o.name, tpSame)?.e, prettyName(o.name));
+  return notes.length ? { opp: prettyName(o.name), notes } : null;
+}
 function brainChipHtml(f: AnalyzerFighter): string {
   const hit = brainFor(_brain, f.name, tpSame);
-  if (!hit) return '';
-  const e = hit.e;
+  const mu = brainMatchup(f.name);
+  if (!hit && !mu) return '';
+  const e: BrainFighter = hit?.e ?? {};
   const tone = brainArcTone(e.arc);
-  const label = e.arc ? e.arc.toUpperCase() : e.scouting ? 'SCOUTED' : e.notes?.length ? 'NOTES' : 'PROFILE';
+  const label = e.arc ? e.arc.toUpperCase() : e.scouting ? 'SCOUTED' : e.notes?.length ? 'NOTES' : e.identity?.length ? 'PROFILE' : 'MATCHUP';
   const sc = brainBullets(e.scouting);
   const keys = sc.items.find(([k]) => /^keys/i.test(k));
   const bits = [
     e.arc ? `Arc: ${e.arc}${e.arcDate ? ` (${e.arcDate})` : ''}${e.arcNote ? `: ${e.arcNote}` : ''}` : '',
     e.identity?.length ? `Identity: ${e.identity.map(([t]) => t).join(', ')}.` : '',
+    mu ? `Matchup vs ${mu.opp}: ${mu.notes.map(n => n.title.toLowerCase()).join(', ')}.` : '',
     keys ? `Keys: ${keys[1]}` : '',
     e.notes?.length ? `${e.notes.length} brain note${e.notes.length === 1 ? '' : 's'} name him.` : '',
   ].filter(Boolean);
-  return `<div class="bd-chips"><button type="button" class="brain-chip brain-${tone}" data-brain-open="${tpEsc(f.name)}" title="${tpEsc(`From the brain. ${bits.join(' ')} Open for everything the brain has on him.`)}">📓 ${tpEsc(label)}${e.scouting ? '<i>🔎</i>' : ''}${e.notes?.length ? `<small>${e.notes.length}</small>` : ''}</button></div>`;
+  return `<div class="bd-chips"><button type="button" class="brain-chip brain-${tone}" data-brain-open="${tpEsc(f.name)}" title="${tpEsc(`From the brain. ${bits.join(' ')} Open for everything the brain has on him.`)}">📓 ${tpEsc(label)}${e.scouting ? '<i>🔎</i>' : ''}${mu ? '<i>⚔</i>' : ''}${e.notes?.length ? `<small>${e.notes.length}</small>` : ''}</button></div>`;
 }
 /** 695: the brain's sections on him (arc, scouting, notes), shared by 📓 BRAIN and the 🪪 dossier. */
 function brainBodyHtml(name: string): string | null {
   const hit = brainFor(_brain, name, tpSame);
-  if (!hit) return null;
-  const e = hit.e;
+  const mu = brainMatchup(name);
+  if (!hit && !mu) return null;
+  const e: BrainFighter = hit?.e ?? {};
   const md = (t: string): string => tpEsc(t).replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>');
   const arc = e.arc ? `<section class="brain-sec"><h4>Arc</h4><p><span class="brain-arc brain-${brainArcTone(e.arc)}">${tpEsc(e.arc.toUpperCase())}</span>${e.arcDate ? ` <small>${tpEsc(e.arcDate)}</small>` : ''} ${tpEsc(e.arcNote || '')}</p></section>` : '';
   const sc = brainBullets(e.scouting);
@@ -52340,7 +52351,8 @@ function brainBodyHtml(name: string): string | null {
   const tags = e.tags?.length ? `<p class="brain-tags">${e.tags.map(t => `<span>${tpEsc(t)}</span>`).join('')}</p>` : '';
   // 821: who he is by the round-by-round data. Each tag carried over to the next fight when tested.
   const ident = e.identity?.length ? `<section class="brain-sec"><h4>Identity${e.identityFights ? ` <small>last ${e.identityFights} UFC fights</small>` : ''}</h4><dl class="brain-dl brain-ident">${e.identity.map(([t, why]) => `<dt>${tpEsc(t)}</dt><dd>${tpEsc(why)}</dd>`).join('')}</dl></section>` : '';
-  return `${tags}${ident}${arc}${scout}${notes}<p class="tape-note">From the shared brain (ufc-brain on the laptop, ${hit.name}). The laptop pulls it every 15 minutes; the Claude sessions write it. Display only: the 🔎 scout reads are what reach the model.</p>`;
+  const match = mu ? `<section class="brain-sec"><h4>Matchup <small>vs ${tpEsc(mu.opp)}</small></h4><dl class="brain-dl brain-ident">${mu.notes.map(n => `<dt>${tpEsc(n.title)} <small>${n.stat}</small></dt><dd>${tpEsc(n.text)}</dd>`).join('')}</dl></section>` : '';
+  return `${tags}${match}${ident}${arc}${scout}${notes}<p class="tape-note">From the shared brain (ufc-brain on the laptop, ${hit?.name ?? prettyName(name)}). The laptop pulls it every 15 minutes; the Claude sessions write it. Display only: the 🔎 scout reads are what reach the model.</p>`;
 }
 function paintBrain(name: string): void {
   const body = document.getElementById('brainBody');

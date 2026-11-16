@@ -16,6 +16,11 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: '822', date: '2026-11-16', title: 'Matchup notes: when two identities meet',
+    text: 'The \ud83d\udcd3 chip on a fighter card now carries a \u2694 when his identity and his opponent\u2019s clash in a way that tested, and the brain panel opens with a Matchup section that says what usually happens. A fighter who gets held down against one who holds people down: the holder controlled a quarter or more of the fight 61% of the time. A hard-to-hold-down fighter against a holder: only 27%. Facing a hard-to-hit fighter, opponents landed 5 or more a minute 15% of the time; facing one who takes a lot of strikes, 52%. The \u201che always struggles with wrestlers\u201d kind of read was tested first and does not repeat, so it is not shown. Display only.',
+    where: 'Fighter cards \u203a \ud83d\udcd3 chip',
+  },
+  {
     id: '821', date: '2026-11-16', title: 'Fighter identity in the brain',
     text: 'The brain now knows what kind of fighter each man is from the round-by-round data: fast starter, slow starter, builds late, holds people down, gets held down, hard to hold down, hard or easy to take down, hard to hit, takes a lot of strikes. Each tag reads his last 6 UFC fights and shows the numbers behind it. A tag was kept only if tagged fighters did the same thing again in their next fight, in both 2012-2020 and 2021 on; three that did not (fades late among them) were dropped. About 600 fighters get at least one, so many more fighter cards now carry the \ud83d\udcd3 chip. Display only: it does not move a lean.',
     where: 'Fighter cards \u203a \ud83d\udcd3 chip, \ud83e\udeaa Dossier',
