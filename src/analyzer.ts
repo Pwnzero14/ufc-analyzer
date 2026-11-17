@@ -31199,7 +31199,10 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
   const ruleBoard = (() => {
     const raw = result[STORAGE_PARLAY_PLACED_KEY];
     const placed = raw && typeof raw === 'object' && !Array.isArray(raw) ? (raw as Record<string, PlacedParlay[]>) : {};
-    return ruleScoreboardHtml(aiSnapshots, placed, rowsForEvent, eventDedupeKey, switchState);
+    // 834: one bad rule entry (v93-v95 had no replay numbers) threw here and left
+    // My Bets and the Archive on loading skeletons; a section failing now drops only itself.
+    try { return ruleScoreboardHtml(aiSnapshots, placed, rowsForEvent, eventDedupeKey, switchState); }
+    catch (e) { console.warn('[rule scoreboard]', e); return { html: '', summary: '' }; }
   })();
   // GLOW-UP 552e — ideas tested live, next to the shipped rules.
   // GLOW-UP 704 — the model against the base rate.
