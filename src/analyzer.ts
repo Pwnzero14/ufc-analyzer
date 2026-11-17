@@ -172,10 +172,10 @@ interface ModelRivalryResult {
   strongDissent: ModelRivalryOpinion | null;
 }
 /** GLOW-UP 544g — model rules that flip a lean's side, graded live by the Rule Scoreboard. */
-type ModelRuleId = 'v62' | 'v64-ss' | 'v64-td' | 'v85' | 'v89' | 'v93-ss' | 'v94-ss' | 'v95-r1';
+type ModelRuleId = 'v62' | 'v64-ss' | 'v64-td' | 'v85' | 'v89' | 'v93-ss' | 'v94-ss' | 'v95-r1' | 'v96-ss';
 /** The side each rule flips TO. A later pass (weight-miss) can flip a lean back; the
  *  snapshot only keeps the tag while the lean still sits on the rule's side. */
-const MODEL_RULE_SIDE: Record<ModelRuleId, 'over' | 'under'> = { v62: 'over', 'v64-ss': 'under', 'v64-td': 'under', v85: 'under', v89: 'under', 'v93-ss': 'over', 'v94-ss': 'under', 'v95-r1': 'over' };
+const MODEL_RULE_SIDE: Record<ModelRuleId, 'over' | 'under'> = { v62: 'over', 'v64-ss': 'under', 'v64-td': 'under', v85: 'under', v89: 'under', 'v93-ss': 'over', 'v94-ss': 'under', 'v95-r1': 'over', 'v96-ss': 'over' };
 /** GLOW-UP 552f · MODEL v69 — flip rules that have switched themselves off (RULE SWITCH,
  *  under the Rule Scoreboard). Read from storage before the first lean is built; empty
  *  means every rule is on. */
@@ -8237,6 +8237,39 @@ function calcSSLean(
       conf = 60;
       ssRule = 'v94-ss';
       reasons.unshift({ icon: 'neg', text: `Under: ${why} (model v94)` });
+    }
+  }
+
+  // MODEL v96: the matchup verdict moves the lean. A board SS UNDER is called OVER when at
+  // least one tested over read fires (step-down spot, opponent took 80+ in each of his last
+  // two, opponent takes 5.5+ a minute over his UFC career) and no under read does (step up,
+  // opponent takes 2.5 or fewer a minute). Since 2012 one over read and no under read went
+  // over 60% of 422 rebuilt lines. On the 29-card 2026 replay (v93/v94 applied first) the
+  // flipped unders went over 27 of 35 legs (10 fights); model gate PASS 10-0 of 10.
+  // No-leans stay (3-3 as overs) and overs are untouched. engine-diag/matchup-verdict-1117/mv4.py
+  if (lean === 'under') {
+    const imp = (ml: number | null | undefined): number | null => (ml == null || !Number.isFinite(ml) || ml === 0 ? null : ml < 0 ? -ml / (-ml + 100) : 100 / (ml + 100));
+    const pWin = imp(moneyline);
+    const oh = (oppDB?.history || []).filter(x => Number(x.timeSecs) > 0);
+    const oMins = oh.reduce((a, x) => a + Number(x.timeSecs) / 60, 0);
+    const oAbs = oMins >= 30 ? oh.reduce((a, x) => a + (Number(x.oppStats?.sigStr) || 0), 0) / oMins : null;
+    const o2 = oh.slice(0, 2).map(x => Number(x.oppStats?.sigStr) || 0);
+    const overReads: string[] = [];
+    if (pWin != null && pWin >= STEP_DOWN_FAV && history.length >= 3 && stepDownOpp(oppDB)) overReads.push('step-down spot');
+    if (o2.length === 2 && Math.min(...o2) >= 80) overReads.push(`his opponent took ${o2[1]} and ${o2[0]} in his last two`);
+    if (oAbs != null && oAbs >= 5.5) overReads.push(`his opponent takes ${oAbs.toFixed(1)} a minute`);
+    const underRead = !!up || (oAbs != null && oAbs <= 2.5);
+    if (overReads.length && !underRead && history.length >= 3) {
+      const why = `Matchup verdict: ${overReads.join(', ')}, and no read says under`;
+      if (_rulesOff.has('v96-ss')) {
+        ssShadow = 'v96-ss';
+        reasons.push({ icon: 'neu', text: `${why}. The v96 flip to the over is switched off: its overs stopped beating the under on recent cards` });
+      } else {
+        lean = 'over';
+        conf = 60;
+        ssRule = 'v96-ss';
+        reasons.unshift({ icon: 'pos', text: `Over: ${why} (model v96)` });
+      }
     }
   }
 
@@ -26545,6 +26578,9 @@ const RULE_SCOREBOARD: RuleScoreSpec[] = [
   { id: 'v94-ss', version: 94, stat: 'ss', title: 'Step up in opponent \u2192 SS under',
     what: 'An SS no-lean is called under when the fighter\u2019s win chance is 25+ points below his last fights\u2019 average and the opponent takes under 4.5 SS a minute',
     promise: 60, promiseNote: 'the under hit 60% of 626 such fights since 2012 against rebuilt lines; 30 of 46 no-lean legs on 2026 posted lines', keepAt: 55, floor: 50 },
+  { id: 'v96-ss', version: 96, stat: 'ss', title: 'Matchup verdict says over \u2192 SS under becomes over',
+    what: 'An SS under is called over when at least one tested over read fires (step-down spot, opponent took 80+ in each of his last two, opponent takes 5.5+ a minute) and no under read does (step up, opponent takes 2.5 or fewer a minute)',
+    promise: 60, promiseNote: 'one over read and no under read went over 60% of 422 fights since 2012 against rebuilt lines; the flipped unders went over 27 of 35 legs on 2026 posted lines (gate 10-0)', keepAt: 55, floor: 50 },
   { id: 'v95-r1', version: 95, stat: 'ss_r1', title: 'Role swing vs hittable opponent \u2192 round 1 SS over',
     what: 'A round 1 SS under or no-lean is called over in the same spot as v93: the favourite with a win chance 25+ points above his last fights\u2019 average, against an opponent who takes 4.5+ SS a minute',
     promise: 69, promiseNote: 'the round 1 over hit 69% of 102 such fights since 2012 against rebuilt lines (73% then 66%); 6 of 6 legs on 2026 posted lines', keepAt: 55, floor: 50 },
@@ -26663,7 +26699,7 @@ const RULE_SWITCH_KEY = 'rule_switch_v1';
 const RULE_SWITCH_CARDS = 10;
 const RULE_SWITCH_MIN_LEGS = 20;
 const RULE_SWITCH_ON_AT = 55;
-const FLIP_RULE_IDS: ModelRuleId[] = ['v62', 'v64-ss', 'v64-td', 'v85', 'v89', 'v93-ss', 'v94-ss', 'v95-r1'];
+const FLIP_RULE_IDS: ModelRuleId[] = ['v62', 'v64-ss', 'v64-td', 'v85', 'v89', 'v93-ss', 'v94-ss', 'v95-r1', 'v96-ss'];
 type RuleSwitchRow = { on: boolean; changedAt: string | null; h: number; n: number; cards: number };
 type RuleSwitchState = { at: string; rules: Partial<Record<ModelRuleId, RuleSwitchRow>> };
 let _ruleSwitchLoad: Promise<void> | null = null;
@@ -26704,7 +26740,7 @@ function decideRuleSwitch(prev: RuleSwitchRow | undefined, rec: { h: number; n: 
   }
   return { on, changedAt: on === was ? (prev?.changedAt ?? null) : nowIso, ...rec };
 }
-const RULE_SWITCH_NAME: Record<ModelRuleId, string> = { v62: 'v62 FP flip', 'v64-ss': 'v64 SS flip', 'v64-td': 'v64 TD flip', v85: 'v85 FP over check', v89: 'v89 FP underdog check', 'v93-ss': 'v93 SS role swing flip', 'v94-ss': 'v94 SS step up under', 'v95-r1': 'v95 R1 SS role swing flip' };
+const RULE_SWITCH_NAME: Record<ModelRuleId, string> = { v62: 'v62 FP flip', 'v64-ss': 'v64 SS flip', 'v64-td': 'v64 TD flip', v85: 'v85 FP over check', v89: 'v89 FP underdog check', 'v93-ss': 'v93 SS role swing flip', 'v94-ss': 'v94 SS step up under', 'v95-r1': 'v95 R1 SS role swing flip', 'v96-ss': 'v96 SS matchup verdict flip' };
 /** Re-checks every flip rule on its settled record; saves the result, and toasts and
  *  rebuilds the leans when one switches. Runs when the analyzer first reads the
  *  settled record and on every Archive render (so a settle there is picked up). A
@@ -28521,6 +28557,7 @@ function challengerLuckGate(diff: Map<string, PromoLeg[]>): Set<string> {
 const MATCHUP_READ_RULES: Array<{ id: ModelRuleId; tag: string; title: string; built: string }> = [
   { id: 'v93-ss', tag: 'v93', title: 'Role swing \u2192 SS over', built: '67% of 103 since 2012' },
   { id: 'v94-ss', tag: 'v94', title: 'Step up \u2192 SS under', built: 'under about 60% of 626 since 2012' },
+  { id: 'v96-ss', tag: 'v96', title: 'Verdict says over \u2192 SS over', built: 'over 60% of 422 since 2012; 27 of 35 flipped legs in 2026' },
   { id: 'v95-r1', tag: 'v95', title: 'Role swing \u2192 R1 SS over', built: '69% of 102 since 2012' },
 ];
 const MATCHUP_READ_CHALLENGERS = ['matchup-verdict-ss-over', 'matchup-verdict-ss-under', 'step-down-ss-over', 'market-long-ss-over'];
