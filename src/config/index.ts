@@ -1049,7 +1049,11 @@ export const FP_LEAGUE_MEAN_PP = 50.8;
 //   92 — the new-senses takedown model checks the TD lean (pass 820), after the v64 flip.
 //      A TD lean it disagrees with (cut 0.45) becomes no lean; it never calls a side
 //      itself. Numbers in analyzer.ts inside calcTDLean.
-export const MODEL_VERSION = 92;
+//   93 — role swing (pass 825): an SS under or no-lean becomes an over when the fighter is
+//      the favourite with a win chance 25+ points above the average of his last fights
+//      (closing odds, src/data/odds-history.ts) and the opponent takes 4.5+ SS a minute.
+//      Rule id v93-ss, with a switch. Numbers in analyzer.ts above roleSwing.
+export const MODEL_VERSION = 93;
 
 /** GLOW-UP 649: a promoted source's pull on a lean's confidence (points). */
 export const PROMO_AGREE_CONF = 3;

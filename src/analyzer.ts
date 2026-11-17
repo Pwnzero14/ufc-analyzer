@@ -57,7 +57,8 @@ import { LOCK_COUNT, pickLocks, lockRank, lockConfBand, lockKindKey, lockCutoffM
 import { archiveCardDays, cardDayOf, cardHasStarted, localDay, preCardSnaps } from './services/snap-cutoff.js';
 import { atlasFightsReady, atlasMatch, atlasPair, loadAtlasFights, ATLAS_K, type AtlasStat } from './services/corr-atlas.js';
 import { loadTmLines, tmFeatures, tmHistory, tmLine, TM_BLEND, type TmStat } from './services/tm-lines.js';
-import { loadSenses, sensesReady, sensesR1, sensesCtrl, sensesTd, sensesFightMap, type SensesRead, type SensesCtrlRead, type SensesTdRead, type FightMap } from './services/senses.js';
+import ODDS_HISTORY from './data/odds-history.js';
+import { sensesKey, loadSenses, sensesReady, sensesR1, sensesCtrl, sensesTd, sensesFightMap, type SensesRead, type SensesCtrlRead, type SensesTdRead, type FightMap } from './services/senses.js';
 import { loadLeanTrust, leanTrustReady, trustSidePct, isTrustStat } from './services/lean-trust.js';
 import { isFullAgree, rankFaPicks, faRecord, FA_MIN_SRCS, FA_LOG_MAX, type FaPick, type FaLog, type FaLogLeg, type FaLogCard, type FaRecord, type FaCount } from './services/full-agree.js';
 import { buildTrustSlips, rankTsLegs, tsRecord, tsBreakEven, TS_SIZES, trustBandCheck, TRUST_BANDS, TRUST_DRIFT_PTS, TRUST_DRIFT_CARDS, TRUST_DRIFT_MIN_N, type TrustLeg, type TsLeg, type TsBook, type TsLog, type TsLogCard, type TsRecord } from './services/trust-slips.js';
@@ -171,10 +172,10 @@ interface ModelRivalryResult {
   strongDissent: ModelRivalryOpinion | null;
 }
 /** GLOW-UP 544g — model rules that flip a lean's side, graded live by the Rule Scoreboard. */
-type ModelRuleId = 'v62' | 'v64-ss' | 'v64-td' | 'v85' | 'v89';
+type ModelRuleId = 'v62' | 'v64-ss' | 'v64-td' | 'v85' | 'v89' | 'v93-ss';
 /** The side each rule flips TO. A later pass (weight-miss) can flip a lean back; the
  *  snapshot only keeps the tag while the lean still sits on the rule's side. */
-const MODEL_RULE_SIDE: Record<ModelRuleId, 'over' | 'under'> = { v62: 'over', 'v64-ss': 'under', 'v64-td': 'under', v85: 'under', v89: 'under' };
+const MODEL_RULE_SIDE: Record<ModelRuleId, 'over' | 'under'> = { v62: 'over', 'v64-ss': 'under', 'v64-td': 'under', v85: 'under', v89: 'under', 'v93-ss': 'over' };
 /** GLOW-UP 552f · MODEL v69 — flip rules that have switched themselves off (RULE SWITCH,
  *  under the Rule Scoreboard). Read from storage before the first lean is built; empty
  *  means every rule is on. */
@@ -8196,6 +8197,25 @@ function calcSSLean(
       conf = 58;
       ssRule = 'v64-ss';
       reasons.unshift({ icon: 'pos', text: `Under, not over: SS overs below 72 confidence on non-favourites have hit about 42% (n=282), so the under has hit 58%` });
+    }
+  }
+
+  // MODEL v93: a role swing against a hittable opponent calls the SS OVER (numbers above
+  // roleSwing). His recent low totals came against far better fighters; the lean's
+  // record-at-the-line maths cannot see that, the closing odds can.
+  const swing = history.length >= 3 ? roleSwing(name, db, oppDB, moneyline) : null;
+  if (swing) {
+    const why = `Role swing: ${roleSwingText('his opponent', swing)}`;
+    if (lean === 'over') {
+      reasons.push({ icon: 'pos', text: `${why}.` });
+    } else if (_rulesOff.has('v93-ss')) {
+      ssShadow = 'v93-ss';
+      reasons.push({ icon: 'neu', text: `${why}. The v93 flip to the over is switched off: its overs stopped beating the under on recent cards` });
+    } else {
+      lean = 'over';
+      conf = 62;
+      ssRule = 'v93-ss';
+      reasons.unshift({ icon: 'pos', text: `Over: ${why} (model v93)` });
     }
   }
 
@@ -26471,6 +26491,9 @@ const RULE_SCOREBOARD: RuleScoreSpec[] = [
   { id: 'v89', version: 89, stat: 'fp', title: 'FP overs on the fantasy underdog → under',
     what: 'An FP over is called under when the fighter\u2019s FP line sits 8 or more under the opponent\u2019s on the same book',
     promise: 69, promiseNote: 'the under hit 99 of 144 on every Pick6 FP line like that since April (29 cards); the live overs there hit 2 of 8', replay: [47.5, 49.2], keepAt: 60, floor: 50 },
+  { id: 'v93-ss', version: 93, stat: 'ss', title: 'Role swing vs hittable opponent \u2192 SS over',
+    what: 'An SS under or no-lean is called over when the fighter is the favourite with a win chance 25+ points above his last fights\u2019 average and the opponent takes 4.5+ SS a minute',
+    promise: 67, promiseNote: 'the over hit 67% of 103 such fights since 2012 against rebuilt lines (63% then 69%); 13 of 17 legs on 2026 posted lines', keepAt: 55, floor: 50 },
   { id: 'v63', version: 63, stat: null, title: 'Parlay legs priced at 56%',
     what: 'Parlay Lab prices every leg 55–57%; v55 priced them about 52%',
     promise: 56, promiseNote: 'legs should hit about the price v63 puts on them', keepAt: 54, floor: 50 },
@@ -26585,7 +26608,7 @@ const RULE_SWITCH_KEY = 'rule_switch_v1';
 const RULE_SWITCH_CARDS = 10;
 const RULE_SWITCH_MIN_LEGS = 20;
 const RULE_SWITCH_ON_AT = 55;
-const FLIP_RULE_IDS: ModelRuleId[] = ['v62', 'v64-ss', 'v64-td', 'v85', 'v89'];
+const FLIP_RULE_IDS: ModelRuleId[] = ['v62', 'v64-ss', 'v64-td', 'v85', 'v89', 'v93-ss'];
 type RuleSwitchRow = { on: boolean; changedAt: string | null; h: number; n: number; cards: number };
 type RuleSwitchState = { at: string; rules: Partial<Record<ModelRuleId, RuleSwitchRow>> };
 let _ruleSwitchLoad: Promise<void> | null = null;
@@ -26626,7 +26649,7 @@ function decideRuleSwitch(prev: RuleSwitchRow | undefined, rec: { h: number; n: 
   }
   return { on, changedAt: on === was ? (prev?.changedAt ?? null) : nowIso, ...rec };
 }
-const RULE_SWITCH_NAME: Record<ModelRuleId, string> = { v62: 'v62 FP flip', 'v64-ss': 'v64 SS flip', 'v64-td': 'v64 TD flip', v85: 'v85 FP over check', v89: 'v89 FP underdog check' };
+const RULE_SWITCH_NAME: Record<ModelRuleId, string> = { v62: 'v62 FP flip', 'v64-ss': 'v64 SS flip', 'v64-td': 'v64 TD flip', v85: 'v85 FP over check', v89: 'v89 FP underdog check', 'v93-ss': 'v93 SS role swing flip' };
 /** Re-checks every flip rule on its settled record; saves the result, and toasts and
  *  rebuilds the leans when one switches. Runs when the analyzer first reads the
  *  settled record and on every Archive render (so a settle there is picked up). A
@@ -26922,6 +26945,46 @@ function stepDownOpp(oppDb: FighterDB | null | undefined): StepDownOpp | null {
 }
 const stepDownText = (opp: string, o: StepDownOpp): string =>
   `${opp} takes ${o.abspm.toFixed(1)} strikes a minute, has no knockout win or knockdown in his last ${o.n} and went to a decision in ${o.decisions} of them. Favourites against an opponent like that went over their strike line 65% of the time (164 fights since 2012), and 60% when the line was already raised above their average`;
+
+// 825 · MODEL v93 · Role swing (Abdi's read, 2026-11-16: Hooker is the favourite for the
+// first time in a while after Tsarukyan, Saint Denis and Parnasse). The closing moneyline
+// is the market's own rating of the level of competition. A fighter who is the favourite
+// now (55%+) with a win chance 25+ points above the average of his last fights, against
+// an opponent who takes 4.5+ SS a minute, went over his rebuilt SS line 67% of 103 since
+// 2012 (63% of 41 in 2012-2020, 69% of 62 since 2021), and 82% of 28 when the opponent was
+// also a full step-down spot. The swing alone did nothing (50% of 363) and neither did
+// "favourite after two fights as the underdog" (54%); the opposite swing, a step UP of 25+
+// points, went over only 41% of 702. On this year's posted lines (29-card replay): 5
+// fights, 13 of 17 legs over, the 4 legs that flipped from under all hit. Gate THIN.
+// engine-diag/step-down-1116/sd6.py, sd7.py.
+const ROLE_SWING_MIN = 0.25;
+interface RoleSwing { now: number; before: number; fights: number; abspm: number }
+function roleSwing(name: string, db: FighterDB | null, oppDb: FighterDB | null | undefined, moneyline: number | null): RoleSwing | null {
+  if (moneyline == null || !Number.isFinite(moneyline) || moneyline === 0) return null;
+  // His own price with half a typical vig taken off (the history file is vig-free).
+  const now = (moneyline < 0 ? -moneyline / (-moneyline + 100) : 100 / (moneyline + 100)) - 0.025;
+  if (now < STEP_DOWN_FAV) return null;
+  const hist = ODDS_HISTORY.fighters[sensesKey(name)];
+  if (!hist?.length) return null;
+  // Silent when the fighter cache holds a UFC fight the odds file has not seen.
+  const cardMs = upcomingEventTs > Date.now() - 2 * 864e5 ? upcomingEventTs : Date.now();
+  const ufc = tmHistory(db?.history, cardMs);
+  const lastYmd = hist[hist.length - 1][0];
+  const lastMs = Date.UTC(Math.floor(lastYmd / 10000), Math.floor(lastYmd / 100) % 100 - 1, lastYmd % 100);
+  const newest = ufc.length ? new Date(String(ufc[ufc.length - 1].date)).getTime() : NaN;
+  if (Number.isFinite(newest) && newest - lastMs > 3 * 864e5) return null;
+  const prev = hist.slice(-3).map(x => x[1]).filter((v): v is number => v != null);
+  if (prev.length < 2) return null;
+  const before = prev.reduce((a, v) => a + v, 0) / prev.length;
+  if (now - before < ROLE_SWING_MIN) return null;
+  const h = (oppDb?.history || []).slice(0, 5).filter(x => Number(x.timeSecs) > 0);
+  const mins = h.reduce((a, x) => a + Number(x.timeSecs) / 60, 0);
+  if (h.length < 3 || !(mins > 0)) return null;
+  const abspm = h.reduce((a, x) => a + (Number(x.oppStats?.sigStr) || 0), 0) / mins;
+  return abspm >= 4.5 ? { now, before, fights: prev.length, abspm } : null;
+}
+const roleSwingText = (opp: string, r: RoleSwing): string =>
+  `the market has him about ${Math.round(r.now * 100)}% to win after an average of ${Math.round(r.before * 100)}% in his last ${r.fights} fights, so this is a clear step down in opponent, and ${opp} takes ${r.abspm.toFixed(1)} strikes a minute. Fighters in that spot went over their strike line 67% of the time (103 fights since 2012)`;
 function shadowWinChance(f: AnalyzerFighter, opp: AnalyzerFighter | null): number | null {
   const imp = (ml: number): number | null => (!Number.isFinite(ml) || ml === 0 ? null : ml < 0 ? -ml / (-ml + 100) : 100 / (ml + 100));
   const p = imp(Number(f.moneyline ?? resolveMoneylineFromMap(f.name)));
@@ -52368,6 +52431,13 @@ function brainMatchup(name: string): { opp: string; notes: MatchupNote[] } | nul
   const notes = matchupNotes(brainFor(_brain, f.name, tpSame)?.e, brainFor(_brain, o.name, tpSame)?.e, prettyName(o.name));
   // 824: the step-down spot, read from the fighter cache (no brain entry needed).
   const p = shadowWinChance(f, o), sd = p != null && p >= STEP_DOWN_FAV ? stepDownOpp(o.db) : null;
+  const rs = roleSwing(f.name, f.db ?? null, o.db, Number(f.moneyline ?? resolveMoneylineFromMap(f.name)));
+  if (rs) notes.unshift({ stat: 'SS', title: 'Role swing', text: `For ${prettyName(f.name)} ${roleSwingText(prettyName(o.name), rs)}.` });
+  // 825: the opponent let each of his last two opponents pile up strikes. Since 2012 a fighter
+  // facing one who took 80+ in both went over his rebuilt SS line 61% of 210 (57% then 62%),
+  // 66% of 61 at 100+ in both. "Above that opponent's own rate" added little (55%), so it is not used.
+  const o2 = (o.db?.history || []).filter(x => Number(x.timeSecs) > 0).slice(0, 2).map(x => Number(x.oppStats?.sigStr) || 0);
+  if (o2.length === 2 && Math.min(...o2) >= 80) notes.unshift({ stat: 'SS', title: 'Taking a lot lately', text: `${prettyName(o.name)} took ${o2[1]} and ${o2[0]} strikes in his last two fights. Fighters facing an opponent who took 80+ in both went over their strike line 61% of the time (210 fights since 2012)${Math.min(...o2) >= 100 ? ', and 66% when it was 100+ in both (61 fights)' : ''}.` });
   if (sd) notes.unshift({ stat: 'SS', title: 'Step-down spot', text: `${stepDownText(prettyName(o.name), sd)}.` });
   return notes.length ? { opp: prettyName(o.name), notes } : null;
 }
