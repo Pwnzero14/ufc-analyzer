@@ -1053,7 +1053,11 @@ export const FP_LEAGUE_MEAN_PP = 50.8;
 //      the favourite with a win chance 25+ points above the average of his last fights
 //      (closing odds, src/data/odds-history.ts) and the opponent takes 4.5+ SS a minute.
 //      Rule id v93-ss, with a switch. Numbers in analyzer.ts above roleSwing.
-export const MODEL_VERSION = 93;
+//   94 — step up (pass 826): the opposite swing. A win chance 25+ points below the average
+//      of his last fights, against an opponent who takes under 4.5 SS a minute: an SS
+//      no-lean becomes an under (rule id v94-ss, with a switch), an SS under gains 6
+//      confidence, an over is left alone. Numbers in analyzer.ts above stepUp.
+export const MODEL_VERSION = 94;
 
 /** GLOW-UP 649: a promoted source's pull on a lean's confidence (points). */
 export const PROMO_AGREE_CONF = 3;

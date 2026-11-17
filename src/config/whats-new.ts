@@ -16,6 +16,11 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: '826', date: '2026-11-17', title: 'Step up: a much tougher opponent than his last few (MODEL v94)',
+    text: 'The strikes lean now reads the opposite of the role swing. When a fighter\u2019s win chance is 25 or more points below the average of his last fights, and his opponent takes under 4.5 strikes a minute, a strikes line with no lean becomes an UNDER and an existing under gains a little confidence. An over is left alone, because flipping overs in this spot lost on posted lines. Fighters in that spot went over their strike line only about 40% of the time since 2012 (both before and after 2021). On this year\u2019s posted lines the board\u2019s own unders there hit 36 of 40, and the no-lean lines went under 30 of 46. The fighter card shows a Step up matchup note, and the rule has an off switch on the Rule Scoreboard. Press Generate Predictions after updating.',
+    where: 'Fight Board \u203a SS lean \u00b7 Fighter card \u203a Matchup notes \u00b7 Rule Scoreboard',
+  },
+  {
     id: '825', date: '2026-11-16', title: 'Role swing: the favourite again after a run of tougher fights (MODEL v93)',
     text: 'The strikes lean now reads the level of competition from the closing odds. When a fighter is the favourite with a win chance 25 or more points above the average of his last fights, and his opponent takes 4.5 or more strikes a minute, an SS under or no-lean becomes an OVER. That spot went over 67% of 103 fights since 2012 (63% in 2012-2020, 69% since 2021), and 13 of 17 legs on this year\u2019s posted lines. The swing alone did nothing, and the opposite swing, a step up of 25 or more points, went over only 41%. On this card it moves Dan Hooker\u2019s strikes to the over: about 63% to win after an average of 20% against Tsarukyan, Saint Denis and Parnasse, facing an opponent who takes 6.5 a minute. The rule has an off switch on the Rule Scoreboard like the other flips. Press Generate Predictions after updating.',
     where: 'Fight Board \u203a SS lean \u00b7 Rule Scoreboard',
