@@ -21,6 +21,11 @@ export const WHATS_NEW: WhatsNewEntry[] = [
     where: 'Fight Board \u203a \ud83d\udcd3 chip \u203a Matchup \u00b7 Archive \u203a Challengers',
   },
   {
+    id: '835', date: '2026-11-17', title: 'Second Opinion record',
+    text: 'The round-by-round models remove round 1 strikes, control and takedown leans they disagree with. A new card in the Archive grades both sides of that live: how the leans they kept did, and how the side they removed would have done. Each new lean read now remembers whether the model agreed, so it fills from Saturday\u2019s card on. No lean changed.',
+    where: 'Archive \u203a Scoreboards \u203a Second Opinion',
+  },
+  {
     id: '834', date: '2026-11-17', title: 'Phone: top bar clear of the notch again',
     text: 'On the phone the top bar (ALL CLEAR, NOT GRADED, \u22ef and the laptop pill) had slid up under the clock and notch, where the iPhone ignores taps. It sits below them again and answers taps. My Bets also stops waiting on grey boxes if the Rule Scoreboard ever fails: only that section drops out.',
     where: 'Phone \u203a top bar \u00b7 Bets',

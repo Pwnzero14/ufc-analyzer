@@ -210,6 +210,9 @@ interface LeanResult {
    *  itself off, so the lean keeps its own side. Snapshots keep it so the Rule Scoreboard
    *  goes on grading the rule's side and can switch it back on. */
   ruleShadow?: ModelRuleId;
+  /** 835 Second Opinion: the senses model's check on this lean (v90 R1 SS, v91 CTRL, v92 TD).
+   *  'agree' = it kept the lean; 'over'/'under' = it removed a lean on that side (lean is push). */
+  sense?: 'agree' | 'over' | 'under';
   avg?: number; 
   line?: number; 
   type?: string; 
@@ -8535,6 +8538,7 @@ function calcSSR1Lean(
   // MODEL v90: the new-senses model checks the hand lean, and speaks where it has none.
   let outLine = line;
   let sensesLead: string | null = null;
+  let r1Sense: LeanResult['sense'];
   if (lean === 'push') {
     const u = sensesR1Read(name, oppName, db, maxL);
     const o = u && u.p < SENSES_SURE_UNDER ? null : sensesR1Read(name, oppName, db, minL);
@@ -8553,7 +8557,9 @@ function calcSSR1Lean(
       const pct = Math.round(s.p * 100);
       if (lean === 'over' ? s.p >= 0.5 : s.p < 0.5) {
         reasons.push({ icon: lean === 'over' ? 'pos' : 'neg', text: `Round-by-round model agrees: it gives the over ${pct}%${sensesWhy(s)}` });
+        r1Sense = 'agree';
       } else {
+        r1Sense = lean === 'over' ? 'over' : 'under';
         reasons.unshift({ icon: 'neu', text: `No round 1 lean: the record says ${lean}, but the round-by-round model gives the over ${pct}%${sensesWhy(s)}. When the two disagreed the record's side hit 11 of 35 (model v90)` });
         lean = 'push'; conf = 50;
       }
@@ -8606,6 +8612,7 @@ function calcSSR1Lean(
     type: 'ss_r1',
     rule: r1Rule,
     ruleShadow: r1Shadow,
+    sense: r1Sense,
   };
 }
 
@@ -8996,13 +9003,16 @@ function calcTDLean(
   // third of the season (76 / 71 / 74% against 70 / 70 / 68%), 9 cards better, 6 worse.
   // The 39 leans it removed had hit 20, a coin. Smaller than the round 1 and control
   // gains: the hand TD lean was already the best of the stat leans.
+  let tdSense: LeanResult['sense'];
   if (lean !== 'push') {
     const s = sensesTdRead(name, oppName, db, line_td);
     if (s) {
       const pct = Math.round(s.p * 100);
       if (lean === 'over' ? s.p >= SENSES_TD_CUT : s.p < SENSES_TD_CUT) {
         reasons.push({ icon: lean === 'over' ? 'pos' : 'neg', text: `Round-by-round model agrees: it gives the over ${pct}%${sensesTdWhy(s)}` });
+        tdSense = 'agree';
       } else {
+        tdSense = lean === 'over' ? 'over' : 'under';
         reasons.unshift({ icon: 'neu', text: `No takedown lean: the record says ${lean}, but the round-by-round model gives the over ${pct}%${sensesTdWhy(s)}. When the two disagreed the record's side hit 20 of 39 (model v92)` });
         lean = 'push'; conf = 50; tdRule = undefined;
       }
@@ -9031,6 +9041,7 @@ function calcTDLean(
     type: 'td',
     rule: tdRule,
     ruleShadow: tdShadow,
+    sense: tdSense,
   };
 }
 
@@ -13179,13 +13190,16 @@ function calcCTRLLean(
   // overs 21 of 51 -> 13 of 24, unders 65 of 91 -> 63 of 85, ahead in each third of the
   // season (71 / 60 / 81% against 64 / 53 / 65%), 10 cards better, 6 worse. The 33 leans
   // it removed had hit 10 (the overs 8 of 27).
+  let ctrlSense: LeanResult['sense'];
   if (lean !== 'push') {
     const s = sensesCtrlRead(name, oppName, db, line_ctrl);
     if (s) {
       const pct = Math.round(s.p * 100);
       if (lean === 'over' ? s.p >= SENSES_CTRL_CUT : s.p < SENSES_CTRL_CUT) {
         reasons.push({ icon: lean === 'over' ? 'pos' : 'neg', text: `Round-by-round model agrees: it gives the over ${pct}%${sensesCtrlWhy(s)}` });
+        ctrlSense = 'agree';
       } else {
+        ctrlSense = lean === 'over' ? 'over' : 'under';
         reasons.unshift({ icon: 'neu', text: `No control lean: the record says ${lean}, but the round-by-round model gives the over ${pct}%${sensesCtrlWhy(s)}. When the two disagreed the record's side hit 10 of 33 (model v91)` });
         lean = 'push'; conf = 50;
       }
@@ -13237,7 +13251,8 @@ function calcCTRLLean(
     verdict,
     avg: avgCTRL,
     line: line_ctrl,
-    type: 'ctrl'
+    type: 'ctrl',
+    sense: ctrlSense,
   };
 }
 
@@ -19786,7 +19801,7 @@ async function persistAiLeanSnapshot(fighters: AnalyzerFighter[]): Promise<void>
             const snapBook = getSourceActivePlatformKey(f, st);
             const snapTrust = l.lean === 'over' || l.lean === 'under' ? leanTrustPct(f, st, l.lean, snapLine, snapBook) : null;
             const snapLk = l.lean === 'over' || l.lean === 'under' ? lockScoreFor(st, l.lean, l.conf || 0, snapTrust) : null;
-            return [[st, { lean: l.lean, conf: l.conf || 0, line: snapLine, platform: snapBook, ...(rule ? { rule } : {}), ...(ruleShadow ? { ruleShadow } : {}), ...(snapTrust != null ? { trust: snapTrust } : {}), ...(snapLk != null && leanTrustReady() ? { lk: Math.round(snapLk) } : {}) }]];
+            return [[st, { lean: l.lean, conf: l.conf || 0, line: snapLine, platform: snapBook, ...(rule ? { rule } : {}), ...(ruleShadow ? { ruleShadow } : {}), ...(l.sense ? { sense: l.sense } : {}), ...(snapTrust != null ? { trust: snapTrust } : {}), ...(snapLk != null && leanTrustReady() ? { lk: Math.round(snapLk) } : {}) }]];
           })),
         };
       })
@@ -23465,7 +23480,7 @@ const DATA_SECTION_GROUPS: Record<string, string> = {
   // GLOW-UP 575 — the rule and engine report cards fell into 'Other', which
   // made a poor tab name once the groups became tabs. No colour rule is keyed
   // to it, so their headers keep the default gold.
-  'base-bench': 'Scoreboards', 'division-grid': 'Scoreboards', 'matchup-reads': 'Scoreboards', 'rule-scoreboard': 'Scoreboards', challengers: 'Scoreboards', promotion: 'Scoreboards', 'rule-miner': 'Scoreboards', 'lean-stability': 'Scoreboards', 'reason-score': 'Scoreboards', 'ss-stack-score': 'Scoreboards', 'fp-target-score': 'Scoreboards', 'apex-unders': 'Scoreboards', 'chip-score': 'Scoreboards', 'version-league': 'Scoreboards',
+  'base-bench': 'Scoreboards', 'division-grid': 'Scoreboards', 'matchup-reads': 'Scoreboards', 'second-opinion': 'Scoreboards', 'rule-scoreboard': 'Scoreboards', challengers: 'Scoreboards', promotion: 'Scoreboards', 'rule-miner': 'Scoreboards', 'lean-stability': 'Scoreboards', 'reason-score': 'Scoreboards', 'ss-stack-score': 'Scoreboards', 'fp-target-score': 'Scoreboards', 'apex-unders': 'Scoreboards', 'chip-score': 'Scoreboards', 'version-league': 'Scoreboards',
   'engine-backtest': 'Scoreboards', 'miss-autopsy': 'Scoreboards',
   'cal-curve': 'Calibration', 'cal-diagnosis': 'Calibration', 'cal-trend': 'Calibration',
   'cal-recal': 'Calibration', 'cal-bias': 'Calibration',
@@ -23495,7 +23510,7 @@ const PALETTE_SECTIONS: Array<[string, string, string]> = [
   ['bet-check', 'Bet Check', 'mybets'], ['card-exposure', 'Card Exposure', 'mybets'], ['placed-ledger', 'My Placed Ledger', 'mybets'], ['parlay-ledger', 'My Parlay Ledger', 'mybets'],
   ['bankroll', 'Bankroll', 'mybets'], ['season-buckets', 'Season by Bucket', 'mybets'], ['vs-board', 'You vs the Board', 'mybets'], ['vs-model', 'You vs the Model', 'mybets'], ['why-tags', 'Why I Took It', 'mybets'],
   ['same-fight-score', 'Same-Fight Scorecard', 'mybets'],
-  ['base-bench', 'Base Rate Benchmark', 'archive'], ['division-grid', 'Division Heat Grid', 'archive'], ['matchup-reads', 'Matchup Reads Scorecard', 'archive'], ['rule-scoreboard', 'Rule Scoreboard', 'archive'], ['challengers', 'Challengers', 'archive'], ['promotion', 'Promotion Board', 'archive'], ['rule-miner', 'Rule Miner', 'archive'], ['lean-stability', 'Lean Stability', 'archive'], ['reason-score', 'Reason Scorecard', 'archive'], ['ss-stack-score', 'SS Stack Scorecard', 'archive'], ['fp-target-score', 'FP Target Scorecard', 'archive'], ['apex-unders', 'Apex Unders', 'archive'], ['chip-score', 'Chip Scorecard', 'archive'], ['version-league', 'Model Versions', 'archive'],
+  ['base-bench', 'Base Rate Benchmark', 'archive'], ['division-grid', 'Division Heat Grid', 'archive'], ['matchup-reads', 'Matchup Reads Scorecard', 'archive'], ['second-opinion', 'Second Opinion', 'archive'], ['rule-scoreboard', 'Rule Scoreboard', 'archive'], ['challengers', 'Challengers', 'archive'], ['promotion', 'Promotion Board', 'archive'], ['rule-miner', 'Rule Miner', 'archive'], ['lean-stability', 'Lean Stability', 'archive'], ['reason-score', 'Reason Scorecard', 'archive'], ['ss-stack-score', 'SS Stack Scorecard', 'archive'], ['fp-target-score', 'FP Target Scorecard', 'archive'], ['apex-unders', 'Apex Unders', 'archive'], ['chip-score', 'Chip Scorecard', 'archive'], ['version-league', 'Model Versions', 'archive'],
   ['predictions', 'Prop Line Predictions', 'archive'], ['line-accuracy', 'Predictor vs Posted Lines', 'archive'], ['engine-edges', 'Engine vs DraftKings', 'archive'],
   ['learning', 'Learning Summary', 'archive'], ['events', 'Per-Event Results', 'archive'], ['ai-accuracy', 'AI Pick Accuracy by Stat', 'archive'],
   ['entry-clv', 'Board CLV', 'archive'], ['line-timing', 'Bet Early or Late', 'archive'], ['engine-backtest', 'Engine Backtest', 'archive'], ['miss-autopsy', 'Miss Autopsy', 'archive'],
@@ -28668,6 +28683,77 @@ function matchupReadsHtml(
   return { html, summary: `<span style="font-size:10px;color:var(--text-muted)">${summary}</span>` };
 }
 
+/** 835 · SECOND OPINION: the senses models (v90 R1 SS, v91 CTRL, v92 TD) check the hand
+ *  lean and remove the ones they disagree with. Snapshots keep `sense` on each read since
+ *  835 ('agree', or the side removed), so this grades both live: the leans they kept, and
+ *  the side they took away. The vetoes pay off while kept beats removed. */
+function secondOpinionHtml(
+  snapshots: Array<Record<string, any>>,
+  rowsForEvent: (key: string) => PropArchiveRecord[],
+  keyOf: (event: string) => string,
+): { html: string; summary: string } {
+  const { gradeLeg, cardDate } = makeLegGrader(rowsForEvent);
+  const norm = (n: unknown): string => normalizeName(String(n || ''))?.toLowerCase() || '';
+  const pct = (h: number, n: number): string => (n ? `${Math.round(h / n * 100)}%` : '--');
+  const STATS: Array<[string, string, string]> = [['ss_r1', 'v90', 'Round 1 strikes'], ['ctrl', 'v91', 'Control time'], ['td', 'v92', 'Takedowns']];
+  type L = { ek: string; date: string; hit: boolean };
+  const kept: Record<string, L[]> = {}, cut: Record<string, L[]> = {};
+  for (const [st] of STATS) { kept[st] = []; cut[st] = []; }
+  const byEvent = new Map<string, Array<Record<string, any>>>();
+  for (const s of snapshots) { const ek = keyOf(String(s?.event || '')); if (ek) (byEvent.get(ek) || byEvent.set(ek, []).get(ek)!).push(s); }
+  for (const [ek, snaps] of byEvent) {
+    snaps.sort((a, b) => String(b?.capturedAt || '').localeCompare(String(a?.capturedAt || '')));
+    const date = cardDate(ek, String(snaps[0]?.capturedAt || ''));
+    const seen = new Set<string>();
+    for (const s of snaps) for (const p of (s?.picks ?? []) as Array<Record<string, any>>) {
+      const fighter = norm(p?.fighter);
+      if (!fighter || !p?.leans || typeof p.leans !== 'object') continue;
+      for (const [st] of STATS) {
+        const l = (p.leans as Record<string, Record<string, any>>)[st];
+        const k = `${fighter}|${st}`;
+        if (!l || seen.has(k)) continue;
+        seen.add(k);
+        const sense = l.sense, line = finiteLineOrNaN(l.line), platform = String(l.platform || '').toLowerCase();
+        if (sense === 'agree' && (l.lean === 'over' || l.lean === 'under')) {
+          const hit = gradeLeg(ek, fighter, st, platform, l.lean, line);
+          if (hit != null) kept[st].push({ ek, date, hit });
+        } else if (sense === 'over' || sense === 'under') {
+          const hit = gradeLeg(ek, fighter, st, platform, sense, line);
+          if (hit != null) cut[st].push({ ek, date, hit });
+        }
+      }
+    }
+  }
+  const short = (d: string): string => { const t = Date.parse(`${d}T12:00:00Z`); return Number.isFinite(t) ? new Date(t).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' }).toUpperCase() : '\u2014'; };
+  const strip = (legs: L[]): string => {
+    const by = new Map<string, { date: string; legs: L[] }>();
+    for (const l of legs) (by.get(l.ek) || by.set(l.ek, { date: l.date, legs: [] }).get(l.ek)!).legs.push(l);
+    const cards = [...by.values()].sort((a, b) => a.date.localeCompare(b.date)).slice(-5);
+    if (!cards.length) return '<span class="rsb-card-empty">Graded card by card from the next settled card</span>';
+    return cards.map(c => { const h = c.legs.filter(l => l.hit).length, q = h / c.legs.length * 100;
+      return `<span class="rsb-card-chip ${q >= 60 ? 'is-on' : q > 45 ? 'is-mid' : 'is-low'}" title="${short(c.date)}: ${h} of ${c.legs.length} removed sides hit"><b>${short(c.date)}</b><span class="rsb-dots">${c.legs.slice(0, 14).map(l => `<i class="${l.hit ? 'is-hit' : 'is-miss'}"></i>`).join('')}</span></span>`; }).join('');
+  };
+  let kH = 0, kN = 0, cH = 0, cN = 0;
+  const rows = STATS.map(([st, tag, title]) => {
+    const k = kept[st], c = cut[st], kh = k.filter(l => l.hit).length, ch = c.filter(l => l.hit).length;
+    kH += kh; kN += k.length; cH += ch; cN += c.length;
+    const note = c.length < 8 ? 'Too few removed legs to judge yet.'
+      : (kh / Math.max(k.length, 1)) - ch / c.length >= 0.1 ? 'The vetoes are paying off: the leans it kept beat the side it removed.'
+      : ch / c.length >= 0.55 ? 'The removed side is hitting: the vetoes may be costing wins.' : 'About even so far.';
+    return `<div class="mrs-item"><div class="rsb-top"><span class="rsb-ver">${tag}</span><span class="rsb-title">${title}</span><span class="rsb-status">SECOND OPINION</span></div>
+      <div class="rsb-rows"><div class="rsb-row" title="Leans the round-by-round model agreed with, graded on their side."><span class="rsb-k">KEPT</span><span class="rsb-v">${k.length ? `<b class="is-live">${pct(kh, k.length)}</b> <em>${kh}/${k.length}</em>` : '\u2014'}</span><span class="rsb-note">Leans the model agreed with.</span></div>
+      <div class="rsb-row" title="Leans the model removed, graded on the side the hand lean wanted."><span class="rsb-k">REMOVED</span><span class="rsb-v">${c.length ? `<b class="${ch * 2 > c.length ? 'is-gold' : 'is-live'}">${pct(ch, c.length)}</b> <em>${ch}/${c.length}</em>` : '\u2014'}</span><span class="rsb-note">${note}</span></div></div>
+      <div class="rsb-strip">${strip(c)}</div></div>`;
+  });
+  const html = `<div class="rsb mrs">
+      <div class="rsb-intro"><span class="rsb-live"></span><span>The round-by-round models check the round 1 strikes, control and takedown leans and remove the ones they disagree with. Each card here grades both: the leans they kept, and the side they took away (as if the hand lean had stood). Saved from pass 835 on.</span></div>
+      <div class="mrs-sum"><span><b>${pct(kH, kN)}</b> <em>${kH}/${kN} kept leans hit</em></span><span><b>${pct(cH, cN)}</b><em> ${cH}/${cN} removed sides would have hit</em></span></div>
+      <div class="mrs-grid">${rows.join('')}</div>
+    </div>`;
+  const summary = kN || cN ? `kept ${pct(kH, kN)} · removed ${pct(cH, cN)}` : 'grades after the next card';
+  return { html, summary: `<span style="font-size:10px;color:var(--text-muted)">${summary}</span>` };
+}
+
 function challengersHtml(
   log: ShadowCall[],
   rowsForEvent: (key: string) => PropArchiveRecord[],
@@ -31311,6 +31397,9 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
       return matchupReadsHtml(aiSnapshots, log, rowsForEvent, eventDedupeKey);
     } catch { return { html: '', summary: '' }; }
   })();
+  const secondOpinion = (() => {
+    try { return secondOpinionHtml(aiSnapshots, rowsForEvent, eventDedupeKey); } catch { return { html: '', summary: '' }; }
+  })();
   const challengerBoard = (() => {
     try {
       const log = Array.isArray(result[SHADOW_LOG_KEY]) ? (result[SHADOW_LOG_KEY] as ShadowCall[]) : [];
@@ -33923,6 +34012,7 @@ your own ${c.own.hit}/${c.own.n} · taken ${c.taken.hit}/${c.taken.n} · skipped
     ${benchBoard.html ? cSec('base-bench', '', '', 'Base Rate Benchmark', `<span style="font-size:10px;color:var(--text-muted)">${benchBoard.summary}</span>`, benchBoard.html, 'margin-bottom:12px') : ''}
     ${divBoard.html ? cSec('division-grid', '', '', 'Division Heat Grid', `<span style="font-size:10px;color:var(--text-muted)">${divBoard.summary}</span>`, divBoard.html, 'margin-bottom:12px') : ''}
     ${matchupBoard.html ? cSec('matchup-reads', '', '', 'Matchup Reads Scorecard', matchupBoard.summary, matchupBoard.html, 'margin-bottom:12px') : ''}
+    ${secondOpinion.html ? cSec('second-opinion', '', '', 'Second Opinion', secondOpinion.summary, secondOpinion.html, 'margin-bottom:12px') : ''}
     ${cSec('rule-scoreboard', '', '', 'Rule Scoreboard', ruleBoard.summary, ruleBoard.html, 'margin-bottom:12px')}
     ${challengerBoard.html ? cSec('challengers', '', '', 'Challengers', challengerBoard.summary, challengerBoard.html, 'margin-bottom:12px') : ''}
     ${cSec('promotion', '', '', 'Promotion Board', `<span style="font-size:10px;color:var(--text-muted)">${promoBoard.summary} · which sources move the leans</span>`, promoBoard.html, 'margin-bottom:12px')}
