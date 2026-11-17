@@ -16,6 +16,11 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: '830', date: '2026-11-17', title: 'Matchup verdict: every tested strikes read on a fight, counted',
+    text: 'The fighter card\u2019s Matchup section now opens with one verdict line that counts the tested strikes reads on that fight: step-down spot, role swing, opponent taking a lot lately and open target say over; step up and hard target say under. Stacked reads did better than single ones. Since 2012 fighters went over their strike line 50% of the time with no reads, 60% with one over read, 63% with two and 74% with three or more; with one under read they went under 57%, and 64% with two. This year\u2019s posted lines ran the same way. It does not move a lean yet: two new Challengers save each verdict before the card and grade it after.',
+    where: 'Fighter card \u203a Matchup \u00b7 Challengers',
+  },
+  {
     id: '829', date: '2026-11-17', title: 'New Challenger: the book favours a long fight',
     text: 'A tracked rule for your point that the over 2.5 rounds price matters. In a 3-round fight where the Total Rounds market gives over 2.5 a 65% chance or more, a fighter who lands 4 or more strikes a minute against an opponent who takes 4 or more is called over on strikes. There is no history of round prices to test it on (they are saved only since November 6), so it does not move a lean: Challengers grades it card by card. Fight results say it should hit about 61% if the book is right about the length.',
     where: 'Challengers',
