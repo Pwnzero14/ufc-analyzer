@@ -57,7 +57,7 @@ export function brainBullets(md: string | undefined): { head: string; items: Arr
 // opponent (his "kryptonite") was tested and does not repeat; these pairings do, in both
 // 2012-2020 and 2021 on (ufc-brain Rules/Identity tags has the numbers per period).
 // Rates below pool the two periods. Display only.
-export interface MatchupNote { stat: 'CTRL' | 'SS' | 'FT'; title: string; text: string; /** 830: the side a strikes read points to, counted by the matchup verdict. */ side?: 'over' | 'under' }
+export interface MatchupNote { stat: 'CTRL' | 'SS' | 'FT' | 'TD'; title: string; text: string; /** 830: the side a strikes read points to, counted by the matchup verdict. */ side?: 'over' | 'under' }
 /** 830 · MATCHUP VERDICT. The tested strikes reads on one fighter, counted. Each read was
  *  proven alone; this is what happened when they stacked (every UFC fight since 2012
  *  against rebuilt SS lines, 2012-2020 then 2021 on): no reads 50% over of 3,849; one over
