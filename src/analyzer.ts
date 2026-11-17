@@ -26870,7 +26870,7 @@ function ruleScoreboardHtml(
       statRow = `<div class="rsb-row" title="Every ${STAT_LABEL[r.stat]} lean the model made, flipped or not, graded at its own line. Before = snapshots taken before v${r.version} (live, ${beforeCards} cards kept in storage). Replay = the backtest the rule was built on.">
           <span class="rsb-k">ALL ${STAT_LABEL[r.stat]} LEANS</span>
           <span class="rsb-v">${before.n ? `<b>${before.p}%</b> before` : '— before'} <span class="rsb-arrow">→</span> ${since.n ? `<b class="is-live">${since.p}%</b> since <em>${since.h}/${since.n}</em>` : '— since'}</span>
-          <span class="rsb-note">replay ${r.replay![0].toFixed(1)}% → ${r.replay![1].toFixed(1)}%</span>
+          ${r.replay ? `<span class="rsb-note">replay ${r.replay[0].toFixed(1)}% → ${r.replay[1].toFixed(1)}%</span>` : ''}
         </div>`;
     } else {
       const before = rec(parlayLegs.filter(l => (l.version ?? 0) < r.version));
@@ -31116,7 +31116,10 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
   const ruleBoard = (() => {
     const raw = result[STORAGE_PARLAY_PLACED_KEY];
     const placed = raw && typeof raw === 'object' && !Array.isArray(raw) ? (raw as Record<string, PlacedParlay[]>) : {};
-    return ruleScoreboardHtml(aiSnapshots, placed, rowsForEvent, eventDedupeKey, switchState);
+    // 833: one bad rule entry (v93-v95 had no replay numbers) threw here and left
+    // My Bets and the Archive on loading skeletons; a section failing now drops only itself.
+    try { return ruleScoreboardHtml(aiSnapshots, placed, rowsForEvent, eventDedupeKey, switchState); }
+    catch (e) { console.warn('[rule scoreboard]', e); return { html: '', summary: '' }; }
   })();
   // GLOW-UP 552e — ideas tested live, next to the shipped rules.
   // GLOW-UP 704 — the model against the base rate.

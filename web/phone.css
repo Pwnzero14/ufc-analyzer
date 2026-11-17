@@ -3275,7 +3275,8 @@ html.is-phone-web #cardContainer .dg .dg-tools { flex-wrap: wrap !important; row
 /* ═══ GLOW-UP 811 · THE PHONE TOP STACK, TIGHTER ═══
    Seven bars filled about 520px before the first fight. Same bars, same order, same colours:
    only padding, gaps and bar heights come down, so the fights start about 95px higher. */
-html.is-phone-web:not(#_) .header { padding-top: 6px !important; padding-bottom: 6px !important; gap: 4px !important; min-height: 0 !important; }
+/* 833: 811 dropped the status-bar inset, so the top row sat under the clock and notch where iOS swallows taps */
+html.is-phone-web:not(#_) .header { padding-top: calc(6px + env(safe-area-inset-top, 0px)) !important; padding-bottom: 6px !important; gap: 4px !important; min-height: 0 !important; }
 html.is-phone-web:not(#_) .logo-text { font-size: 15px !important; }
 html.is-phone-web:not(#_) .header-right { min-height: 0 !important; }
 html.is-phone-web:not(#_) .header-right > * , html.is-phone-web:not(#_) #gradeChip, html.is-phone-web:not(#_) #phoneSyncPill { min-height: 30px !important; height: 30px !important; }

@@ -16,6 +16,11 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: '833', date: '2026-11-17', title: 'Phone: My Bets loads again, top bar clear of the notch',
+    text: 'My Bets (and the Archive) sat on grey loading boxes since the role swing rules arrived: their Rule Scoreboard rows had no replay numbers and the screen stopped there. Those rows now show without them, and if one section ever fails again only that section goes missing. On the phone the top bar (ALL CLEAR, NOT GRADED, \u22ef and the laptop pill) had slid up under the clock and notch, where the iPhone ignores taps; it sits below them again.',
+    where: 'Phone \u203a Bets \u00b7 phone top bar',
+  },
+  {
     id: '832', date: '2026-11-17', title: 'Matchup verdict chip on the Fight Board',
     text: 'The strikes verdict from the fighter card now shows beside the lean on the board and the phone: \u2694 SS 4\u25b2 means four tested reads say over, \u25bc means under. When the verdict and the SS lean point opposite ways the chip gets a gold edge and says vs lean, so a fight like Hooker v Ortega stands out at a glance. Click it for the matchup. It does not move the lean.',
     where: 'Fight Board \u203a lean column \u00b7 phone board',
