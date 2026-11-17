@@ -52504,6 +52504,17 @@ function brainMatchup(name: string): { opp: string; notes: MatchupNote[] } | nul
   // 824: the step-down spot, read from the fighter cache (no brain entry needed).
   const p = shadowWinChance(f, o), sd = p != null && p >= STEP_DOWN_FAV ? stepDownOpp(o.db) : null;
   const rs = roleSwing(f.name, f.db ?? null, o.db, Number(f.moneyline ?? resolveMoneylineFromMap(f.name)));
+  // 828 decline watch (display only): the favourite against a 35+ opponent who was knocked out
+  // in one of his last two. Since 2012 (304 fights) the favourite won by KO 33% (21% for
+  // favourites in general) and the fight went the distance 38% (49%), in both 2012-2020 and
+  // 2021 on. It is NOT a lean: his strikes went over 49% (no edge), and this year's posted
+  // fight-time lines already price it (under 61% of 38 legs v 56% elsewhere).
+  // engine-diag/decline-watch-1117/dw1.py, dw2.py.
+  const oAge = ageAt(o.db?.dob, upcomingEventTs > Date.now() - 2 * 864e5 ? upcomingEventTs : Date.now());
+  const oLast2 = (o.db?.history || []).slice(0, 2);
+  if (p != null && p >= STEP_DOWN_FAV && oAge != null && oAge >= 35 && oLast2.some(x => x.result === 'loss' && /KO/i.test(String(x.method || '')))) {
+    notes.push({ stat: 'FT', title: 'Decline watch', text: `${prettyName(o.name)} is ${Math.floor(oAge)} and was knocked out in one of his last two fights. Favourites facing a fighter like that won by knockout 33% of the time (21% for favourites in general) and the fight went the distance 38% (49% in general), over 304 fights since 2012. The books price this in: it gave no edge on strikes or on posted fight-time lines, so it does not move a lean.` });
+  }
   const su = rs ? null : stepUp(f.name, f.db ?? null, o.db, Number(f.moneyline ?? resolveMoneylineFromMap(f.name)));
   if (su) notes.unshift({ stat: 'SS', title: 'Step up', text: `For ${prettyName(f.name)} ${stepUpText(prettyName(o.name), su)}.` });
   if (rs) notes.unshift({ stat: 'SS', title: 'Role swing', text: `For ${prettyName(f.name)} ${roleSwingText(prettyName(o.name), rs)}.` });

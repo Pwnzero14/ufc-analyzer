@@ -16,6 +16,11 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: '828', date: '2026-11-17', title: 'Decline watch note on the fighter card',
+    text: 'A new matchup note for the favourite when his opponent is 35 or older and was knocked out in one of his last two fights. Since 2012 favourites in that spot won by knockout 33% of the time (21% usually) and the fight went the distance 38% (49% usually). It is a note only: tested as a lean it gave no edge, because strikes went over 49% and the books already price the early finish into the fight-time line.',
+    where: 'Fighter card \u203a Matchup notes',
+  },
+  {
     id: '827', date: '2026-11-17', title: 'Role swing also calls the round 1 strikes over (MODEL v95)',
     text: 'The role swing from 825 was tested on every other prop. It carries to round 1 strikes: in the same spot (the favourite, a win chance 25 or more points above his last fights, an opponent who takes 4.5 or more strikes a minute) round 1 went over 69% of 102 fights since 2012, against 49% for other favourites facing that kind of opponent, and 6 of 6 legs on this year\u2019s posted lines. So a round 1 under or no-lean there becomes an OVER, with its own off switch on the Rule Scoreboard. It did not carry to fantasy points, takedowns, control or fight length, and the step up read did nothing for round 1 or takedowns once fighters were compared at the same win chance, so none of those were built. Press Generate Predictions after updating.',
     where: 'Fight Board \u203a R1 SS lean \u00b7 Rule Scoreboard',
