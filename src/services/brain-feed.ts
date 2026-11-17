@@ -75,10 +75,10 @@ export function ssVerdict(notes: MatchupNote[]): MatchupVerdict | null {
   if (over.length && under.length) return { side: 'split', over, under, text: `The strikes reads disagree: ${list(over)} say over, ${list(under)} say under. No verdict.` };
   if (over.length) {
     const rec = over.length >= 3 ? '74% of the time (19 fights' : over.length === 2 ? '63% of the time (106 fights' : '60% of the time (422 fights';
-    return { side: 'over', over, under, text: `Strikes OVER: ${over.length} read${over.length === 1 ? '' : 's'} say over (${list(over)}) and none say under. Fighters with ${over.length >= 3 ? 'three or more over reads' : over.length === 2 ? 'two over reads' : 'one over read'} and no under read went over their strike line ${rec} since 2012; 50% with no reads).` };
+    return { side: 'over', over, under, text: `Strikes OVER: ${over.length} read${over.length === 1 ? ' says' : 's say'} over (${list(over)}) and none say under. Fighters with ${over.length >= 3 ? 'three or more over reads' : over.length === 2 ? 'two over reads' : 'one over read'} and no under read went over their strike line ${rec} since 2012; 50% with no reads).` };
   }
   const rec = under.length >= 2 ? '64% of the time (272 fights' : '57% of the time (1,565 fights';
-  return { side: 'under', over, under, text: `Strikes UNDER: ${under.length} read${under.length === 1 ? '' : 's'} say under (${list(under)}) and none say over. Fighters with ${under.length >= 2 ? 'two under reads' : 'one under read'} and no over read went under their strike line ${rec} since 2012; 50% with no reads).` };
+  return { side: 'under', over, under, text: `Strikes UNDER: ${under.length} read${under.length === 1 ? ' says' : 's say'} under (${list(under)}) and none say over. Fighters with ${under.length >= 2 ? 'two under reads' : 'one under read'} and no over read went under their strike line ${rec} since 2012; 50% with no reads).` };
 }
 export function matchupNotes(me: BrainFighter | null | undefined, opp: BrainFighter | null | undefined, oppName: string): MatchupNote[] {
   const mine = new Set((me?.identity ?? []).map(([t]) => t));

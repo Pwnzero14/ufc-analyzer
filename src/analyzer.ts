@@ -42682,6 +42682,7 @@ function buildFighterRow(f: AnalyzerFighter, oppEntry: AnalyzerFighter|null, fig
           const tip = `${wm.source}${official ? '. The model already adjusts the leans for it.' : ''}`.replace(/"/g, '&quot;').replace(/</g, '&lt;');
           return `<button class="weight-miss-badge weight-miss-${wm.severity}${official ? ' weight-miss-official' : ''}" data-news-fighter="${f.name}" title="${tip}">⚖ MISS${lbsLabel ? ' ' + lbsLabel : ''}${official ? '<i>UFC</i>' : ''}</button>`;
         })()}
+        ${verdictChipHtml(f)}
         ${_newsAlertFighters.has(f.name.toLowerCase()) ? `<button class="news-warn-badge" data-news-fighter="${f.name}" title="Recent injury/withdrawal news detected — click for headlines">⚠ NEWS</button>` : ''}
         ${(() => {
           // Same-name resolution guard. A fighter carded today whose most recent
@@ -52592,6 +52593,17 @@ function fightMapHtml(name: string, fm: { opp: string; m: FightMap }): string {
     + `<div class="fmap-key"><span class="fmap-ka">${tpEsc(me)} in control <b>${a}%</b></span><span>Open <b>${o}%</b></span><span class="fmap-kb">${tpEsc(opp)} in control <b>${b}%</b></span></div>`
     + `<dl class="brain-dl brain-ident"><dt>Takedown tries</dt><dd>${tpEsc(me)} about ${m.tda.toFixed(1)} per 15 minutes, ${tpEsc(opp)} about ${m.oppTda.toFixed(1)}.</dd><dt>Round 1 strikes</dt><dd>${tpEsc(r1)}.</dd></dl>`
     + `<p class="fmap-note">From each fighter's last ${m.n === m.oppN ? m.n : `${m.n} and ${m.oppN}`} UFC fights. On past fights the control share missed by 14 points on average, and the side given 10+ points more control had more 77% of the time. A read, not a pick.</p></section>`;
+}
+/** 832: the matchup verdict (830) beside the lean, so a disagreement with the SS lean shows on the board. Opens the 📓 panel. */
+function verdictChipHtml(f: AnalyzerFighter): string {
+  const v = ssVerdict(brainMatchup(f.name)?.notes ?? []);
+  if (!v || v.side === 'split') return '';
+  const n = v.side === 'over' ? v.over.length : v.under.length;
+  const l = f.lean_ss?.lean;
+  const agree = l === v.side, against = (l === 'over' || l === 'under') && l !== v.side;
+  const state = agree ? 'agrees with' : against ? `disagrees with the SS ${l} lean` : 'has no SS lean beside it';
+  const tip = `${v.text} The verdict ${agree ? `agrees with the SS ${l} lean` : state}. A read, not a pick: it does not move the lean. Click for the matchup.`;
+  return `<button type="button" class="verdict-chip ${v.side}${against ? ' against' : ''}" data-brain-open="${tpEsc(f.name)}" title="${tpEsc(tip)}">⚔ SS ${n}${v.side === 'over' ? '▲' : '▼'}${against ? '<i>vs lean</i>' : ''}</button>`;
 }
 function brainChipHtml(f: AnalyzerFighter): string {
   const hit = brainFor(_brain, f.name, tpSame);

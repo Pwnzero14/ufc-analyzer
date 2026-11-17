@@ -5552,6 +5552,10 @@ body.loading {
   color: #ff6b6b; background: rgba(255,107,107,0.14);
   border-color: rgba(255,107,107,0.55);
 }
+.verdict-chip { display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border-radius: 10px; font: 700 10px 'JetBrains Mono', monospace; letter-spacing: .04em; white-space: nowrap; cursor: pointer; margin-right: 4px; background: linear-gradient(180deg, rgba(255,255,255,.08), rgba(255,255,255,.02)); border: 1px solid rgba(255,255,255,.16); box-shadow: inset 0 1px 0 rgba(255,255,255,.14); color: var(--text); }
+.verdict-chip.over { color: var(--green); border-color: rgba(0,230,118,.38); } .verdict-chip.under { color: var(--red); border-color: rgba(255,82,82,.38); }
+.verdict-chip.against { border-color: var(--gold); box-shadow: inset 0 1px 0 rgba(255,255,255,.14), 0 0 8px rgba(255,200,80,.25); }
+.verdict-chip i { font-style: normal; font-weight: 800; color: var(--gold); }
 .news-warn-badge { display: inline-flex; align-items: center; gap: 3px; padding: 2px 7px; border-radius: 10px; font-size: 10px; font-weight: 700; background: rgba(255,170,60,0.14); color: #ffb24a; border: 1px solid rgba(255,170,60,0.32); cursor: pointer; white-space: nowrap; }
 /* v21 stale-opponent guard removed a line source for this fighter.
    VIOLET on purpose. The board's hues are already spoken for and must not be
