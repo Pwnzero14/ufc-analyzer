@@ -57,7 +57,7 @@ export function brainBullets(md: string | undefined): { head: string; items: Arr
 // opponent (his "kryptonite") was tested and does not repeat; these pairings do, in both
 // 2012-2020 and 2021 on (ufc-brain Rules/Identity tags has the numbers per period).
 // Rates below pool the two periods. Display only.
-export interface MatchupNote { stat: 'CTRL' | 'SS'; title: string; text: string }
+export interface MatchupNote { stat: 'CTRL' | 'SS' | 'FT'; title: string; text: string }
 export function matchupNotes(me: BrainFighter | null | undefined, opp: BrainFighter | null | undefined, oppName: string): MatchupNote[] {
   const mine = new Set((me?.identity ?? []).map(([t]) => t));
   const his = new Set((opp?.identity ?? []).map(([t]) => t));

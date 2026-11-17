@@ -16,6 +16,26 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: '829', date: '2026-11-17', title: 'New Challenger: the book favours a long fight',
+    text: 'A tracked rule for your point that the over 2.5 rounds price matters. In a 3-round fight where the Total Rounds market gives over 2.5 a 65% chance or more, a fighter who lands 4 or more strikes a minute against an opponent who takes 4 or more is called over on strikes. There is no history of round prices to test it on (they are saved only since November 6), so it does not move a lean: Challengers grades it card by card. Fight results say it should hit about 61% if the book is right about the length.',
+    where: 'Challengers',
+  },
+  {
+    id: '828', date: '2026-11-17', title: 'Decline watch note on the fighter card',
+    text: 'A new matchup note for the favourite when his opponent is 35 or older and was knocked out in one of his last two fights. Since 2012 favourites in that spot won by knockout 33% of the time (21% usually) and the fight went the distance 38% (49% usually). It is a note only: tested as a lean it gave no edge, because strikes went over 49% and the books already price the early finish into the fight-time line.',
+    where: 'Fighter card \u203a Matchup notes',
+  },
+  {
+    id: '827', date: '2026-11-17', title: 'Role swing also calls the round 1 strikes over (MODEL v95)',
+    text: 'The role swing from 825 was tested on every other prop. It carries to round 1 strikes: in the same spot (the favourite, a win chance 25 or more points above his last fights, an opponent who takes 4.5 or more strikes a minute) round 1 went over 69% of 102 fights since 2012, against 49% for other favourites facing that kind of opponent, and 6 of 6 legs on this year\u2019s posted lines. So a round 1 under or no-lean there becomes an OVER, with its own off switch on the Rule Scoreboard. It did not carry to fantasy points, takedowns, control or fight length, and the step up read did nothing for round 1 or takedowns once fighters were compared at the same win chance, so none of those were built. Press Generate Predictions after updating.',
+    where: 'Fight Board \u203a R1 SS lean \u00b7 Rule Scoreboard',
+  },
+  {
+    id: '826', date: '2026-11-17', title: 'Step up: a much tougher opponent than his last few (MODEL v94)',
+    text: 'The strikes lean now reads the opposite of the role swing. When a fighter\u2019s win chance is 25 or more points below the average of his last fights, and his opponent takes under 4.5 strikes a minute, a strikes line with no lean becomes an UNDER and an existing under gains a little confidence. An over is left alone, because flipping overs in this spot lost on posted lines. Fighters in that spot went over their strike line only about 40% of the time since 2012 (both before and after 2021). On this year\u2019s posted lines the board\u2019s own unders there hit 36 of 40, and the no-lean lines went under 30 of 46. The fighter card shows a Step up matchup note, and the rule has an off switch on the Rule Scoreboard. Press Generate Predictions after updating.',
+    where: 'Fight Board \u203a SS lean \u00b7 Fighter card \u203a Matchup notes \u00b7 Rule Scoreboard',
+  },
+  {
     id: '825', date: '2026-11-16', title: 'Role swing: the favourite again after a run of tougher fights (MODEL v93)',
     text: 'The strikes lean now reads the level of competition from the closing odds. When a fighter is the favourite with a win chance 25 or more points above the average of his last fights, and his opponent takes 4.5 or more strikes a minute, an SS under or no-lean becomes an OVER. That spot went over 67% of 103 fights since 2012 (63% in 2012-2020, 69% since 2021), and 13 of 17 legs on this year\u2019s posted lines. The swing alone did nothing, and the opposite swing, a step up of 25 or more points, went over only 41%. On this card it moves Dan Hooker\u2019s strikes to the over: about 63% to win after an average of 20% against Tsarukyan, Saint Denis and Parnasse, facing an opponent who takes 6.5 a minute. The rule has an off switch on the Rule Scoreboard like the other flips. Press Generate Predictions after updating.',
     where: 'Fight Board \u203a SS lean \u00b7 Rule Scoreboard',
