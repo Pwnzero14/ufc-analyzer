@@ -27436,6 +27436,22 @@ const SHADOW_CHALLENGERS: ShadowChallengerSpec[] = [
       const l = leanForStat(f, 'td');
       return leg ? [{ stat: 'td', ...leg, side: 'over', live: shadowSide(l), conf: l?.conf ?? null }] : [];
     } },
+  { id: 'market-long-ss-over', tag: 'SS', title: 'Book favours a long fight, volume striker vs hittable opponent \u2192 SS over',
+    what: 'In a 3-round fight where the Total Rounds market gives over 2.5 a 65% chance or more (vig removed; DraftKings, else BetOnline), a fighter who lands 4+ SS a minute against an opponent who takes 4+ a minute is called over on SS',
+    built: 61, builtNote: 'Abdi\u2019s read on Hooker v Ortega (11-16): the over 2.5 being favoured matters. No history of round prices exists to test it (saved only since 11-06), so this is what the fight results imply. In 3-round fights since 2012 a fighter landing 4+ against one taking 4+ went over his rebuilt SS line 81% of 493 when the fight passed 2.5 rounds and about 30% when it did not, so a market that is right at 65% implies about 61% overs, 67% at 75%. The posted line may already price the length, which is what tracking will show. engine-diag/market-length-1117',
+    calls: (f, opp) => {
+      if (!opp || getScheduledRoundsContext(f.name).rounds === 5 || totalsSayFiveRounds(f.name, opp.name)) return [];
+      const dk = resolveTotalRoundsFromMap(f.name).find(x => x.line === 2.5);
+      const b = dk ? null : bolTotalFor(f.name, opp.name);
+      const po = americanToImplied(b?.over), pu = americanToImplied(b?.under);
+      const pLong = dk ? dk.pOver : b && b.line === 2.5 && po != null && pu != null && po + pu > 0 ? po / (po + pu) : null;
+      if (pLong == null || pLong < 0.65) return [];
+      const me = shadowL5(f.db), them = shadowL5(opp.db);
+      if (!me || !them || me.sspm < 4 || them.abspm < 4) return [];
+      const leg = shadowLeanLeg(f, 'ss');
+      const l = leanForStat(f, 'ss');
+      return leg ? [{ stat: 'ss', ...leg, side: 'over', live: shadowSide(l), conf: l?.conf ?? null }] : [];
+    } },
   { id: 'step-down-ss-over', tag: 'SS', title: 'Favourite vs hittable, durable, no-KO-threat opponent → SS over',
     what: 'A fighter the moneyline gives 55% or more (vig removed) against an opponent who takes 4.5+ SS a minute, has no knockout win and no knockdown in his last 5, and is durable (at most one KO loss and 60%+ decisions in those fights) is called over on SS',
     built: 65, builtNote: 'Every UFC fight since 2012 against rebuilt SS lines: these went over 65% of 164 (65% of 51 in 2012-2020, 65% of 113 since 2021) against 49% for everyone, and 60% of 63 when the line was already 10%+ above his own average (all such raised lines: 47%). The opponent sliding, moving up a weight class or having submission wins added nothing alone. Real 2026 lines held only 8 such fights (5 over), so this tracks it before any lean moves',

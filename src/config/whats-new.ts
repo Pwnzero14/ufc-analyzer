@@ -16,6 +16,11 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: '829', date: '2026-11-17', title: 'New Challenger: the book favours a long fight',
+    text: 'A tracked rule for your point that the over 2.5 rounds price matters. In a 3-round fight where the Total Rounds market gives over 2.5 a 65% chance or more, a fighter who lands 4 or more strikes a minute against an opponent who takes 4 or more is called over on strikes. There is no history of round prices to test it on (they are saved only since November 6), so it does not move a lean: Challengers grades it card by card. Fight results say it should hit about 61% if the book is right about the length.',
+    where: 'Challengers',
+  },
+  {
     id: '828', date: '2026-11-17', title: 'Decline watch note on the fighter card',
     text: 'A new matchup note for the favourite when his opponent is 35 or older and was knocked out in one of his last two fights. Since 2012 favourites in that spot won by knockout 33% of the time (21% usually) and the fight went the distance 38% (49% usually). It is a note only: tested as a lean it gave no edge, because strikes went over 49% and the books already price the early finish into the fight-time line.',
     where: 'Fighter card \u203a Matchup notes',
