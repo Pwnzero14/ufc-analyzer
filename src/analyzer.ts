@@ -172,10 +172,10 @@ interface ModelRivalryResult {
   strongDissent: ModelRivalryOpinion | null;
 }
 /** GLOW-UP 544g — model rules that flip a lean's side, graded live by the Rule Scoreboard. */
-type ModelRuleId = 'v62' | 'v64-ss' | 'v64-td' | 'v85' | 'v89' | 'v93-ss' | 'v94-ss';
+type ModelRuleId = 'v62' | 'v64-ss' | 'v64-td' | 'v85' | 'v89' | 'v93-ss' | 'v94-ss' | 'v95-r1';
 /** The side each rule flips TO. A later pass (weight-miss) can flip a lean back; the
  *  snapshot only keeps the tag while the lean still sits on the rule's side. */
-const MODEL_RULE_SIDE: Record<ModelRuleId, 'over' | 'under'> = { v62: 'over', 'v64-ss': 'under', 'v64-td': 'under', v85: 'under', v89: 'under', 'v93-ss': 'over', 'v94-ss': 'under' };
+const MODEL_RULE_SIDE: Record<ModelRuleId, 'over' | 'under'> = { v62: 'over', 'v64-ss': 'under', 'v64-td': 'under', v85: 'under', v89: 'under', 'v93-ss': 'over', 'v94-ss': 'under', 'v95-r1': 'over' };
 /** GLOW-UP 552f · MODEL v69 — flip rules that have switched themselves off (RULE SWITCH,
  *  under the Rule Scoreboard). Read from storage before the first lean is built; empty
  *  means every rule is on. */
@@ -8527,6 +8527,31 @@ function calcSSR1Lean(
     }
   }
 
+  // MODEL v95 (pass 827): the v93 role swing also calls the round 1 over. In the same spot
+  // (favourite, win chance 25+ points above his last fights, opponent takes 4.5+ a minute)
+  // round 1 SS went over the rebuilt line 69% of 102 since 2012 (73% of 41, then 66% of 61),
+  // against 49% of 393 for other favourites facing the same kind of opponent, and it held in
+  // every win-chance band (65 v 49, 57 v 46, 84 v 54). Posted 2026 lines: 3 fights, 6 of 6
+  // legs over (the lean had 3 under, all lost). The step UP swing did nothing for round 1 or
+  // takedowns once matched on win chance, and neither swing moved FP, TD, control or fight
+  // length. engine-diag/role-swing-props-1117/rp1.py - rp5.py.
+  let r1Rule: ModelRuleId | undefined, r1Shadow: ModelRuleId | undefined;
+  const swing = roleSwing(name, db, oppDB, moneyline);
+  if (swing) {
+    const why = `Role swing: ${roleSwingText('his opponent', swing).split('. Fighters in that spot')[0]}. Fighters in that spot went over their round 1 strike line 69% of the time (102 fights since 2012)`;
+    if (lean === 'over') {
+      reasons.push({ icon: 'pos', text: `${why}.` });
+    } else if (_rulesOff.has('v95-r1')) {
+      r1Shadow = 'v95-r1';
+      reasons.push({ icon: 'neu', text: `${why}. The v95 flip to the over is switched off: its overs stopped beating the under on recent cards` });
+    } else {
+      lean = 'over'; outLine = minL; conf = 60;
+      r1Rule = 'v95-r1';
+      sensesLead = `Over: ${why} (model v95)`;
+      reasons.unshift({ icon: 'pos', text: sensesLead });
+    }
+  }
+
   const vtxt = proj != null ? `proj ${proj.toFixed(1)}` : `avg ${avgR1.toFixed(1)}`;
   const headline = sensesLead ?? reasons.find(r => r.icon !== 'neu')?.text ?? reasons[0]?.text ?? '';
   const verdict = lean === 'over'
@@ -8546,6 +8571,8 @@ function calcSSR1Lean(
     avg: effective,
     line: outLine,
     type: 'ss_r1',
+    rule: r1Rule,
+    ruleShadow: r1Shadow,
   };
 }
 
@@ -26518,6 +26545,9 @@ const RULE_SCOREBOARD: RuleScoreSpec[] = [
   { id: 'v94-ss', version: 94, stat: 'ss', title: 'Step up in opponent \u2192 SS under',
     what: 'An SS no-lean is called under when the fighter\u2019s win chance is 25+ points below his last fights\u2019 average and the opponent takes under 4.5 SS a minute',
     promise: 60, promiseNote: 'the under hit 60% of 626 such fights since 2012 against rebuilt lines; 30 of 46 no-lean legs on 2026 posted lines', keepAt: 55, floor: 50 },
+  { id: 'v95-r1', version: 95, stat: 'ss', title: 'Role swing vs hittable opponent \u2192 round 1 SS over',
+    what: 'A round 1 SS under or no-lean is called over in the same spot as v93: the favourite with a win chance 25+ points above his last fights\u2019 average, against an opponent who takes 4.5+ SS a minute',
+    promise: 69, promiseNote: 'the round 1 over hit 69% of 102 such fights since 2012 against rebuilt lines (73% then 66%); 6 of 6 legs on 2026 posted lines', keepAt: 55, floor: 50 },
   { id: 'v63', version: 63, stat: null, title: 'Parlay legs priced at 56%',
     what: 'Parlay Lab prices every leg 55–57%; v55 priced them about 52%',
     promise: 56, promiseNote: 'legs should hit about the price v63 puts on them', keepAt: 54, floor: 50 },
@@ -26632,7 +26662,7 @@ const RULE_SWITCH_KEY = 'rule_switch_v1';
 const RULE_SWITCH_CARDS = 10;
 const RULE_SWITCH_MIN_LEGS = 20;
 const RULE_SWITCH_ON_AT = 55;
-const FLIP_RULE_IDS: ModelRuleId[] = ['v62', 'v64-ss', 'v64-td', 'v85', 'v89', 'v93-ss', 'v94-ss'];
+const FLIP_RULE_IDS: ModelRuleId[] = ['v62', 'v64-ss', 'v64-td', 'v85', 'v89', 'v93-ss', 'v94-ss', 'v95-r1'];
 type RuleSwitchRow = { on: boolean; changedAt: string | null; h: number; n: number; cards: number };
 type RuleSwitchState = { at: string; rules: Partial<Record<ModelRuleId, RuleSwitchRow>> };
 let _ruleSwitchLoad: Promise<void> | null = null;
@@ -26673,7 +26703,7 @@ function decideRuleSwitch(prev: RuleSwitchRow | undefined, rec: { h: number; n: 
   }
   return { on, changedAt: on === was ? (prev?.changedAt ?? null) : nowIso, ...rec };
 }
-const RULE_SWITCH_NAME: Record<ModelRuleId, string> = { v62: 'v62 FP flip', 'v64-ss': 'v64 SS flip', 'v64-td': 'v64 TD flip', v85: 'v85 FP over check', v89: 'v89 FP underdog check', 'v93-ss': 'v93 SS role swing flip', 'v94-ss': 'v94 SS step up under' };
+const RULE_SWITCH_NAME: Record<ModelRuleId, string> = { v62: 'v62 FP flip', 'v64-ss': 'v64 SS flip', 'v64-td': 'v64 TD flip', v85: 'v85 FP over check', v89: 'v89 FP underdog check', 'v93-ss': 'v93 SS role swing flip', 'v94-ss': 'v94 SS step up under', 'v95-r1': 'v95 R1 SS role swing flip' };
 /** Re-checks every flip rule on its settled record; saves the result, and toasts and
  *  rebuilds the leans when one switches. Runs when the analyzer first reads the
  *  settled record and on every Archive render (so a settle there is picked up). A
@@ -26806,7 +26836,7 @@ function ruleScoreboardHtml(
       : L.n === 0 ? 'wait' : L.n < RULE_MIN_LEGS ? 'early' : L.p >= r.keepAt ? 'on' : L.p > r.floor || (!flipRule && L.p >= r.floor) ? 'behind' : 'fail';
     if (status === 'on') onTrack++; else if (status === 'behind') behind++; else if (status === 'fail') failing++; else if (status === 'off') switchedOff++; else waiting++;
     const statusLabel = ({ wait: 'WAITING', early: 'EARLY', on: 'ON TRACK', behind: 'BEHIND', fail: 'FAILING', off: 'SWITCHED OFF' } as Record<string, string>)[status];
-    const side = r.id === 'v62' ? 'over' : 'under';
+    const side = flipRule ? MODEL_RULE_SIDE[r.id as ModelRuleId] : 'under';
     const offDate = sw?.changedAt ? shortDate(sw.changedAt.slice(0, 10)) : '';
     const verdict = status === 'off'
       ? `Switched itself off${offDate ? ` ${offDate}` : ''}: the ${side} hit ${sw!.h} of ${sw!.n} on its last ${sw!.cards} cards, no better than the side it replaced. Leans keep their own side; it is still graded and switches back on at ${RULE_SWITCH_ON_AT}%+.`

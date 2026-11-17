@@ -16,6 +16,11 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: '827', date: '2026-11-17', title: 'Role swing also calls the round 1 strikes over (MODEL v95)',
+    text: 'The role swing from 825 was tested on every other prop. It carries to round 1 strikes: in the same spot (the favourite, a win chance 25 or more points above his last fights, an opponent who takes 4.5 or more strikes a minute) round 1 went over 69% of 102 fights since 2012, against 49% for other favourites facing that kind of opponent, and 6 of 6 legs on this year\u2019s posted lines. So a round 1 under or no-lean there becomes an OVER, with its own off switch on the Rule Scoreboard. It did not carry to fantasy points, takedowns, control or fight length, and the step up read did nothing for round 1 or takedowns once fighters were compared at the same win chance, so none of those were built. Press Generate Predictions after updating.',
+    where: 'Fight Board \u203a R1 SS lean \u00b7 Rule Scoreboard',
+  },
+  {
     id: '826', date: '2026-11-17', title: 'Step up: a much tougher opponent than his last few (MODEL v94)',
     text: 'The strikes lean now reads the opposite of the role swing. When a fighter\u2019s win chance is 25 or more points below the average of his last fights, and his opponent takes under 4.5 strikes a minute, a strikes line with no lean becomes an UNDER and an existing under gains a little confidence. An over is left alone, because flipping overs in this spot lost on posted lines. Fighters in that spot went over their strike line only about 40% of the time since 2012 (both before and after 2021). On this year\u2019s posted lines the board\u2019s own unders there hit 36 of 40, and the no-lean lines went under 30 of 46. The fighter card shows a Step up matchup note, and the rule has an off switch on the Rule Scoreboard. Press Generate Predictions after updating.',
     where: 'Fight Board \u203a SS lean \u00b7 Fighter card \u203a Matchup notes \u00b7 Rule Scoreboard',

@@ -1057,7 +1057,10 @@ export const FP_LEAGUE_MEAN_PP = 50.8;
 //      of his last fights, against an opponent who takes under 4.5 SS a minute: an SS
 //      no-lean becomes an under (rule id v94-ss, with a switch), an SS under gains 6
 //      confidence, an over is left alone. Numbers in analyzer.ts above stepUp.
-export const MODEL_VERSION = 94;
+//   95 — the v93 role swing also calls the round 1 SS over (pass 827): same spot, a round 1
+//      under or no-lean becomes an over. Rule id v95-r1, with a switch. Numbers in
+//      analyzer.ts inside calcSSR1Lean.
+export const MODEL_VERSION = 95;
 
 /** GLOW-UP 649: a promoted source's pull on a lean's confidence (points). */
 export const PROMO_AGREE_CONF = 3;
