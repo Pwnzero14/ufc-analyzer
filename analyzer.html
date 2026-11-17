@@ -51103,6 +51103,12 @@ body.bp-focus .bp-controls { padding-top: 6px; padding-bottom: 6px; }
 .rsb-arrow { color: var(--rsb-blue); margin: 0 3px; }
 .rsb-note { font-size: 10.5px; line-height: 1.35; color: var(--rsb-faint); text-align: right; min-width: 0; }
 
+.mrs-sum { display: flex; flex-wrap: wrap; gap: 8px 22px; margin: 10px 0 4px; padding: 8px 12px; border-radius: 8px; border: 1px solid rgba(248, 198, 74, 0.28); background: linear-gradient(180deg, rgba(248, 198, 74, 0.07), rgba(255, 255, 255, 0.015)); box-shadow: inset 0 1px 0 rgba(255, 230, 160, 0.18); }
+.mrs-sum b { font: 800 18px/1 'JetBrains Mono', ui-monospace, monospace; color: #ffe08a; text-shadow: 0 0 10px rgba(248, 198, 74, 0.5); }
+.mrs-sum em { font-style: normal; font-size: 11px; color: var(--rsb-dim); margin-left: 4px; }
+.mrs-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 10px; margin-top: 10px; }
+.mrs-item { --st: var(--rsb-blue); --st-rgb: 86, 195, 255; padding: 10px 12px; border-radius: 9px; border: 1px solid rgba(160, 200, 255, 0.12); background: linear-gradient(180deg, rgba(255, 255, 255, 0.04), rgba(255, 255, 255, 0.01)); box-shadow: inset 0 1px 0 rgba(160, 210, 255, 0.16); min-width: 0; }
+@media (max-width: 520px) { .mrs-grid { grid-template-columns: 1fr; } }
 .rsb-strip { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 9px; min-height: 22px; align-items: center; }
 .rsb-card-chip {
   display: inline-flex; align-items: center; gap: 6px;

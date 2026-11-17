@@ -16,6 +16,11 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: '833', date: '2026-11-17', title: 'Matchup Reads Scorecard',
+    text: 'A new scorecard grades every read from the matchup round after each card settles: the role swing, step up and round 1 role swing rules on their live legs, plus the verdict, step-down and market-long Challengers on every call. Each read shows its record, a dot per card, and how it did on legs where the board leaned the other way. Once 12 such legs settle it tells you whether a read has earned a lean change. Also fixed: the Rule Scoreboard had stopped loading since pass 825 (it now shows again), and round 1 strikes leans now count toward their rule records.',
+    where: 'Archive \u203a Scoreboards \u203a Matchup Reads Scorecard',
+  },
+  {
     id: '832', date: '2026-11-17', title: 'Matchup verdict chip on the Fight Board',
     text: 'The strikes verdict from the fighter card now shows beside the lean on the board and the phone: \u2694 SS 4\u25b2 means four tested reads say over, \u25bc means under. When the verdict and the SS lean point opposite ways the chip gets a gold edge and says vs lean, so a fight like Hooker v Ortega stands out at a glance. Click it for the matchup. It does not move the lean.',
     where: 'Fight Board \u203a lean column \u00b7 phone board',
