@@ -27052,6 +27052,34 @@ function stepDownOpp(oppDb: FighterDB | null | undefined): StepDownOpp | null {
 const stepDownText = (opp: string, o: StepDownOpp): string =>
   `${opp} takes ${o.abspm.toFixed(1)} strikes a minute, has no knockout win or knockdown in his last ${o.n} and went to a decision in ${o.decisions} of them. Favourites against an opponent like that went over their strike line 65% of the time (164 fights since 2012), and 60% when the line was already raised above their average`;
 
+// 836 · Submission threat (Abdi's pick, 2026-11-17). Wrestlers shoot less and settle for
+// less against a man who can catch them. Every UFC fight since 2012 against rebuilt TD
+// lines (engine-diag/sub-threat-1117/st1.py, st2.py): a wrestler (2+ TD per 15 in his last
+// 5) went under 62% of 2,072; against an opponent with 2+ career sub wins 66% of 671 (69%
+// in 2012-2020, 62% since 2021); against a strong threat (3+ sub wins and 1+ sub attempt
+// per 15 in his last 5) 70% of 155, trying about 3 takedowns where he usually tries 5. It
+// shows against leaky takedown defence (64% v 55% with no threat) and adds nothing against
+// good defence (66% v 65%). Real posted lines (11-12 backup): 65% under of 49 v 46% of 74
+// for other wrestlers. Control time showed nothing (70% v 69%) and the submission path does
+// not make fights finish more than both men's finish rates say, so neither is used.
+// Tracked as a Challenger plus a matchup note; no lean changes side.
+interface SubThreat { subWins: number; att15: number; strong: boolean; tdp15: number }
+/** The wrestler-against-a-submission-threat spot, or null. */
+function subThreatSpot(db: FighterDB | null | undefined, oppDb: FighterDB | null | undefined): SubThreat | null {
+  if ((db?.history || []).filter(x => Number(x.timeSecs) > 0).length < 3) return null;
+  const me = shadowL5(db);
+  if (!me || me.tdp15 < 2) return null;
+  const all = oppDb?.history || [];
+  const subWins = all.filter(x => x.result === 'win' && /SUB/i.test(String(x.method || ''))).length;
+  if (subWins < 2) return null;
+  const h = all.slice(0, 5).filter(x => Number(x.timeSecs) > 0);
+  const mins = h.reduce((a, x) => a + Number(x.timeSecs) / 60, 0);
+  const att15 = mins > 0 ? h.reduce((a, x) => a + (Number(x.sub) || 0), 0) / mins * 15 : 0;
+  return { subWins, att15, strong: subWins >= 3 && att15 >= 1, tdp15: me.tdp15 };
+}
+const subThreatText = (me: string, opp: string, s: SubThreat): string =>
+  `${me} lands ${s.tdp15.toFixed(1)} takedowns per 15 minutes, but ${opp} has ${s.subWins} submission wins${s.att15 >= 0.5 ? ` and tries ${s.att15.toFixed(1)} per 15` : ''}. Wrestlers facing a submission threat went under their takedown line ${s.strong ? '70% of the time (155 fights since 2012) and tried about 3 takedowns where they usually try 5' : '66% of the time (671 fights since 2012), against 62% for wrestlers in general'}. It counts most when the opponent's takedown defence is leaky, and control time did not change`;
+
 // 825 · MODEL v93 · Role swing (Abdi's read, 2026-11-16: Hooker is the favourite for the
 // first time in a while after Tsarukyan, Saint Denis and Parnasse). The closing moneyline
 // is the market's own rating of the level of competition. A fighter who is the favourite
@@ -27523,6 +27551,15 @@ const SHADOW_CHALLENGERS: ShadowChallengerSpec[] = [
       const leg = shadowLeanLeg(f, 'ss');
       const l = leanForStat(f, 'ss');
       return leg ? [{ stat: 'ss', ...leg, side: 'over', live: shadowSide(l), conf: l?.conf ?? null }] : [];
+    } },
+  { id: 'sub-threat-td-under', tag: 'TD', title: 'Wrestler vs submission threat → TD under',
+    what: 'A fighter landing 2+ takedowns per 15 minutes (last 5, 3+ UFC fights) against an opponent with 2+ career submission wins is called under on TD',
+    built: 66, builtNote: 'Every UFC fight since 2012 against rebuilt TD lines: these went under 66% of 671 (69% in 2012-2020, 62% since 2021) against 62% for all wrestlers; 70% of 155 when the opponent also has 3+ sub wins and tries 1+ sub per 15. Real posted lines (11-12 backup): 65% of 49 against 46% of 74 for other wrestlers. It adds nothing when the opponent has good takedown defence (66% v 65%). Control time showed no effect. engine-diag/sub-threat-1117',
+    calls: (f, opp) => {
+      if (!opp || !subThreatSpot(f.db, opp.db)) return [];
+      const leg = shadowLeanLeg(f, 'td');
+      const l = leanForStat(f, 'td');
+      return leg ? [{ stat: 'td', ...leg, side: 'under', live: shadowSide(l), conf: l?.conf ?? null }] : [];
     } },
   { id: 'step-down-ss-over', tag: 'SS', title: 'Favourite vs hittable, durable, no-KO-threat opponent → SS over',
     what: 'A fighter the moneyline gives 55% or more (vig removed) against an opponent who takes 4.5+ SS a minute, has no knockout win and no knockdown in his last 5, and is durable (at most one KO loss and 60%+ decisions in those fights) is called over on SS',
@@ -28575,7 +28612,7 @@ const MATCHUP_READ_RULES: Array<{ id: ModelRuleId; tag: string; title: string; b
   { id: 'v96-ss', tag: 'v96', title: 'Verdict says over \u2192 SS over', built: 'over 60% of 422 since 2012; 27 of 35 flipped legs in 2026' },
   { id: 'v95-r1', tag: 'v95', title: 'Role swing \u2192 R1 SS over', built: '69% of 102 since 2012' },
 ];
-const MATCHUP_READ_CHALLENGERS = ['matchup-verdict-ss-over', 'matchup-verdict-ss-under', 'step-down-ss-over', 'market-long-ss-over'];
+const MATCHUP_READ_CHALLENGERS = ['matchup-verdict-ss-over', 'matchup-verdict-ss-under', 'step-down-ss-over', 'market-long-ss-over', 'sub-threat-td-under'];
 function matchupReadsHtml(
   snapshots: Array<Record<string, any>>,
   log: ShadowCall[],
@@ -52781,6 +52818,9 @@ function brainMatchup(name: string): { opp: string; notes: MatchupNote[] } | nul
   const o2 = (o.db?.history || []).filter(x => Number(x.timeSecs) > 0).slice(0, 2).map(x => Number(x.oppStats?.sigStr) || 0);
   if (o2.length === 2 && Math.min(...o2) >= 80) notes.unshift({ stat: 'SS', side: 'over', title: 'Taking a lot lately', text: `${prettyName(o.name)} took ${o2[1]} and ${o2[0]} strikes in his last two fights. Fighters facing an opponent who took 80+ in both went over their strike line 61% of the time (210 fights since 2012)${Math.min(...o2) >= 100 ? ', and 66% when it was 100+ in both (61 fights)' : ''}.` });
   if (sd) notes.unshift({ stat: 'SS', side: 'over', title: 'Step-down spot', text: `${stepDownText(prettyName(o.name), sd)}.` });
+  // 836: the wrestler against a submission threat (takedowns, not strikes, so the verdict ignores it).
+  const st = subThreatSpot(f.db, o.db);
+  if (st) notes.push({ stat: 'TD', side: 'under', title: st.strong ? 'Submission threat' : 'Sub threat', text: `${subThreatText(prettyName(f.name), prettyName(o.name), st)}.` });
   return notes.length ? { opp: prettyName(o.name), notes } : null;
 }
 /** 823: the fight map for a fighter on the board (where his fight is likely to happen). */

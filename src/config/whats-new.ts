@@ -16,6 +16,11 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: '836', date: '2026-11-17', title: 'Submission threat: wrestlers take fewer takedowns',
+    text: 'Your pick, tested. A wrestler (2+ takedowns per 15 minutes) facing an opponent with 2 or more submission wins went under his takedown line 66% of the time over 671 fights since 2012 (62% for wrestlers in general), and 70% when the opponent is a real submission threat who still goes for them. Those wrestlers tried about 3 takedowns where they usually try 5. On this year\u2019s posted lines it was 65% under (49 fights). Control time did not change, and the submission path did not make fights end early more than the finish rates already say, so those were left out. The \ud83d\udcd3 chip\u2019s Matchup section shows a Sub threat note, and a new Challenger (wrestler vs submission threat \u2192 TD under) keeps its live record, also on the Matchup Reads Scorecard. No lean changes side until it proves itself.',
+    where: 'Fight Board \u203a \ud83d\udcd3 chip \u203a Matchup \u00b7 Archive \u203a Challengers',
+  },
+  {
     id: '835', date: '2026-11-17', title: 'Second Opinion record',
     text: 'The round-by-round models remove round 1 strikes, control and takedown leans they disagree with. A new card in the Archive grades both sides of that live: how the leans they kept did, and how the side they removed would have done. Each new lean read now remembers whether the model agreed, so it fills from Saturday\u2019s card on. No lean changed.',
     where: 'Archive \u203a Scoreboards \u203a Second Opinion',
