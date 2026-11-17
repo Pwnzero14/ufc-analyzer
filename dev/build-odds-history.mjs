@@ -2,7 +2,12 @@
 // removed) in his last UFC fights, from the Time Machine's rebuilt lines file, which keeps
 // the BestFightOdds closing moneylines. MODEL v93 reads it to see a role swing: a
 // favourite now who was the underdog against better fighters in his recent fights.
-//   node dev/build-odds-history.mjs <time-machine/rebuilt_lines.json>
+//   node dev/build-odds-history.mjs <time-machine/rebuilt_lines.json | tm_rows.json> [backup.json]
+// 831: the weekly refit runs it on its fresh tm_rows.json (every fight in the public UFCStats
+// copy, BestFightOdds closes where the 11-07 crawl has them) with the newest backup. The
+// backup's fight_odds_archive_v1 (DraftKings moneylines the laptop saved for each card since
+// 11-06) fills the closing win chance of fights the crawl never saw. It only fills fights the
+// rows file holds, so a scratched bout adds nothing.
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -14,12 +19,38 @@ const ACTIVE_FROM = '2024-01-01', KEEP = 4;
 // Same key as sensesKey in services/senses.ts.
 const key = (n) => String(n || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z ]/g, '').replace(/\s+/g, ' ').trim();
 const rows = JSON.parse(fs.readFileSync(src, 'utf8')).sort((a, b) => a.date.localeCompare(b.date));
+// Closing win chances from the laptop's own odds archive: key|yyyy-mm-dd -> chance.
+const mine = [];
+if (process.argv[3]) {
+  const bk = JSON.parse(fs.readFileSync(process.argv[3], 'utf8'));
+  let arch = (bk.storage || bk).fight_odds_archive_v1;
+  if (typeof arch === 'string') arch = JSON.parse(arch);
+  const imp = (ml) => (!Number.isFinite(ml) || ml === 0 ? null : ml < 0 ? -ml / (-ml + 100) : 100 / (ml + 100));
+  for (const c of Object.values(arch?.cards || {})) {
+    const t = Date.parse(`${c.date} 12:00 UTC`);
+    if (!Number.isFinite(t)) continue;
+    for (const b of Object.values(c.bouts || {})) {
+      const last = Array.isArray(b.ml) && b.ml.length ? b.ml[b.ml.length - 1] : null;
+      const p1 = imp(Number(last?.[1])), p2 = imp(Number(last?.[2]));
+      if (p1 == null || p2 == null) continue;
+      mine.push({ k: key(b.f1), t, p: p1 / (p1 + p2) }, { k: key(b.f2), t, p: p2 / (p1 + p2) });
+    }
+  }
+}
+let filled = 0;
 const by = new Map();
 let asOf = '';
 for (const r of rows) {
   if (r.date > asOf) asOf = r.date;
-  const p = r.win_chance_close ?? r.win_chance_open;
-  const k = key(r.fighter);
+  // A UFC debut is left out, as in rebuilt_lines.json, which the v93-v95 rules were tested on.
+  if ((r.ufc_fights_before ?? r.nH) === 0) continue;
+  const k = key(r.fighter ?? r.name ?? r.f);
+  let p = r.win_chance_close ?? r.win_chance_open ?? r.pwin ?? r.pwin_open;
+  if (p == null) {
+    const t = Date.parse(`${r.date}T12:00:00Z`);
+    const m = mine.find(x => x.k === k && Math.abs(x.t - t) <= 3 * 864e5);
+    if (m) { p = m.p; filled++; }
+  }
   if (!by.has(k)) by.set(k, []);
   // A fight with no odds keeps its date (so the reader knows the run is broken) and a null chance.
   by.get(k).push([Number(r.date.replace(/-/g, '')), p == null ? null : Math.round(p * 1000) / 1000]);
@@ -37,4 +68,4 @@ export interface OddsHistory { asOf: string; fighters: Record<string, Array<[num
 const D: OddsHistory = { asOf: '${asOf}', fighters: ${JSON.stringify(fighters)} };
 export default D;
 `);
-console.log(`${out}: ${n} fighters, through ${asOf}`);
+console.log(`odds-history: ${n} fighters, through ${asOf}${process.argv[3] ? `, ${filled} closes filled from the backup` : ''}`);
