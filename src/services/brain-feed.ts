@@ -57,7 +57,29 @@ export function brainBullets(md: string | undefined): { head: string; items: Arr
 // opponent (his "kryptonite") was tested and does not repeat; these pairings do, in both
 // 2012-2020 and 2021 on (ufc-brain Rules/Identity tags has the numbers per period).
 // Rates below pool the two periods. Display only.
-export interface MatchupNote { stat: 'CTRL' | 'SS' | 'FT'; title: string; text: string }
+export interface MatchupNote { stat: 'CTRL' | 'SS' | 'FT'; title: string; text: string; /** 830: the side a strikes read points to, counted by the matchup verdict. */ side?: 'over' | 'under' }
+/** 830 · MATCHUP VERDICT. The tested strikes reads on one fighter, counted. Each read was
+ *  proven alone; this is what happened when they stacked (every UFC fight since 2012
+ *  against rebuilt SS lines, 2012-2020 then 2021 on): no reads 50% over of 3,849; one over
+ *  read and no under read 60% of 422 (61%, 60%); two 63% of 106 (60%, 64%); three or more
+ *  74% of 19; one under read and no over read 43% over of 1,565 (43%, 42%); two 36% of 272
+ *  (38%, 31%). Posted 2026 lines (29 cards) ran the same way: 45% over with no reads, 54%
+ *  with one over read (18 fights), 61% with two or more (5 fights), 35% with one under read
+ *  (42 fights), 11% with two (7 fights). engine-diag/matchup-verdict-1117. Display only. */
+export interface MatchupVerdict { side: 'over' | 'under' | 'split'; over: string[]; under: string[]; text: string }
+export function ssVerdict(notes: MatchupNote[]): MatchupVerdict | null {
+  const over = notes.filter(n => n.stat === 'SS' && n.side === 'over').map(n => n.title);
+  const under = notes.filter(n => n.stat === 'SS' && n.side === 'under').map(n => n.title);
+  if (!over.length && !under.length) return null;
+  const list = (a: string[]): string => a.map(t => t.toLowerCase()).join(', ');
+  if (over.length && under.length) return { side: 'split', over, under, text: `The strikes reads disagree: ${list(over)} say over, ${list(under)} say under. No verdict.` };
+  if (over.length) {
+    const rec = over.length >= 3 ? '74% of the time (19 fights' : over.length === 2 ? '63% of the time (106 fights' : '60% of the time (422 fights';
+    return { side: 'over', over, under, text: `Strikes OVER: ${over.length} read${over.length === 1 ? '' : 's'} say over (${list(over)}) and none say under. Fighters with ${over.length >= 3 ? 'three or more over reads' : over.length === 2 ? 'two over reads' : 'one over read'} and no under read went over their strike line ${rec} since 2012; 50% with no reads).` };
+  }
+  const rec = under.length >= 2 ? '64% of the time (272 fights' : '57% of the time (1,565 fights';
+  return { side: 'under', over, under, text: `Strikes UNDER: ${under.length} read${under.length === 1 ? '' : 's'} say under (${list(under)}) and none say over. Fighters with ${under.length >= 2 ? 'two under reads' : 'one under read'} and no over read went under their strike line ${rec} since 2012; 50% with no reads).` };
+}
 export function matchupNotes(me: BrainFighter | null | undefined, opp: BrainFighter | null | undefined, oppName: string): MatchupNote[] {
   const mine = new Set((me?.identity ?? []).map(([t]) => t));
   const his = new Set((opp?.identity ?? []).map(([t]) => t));
@@ -67,8 +89,8 @@ export function matchupNotes(me: BrainFighter | null | undefined, opp: BrainFigh
   if (mine.has(HOLD) && his.has(HELD)) out.push({ stat: 'CTRL', title: 'Good matchup on the mat', text: `He holds people down and ${oppName} gets held down. In fights like this the holder controlled a quarter or more of the fight 61% of the time (345 fights), against 45% for holders in general.` });
   if (mine.has(SLIP) && his.has(HOLD)) out.push({ stat: 'CTRL', title: 'Hard to hold', text: `${oppName} holds people down, but he is hard to hold down. In fights like this the holder got a quarter or more of the fight only 27% of the time (165 fights), against 45% for holders in general.` });
   if (mine.has(HOLD) && his.has(SLIP)) out.push({ stat: 'CTRL', title: 'Control may stall', text: `He holds people down, but ${oppName} is hard to hold down. In fights like this the holder got a quarter or more of the fight only 27% of the time (165 fights), against 45% for holders in general.` });
-  if (his.has('hard to hit')) out.push({ stat: 'SS', title: 'Hard target', text: `${oppName} is hard to hit. Opponents landed 5 or more strikes a minute on fighters like him 15% of the time (1,338 fights), against 25% in all fights.` });
-  if (his.has('takes a lot of strikes')) out.push({ stat: 'SS', title: 'Open target', text: `${oppName} takes a lot of strikes. Opponents landed 5 or more a minute on fighters like him 52% of the time (443 fights), against 25% in all fights.` });
+  if (his.has('hard to hit')) out.push({ stat: 'SS', side: 'under', title: 'Hard target', text: `${oppName} is hard to hit. Opponents landed 5 or more strikes a minute on fighters like him 15% of the time (1,338 fights), against 25% in all fights.` });
+  if (his.has('takes a lot of strikes')) out.push({ stat: 'SS', side: 'over', title: 'Open target', text: `${oppName} takes a lot of strikes. Opponents landed 5 or more a minute on fighters like him 52% of the time (443 fights), against 25% in all fights.` });
   return out;
 }
 

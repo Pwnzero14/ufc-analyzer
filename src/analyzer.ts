@@ -23,7 +23,7 @@ import { LINE_RECORD } from './data/line-record.js';
 import type { TapeCard, TapeFighter, TapeRow, TapeSummary, TapeStats } from './services/tape-index.js';
 import { bcLineMove, bcLevel, bcCounts, bcSort, bcBoardThen } from './services/bet-check.js';
 import { RECAP_KEY } from './services/card-recap.js';
-import { BRAIN_KEY, isBrainFeed, brainFor, matchupNotes, type MatchupNote, brainBullets, brainArcTone, gradeChipFor, brainCardFor } from './services/brain-feed.js';
+import { BRAIN_KEY, isBrainFeed, brainFor, matchupNotes, ssVerdict, type MatchupNote, brainBullets, brainArcTone, gradeChipFor, brainCardFor } from './services/brain-feed.js';
 import { SCOUT_INBOX_KEY } from './services/scouting-inbox.js';
 import type { ScoutInbox } from './services/scouting-inbox.js';
 import type { BrainFeed, BrainFighter } from './services/brain-feed.js';
@@ -27436,6 +27436,26 @@ const SHADOW_CHALLENGERS: ShadowChallengerSpec[] = [
       const l = leanForStat(f, 'td');
       return leg ? [{ stat: 'td', ...leg, side: 'over', live: shadowSide(l), conf: l?.conf ?? null }] : [];
     } },
+  { id: 'matchup-verdict-ss-over', tag: 'SS', title: 'Matchup verdict: over reads and no under read \u2192 SS over',
+    what: 'A fighter with one or more tested strikes-over reads on his matchup (step-down spot, role swing, opponent taking a lot lately, open target) and no under read (step up, hard target) is called over on SS',
+    built: 61, builtNote: 'Every UFC fight since 2012 against rebuilt SS lines: 60% over of 422 with one over read (61% in 2012-2020, 60% since 2021), 63% of 106 with two, 74% of 19 with three or more, against 50% of 3,849 with no reads. Posted 2026 lines: 54% over on 18 fights with one read, 61% on 5 fights with two or more (45% with none); where the board leaned under in those fights the over won in 7 fights and lost in 2. That is too few fights to move the lean, so it is tracked. engine-diag/matchup-verdict-1117',
+    calls: (f) => {
+      const v = ssVerdict(brainMatchup(f.name)?.notes ?? []);
+      if (v?.side !== 'over') return [];
+      const leg = shadowLeanLeg(f, 'ss');
+      const l = leanForStat(f, 'ss');
+      return leg ? [{ stat: 'ss', ...leg, side: 'over', live: shadowSide(l), conf: l?.conf ?? null }] : [];
+    } },
+  { id: 'matchup-verdict-ss-under', tag: 'SS', title: 'Matchup verdict: two under reads and no over read \u2192 SS under',
+    what: 'A fighter with both strikes-under reads on his matchup (a step up in opponent and a hard target) and no over read is called under on SS',
+    built: 64, builtNote: 'Every UFC fight since 2012 against rebuilt SS lines: 36% over of 272 with two under reads (38% in 2012-2020, 31% since 2021), 43% of 1,565 with one, 50% with none. Posted 2026 lines: 3 of 28 legs over on 7 fights with two under reads. engine-diag/matchup-verdict-1117',
+    calls: (f) => {
+      const v = ssVerdict(brainMatchup(f.name)?.notes ?? []);
+      if (v?.side !== 'under' || v.under.length < 2) return [];
+      const leg = shadowLeanLeg(f, 'ss');
+      const l = leanForStat(f, 'ss');
+      return leg ? [{ stat: 'ss', ...leg, side: 'under', live: shadowSide(l), conf: l?.conf ?? null }] : [];
+    } },
   { id: 'market-long-ss-over', tag: 'SS', title: 'Book favours a long fight, volume striker vs hittable opponent \u2192 SS over',
     what: 'In a 3-round fight where the Total Rounds market gives over 2.5 a 65% chance or more (vig removed; DraftKings, else BetOnline), a fighter who lands 4+ SS a minute against an opponent who takes 4+ a minute is called over on SS',
     built: 61, builtNote: 'Abdi\u2019s read on Hooker v Ortega (11-16): the over 2.5 being favoured matters. No history of round prices exists to test it (saved only since 11-06), so this is what the fight results imply. In 3-round fights since 2012 a fighter landing 4+ against one taking 4+ went over his rebuilt SS line 81% of 493 when the fight passed 2.5 rounds and about 30% when it did not, so a market that is right at 65% implies about 61% overs, 67% at 75%. The posted line may already price the length, which is what tracking will show. engine-diag/market-length-1117',
@@ -52532,14 +52552,14 @@ function brainMatchup(name: string): { opp: string; notes: MatchupNote[] } | nul
     notes.push({ stat: 'FT', title: 'Decline watch', text: `${prettyName(o.name)} is ${Math.floor(oAge)} and was knocked out in one of his last two fights. Favourites facing a fighter like that won by knockout 33% of the time (21% for favourites in general) and the fight went the distance 38% (49% in general), over 304 fights since 2012. The books price this in: it gave no edge on strikes or on posted fight-time lines, so it does not move a lean.` });
   }
   const su = rs ? null : stepUp(f.name, f.db ?? null, o.db, Number(f.moneyline ?? resolveMoneylineFromMap(f.name)));
-  if (su) notes.unshift({ stat: 'SS', title: 'Step up', text: `For ${prettyName(f.name)} ${stepUpText(prettyName(o.name), su)}.` });
-  if (rs) notes.unshift({ stat: 'SS', title: 'Role swing', text: `For ${prettyName(f.name)} ${roleSwingText(prettyName(o.name), rs)}.` });
+  if (su) notes.unshift({ stat: 'SS', side: 'under', title: 'Step up', text: `For ${prettyName(f.name)} ${stepUpText(prettyName(o.name), su)}.` });
+  if (rs) notes.unshift({ stat: 'SS', side: 'over', title: 'Role swing', text: `For ${prettyName(f.name)} ${roleSwingText(prettyName(o.name), rs)}.` });
   // 825: the opponent let each of his last two opponents pile up strikes. Since 2012 a fighter
   // facing one who took 80+ in both went over his rebuilt SS line 61% of 210 (57% then 62%),
   // 66% of 61 at 100+ in both. "Above that opponent's own rate" added little (55%), so it is not used.
   const o2 = (o.db?.history || []).filter(x => Number(x.timeSecs) > 0).slice(0, 2).map(x => Number(x.oppStats?.sigStr) || 0);
-  if (o2.length === 2 && Math.min(...o2) >= 80) notes.unshift({ stat: 'SS', title: 'Taking a lot lately', text: `${prettyName(o.name)} took ${o2[1]} and ${o2[0]} strikes in his last two fights. Fighters facing an opponent who took 80+ in both went over their strike line 61% of the time (210 fights since 2012)${Math.min(...o2) >= 100 ? ', and 66% when it was 100+ in both (61 fights)' : ''}.` });
-  if (sd) notes.unshift({ stat: 'SS', title: 'Step-down spot', text: `${stepDownText(prettyName(o.name), sd)}.` });
+  if (o2.length === 2 && Math.min(...o2) >= 80) notes.unshift({ stat: 'SS', side: 'over', title: 'Taking a lot lately', text: `${prettyName(o.name)} took ${o2[1]} and ${o2[0]} strikes in his last two fights. Fighters facing an opponent who took 80+ in both went over their strike line 61% of the time (210 fights since 2012)${Math.min(...o2) >= 100 ? ', and 66% when it was 100+ in both (61 fights)' : ''}.` });
+  if (sd) notes.unshift({ stat: 'SS', side: 'over', title: 'Step-down spot', text: `${stepDownText(prettyName(o.name), sd)}.` });
   return notes.length ? { opp: prettyName(o.name), notes } : null;
 }
 /** 823: the fight map for a fighter on the board (where his fight is likely to happen). */
@@ -52587,7 +52607,7 @@ function brainChipHtml(f: AnalyzerFighter): string {
     e.arc ? `Arc: ${e.arc}${e.arcDate ? ` (${e.arcDate})` : ''}${e.arcNote ? `: ${e.arcNote}` : ''}` : '',
     e.identity?.length ? `Identity: ${e.identity.map(([t]) => t).join(', ')}.` : '',
     fm ? `Fight map: ${fightMapVerdict(fm.m, fmLast(prettyName(f.name)), fmLast(fm.opp))}` : '',
-    mu ? `Matchup vs ${mu.opp}: ${mu.notes.map(n => n.title.toLowerCase()).join(', ')}.` : '',
+    mu ? `Matchup vs ${mu.opp}: ${mu.notes.map(n => n.title.toLowerCase()).join(', ')}.${(v => v && v.side !== 'split' ? ` Strikes verdict: ${v.side}.` : '')(ssVerdict(mu.notes))}` : '',
     keys ? `Keys: ${keys[1]}` : '',
     e.notes?.length ? `${e.notes.length} brain note${e.notes.length === 1 ? '' : 's'} name him.` : '',
   ].filter(Boolean);
@@ -52608,7 +52628,7 @@ function brainBodyHtml(name: string): string | null {
   const tags = e.tags?.length ? `<p class="brain-tags">${e.tags.map(t => `<span>${tpEsc(t)}</span>`).join('')}</p>` : '';
   // 821: who he is by the round-by-round data. Each tag carried over to the next fight when tested.
   const ident = e.identity?.length ? `<section class="brain-sec"><h4>Identity${e.identityFights ? ` <small>last ${e.identityFights} UFC fights</small>` : ''}</h4><dl class="brain-dl brain-ident">${e.identity.map(([t, why]) => `<dt>${tpEsc(t)}</dt><dd>${tpEsc(why)}</dd>`).join('')}</dl></section>` : '';
-  const match = mu ? `<section class="brain-sec"><h4>Matchup <small>vs ${tpEsc(mu.opp)}</small></h4><dl class="brain-dl brain-ident">${mu.notes.map(n => `<dt>${tpEsc(n.title)} <small>${n.stat}</small></dt><dd>${tpEsc(n.text)}</dd>`).join('')}</dl></section>` : '';
+  const match = mu ? `<section class="brain-sec"><h4>Matchup <small>vs ${tpEsc(mu.opp)}</small></h4>${(v => v ? `<p class="mu-verdict ${v.side}">${tpEsc(v.text)}</p>` : '')(ssVerdict(mu.notes))}<dl class="brain-dl brain-ident">${mu.notes.map(n => `<dt>${tpEsc(n.title)} <small>${n.stat}</small></dt><dd>${tpEsc(n.text)}</dd>`).join('')}</dl></section>` : '';
   return `${tags}${fm ? fightMapHtml(name, fm) : ''}${match}${ident}${arc}${scout}${notes}<p class="tape-note">From the shared brain (ufc-brain on the laptop, ${hit?.name ?? prettyName(name)}). The laptop pulls it every 15 minutes; the Claude sessions write it. Display only: the 🔎 scout reads are what reach the model.</p>`;
 }
 function paintBrain(name: string): void {
