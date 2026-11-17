@@ -16,6 +16,11 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: '831', date: '2026-11-17', title: 'Odds history refreshes every week',
+    text: 'The role swing, step up and round 1 role swing reads use each fighter\u2019s closing odds in his last fights. That file stopped at October 31, so the reads went quiet for anyone who fought after it. It now runs through November 14 (815 fighters), and the weekly refit rebuilds it after each card, filling new fights from the moneylines your laptop saves. No lean rule changed.',
+    where: 'Fight Board \u203a SS and R1 SS leans \u00b7 Fighter card \u203a Matchup',
+  },
+  {
     id: '830', date: '2026-11-17', title: 'Matchup verdict: every tested strikes read on a fight, counted',
     text: 'The fighter card\u2019s Matchup section now opens with one verdict line that counts the tested strikes reads on that fight: step-down spot, role swing, opponent taking a lot lately and open target say over; step up and hard target say under. Stacked reads did better than single ones. Since 2012 fighters went over their strike line 50% of the time with no reads, 60% with one over read, 63% with two and 74% with three or more; with one under read they went under 57%, and 64% with two. This year\u2019s posted lines ran the same way. It does not move a lean yet: two new Challengers save each verdict before the card and grade it after.',
     where: 'Fighter card \u203a Matchup \u00b7 Challengers',
