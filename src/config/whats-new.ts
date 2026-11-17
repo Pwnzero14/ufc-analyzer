@@ -16,6 +16,11 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: '836', date: '2026-11-17', title: 'Submission threat: wrestlers take fewer takedowns',
+    text: 'Your pick, tested. A wrestler (2+ takedowns per 15 minutes) facing an opponent with 2 or more submission wins went under his takedown line 66% of the time over 671 fights since 2012 (62% for wrestlers in general), and 70% when the opponent is a real submission threat who still goes for them. Those wrestlers tried about 3 takedowns where they usually try 5. On this year\u2019s posted lines it was 65% under (49 fights). Control time did not change, and the submission path did not make fights end early more than the finish rates already say, so those were left out. The \ud83d\udcd3 chip\u2019s Matchup section shows a Sub threat note, and a new Challenger (wrestler vs submission threat \u2192 TD under) keeps its live record, also on the Matchup Reads Scorecard. No lean changes side until it proves itself.',
+    where: 'Fight Board \u203a \ud83d\udcd3 chip \u203a Matchup \u00b7 Archive \u203a Challengers',
+  },
+  {
     id: '834', date: '2026-11-17', title: 'Phone: top bar clear of the notch again',
     text: 'On the phone the top bar (ALL CLEAR, NOT GRADED, \u22ef and the laptop pill) had slid up under the clock and notch, where the iPhone ignores taps. It sits below them again and answers taps. My Bets also stops waiting on grey boxes if the Rule Scoreboard ever fails: only that section drops out.',
     where: 'Phone \u203a top bar \u00b7 Bets',
