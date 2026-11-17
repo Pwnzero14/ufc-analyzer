@@ -23432,7 +23432,7 @@ const DATA_SECTION_GROUPS: Record<string, string> = {
   // GLOW-UP 575 — the rule and engine report cards fell into 'Other', which
   // made a poor tab name once the groups became tabs. No colour rule is keyed
   // to it, so their headers keep the default gold.
-  'base-bench': 'Scoreboards', 'division-grid': 'Scoreboards', 'rule-scoreboard': 'Scoreboards', challengers: 'Scoreboards', promotion: 'Scoreboards', 'rule-miner': 'Scoreboards', 'lean-stability': 'Scoreboards', 'reason-score': 'Scoreboards', 'ss-stack-score': 'Scoreboards', 'fp-target-score': 'Scoreboards', 'apex-unders': 'Scoreboards', 'chip-score': 'Scoreboards', 'version-league': 'Scoreboards',
+  'base-bench': 'Scoreboards', 'division-grid': 'Scoreboards', 'matchup-reads': 'Scoreboards', 'rule-scoreboard': 'Scoreboards', challengers: 'Scoreboards', promotion: 'Scoreboards', 'rule-miner': 'Scoreboards', 'lean-stability': 'Scoreboards', 'reason-score': 'Scoreboards', 'ss-stack-score': 'Scoreboards', 'fp-target-score': 'Scoreboards', 'apex-unders': 'Scoreboards', 'chip-score': 'Scoreboards', 'version-league': 'Scoreboards',
   'engine-backtest': 'Scoreboards', 'miss-autopsy': 'Scoreboards',
   'cal-curve': 'Calibration', 'cal-diagnosis': 'Calibration', 'cal-trend': 'Calibration',
   'cal-recal': 'Calibration', 'cal-bias': 'Calibration',
@@ -23462,7 +23462,7 @@ const PALETTE_SECTIONS: Array<[string, string, string]> = [
   ['bet-check', 'Bet Check', 'mybets'], ['card-exposure', 'Card Exposure', 'mybets'], ['placed-ledger', 'My Placed Ledger', 'mybets'], ['parlay-ledger', 'My Parlay Ledger', 'mybets'],
   ['bankroll', 'Bankroll', 'mybets'], ['season-buckets', 'Season by Bucket', 'mybets'], ['vs-board', 'You vs the Board', 'mybets'], ['vs-model', 'You vs the Model', 'mybets'], ['why-tags', 'Why I Took It', 'mybets'],
   ['same-fight-score', 'Same-Fight Scorecard', 'mybets'],
-  ['base-bench', 'Base Rate Benchmark', 'archive'], ['division-grid', 'Division Heat Grid', 'archive'], ['rule-scoreboard', 'Rule Scoreboard', 'archive'], ['challengers', 'Challengers', 'archive'], ['promotion', 'Promotion Board', 'archive'], ['rule-miner', 'Rule Miner', 'archive'], ['lean-stability', 'Lean Stability', 'archive'], ['reason-score', 'Reason Scorecard', 'archive'], ['ss-stack-score', 'SS Stack Scorecard', 'archive'], ['fp-target-score', 'FP Target Scorecard', 'archive'], ['apex-unders', 'Apex Unders', 'archive'], ['chip-score', 'Chip Scorecard', 'archive'], ['version-league', 'Model Versions', 'archive'],
+  ['base-bench', 'Base Rate Benchmark', 'archive'], ['division-grid', 'Division Heat Grid', 'archive'], ['matchup-reads', 'Matchup Reads Scorecard', 'archive'], ['rule-scoreboard', 'Rule Scoreboard', 'archive'], ['challengers', 'Challengers', 'archive'], ['promotion', 'Promotion Board', 'archive'], ['rule-miner', 'Rule Miner', 'archive'], ['lean-stability', 'Lean Stability', 'archive'], ['reason-score', 'Reason Scorecard', 'archive'], ['ss-stack-score', 'SS Stack Scorecard', 'archive'], ['fp-target-score', 'FP Target Scorecard', 'archive'], ['apex-unders', 'Apex Unders', 'archive'], ['chip-score', 'Chip Scorecard', 'archive'], ['version-league', 'Model Versions', 'archive'],
   ['predictions', 'Prop Line Predictions', 'archive'], ['line-accuracy', 'Predictor vs Posted Lines', 'archive'], ['engine-edges', 'Engine vs DraftKings', 'archive'],
   ['learning', 'Learning Summary', 'archive'], ['events', 'Per-Event Results', 'archive'], ['ai-accuracy', 'AI Pick Accuracy by Stat', 'archive'],
   ['entry-clv', 'Board CLV', 'archive'], ['line-timing', 'Bet Early or Late', 'archive'], ['engine-backtest', 'Engine Backtest', 'archive'], ['miss-autopsy', 'Miss Autopsy', 'archive'],
@@ -26511,7 +26511,7 @@ function stuckBlockHtml(rows: SettleStuckRow[]): string {
 interface RuleScoreSpec {
   id: ModelRuleId | 'v63';
   version: number;
-  stat: 'fp' | 'ss' | 'td' | null;
+  stat: 'fp' | 'ss' | 'ss_r1' | 'td' | null;
   title: string;
   what: string;
   /** Hit % of the legs the rule touches, in the record it was built on. */
@@ -26545,7 +26545,7 @@ const RULE_SCOREBOARD: RuleScoreSpec[] = [
   { id: 'v94-ss', version: 94, stat: 'ss', title: 'Step up in opponent \u2192 SS under',
     what: 'An SS no-lean is called under when the fighter\u2019s win chance is 25+ points below his last fights\u2019 average and the opponent takes under 4.5 SS a minute',
     promise: 60, promiseNote: 'the under hit 60% of 626 such fights since 2012 against rebuilt lines; 30 of 46 no-lean legs on 2026 posted lines', keepAt: 55, floor: 50 },
-  { id: 'v95-r1', version: 95, stat: 'ss', title: 'Role swing vs hittable opponent \u2192 round 1 SS over',
+  { id: 'v95-r1', version: 95, stat: 'ss_r1', title: 'Role swing vs hittable opponent \u2192 round 1 SS over',
     what: 'A round 1 SS under or no-lean is called over in the same spot as v93: the favourite with a win chance 25+ points above his last fights\u2019 average, against an opponent who takes 4.5+ SS a minute',
     promise: 69, promiseNote: 'the round 1 over hit 69% of 102 such fights since 2012 against rebuilt lines (73% then 66%); 6 of 6 legs on 2026 posted lines', keepAt: 55, floor: 50 },
   { id: 'v63', version: 63, stat: null, title: 'Parlay legs priced at 56%',
@@ -26622,7 +26622,8 @@ function snapshotStatLeans(
           ? Object.entries(p.leans as Record<string, Record<string, any>>)
           : [[String(p?.source || 'fp'), { lean: p?.lean, line: p?.activeLine, platform: p?.activePlatform }]];
         for (const [stat, l] of reads) {
-          if (stat !== 'fp' && stat !== 'ss' && stat !== 'td') continue;
+          // 833: round 1 SS too, so the v95-r1 rule gets its live record.
+          if (stat !== 'fp' && stat !== 'ss' && stat !== 'td' && stat !== 'ss_r1') continue;
           const k = `${fighter}|${stat}`;
           if (seen.has(k)) continue;
           seen.add(k);
@@ -26817,7 +26818,7 @@ function ruleScoreboardHtml(
     for (const l of legs) (m.get(l.ek) || m.set(l.ek, { date: l.date, legs: [] }).get(l.ek)!).legs.push(l);
     return [...m.values()].sort((a, b) => a.date.localeCompare(b.date));
   };
-  const STAT_LABEL: Record<string, string> = { fp: 'FP', ss: 'SS', td: 'TD' };
+  const STAT_LABEL: Record<string, string> = { fp: 'FP', ss: 'SS', ss_r1: 'R1 SS', td: 'TD' };
 
   let onTrack = 0, behind = 0, failing = 0, waiting = 0, switchedOff = 0;
   let liveCards = 0;
@@ -26870,7 +26871,7 @@ function ruleScoreboardHtml(
       statRow = `<div class="rsb-row" title="Every ${STAT_LABEL[r.stat]} lean the model made, flipped or not, graded at its own line. Before = snapshots taken before v${r.version} (live, ${beforeCards} cards kept in storage). Replay = the backtest the rule was built on.">
           <span class="rsb-k">ALL ${STAT_LABEL[r.stat]} LEANS</span>
           <span class="rsb-v">${before.n ? `<b>${before.p}%</b> before` : '— before'} <span class="rsb-arrow">→</span> ${since.n ? `<b class="is-live">${since.p}%</b> since <em>${since.h}/${since.n}</em>` : '— since'}</span>
-          ${r.replay ? `<span class="rsb-note">replay ${r.replay[0].toFixed(1)}% → ${r.replay[1].toFixed(1)}%</span>` : ''}
+          <span class="rsb-note">${r.replay ? `replay ${r.replay[0].toFixed(1)}% → ${r.replay[1].toFixed(1)}%` : 'built on the 2012+ history (no app replay)'}</span>
         </div>`;
     } else {
       const before = rec(parlayLegs.filter(l => (l.version ?? 0) < r.version));
@@ -28509,6 +28510,88 @@ function challengerLuckGate(diff: Map<string, PromoLeg[]>): Set<string> {
     const legs = diff.get(spec.id) || [];
     return { id: spec.id, hit: legs.filter(l => l.hit).length, n: legs.length };
   }), SHADOW_MIN_LEGS);
+}
+
+// ── 833 · MATCHUP READS SCORECARD ──────────────────────────────────────────────
+// Every read built in 823-832 graded in one place after each card: the three lean rules
+// (role swing v93, step up v94, round 1 role swing v95) from the saved leans, and the
+// four tracked Challengers (step-down spot, the matchup verdict both ways, the market
+// long-fight read) from their saved calls, each against the board's own lean on the same
+// line. The evidence for (or against) letting the verdict move a lean. Display only.
+const MATCHUP_READ_RULES: Array<{ id: ModelRuleId; tag: string; title: string; built: string }> = [
+  { id: 'v93-ss', tag: 'v93', title: 'Role swing \u2192 SS over', built: '67% of 103 since 2012' },
+  { id: 'v94-ss', tag: 'v94', title: 'Step up \u2192 SS under', built: 'under about 60% of 626 since 2012' },
+  { id: 'v95-r1', tag: 'v95', title: 'Role swing \u2192 R1 SS over', built: '69% of 102 since 2012' },
+];
+const MATCHUP_READ_CHALLENGERS = ['matchup-verdict-ss-over', 'matchup-verdict-ss-under', 'step-down-ss-over', 'market-long-ss-over'];
+function matchupReadsHtml(
+  snapshots: Array<Record<string, any>>,
+  log: ShadowCall[],
+  rowsForEvent: (key: string) => PropArchiveRecord[],
+  keyOf: (event: string) => string,
+): { html: string; summary: string } {
+  const { resultFor, gradeLeg, cardDate } = makeLegGrader(rowsForEvent);
+  const pct = (h: number, n: number): string => (n ? `${Math.round(h / n * 100)}%` : '--');
+  const short = (d: string): string => { const t = Date.parse(`${d}T12:00:00Z`); return Number.isFinite(t) ? new Date(t).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' }).toUpperCase() : '\u2014'; };
+  type L = { ek: string; date: string; hit: boolean; vs: boolean | null };
+  const strip = (legs: L[]): string => {
+    const by = new Map<string, { date: string; legs: L[] }>();
+    for (const l of legs) (by.get(l.ek) || by.set(l.ek, { date: l.date, legs: [] }).get(l.ek)!).legs.push(l);
+    const cards = [...by.values()].sort((a, b) => a.date.localeCompare(b.date)).slice(-5);
+    if (!cards.length) return '<span class="rsb-card-empty">Graded card by card once its calls settle</span>';
+    return cards.map(c => { const h = c.legs.filter(l => l.hit).length, p = h / c.legs.length * 100;
+      return `<span class="rsb-card-chip ${p >= 60 ? 'is-on' : p > 45 ? 'is-mid' : 'is-low'}" title="${short(c.date)}: ${h} of ${c.legs.length} hit"><b>${short(c.date)}</b><span class="rsb-dots">${c.legs.slice(0, 14).map(l => `<i class="${l.hit ? 'is-hit' : 'is-miss'}"></i>`).join('')}</span><em>${h}/${c.legs.length}</em></span>`; }).join('');
+  };
+  let allH = 0, allN = 0, vsW = 0, vsD = 0;
+  const cardsSeen = new Set<string>();
+  const rows: string[] = [];
+  const graded = snapshotStatLeans(snapshots, rowsForEvent, keyOf);
+  for (const r of MATCHUP_READ_RULES) {
+    const legs: L[] = ruleLiveLegs(graded, r.id).map(l => ({ ...l, vs: null }));
+    const h = legs.filter(l => l.hit).length;
+    allH += h; allN += legs.length; legs.forEach(l => cardsSeen.add(l.ek));
+    rows.push(`<div class="mrs-item"><div class="rsb-top"><span class="rsb-ver">${r.tag}</span><span class="rsb-title">${r.title}</span><span class="rsb-status">LEAN RULE</span></div>
+      <div class="rsb-rows"><div class="rsb-row"><span class="rsb-k">LIVE</span><span class="rsb-v">${legs.length ? `<b class="is-live">${pct(h, legs.length)}</b> <em>${h}/${legs.length}</em>` : '\u2014'}</span><span class="rsb-note">Built on ${r.built}. It moved these legs off an under or no lean.</span></div></div>
+      <div class="rsb-strip">${strip(legs)}</div></div>`);
+  }
+  for (const id of MATCHUP_READ_CHALLENGERS) {
+    const spec = SHADOW_CHALLENGERS.find(x => x.id === id);
+    if (!spec) continue;
+    const legs: L[] = [];
+    let pending = 0;
+    for (const c of log) {
+      if (c?.id !== id) continue;
+      const ek = keyOf(String(c.event || '')) || c.ek;
+      if (resultFor(ek, c.fighter, c.stat, c.book) == null) { if (Date.now() <= (Number(c.cardTs) || 0) + 3 * 864e5) pending++; continue; }
+      const hit = gradeLeg(ek, c.fighter, c.stat, c.book, c.side, Number(c.line));
+      if (hit == null) continue;
+      legs.push({ ek, date: cardDate(ek, ''), hit, vs: c.live && c.live !== c.side ? hit : null });
+    }
+    const h = legs.filter(l => l.hit).length;
+    const diff = legs.filter(l => l.vs != null), W = diff.filter(l => l.vs).length;
+    allH += h; allN += legs.length; vsW += W; vsD += diff.length; legs.forEach(l => cardsSeen.add(l.ek));
+    rows.push(`<div class="mrs-item"><div class="rsb-top"><span class="rsb-ver">${spec.tag}</span><span class="rsb-title">${spec.title}</span><span class="rsb-status">TRACKED</span></div>
+      <div class="rsb-rows"><div class="rsb-row"><span class="rsb-k">ALL CALLS</span><span class="rsb-v">${legs.length ? `<b class="is-live">${pct(h, legs.length)}</b> <em>${h}/${legs.length}</em>` : '\u2014'}</span><span class="rsb-note">Built on ${spec.built}%.${pending ? ` ${pending} waiting on the next card.` : ''}</span></div>
+      <div class="rsb-row" title="Only the legs where the board leaned the other way: who was right."><span class="rsb-k">VS THE BOARD</span><span class="rsb-v">${diff.length ? `<b class="${W * 2 > diff.length ? 'is-gold' : 'is-live'}">${W}</b> <em>to ${diff.length - W}</em>` : '\u2014'}</span><span class="rsb-note">${diff.length ? `Where the board leaned the other way, this read was right ${W} times and the board ${diff.length - W}.` : 'No settled leg yet where the board leaned the other way.'}</span></div></div>
+      <div class="rsb-strip">${strip(legs)}</div></div>`);
+  }
+  const verdict = vsD < 12
+    ? `Too early to judge: ${vsD} settled leg${vsD === 1 ? '' : 's'} where a tracked read and the board disagreed (12 needed before the verdict can be offered as a lean change).`
+    : W2(vsW, vsD);
+  function W2(w: number, d: number): string {
+    const z = (w - d / 2) / Math.sqrt(d / 4);
+    return z >= 1.28 ? `The tracked reads are beating the board where they disagree (${w} to ${d - w}). That is the evidence to let the verdict move the strikes lean.`
+      : z <= -1.28 ? `The board is beating the tracked reads where they disagree (${d - w} to ${w}). Keep the verdict as a note.`
+      : `Too close to call where they disagree (${w} to ${d - w}). Keep tracking.`;
+  }
+  const html = `<div class="rsb mrs">
+      <div class="rsb-intro"><span class="rsb-live"></span><span>The matchup reads from November, graded together after each card: the three lean rules from the saved leans, and the four tracked reads from their saved calls against the board's own lean on the same line.</span></div>
+      <div class="mrs-sum"><span><b>${pct(allH, allN)}</b> <em>${allH}/${allN} legs hit, ${cardsSeen.size} card${cardsSeen.size === 1 ? '' : 's'}</em></span><span><b>${vsW}</b><em> to ${vsD - vsW} against the board where they disagreed</em></span></div>
+      <div class="mrs-grid">${rows.join('')}</div>
+      <div class="rsb-verdict">${verdict}</div>
+    </div>`;
+  const summary = allN ? `${allH}/${allN} hit · vs board ${vsW}-${vsD - vsW}` : 'grades after the next card';
+  return { html, summary: `<span style="font-size:10px;color:var(--text-muted)">${summary}</span>` };
 }
 
 function challengersHtml(
@@ -31116,7 +31199,7 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
   const ruleBoard = (() => {
     const raw = result[STORAGE_PARLAY_PLACED_KEY];
     const placed = raw && typeof raw === 'object' && !Array.isArray(raw) ? (raw as Record<string, PlacedParlay[]>) : {};
-    // 833: one bad rule entry (v93-v95 had no replay numbers) threw here and left
+    // 834: one bad rule entry (v93-v95 had no replay numbers) threw here and left
     // My Bets and the Archive on loading skeletons; a section failing now drops only itself.
     try { return ruleScoreboardHtml(aiSnapshots, placed, rowsForEvent, eventDedupeKey, switchState); }
     catch (e) { console.warn('[rule scoreboard]', e); return { html: '', summary: '' }; }
@@ -31147,6 +31230,12 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
       await loadApexMarks();
       return apexUnderScorecardHtml(aiSnapshots, rowsForEvent, eventDedupeKey);
     } catch { return { html: '', summary: '', n: 0 }; }
+  })();
+  const matchupBoard = (() => {
+    try {
+      const log = Array.isArray(result[SHADOW_LOG_KEY]) ? (result[SHADOW_LOG_KEY] as ShadowCall[]) : [];
+      return matchupReadsHtml(aiSnapshots, log, rowsForEvent, eventDedupeKey);
+    } catch { return { html: '', summary: '' }; }
   })();
   const challengerBoard = (() => {
     try {
@@ -33759,6 +33848,7 @@ your own ${c.own.hit}/${c.own.n} · taken ${c.taken.hit}/${c.taken.n} · skipped
     </div>
     ${benchBoard.html ? cSec('base-bench', '', '', 'Base Rate Benchmark', `<span style="font-size:10px;color:var(--text-muted)">${benchBoard.summary}</span>`, benchBoard.html, 'margin-bottom:12px') : ''}
     ${divBoard.html ? cSec('division-grid', '', '', 'Division Heat Grid', `<span style="font-size:10px;color:var(--text-muted)">${divBoard.summary}</span>`, divBoard.html, 'margin-bottom:12px') : ''}
+    ${matchupBoard.html ? cSec('matchup-reads', '', '', 'Matchup Reads Scorecard', matchupBoard.summary, matchupBoard.html, 'margin-bottom:12px') : ''}
     ${cSec('rule-scoreboard', '', '', 'Rule Scoreboard', ruleBoard.summary, ruleBoard.html, 'margin-bottom:12px')}
     ${challengerBoard.html ? cSec('challengers', '', '', 'Challengers', challengerBoard.summary, challengerBoard.html, 'margin-bottom:12px') : ''}
     ${cSec('promotion', '', '', 'Promotion Board', `<span style="font-size:10px;color:var(--text-muted)">${promoBoard.summary} · which sources move the leans</span>`, promoBoard.html, 'margin-bottom:12px')}

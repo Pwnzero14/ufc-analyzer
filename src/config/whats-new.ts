@@ -16,9 +16,14 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
-    id: '833', date: '2026-11-17', title: 'Phone: My Bets loads again, top bar clear of the notch',
-    text: 'My Bets (and the Archive) sat on grey loading boxes since the role swing rules arrived: their Rule Scoreboard rows had no replay numbers and the screen stopped there. Those rows now show without them, and if one section ever fails again only that section goes missing. On the phone the top bar (ALL CLEAR, NOT GRADED, \u22ef and the laptop pill) had slid up under the clock and notch, where the iPhone ignores taps; it sits below them again.',
-    where: 'Phone \u203a Bets \u00b7 phone top bar',
+    id: '834', date: '2026-11-17', title: 'Phone: top bar clear of the notch again',
+    text: 'On the phone the top bar (ALL CLEAR, NOT GRADED, \u22ef and the laptop pill) had slid up under the clock and notch, where the iPhone ignores taps. It sits below them again and answers taps. My Bets also stops waiting on grey boxes if the Rule Scoreboard ever fails: only that section drops out.',
+    where: 'Phone \u203a top bar \u00b7 Bets',
+  },
+  {
+    id: '833', date: '2026-11-17', title: 'Matchup Reads Scorecard',
+    text: 'A new scorecard grades every read from the matchup round after each card settles: the role swing, step up and round 1 role swing rules on their live legs, plus the verdict, step-down and market-long Challengers on every call. Each read shows its record, a dot per card, and how it did on legs where the board leaned the other way. Once 12 such legs settle it tells you whether a read has earned a lean change. Also fixed: the Rule Scoreboard had stopped loading since pass 825 (it now shows again), and round 1 strikes leans now count toward their rule records.',
+    where: 'Archive \u203a Scoreboards \u203a Matchup Reads Scorecard',
   },
   {
     id: '832', date: '2026-11-17', title: 'Matchup verdict chip on the Fight Board',
