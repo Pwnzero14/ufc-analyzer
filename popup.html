@@ -1,341 +1,192 @@
 <!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
   <meta charset="utf-8">
-  <link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>UFC Lines</title>
+  <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
   <style>
     :root {
-      --bg:      #070a14;
-      --bg2:     #0d1221;
-      --bg3:     #141b2d;
-      --bg4:     #1b2439;
-      --border:  #263149;
-      --border2: #32405f;
-      --text:    #f4f7ff;
-      --text2:   #99a8c8;
-      --text3:   #5c6d92;
-      --gold:    #f8c64a;
-      --gold2:   #cb9322;
-      --blue:    #56c3ff;
-      --purple:  #7f88ff;
-      --green:   #20df8f;
-      --red:     #ff5b78;
-      --orange:  #ff8a3d;
-      --cyan:    #2cd4d0;
+      color-scheme: dark;
+      --surface: #0b141c;
+      --panel: #122430;
+      --ink: #eef9fc;
+      --muted: #a7bcc8;
+      --cyan: #7ef3df;
+      --gold: #f4cc75;
+      --rule: #2b454e;
+      --danger: #ff9ba5;
     }
-
-    * { box-sizing: border-box; margin: 0; padding: 0; }
-
+    * { box-sizing: border-box; }
     body {
-      width: 340px;
-      background:
-        radial-gradient(circle at 20% -15%, rgba(86,195,255,0.08), transparent 45%),
-        radial-gradient(circle at 80% 0%, rgba(248,198,74,0.06), transparent 40%),
-        linear-gradient(180deg, #060912 0%, var(--bg) 30%);
-      color: var(--text);
-      font-family: 'Sora', sans-serif;
-      font-size: 12px;
-      overflow: hidden;
+      width: min(360px, 100vw);
+      margin: 0;
+      background: var(--surface);
+      color: var(--ink);
+      font: 13px/1.4 "Segoe UI", sans-serif;
     }
-
-    /* ── HEADER ── */
     .header {
-      background: linear-gradient(160deg, rgba(13,18,33,0.95), rgba(15,22,39,0.92));
-      backdrop-filter: blur(12px);
-      -webkit-backdrop-filter: blur(12px);
-      border-bottom: 1px solid var(--border);
-      padding: 13px 14px 12px;
-      display: flex;
-      align-items: center;
-      gap: 11px;
       position: relative;
-      overflow: hidden;
-    }
-    .header::before {
-      content: '';
-      position: absolute;
-      top: 0; left: 0; right: 0;
-      height: 2px;
-      background: linear-gradient(90deg, transparent 0%, var(--gold) 30%, var(--orange) 70%, transparent 100%);
-    }
-    .header::after {
-      content: '';
-      position: absolute;
-      bottom: 0; left: 0; right: 0;
-      height: 1px;
-      background: linear-gradient(90deg, transparent, rgba(255,255,255,0.04), transparent);
-    }
-    .header-icon {
-      font-size: 26px;
-      filter: drop-shadow(0 0 14px rgba(240,192,64,0.55));
-      flex-shrink: 0;
-    }
-    .header-title {
-      font-family: 'Space Grotesk', sans-serif;
-      font-weight: 700;
-      font-size: 19px;
-      letter-spacing: 0.10em;
-      text-transform: uppercase;
-      color: var(--gold);
-      line-height: 1;
-      text-shadow: 0 0 18px rgba(248,198,74,0.25);
-    }
-    .header-sub {
-      font-family: 'JetBrains Mono', monospace;
-      font-size: 8px;
-      color: var(--text3);
-      letter-spacing: 0.18em;
-      text-transform: uppercase;
-      margin-top: 4px;
-    }
-    .header-badge {
-      margin-left: auto;
-      font-family: 'JetBrains Mono', monospace;
-      font-size: 8px;
-      color: var(--text3);
-      border: 1px solid var(--border);
-      border-radius: 4px;
-      padding: 3px 8px;
-      letter-spacing: 0.14em;
-      flex-shrink: 0;
-      background: rgba(255,255,255,0.02);
-    }
-
-    /* ── PLATFORMS ── */
-    .platforms-wrap {
-      padding: 10px 14px;
-      border-bottom: 1px solid rgba(38,49,73,0.6);
+      isolation: isolate;
       display: flex;
-      flex-direction: column;
-      gap: 5px;
-    }
-
-    .platform-row {
-      display: flex;
-      align-items: center;
       justify-content: space-between;
-      padding: 8px 10px;
-      background: linear-gradient(135deg, rgba(255,255,255,0.025), rgba(255,255,255,0.008));
-      border: 1px solid rgba(38,49,73,0.5);
-      border-radius: 6px;
-      transition: border-color 0.2s ease, box-shadow 0.2s ease;
-    }
-    .platform-row:hover {
-      border-color: var(--border2);
-      box-shadow: 0 2px 10px rgba(0,0,0,0.25);
-    }
-
-    .platform-name {
-      display: flex;
       align-items: center;
       gap: 8px;
-      font-family: 'Space Grotesk', sans-serif;
-      font-weight: 600;
-      font-size: 13px;
-      letter-spacing: 0.06em;
-      color: var(--text3);
+      padding: 19px 14px 16px;
+      border-top: 3px solid var(--cyan);
+      border-bottom: 1px solid var(--rule);
+      background: radial-gradient(ellipse at 90% -30%, #22515c, transparent 76%),
+        linear-gradient(114deg, #122935, #0c1823);
     }
-    .platform-name.p6   { color: var(--blue); }
-    .platform-name.ud   { color: var(--purple); }
-    .platform-name.betr { color: var(--orange); }
-    .platform-name.pp   { color: var(--cyan); }
-    .platform-name.dk   { color: var(--green); }
-
-    /* Platform-colored left accents */
-    .platform-row:has(.p6)   { border-left: 2px solid rgba(86,195,255,0.35); }
-    .platform-row:has(.ud)   { border-left: 2px solid rgba(127,136,255,0.35); }
-    .platform-row:has(.betr) { border-left: 2px solid rgba(255,138,61,0.35); }
-    .platform-row:has(.pp)   { border-left: 2px solid rgba(44,212,208,0.35); }
-    .platform-row:has(.dk)   { border-left: 2px solid rgba(32,223,143,0.35); }
-
-    .dot {
-      width: 6px; height: 6px;
-      border-radius: 50%;
-      background: var(--bg4);
-      flex-shrink: 0;
-      transition: background 0.3s ease, box-shadow 0.3s ease;
-    }
-    .dot.live {
-      background: var(--green);
-      box-shadow: 0 0 8px rgba(32,223,143,0.6);
-      animation: dotpulse 2.2s ease-in-out infinite;
-    }
-    @keyframes dotpulse { 0%,100%{opacity:1; box-shadow: 0 0 8px rgba(32,223,143,0.6);} 50%{opacity:0.3; box-shadow: 0 0 2px rgba(32,223,143,0.2);} }
-
-    .platform-right { display: flex; align-items: center; gap: 7px; }
-    .fighter-count {
-      font-family: 'JetBrains Mono', monospace;
-      font-size: 9px; color: var(--text3); letter-spacing: 0.06em;
-    }
-    .status-badge {
-      font-family: 'JetBrains Mono', monospace;
-      font-size: 8px; font-weight: 600;
-      padding: 2px 7px; border-radius: 4px;
-      letter-spacing: 0.10em; text-transform: uppercase;
-    }
-    .status-ok {
-      background: rgba(32,223,143,0.10);
-      color: var(--green);
-      border: 1px solid rgba(32,223,143,0.25);
-      box-shadow: 0 0 6px rgba(32,223,143,0.08);
-    }
-    .status-wait {
-      background: rgba(27,36,57,0.3);
-      color: var(--text3);
-      border: 1px solid var(--border);
-    }
-
-    /* ── FIGHTER LIST ── */
-    .fighter-list { margin: 4px 8px 6px 22px; }
-    .fighter-row-item {
-      display: flex; justify-content: space-between; align-items: center;
-      padding: 3px 2px; border-bottom: 1px solid rgba(38,49,73,0.3);
-    }
-    .fighter-row-item:last-child { border: none; }
-    .fighter-name {
-      font-family: 'Sora', sans-serif;
-      color: var(--text2); font-size: 10.5px;
-    }
-    .fighter-line {
-      font-family: 'Space Grotesk', sans-serif;
-      color: var(--gold); font-weight: 700; font-size: 11.5px;
-      text-shadow: 0 0 8px rgba(248,198,74,0.2);
-    }
-    .timestamp {
-      font-family: 'JetBrains Mono', monospace;
-      font-size: 8px; color: var(--text3); margin: -2px 8px 4px 22px;
-      letter-spacing: 0.04em;
-    }
-
-    /* ── SECTIONS ── */
-    .section { padding: 10px 14px; border-bottom: 1px solid rgba(38,49,73,0.4); }
-
-    .section-label {
-      font-family: 'JetBrains Mono', monospace;
-      font-size: 9px; font-weight: 500;
-      text-transform: uppercase; letter-spacing: 0.14em;
-      color: var(--text3);
-      margin-bottom: 8px;
-      display: flex; align-items: center; gap: 8px;
-    }
-    .section-label::after {
-      content: ''; flex: 1; height: 1px;
-      background: linear-gradient(90deg, var(--border), transparent);
-    }
-
-    /* ── INSTRUCTIONS ── */
-    .instructions {
-      font-size: 10.5px; color: var(--text3); line-height: 1.75;
-      background: rgba(0,0,0,0.25);
-      border: 1px solid var(--border);
-      border-radius: 6px; padding: 9px 11px;
-    }
-    .instructions b { color: var(--text2); }
-
-    /* ── BUTTONS ── */
-    .btn {
-      width: 100%; padding: 9px 14px;
-      border-radius: 6px; border: none; cursor: pointer;
-      font-family: 'Space Grotesk', sans-serif; font-weight: 600;
-      font-size: 13px; letter-spacing: 0.08em; text-transform: uppercase;
-      margin-top: 6px;
-      transition: all 0.18s ease;
-      display: flex; align-items: center; justify-content: center; gap: 7px;
-      position: relative;
-      overflow: hidden;
-    }
-    .btn::before {
-      content: '';
+    .header::before {
       position: absolute;
-      top: 0; left: 0; right: 0;
-      height: 1px;
-      background: linear-gradient(90deg, transparent, rgba(255,255,255,0.08), transparent);
+      z-index: -1;
+      inset: 0 0 0 48%;
+      content: "";
+      background: repeating-linear-gradient(0deg, transparent 0 15px, #71f4e526 15px 16px),
+        repeating-linear-gradient(90deg, transparent 0 15px, #71f4e526 15px 16px);
+      mask-image: linear-gradient(90deg, transparent, #000);
     }
-    .btn:hover { transform: translateY(-1px); }
-    .btn:active { transform: translateY(0px); }
-
-    .btn-primary {
-      background: linear-gradient(135deg, var(--gold) 0%, var(--gold2) 100%);
-      color: #09080d;
-      box-shadow: 0 2px 12px rgba(248,198,74,0.2);
+    h1, h2, p { margin: 0; }
+    h1, h2, button { font-family: "Space Grotesk", "Segoe UI", sans-serif; }
+    h1 { font-size: 32px; line-height: 1; letter-spacing: -.035em; }
+    h2 { margin: 14px 0 3px; font-size: 15px; }
+    .header p { margin-top: 5px; color: var(--muted); }
+    .capture-display {
+      display: grid;
+      justify-items: end;
+      gap: 3px;
+      padding: 7px 8px;
+      border-inline-end: 2px solid var(--cyan);
+      background: #081820b0;
+      color: var(--cyan);
     }
-    .btn-primary:hover {
-      box-shadow: 0 4px 18px rgba(248,198,74,0.35);
-      filter: brightness(1.08);
+    .capture-count {
+      font: 600 19px/1 Consolas, monospace;
+      letter-spacing: .07em;
+      font-variant-numeric: tabular-nums;
     }
-
-    .btn-secondary {
-      background: rgba(86,195,255,0.07);
-      color: var(--blue);
-      border: 1px solid rgba(86,195,255,0.22);
+    .capture-label { color: var(--muted); font-size: 11px; }
+    .capture-slots { display: flex; gap: 3px; margin-top: 2px; }
+    .capture-slots span { width: 6px; height: 3px; background: var(--rule); }
+    .capture-slots .captured { background: var(--cyan); }
+    main { padding: 12px 14px; }
+    .actions { display: grid; grid-template-columns: 1.1fr 1fr; gap: 7px; }
+    button {
+      min-height: 44px;
+      padding: 8px 9px;
+      border: 1px solid var(--rule);
+      border-radius: 3px 9px;
+      background: var(--panel);
+      color: var(--ink);
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
     }
-    .btn-secondary:hover {
-      background: rgba(86,195,255,0.12);
-      border-color: rgba(86,195,255,0.40);
-      box-shadow: 0 2px 10px rgba(86,195,255,0.1);
+    button:hover:not(:disabled) { filter: brightness(1.16); }
+    button:disabled { cursor: wait; opacity: .72; }
+    button:focus-visible, summary:focus-visible {
+      outline: 2px solid var(--cyan);
+      outline-offset: 2px;
     }
-
-    .btn-danger {
-      background: rgba(255,91,120,0.06);
-      color: var(--red);
-      border: 1px solid rgba(255,91,120,0.20);
+    .primary { background: var(--gold); border-color: var(--gold); color: #221b0c; box-shadow: inset 0 -3px #97652745; }
+    .fetch { background: #10292e; border-color: #3b807f; color: var(--cyan); }
+    .danger { color: var(--danger); }
+    .book {
+      border-bottom: 1px solid var(--rule);
+      border-inline-start: 2px solid color-mix(in srgb, var(--book-color) 65%, transparent);
+      padding-inline: 8px 3px;
     }
-    .btn-danger:hover {
-      background: rgba(255,91,120,0.12);
-      border-color: rgba(255,91,120,0.40);
-      box-shadow: 0 2px 10px rgba(255,91,120,0.08);
+    .book-row {
+      display: grid;
+      grid-template-columns: 6px minmax(0, 1fr) auto 10px;
+      align-items: center;
+      gap: 7px;
+      min-height: 44px;
     }
-
-    /* ── EXPORT ── */
-    .copy-area {
-      background: rgba(0,0,0,0.3);
-      border: 1px solid var(--border);
-      border-radius: 6px; padding: 7px 9px;
-      font-family: 'JetBrains Mono', monospace;
-      font-size: 9.5px; color: var(--text3); word-break: break-all;
-      max-height: 50px; overflow-y: auto; margin-bottom: 7px;
+    summary { list-style: none; cursor: pointer; }
+    summary::-webkit-details-marker { display: none; }
+    .book-row::before { content: ""; width: 6px; height: 6px; border: 1px solid var(--book-color); border-radius: 50%; }
+    summary.book-row::before { background: var(--book-color); }
+    summary.book-row::after, .tools > summary::after {
+      content: "";
+      width: 6px;
+      height: 6px;
+      border: solid var(--muted);
+      border-width: 0 1px 1px 0;
+      transform: rotate(45deg);
+      justify-self: center;
     }
-    .copy-area::-webkit-scrollbar { width: 3px; }
-    .copy-area::-webkit-scrollbar-track { background: transparent; }
-    .copy-area::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
-    .copy-area::-webkit-scrollbar-thumb:hover { background: var(--text3); }
+    details[open] > summary::after { transform: rotate(225deg); }
+    .book-name { font-weight: 600; }
+    .status { color: var(--muted); font: 11px/1.3 Consolas, monospace; text-align: right; }
+    .fighter-list { margin: 0 0 7px 13px; }
+    .fighter-row {
+      display: flex;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 4px 0;
+      border-bottom: 1px solid var(--rule);
+      overflow-wrap: anywhere;
+    }
+    .fighter-line { color: var(--gold); font: 600 13px/1.4 Consolas, monospace; }
+    .fighter-more { padding-top: 4px; color: var(--muted); font-size: 11px; }
+    .tools { margin-top: 8px; }
+    .tools > summary {
+      display: grid;
+      grid-template-columns: 1fr 10px;
+      align-items: center;
+      min-height: 44px;
+      padding-inline: 3px;
+      color: var(--cyan);
+      font-weight: 600;
+    }
+    .tool-actions { display: grid; gap: 6px; }
+    .support { margin-top: 7px; color: var(--muted); }
+    .support summary { min-height: 44px; align-content: center; text-decoration: underline; text-underline-offset: 3px; }
+    .support ol { margin: 0 0 6px; padding-left: 22px; overflow-wrap: anywhere; }
+    .support li + li { margin-top: 4px; }
+    #json-preview { max-height: 84px; margin: 0; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; }
   </style>
 </head>
 <body>
-  <div class="header">
-    <div class="header-icon">🥊</div>
-    <div>
-      <div class="header-title">UFC Lines</div>
-      <div class="header-sub">Pick6 · DK Sportsbook · Underdog · Betr · PrizePicks</div>
+  <header class="header">
+    <div><h1>UFC Lines</h1><p>Line capture</p></div>
+    <div class="capture-display">
+      <strong class="capture-count" id="capture-count">...</strong>
+      <span class="capture-label">books captured</span>
+      <div class="capture-slots" id="capture-slots" aria-hidden="true"></div>
     </div>
-    <div class="header-badge">FANTASY</div>
-  </div>
-
-  <div class="platforms-wrap" id="platforms-section"></div>
-
-  <div class="section">
-    <div class="section-label">How to capture</div>
-    <div class="instructions">
-      <b>1.</b> Open <b>underdogfantasy.com</b> → navigate to UFC picks<br>
-      <b>2.</b> Open <b>pick6.draftkings.com/?sport=UFC</b><br>
-      <b>3.</b> Open <b>app.prizepicks.com/board</b> for PrizePicks lines<br>
-      <b>4.</b> Open <b>sportsbook.draftkings.com/leagues/mma/ufc</b> for DK props<br>
-      <b>5.</b> Lines captured automatically on page load<br>
-      <b>6.</b> Pick6 not captured? Click Retry below
+  </header>
+  <main>
+    <div class="actions">
+      <button type="button" class="primary" id="open-analyzer-btn">Open Analyzer</button>
+      <button type="button" class="fetch" id="auto-fetch-btn">Auto-fetch lines</button>
     </div>
-    <button class="btn btn-primary" id="open-analyzer-btn" style="margin-top:10px">🥊 Open Analyzer</button>
-    <button class="btn" id="auto-fetch-btn" style="background:rgba(32,223,143,0.12);color:var(--green);border:1px solid rgba(32,223,143,0.28);margin-top:4px;">⚡ Auto-Fetch Lines</button>
-    <button class="btn btn-secondary" id="retry-pick6-btn">↺ Retry Pick6 Scan</button>
-    <button class="btn btn-secondary" id="fetch-dk-tds-btn">📥 Fetch DK Sportsbook TDs</button>
-    <button class="btn btn-danger" id="clear-btn">✕ Clear All Lines</button>
-  </div>
-
-  <div class="section">
-    <div class="section-label">Export</div>
-    <div class="copy-area" id="json-preview">Loading...</div>
-    <button class="btn btn-primary" id="copy-btn">Copy Lines JSON</button>
-  </div>
-
+    <h2 id="books-heading">Books</h2>
+    <section id="platforms-section" aria-labelledby="books-heading"></section>
+    <details class="tools">
+      <summary>Capture tools &amp; export</summary>
+      <div class="tool-actions">
+        <button type="button" id="retry-pick6-btn">Retry Pick6 scan</button>
+        <button type="button" id="fetch-dk-tds-btn">Fetch DK Sportsbook TDs</button>
+        <button type="button" id="copy-btn">Copy lines JSON</button>
+        <button type="button" class="danger" id="clear-btn">Clear all lines</button>
+      </div>
+      <details class="support">
+        <summary>How to capture</summary>
+        <ol>
+          <li>Open <b>underdogfantasy.com</b> and navigate to UFC picks.</li>
+          <li>Open <b>pick6.draftkings.com/?sport=UFC</b>.</li>
+          <li>Open <b>app.prizepicks.com/board</b> for PrizePicks lines.</li>
+          <li>Open <b>sportsbook.draftkings.com/leagues/mma/ufc</b> for DK props.</li>
+          <li>Lines are captured automatically on page load.</li>
+          <li>If Pick6 is missing, use Retry Pick6 scan.</li>
+        </ol>
+      </details>
+      <details class="support"><summary>JSON preview</summary><pre id="json-preview">Loading...</pre></details>
+    </details>
+  </main>
   <script type="module" src="dist/popup.js"></script>
 </body>
 </html>

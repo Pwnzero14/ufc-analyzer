@@ -8,11 +8,11 @@ import { AllLines } from './types/index.js';
  */
 
 const PLATFORMS = [
-  { id: 'pick6' as const, label: CONFIG.platforms.pick6.label, color: CONFIG.platforms.pick6.color, cls: 'p6' },
-  { id: 'underdog' as const, label: CONFIG.platforms.underdog.label, color: CONFIG.platforms.underdog.color, cls: 'ud' },
-  { id: 'betr' as const, label: CONFIG.platforms.betr.label, color: CONFIG.platforms.betr.color, cls: 'betr' },
-  { id: 'prizepicks' as const, label: CONFIG.platforms.prizepicks.label, color: CONFIG.platforms.prizepicks.color, cls: 'pp' },
-  { id: 'draftkings_sportsbook' as const, label: 'DraftKings Sportsbook', color: '#f59e0b', cls: 'dk' },
+  { id: 'pick6' as const, label: 'Pick6', color: CONFIG.platforms.pick6.color },
+  { id: 'underdog' as const, label: CONFIG.platforms.underdog.label, color: CONFIG.platforms.underdog.color },
+  { id: 'betr' as const, label: CONFIG.platforms.betr.label, color: CONFIG.platforms.betr.color },
+  { id: 'prizepicks' as const, label: CONFIG.platforms.prizepicks.label, color: CONFIG.platforms.prizepicks.color },
+  { id: 'draftkings_sportsbook' as const, label: 'DraftKings Sportsbook', color: '#f59e0b' },
 ];
 
 function timeAgo(ts?: number): string {
@@ -27,50 +27,75 @@ function render(lines: AllLines): void {
   const section = document.getElementById('platforms-section');
   if (!section) return;
 
-  section.innerHTML = '';
+  const expanded = new Set(Array.from(section.querySelectorAll<HTMLDetailsElement>('details[open]'), (book) => book.dataset.book));
+  const focusedBook = section.contains(document.activeElement)
+    ? document.activeElement?.closest<HTMLElement>('[data-book]')?.dataset.book
+    : undefined;
+  const books = document.createDocumentFragment();
+  const slots = document.createDocumentFragment();
+  let captured = 0;
+  let focusTarget: HTMLElement | undefined;
 
   PLATFORMS.forEach((p) => {
     const data = lines[p.id];
-    const hasData = (data?.fighters?.length || 0) > 0;
+    const fighters = data?.fighters ?? [];
+    const hasData = fighters.length > 0;
+    if (hasData) captured++;
+    const slot = document.createElement('span');
+    slot.classList.toggle('captured', hasData);
+    slots.appendChild(slot);
 
-    const row = document.createElement('div');
-    row.className = 'platform-row';
-    row.innerHTML = `
-      <div class="platform-name ${p.cls}">
-        <div class="dot" style="background:${p.color}"></div>
-        ${p.label}
-      </div>
-      <span class="status-badge ${hasData ? 'status-ok' : 'status-wait'}">
-        ${hasData ? `✓ ${data!.fighters!.length} fighters` : 'Waiting...'}
-      </span>`;
-    section.appendChild(row);
+    const row = document.createElement(hasData ? 'summary' : 'div');
+    row.className = 'book-row';
+    const name = document.createElement('span');
+    name.className = 'book-name';
+    name.textContent = p.label;
+    const status = document.createElement('span');
+    status.className = 'status';
+    const age = timeAgo(data?.capturedAt);
+    status.textContent = hasData
+      ? `${fighters.length} ${fighters.length === 1 ? 'fighter' : 'fighters'}${age ? ` · ${age}` : ''}`
+      : 'No lines yet';
+    row.append(name, status);
 
-    if (hasData) {
-      const ts = document.createElement('div');
-      ts.className = 'timestamp';
-      ts.textContent = `Captured ${timeAgo(data!.capturedAt)}`;
-      section.appendChild(ts);
+    const book = hasData ? document.createElement('details') : document.createElement('div');
+    book.className = 'book';
+    book.dataset.book = p.id;
+    book.style.setProperty('--book-color', hasData ? p.color : 'var(--muted)');
+    book.appendChild(row);
+    books.appendChild(book);
 
+    if (book instanceof HTMLDetailsElement) {
+      book.open = expanded.has(p.id);
+      if (focusedBook === p.id) focusTarget = row;
       const list = document.createElement('div');
       list.className = 'fighter-list';
-      data!.fighters!.slice(0, 6).forEach((f) => {
+      fighters.slice(0, 6).forEach((f) => {
         const r = document.createElement('div');
         r.className = 'fighter-row';
-        const line = f.line_fp ?? f.line_ss ?? f.line_td ?? '—';
-        r.innerHTML = `<span class="fighter-name">${f.name}</span><span class="fighter-line">${line}</span>`;
+        const fighter = document.createElement('span');
+        fighter.textContent = f.name;
+        const line = document.createElement('span');
+        line.className = 'fighter-line';
+        line.textContent = String(f.line_fp ?? f.line_ss ?? f.line_td ?? '—');
+        r.append(fighter, line);
         list.appendChild(r);
       });
 
-      if (data!.fighters!.length > 6) {
+      if (fighters.length > 6) {
         const more = document.createElement('div');
-        more.style.cssText = 'font-size:10px;color:#3a3f50;padding:3px 0;';
-        more.textContent = `+${data!.fighters!.length - 6} more`;
+        more.className = 'fighter-more';
+        more.textContent = `+${fighters.length - 6} more in Analyzer`;
         list.appendChild(more);
       }
-
-      section.appendChild(list);
+      book.appendChild(list);
     }
   });
+  section.replaceChildren(books);
+  focusTarget?.focus({ preventScroll: true });
+  const captureCount = document.getElementById('capture-count');
+  if (captureCount) captureCount.textContent = `${captured} / ${PLATFORMS.length}`;
+  document.getElementById('capture-slots')?.replaceChildren(slots);
 
   // JSON Preview
   const exportData = {
@@ -91,8 +116,8 @@ function render(lines: AllLines): void {
   if (copyBtn) {
     copyBtn.onclick = () => {
       navigator.clipboard.writeText(JSON.stringify(exportData, null, 2)).then(() => {
-        copyBtn.textContent = '✓ Copied!';
-        setTimeout(() => (copyBtn.textContent = 'Copy Lines JSON'), 2000);
+        copyBtn.textContent = 'Copied!';
+        setTimeout(() => (copyBtn.textContent = 'Copy lines JSON'), 2000);
       });
     };
   }
@@ -111,7 +136,7 @@ async function loadAndRender(): Promise<void> {
 
 document.getElementById('auto-fetch-btn')?.addEventListener('click', async () => {
   const btn = document.getElementById('auto-fetch-btn') as HTMLButtonElement;
-  btn.textContent = '⟳ Opening tabs...';
+  btn.textContent = 'Opening tabs...';
   btn.disabled = true;
 
   try {
@@ -120,12 +145,12 @@ document.getElementById('auto-fetch-btn')?.addEventListener('click', async () =>
       (s: number, n: any) => s + (typeof n === 'number' ? n : 0),
       0
     );
-    btn.textContent = count > 0 ? `✓ ${count} fighters loaded` : '⚡ Auto-Fetch Lines';
+    btn.textContent = count > 0 ? `${count} fighters loaded` : 'Auto-fetch lines';
     await loadAndRender();
     chrome.tabs.create({ url: chrome.runtime.getURL('analyzer.html') });
   } catch (error) {
     console.error('[UFC Popup] Auto-fetch error:', error);
-    btn.textContent = '⚡ Auto-Fetch Lines';
+    btn.textContent = 'Auto-fetch lines';
   } finally {
     btn.disabled = false;
   }
@@ -156,7 +181,7 @@ document.getElementById('retry-pick6-btn')?.addEventListener('click', async () =
   } catch (error) {
     console.error('[UFC Popup] Retry error:', error);
   } finally {
-    btn.textContent = 'Retry Pick6 Scan';
+    btn.textContent = 'Retry Pick6 scan';
     btn.disabled = false;
   }
 });
@@ -183,7 +208,7 @@ document.getElementById('fetch-dk-tds-btn')?.addEventListener('click', async () 
   } catch (error) {
     console.error('[UFC Popup] DK TDs fetch error:', error);
   } finally {
-    btn.textContent = '📥 Fetch DK Sportsbook TDs';
+    btn.textContent = 'Fetch DK Sportsbook TDs';
     btn.disabled = false;
   }
 });
