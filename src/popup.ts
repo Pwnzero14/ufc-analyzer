@@ -52,10 +52,20 @@ function render(lines: AllLines): void {
     name.textContent = p.label;
     const status = document.createElement('span');
     status.className = 'status';
-    const age = timeAgo(data?.capturedAt);
-    status.textContent = hasData
-      ? `${fighters.length} ${fighters.length === 1 ? 'fighter' : 'fighters'}${age ? ` · ${age}` : ''}`
-      : 'No lines yet';
+    if (hasData) {
+      const count = document.createElement('strong');
+      count.textContent = `${fighters.length} ${fighters.length === 1 ? 'fighter' : 'fighters'}`;
+      status.appendChild(count);
+      const timestamp = data?.capturedAt;
+      if (timestamp && Number.isFinite(timestamp) && Math.abs(timestamp) <= 8.64e15) {
+        const age = document.createElement('time');
+        age.dateTime = new Date(timestamp).toISOString();
+        age.textContent = timeAgo(timestamp);
+        status.appendChild(age);
+      }
+    } else {
+      status.textContent = 'No lines yet';
+    }
     row.append(name, status);
 
     const book = hasData ? document.createElement('details') : document.createElement('div');
@@ -70,15 +80,31 @@ function render(lines: AllLines): void {
       if (focusedBook === p.id) focusTarget = row;
       const list = document.createElement('div');
       list.className = 'fighter-list';
+      const columns = document.createElement('div');
+      columns.className = 'fighter-row fighter-columns';
+      const fighterLabel = document.createElement('span');
+      fighterLabel.textContent = 'Fighter';
+      const lineLabel = document.createElement('span');
+      lineLabel.textContent = 'Line';
+      columns.append(fighterLabel, lineLabel);
+      list.appendChild(columns);
       fighters.slice(0, 6).forEach((f) => {
         const r = document.createElement('div');
         r.className = 'fighter-row';
         const fighter = document.createElement('span');
         fighter.textContent = f.name;
+        const value = document.createElement('span');
+        value.className = 'fighter-value';
+        const stat = document.createElement('span');
+        stat.className = 'fighter-stat';
+        if (f.line_fp != null) stat.textContent = 'Fantasy pts';
+        else if (f.line_ss != null) stat.textContent = 'Sig. strikes';
+        else if (f.line_td != null) stat.textContent = 'Takedowns';
         const line = document.createElement('span');
         line.className = 'fighter-line';
         line.textContent = String(f.line_fp ?? f.line_ss ?? f.line_td ?? '—');
-        r.append(fighter, line);
+        value.append(stat, line);
+        r.append(fighter, value);
         list.appendChild(r);
       });
 
@@ -93,8 +119,10 @@ function render(lines: AllLines): void {
   });
   section.replaceChildren(books);
   focusTarget?.focus({ preventScroll: true });
-  const captureCount = document.getElementById('capture-count');
-  if (captureCount) captureCount.textContent = `${captured} / ${PLATFORMS.length}`;
+  const captureNumber = document.getElementById('capture-number');
+  if (captureNumber) captureNumber.textContent = String(captured).padStart(2, '0');
+  const captureTotal = document.getElementById('capture-total');
+  if (captureTotal) captureTotal.textContent = ` / ${String(PLATFORMS.length).padStart(2, '0')}`;
   document.getElementById('capture-slots')?.replaceChildren(slots);
 
   // JSON Preview
@@ -136,8 +164,12 @@ async function loadAndRender(): Promise<void> {
 
 document.getElementById('auto-fetch-btn')?.addEventListener('click', async () => {
   const btn = document.getElementById('auto-fetch-btn') as HTMLButtonElement;
-  btn.textContent = 'Opening tabs...';
+  const header = btn.closest('.header');
+  const feedback = document.getElementById('capture-feedback');
+  btn.textContent = 'Capturing...';
   btn.disabled = true;
+  header?.classList.add('is-capturing');
+  if (feedback) feedback.textContent = 'Fetching lines from books.';
 
   try {
     const result = await chrome.runtime.sendMessage({ type: 'AUTO_SCRAPE_LINES' });
@@ -145,13 +177,15 @@ document.getElementById('auto-fetch-btn')?.addEventListener('click', async () =>
       (s: number, n: any) => s + (typeof n === 'number' ? n : 0),
       0
     );
-    btn.textContent = count > 0 ? `${count} fighters loaded` : 'Auto-fetch lines';
     await loadAndRender();
-    chrome.tabs.create({ url: chrome.runtime.getURL('analyzer.html') });
+    await chrome.tabs.create({ url: chrome.runtime.getURL('analyzer.html') });
+    if (feedback) feedback.textContent = count > 0 ? 'Capture finished.' : 'No new lines reported.';
   } catch (error) {
     console.error('[UFC Popup] Auto-fetch error:', error);
-    btn.textContent = 'Auto-fetch lines';
+    if (feedback) feedback.textContent = 'Auto-fetch could not finish. Try again.';
   } finally {
+    header?.classList.remove('is-capturing');
+    btn.textContent = 'Auto-fetch lines';
     btn.disabled = false;
   }
 });

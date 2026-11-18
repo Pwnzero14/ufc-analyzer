@@ -8,13 +8,13 @@
   <style>
     :root {
       color-scheme: dark;
-      --surface: #0b141c;
-      --panel: #122430;
+      --surface: #11151d;
+      --panel: #202833;
       --ink: #eef9fc;
       --muted: #a7bcc8;
       --cyan: #7ef3df;
       --gold: #f4cc75;
-      --rule: #2b454e;
+      --rule: #394755;
       --danger: #ff9ba5;
     }
     * { box-sizing: border-box; }
@@ -28,49 +28,78 @@
     .header {
       position: relative;
       isolation: isolate;
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      gap: 8px;
-      padding: 19px 14px 16px;
+      padding: 14px;
       border-top: 3px solid var(--cyan);
       border-bottom: 1px solid var(--rule);
-      background: radial-gradient(ellipse at 90% -30%, #22515c, transparent 76%),
-        linear-gradient(114deg, #122935, #0c1823);
+      background: radial-gradient(ellipse at 93% 0%, #23444b, transparent 66%),
+        linear-gradient(125deg, #28232b, #151a24 66%);
     }
     .header::before {
       position: absolute;
       z-index: -1;
-      inset: 0 0 0 48%;
+      inset: 0 0 0 40%;
       content: "";
-      background: repeating-linear-gradient(0deg, transparent 0 15px, #71f4e526 15px 16px),
-        repeating-linear-gradient(90deg, transparent 0 15px, #71f4e526 15px 16px);
+      background: repeating-linear-gradient(135deg, transparent 0 13px, #71f4e51a 13px 14px);
       mask-image: linear-gradient(90deg, transparent, #000);
     }
     h1, h2, p { margin: 0; }
     h1, h2, button { font-family: "Space Grotesk", "Segoe UI", sans-serif; }
-    h1 { font-size: 32px; line-height: 1; letter-spacing: -.035em; }
-    h2 { margin: 14px 0 3px; font-size: 15px; }
-    .header p { margin-top: 5px; color: var(--muted); }
+    h1 { font-size: 22px; line-height: 1; letter-spacing: .025em; text-transform: uppercase; }
+    h2 { font-size: inherit; font-weight: 600; }
+    .brand { display: flex; align-items: center; gap: 8px; }
+    .mark {
+      display: grid;
+      place-items: center;
+      width: 20px;
+      height: 20px;
+      background: var(--gold);
+      clip-path: polygon(30% 0, 70% 0, 100% 30%, 100% 70%, 70% 100%, 30% 100%, 0 70%, 0 30%);
+    }
+    .mark::after { content: ""; width: 8px; height: 8px; background: #28232b; transform: rotate(45deg); }
     .capture-display {
       display: grid;
-      justify-items: end;
-      gap: 3px;
-      padding: 7px 8px;
-      border-inline-end: 2px solid var(--cyan);
-      background: #081820b0;
-      color: var(--cyan);
+      grid-template-columns: 1fr minmax(72px, 42%);
+      align-items: center;
+      gap: 10px;
+      margin: 15px 0 12px;
     }
     .capture-count {
-      font: 600 19px/1 Consolas, monospace;
-      letter-spacing: .07em;
+      font: 700 43px/.9 "Space Grotesk", "Segoe UI", sans-serif;
+      letter-spacing: -.045em;
       font-variant-numeric: tabular-nums;
+      white-space: nowrap;
     }
-    .capture-label { color: var(--muted); font-size: 11px; }
-    .capture-slots { display: flex; gap: 3px; margin-top: 2px; }
-    .capture-slots span { width: 6px; height: 3px; background: var(--rule); }
-    .capture-slots .captured { background: var(--cyan); }
-    main { padding: 12px 14px; }
+    .capture-total { color: var(--muted); font-size: .55em; }
+    .capture-label { display: block; margin-top: 4px; color: var(--muted); font-size: 11px; }
+    .capture-slots {
+      position: relative;
+      display: flex;
+      gap: 4px;
+      margin-inline: 4px;
+      transform: skewX(-13deg);
+      overflow: hidden;
+    }
+    .capture-slots span {
+      flex: 1;
+      height: 28px;
+      border: 1px solid #51626b;
+      background: repeating-linear-gradient(135deg, #41535f 0 1px, #293841 1px 4px);
+    }
+    .capture-slots .captured { border-color: #8ed6c7; background: linear-gradient(0deg, #337e78, #94eed9); }
+    .is-capturing .capture-slots::after {
+      position: absolute;
+      inset: 0;
+      content: "";
+      background: linear-gradient(90deg, transparent 25%, #a4fff1a6, transparent 75%);
+      animation: capture-sweep 900ms ease-out both;
+      pointer-events: none;
+    }
+    @keyframes capture-sweep { from { transform: translateX(-100%); } to { transform: translateX(100%); } }
+    @media (prefers-reduced-motion: reduce) { .is-capturing .capture-slots::after { animation: none; content: none; } }
+    .capture-feedback { margin-top: 7px; color: var(--muted); font-size: 11px; }
+    .capture-feedback:empty { display: none; }
+    main { padding: 10px 14px 12px; }
+    .book-heading { display: flex; justify-content: space-between; padding: 0 6px 6px; border-bottom: 1px solid var(--rule); color: var(--muted); font-size: 11px; }
     .actions { display: grid; grid-template-columns: 1.1fr 1fr; gap: 7px; }
     button {
       min-height: 44px;
@@ -120,7 +149,11 @@
     details[open] > summary::after { transform: rotate(225deg); }
     .book-name { font-weight: 600; }
     .status { color: var(--muted); font: 11px/1.3 Consolas, monospace; text-align: right; }
+    .status strong, .status time { display: block; }
+    .status time { margin-top: 2px; }
     .fighter-list { margin: 0 0 7px 13px; }
+    .fighter-columns, .fighter-stat { color: var(--muted); font-size: 11px; }
+    .fighter-value { display: flex; align-items: baseline; justify-content: flex-end; gap: 6px; text-align: right; }
     .fighter-row {
       display: flex;
       justify-content: space-between;
@@ -151,19 +184,22 @@
 </head>
 <body>
   <header class="header">
-    <div><h1>UFC Lines</h1><p>Line capture</p></div>
+    <div class="brand"><span class="mark" aria-hidden="true"></span><h1>UFC Lines</h1></div>
     <div class="capture-display">
-      <strong class="capture-count" id="capture-count">...</strong>
-      <span class="capture-label">books captured</span>
+      <div>
+        <strong class="capture-count" id="capture-count"><span id="capture-number">...</span><span id="capture-total" class="capture-total"></span></strong>
+        <span class="capture-label">Books captured</span>
+      </div>
       <div class="capture-slots" id="capture-slots" aria-hidden="true"></div>
     </div>
-  </header>
-  <main>
     <div class="actions">
       <button type="button" class="primary" id="open-analyzer-btn">Open Analyzer</button>
       <button type="button" class="fetch" id="auto-fetch-btn">Auto-fetch lines</button>
     </div>
-    <h2 id="books-heading">Books</h2>
+    <p id="capture-feedback" class="capture-feedback" role="status"></p>
+  </header>
+  <main>
+    <div class="book-heading"><h2 id="books-heading">Book</h2><span>Capture status</span></div>
     <section id="platforms-section" aria-labelledby="books-heading"></section>
     <details class="tools">
       <summary>Capture tools &amp; export</summary>
