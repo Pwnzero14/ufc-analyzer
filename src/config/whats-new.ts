@@ -16,6 +16,11 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: '844', date: '2026-11-19', title: 'A sharper floating Search on iPhone',
+    text: 'Search keeps its gold frame and cyan labels. It adds Clear and Close controls, highlights matching text, and shows when more results are below.',
+    where: 'Phone > Data > Search',
+  },
+  {
     id: '843', date: '2026-11-19', title: 'Data and Tools is easier to reach on iPhone',
     text: 'The Data tab opens a compact tray with tiles for Calibration and Archive, familiar tool shortcuts, and a full-width Search button just above the tab bar.',
     where: 'Phone > Data',
