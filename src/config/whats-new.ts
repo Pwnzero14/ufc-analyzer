@@ -16,6 +16,11 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: '846', date: '2026-11-19', title: 'Jump to any leg on your phone',
+    text: 'My Parlay Ledger shows a book-colored octagon and a button for each leg in slip order. Tap a number to find its fighter by market. Switch between counts and finish margins when a final stat is available.',
+    where: 'Phone > Bets > My Parlay Ledger',
+  },
+  {
     id: '845', date: '2026-11-19', title: 'Clearer fighter details on iPhone',
     text: 'The existing Fight Hub and two-column history panels have sharper cyan and amber accents. Line values get their own badges, and Prep Mode keeps the same matchup list when books have not posted.',
     where: 'Phone > Fight Board > Details',

@@ -102,6 +102,10 @@ import { ruleMatches } from './services/rule-test.js';
 import type { VmLeg, VmModelLeg, VmCell, VmVerdict } from './services/vs-model.js';
 import type { WeighIns, WeighFighter } from './services/weigh-ins.js';
 import { lineBreakdownHtml } from './services/line-breakdown.js';
+import { cagesideSlip, handleCagesideClick } from './analyzer/cageside-slip.js';
+if (document.documentElement.classList.contains('is-phone-web')) {
+  document.addEventListener('click', handleCagesideClick);
+}
 import { divisionGridHtml } from './services/division-grid.js';
 import {
   _newsCache,
@@ -30824,7 +30828,16 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
             + `<span class="hd-out">${hedgeReadout(pPayout, pStake, price)}</span>`
             + `</div>`;
         })();
-        return `<div class="plp-parlay${inIdx >= 0 ? ' is-inside' : ''}${isVoid ? ' is-void' : ''}${hedgeHtml ? ' has-hedge' : ''}${isPurple ? ' is-purple' : ''}" data-outcome="${isVoid ? 'void' : anyPending ? 'pending' : anyMiss ? 'miss' : 'hit'}" data-name="${slipSearchKey}" style="--plg-i:${cardI}"><div class="plp-head"><span class="plp-title">${p.legs.length}-LEG</span>${sgpChip}${p.legs[0]?.bookLabel ? `<span class="plp-book ${ledgerBookClass(String(p.legs[0]?.book || ''))}">${p.legs[0].bookLabel}</span>` : ''}${containTag}${leadChip}${oddsChip}${statusChip}${purpleTag}${isVoid ? '' : whyBtnHtml('slip', e.evKey, String(p.id), p.why, p.whyLate, done)}${moneyChip}${voidBtn}${removeBtn}</div><div class="plp-legs">${legRows}</div>${hedgeHtml}</div>`;
+        const phoneSlip = currentView === 'mybets' && document.documentElement.classList.contains('is-phone-web')
+          ? cagesideSlip(String(p.legs[0]?.book || ''), String(p.legs[0]?.bookLabel || ''), legs.map(x => ({
+              fighter: prettyName(String(x.l.fighter || 'Unknown fighter')), stat: String(x.l.stat || ''),
+              label: String(x.l.statLabel || x.l.stat || ''), pick: String(x.l.pick || x.l.statLabel || ''),
+              dir: String(x.l.dir || '').toUpperCase(), line: x.l.line, actual: x.actual,
+              numerical: !outcomeKind(x.l.stat) && !mostProp(x.l.stat) && (x.l.dir === 'OVER' || x.l.dir === 'UNDER'),
+              outcome: x.void || p.voidedAt ? 'void' : x.outcome,
+            })), isVoid)
+          : '';
+        return `<div class="plp-parlay${inIdx >= 0 ? ' is-inside' : ''}${isVoid ? ' is-void' : ''}${hedgeHtml ? ' has-hedge' : ''}${isPurple ? ' is-purple' : ''}" data-outcome="${isVoid ? 'void' : anyPending ? 'pending' : anyMiss ? 'miss' : 'hit'}" data-name="${slipSearchKey}" style="--plg-i:${cardI}">${phoneSlip}<div class="plp-head"><span class="plp-title">${p.legs.length}-LEG</span>${sgpChip}${p.legs[0]?.bookLabel ? `<span class="plp-book ${ledgerBookClass(String(p.legs[0]?.book || ''))}">${p.legs[0].bookLabel}</span>` : ''}${containTag}${leadChip}${oddsChip}${statusChip}${purpleTag}${isVoid ? '' : whyBtnHtml('slip', e.evKey, String(p.id), p.why, p.whyLate, done)}${moneyChip}${voidBtn}${removeBtn}</div><div class="plp-legs">${legRows}</div>${hedgeHtml}</div>`;
       }).join('');
       const evCashed = slipOutcomes.filter(o => o === 'hit').length;
       const evSettledSlips = slipOutcomes.filter(o => o !== 'pending').length;
