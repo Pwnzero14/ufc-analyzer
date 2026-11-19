@@ -3397,3 +3397,33 @@ html.is-phone-web .prelines-matchups li {
     }
   }
 }
+
+/* Keep the Fight Board's two actions easy to distinguish and tap. */
+@media (max-width: 700px) {
+  html.is-phone-web #cardContainer > .fight-pair .fighter-main > .row-expand-slot,
+  html.is-phone-web #cardContainer > .fight-pair .fighter-main > .platform-lines > .pf-more-lines {
+    min-height: 44px !important;
+    border: 1px solid #4c6d86 !important;
+    border-radius: 3px 9px !important;
+    background: linear-gradient(115deg, #1a3143, #101c2d 72%) !important;
+    box-shadow: inset 0 1px #adcde326;
+  }
+  html.is-phone-web #cardContainer > .fight-pair .fighter-main > .row-expand-slot {
+    margin-inline: 0 !important;
+    padding-inline: 8px !important;
+    justify-content: space-between;
+  }
+  html.is-phone-web #cardContainer > .fight-pair .fighter-main > .row-expand-slot::before {
+    color: #d5e9f7;
+    font-size: 11px;
+    letter-spacing: .08em;
+  }
+  html.is-phone-web #cardContainer > .fight-pair .fighter-main > .row-expand-slot .expand-arrow {
+    border-color: #98d3f3;
+  }
+  html.is-phone-web #cardContainer > .fight-pair .fighter-main > .platform-lines > .pf-more-lines {
+    border-color: #796334 !important;
+    background: linear-gradient(115deg, #302719, #1b202c 72%) !important;
+    padding-inline: 8px;
+  }
+}
