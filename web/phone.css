@@ -3569,3 +3569,62 @@ html.is-phone-web .prelines-matchups li {
     padding-inline: 8px;
   }
 }
+
+/* Phone fighter details keep the existing hub and paired history panels. */
+@media (max-width: 700px) {
+  html.is-phone-web #cardContainer .fight-pair.fp-open > .fight-hub {
+    background: linear-gradient(123deg, #21485a, #122135 48%, #263754);
+    border-color: #7693ac;
+    box-shadow: inset 0 2px #e2b56470, inset 0 -1px #83dfee76, 0 7px 20px #030710b9;
+  }
+  html.is-phone-web #cardContainer .fight-hub .fhub-names b:first-child { color: #a5f4f3; text-shadow: 0 0 8px #65d3e464; }
+  html.is-phone-web #cardContainer .fight-hub .fhub-names b:last-child { color: #ffe2a3; text-shadow: 0 0 8px #daa85b5c; }
+  html.is-phone-web #cardContainer .fight-hub .fhub-tabs button:not(.on) { color: #b9d1e6; }
+  html.is-phone-web #cardContainer .fight-hub .fhub-tabs button.on,
+  html.is-phone-web #cardContainer .fight-hub .fhub-step:not(:disabled) {
+    color: #ffdf95; border-color: #9b7945; background: linear-gradient(140deg, #433424, #1d2b40);
+    box-shadow: inset 0 1px #f8d48c54, 0 0 9px #fac57b29;
+  }
+  html.is-phone-web #cardContainer .fight-hub .fhub-tabs button.on {
+    border-bottom-color: #ffc86b;
+    box-shadow: inset 0 -2px #ffc86b, inset 0 1px #f8d48c54;
+  }
+  html.is-phone-web #cardContainer .fighter-detail .stat-pair .detail-panel[data-phone-history-tone] {
+    --phh-rgb: 107, 205, 235; --phh-text: #b4edfb;
+    background: linear-gradient(125deg, rgba(var(--phh-rgb), .2), #112036 53%, #182d45) !important;
+    box-shadow: inset 2px 0 rgba(var(--phh-rgb), .8), inset 0 1px rgba(var(--phh-rgb), .52) !important;
+  }
+  html.is-phone-web #cardContainer .fighter-detail .stat-pair .detail-panel[data-phone-history-tone="allowed"] {
+    --phh-rgb: 232, 173, 98; --phh-text: #ffda9c;
+    background: linear-gradient(125deg, #3c2b25, #222535 57%, #292b3b) !important;
+  }
+  html.is-phone-web #cardContainer .fighter-detail .stat-pair .detail-panel[data-phone-history-tone] .detail-panel-title :is(.phh-label, .phh-context, .phh-value) {
+    color: var(--phh-text) !important; -webkit-text-fill-color: currentColor !important;
+  }
+  html.is-phone-web #cardContainer .fighter-detail .stat-pair .detail-panel[data-phone-history-tone] .detail-panel-title > .phh-label {
+    font: 750 11px/1.15 'Space Grotesk', sans-serif !important; letter-spacing: .05em; opacity: 1 !important;
+  }
+  html.is-phone-web #cardContainer .fighter-detail .stat-pair .detail-panel[data-phone-history-tone] .detail-panel-title > .phh-context {
+    color: #bdcee3 !important; font: 700 10px/1.1 'JetBrains Mono', monospace !important; letter-spacing: .02em;
+  }
+  html.is-phone-web #cardContainer .fighter-detail .stat-pair .detail-panel[data-phone-history-tone] .detail-panel-title > .phh-value {
+    display: inline-block; flex: none; margin: 0; padding: 2px 5px;
+    background: rgba(var(--phh-rgb), .15) !important; color: #f3faff !important;
+    border: 1px solid rgba(var(--phh-rgb), .49); border-radius: 3px 7px;
+    font: 700 11px/1 'JetBrains Mono', monospace !important; letter-spacing: 0;
+    box-shadow: inset 0 1px rgba(var(--phh-rgb), .25);
+  }
+  html.is-phone-web #cardContainer .fighter-detail .stat-pair .detail-panel[data-phone-history-tone] .detail-panel-title > .phh-separator {
+    position: absolute !important; width: 1px !important; height: 1px !important; margin: -1px !important;
+    padding: 0 !important; overflow: hidden !important; clip-path: inset(50%) !important;
+  }
+  html.is-phone-web .prelines-matchups li {
+    background: linear-gradient(126deg, transparent 65%, #6ba5c71e 65% 66%, transparent 66%),
+      linear-gradient(103deg, #213951, #111e33 57%, #1c304b);
+    border-color: #42617d; border-inline-start-color: #f2c775;
+    box-shadow: inset 0 1px #82c6df53; color: #dceefe;
+  }
+  html.is-phone-web .prelines-banner:has(.prelines-matchups) {
+    border-color: #4c8da49c; background: radial-gradient(ellipse at 0 0, #1b394b, transparent 62%), linear-gradient(150deg, #142338, #0c1526);
+  }
+}

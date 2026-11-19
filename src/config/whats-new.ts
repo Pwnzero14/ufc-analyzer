@@ -16,6 +16,11 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: '845', date: '2026-11-19', title: 'Clearer fighter details on iPhone',
+    text: 'The existing Fight Hub and two-column history panels have sharper cyan and amber accents. Line values get their own badges, and Prep Mode keeps the same matchup list when books have not posted.',
+    where: 'Phone > Fight Board > Details',
+  },
+  {
     id: '844', date: '2026-11-19', title: 'A sharper floating Search on iPhone',
     text: 'Search keeps its gold frame and cyan labels. It adds Clear and Close controls, highlights matching text, and shows when more results are below.',
     where: 'Phone > Data > Search',
