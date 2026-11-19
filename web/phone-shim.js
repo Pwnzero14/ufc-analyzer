@@ -567,7 +567,22 @@
       else if ((m = t.match(/^(.+?) History(?: vs Line)?\s*(?:\(([^)]+)\)|([\d.:]+))?$/i))) out = `${statShort(m[1])} history${(m[2] || m[3]) ? ` · ${m[2] || m[3]}` : ''}`;
       if (!out) continue;
       h.title = t;
-      lead.forEach((n, i) => { n.textContent = i === 0 ? out + ' ' : ''; });
+      const parts = out.match(/^(.+?\b(history|allowed)\b)(.*?)( · (\d+(?:[.:]\d+)?))?$/i);
+      if (!parts) continue;
+      h.parentElement.dataset.phoneHistoryTone = parts[2].toLowerCase() === 'allowed' ? 'allowed' : 'own';
+      const span = (kind, text) => {
+        const el = document.createElement('span');
+        el.className = 'phh-' + kind;
+        el.textContent = text;
+        return el;
+      };
+      const [, label, , context, , value] = parts;
+      const nodes = [span('label', label)];
+      if (context.startsWith(' · ')) nodes.push(span('separator', ' · '), span('context', context.slice(3)));
+      else if (context) nodes.push(document.createTextNode(context));
+      if (value) nodes.push(span('separator', ' · '), span('value', value));
+      lead[0].replaceWith(...nodes, document.createTextNode(' '));
+      lead.slice(1).forEach(n => n.remove());
     }
   }
   document.addEventListener('click', (ev) => {
