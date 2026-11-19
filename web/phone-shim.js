@@ -944,10 +944,37 @@
     }
   }, true);
 
-  // GLOW-UP 542: book lines that post the same number for the same stat share
-  // one cell ("UD PP BT · SS 68.5"). The best/worst-line cell stays the kept
-  // one so its badge survives; UD-priced, method (KO/SUB) and side-only cells
-  // are never merged (their number alone doesn't say the same thing).
+  const openBoardLines = new Set();
+  function foldBoardLines(strip) {
+    const row = strip.closest('#cardContainer > .fight-pair > .fighter-row');
+    const key = row?.dataset.name;
+    if (!key) return;
+    const extra = [...strip.querySelectorAll(':scope > .line-cell:not(.pf-dup)')].slice(4);
+    if (!extra.length) return;
+    extra.forEach(cell => cell.classList.add('pf-extra-line'));
+    const toggle = document.createElement('button');
+    toggle.type = 'button';
+    toggle.className = 'pf-more-lines';
+    function paint() {
+      const expanded = openBoardLines.has(key);
+      strip.classList.toggle('pf-lines-open', expanded);
+      toggle.setAttribute('aria-expanded', String(expanded));
+      const label = expanded ? 'Show fewer lines' : `+${extra.length} more lines`;
+      toggle.textContent = label;
+      toggle.setAttribute('aria-label', `${label} for ${key}`);
+    }
+    toggle.addEventListener('click', ev => {
+      ev.stopPropagation();
+      if (openBoardLines.has(key)) openBoardLines.delete(key);
+      else openBoardLines.add(key);
+      paint();
+    });
+    extra[0].before(toggle);
+    paint();
+  }
+
+  // Equal lines share a chip. Keep best/worst badges and separate lines whose
+  // price, method, or available side makes them different.
   function mergeLines() {
     for (const strip of document.querySelectorAll('.fighter-main > .platform-lines:not([data-pf-merged])')) {
       strip.dataset.pfMerged = '1';
@@ -974,6 +1001,7 @@
         keep.classList.add('pf-merged');
         keep.insertBefore(books, keep.querySelector('.line-platform'));
       }
+      foldBoardLines(strip);
     }
   }
 
