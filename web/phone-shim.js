@@ -328,6 +328,32 @@
     { view: 'data', icon: '<path d="M4 4v16h16M8 16v-3m4 3V9m4 7v-5m4 5V6"/>', label: 'Data' },
   ];
   const BOARD_VIEWS = ['all', 'over', 'under'];
+  const DATA_ACTIONS = [
+    ['calibration', 'Calibration', '<path d="M3 19h18M4 15l5-6 4 3 6-7"/><path d="M15 5h4v4"/>'],
+    ['archive', 'Archive', '<rect x="4" y="8" width="16" height="12" rx="2"/><path d="M3 4h18v4H3zM10 12h4"/>'],
+    ['search', 'Search', '<circle cx="10.5" cy="10.5" r="5.5"/><path d="m15 15 4 4"/>'],
+    ['reportCardBtn', 'Report card', '<path d="M6 3h9l4 4v14H6zM14 3v5h5M9 17v-3m3 3v-5m3 5v-2"/>'],
+    ['lineShopBtn', 'Line shop', '<path d="M3 8h17m-4-4 4 4-4 4m5 4H4m4-4-4 4 4 4"/>'],
+    ['addBetBtn', 'Add bet', '<path d="M12 5v14M5 12h14"/>'],
+    ['breakdownsBtn', 'Breakdowns', '<rect x="9" y="3" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0m-7 7v3m-3 0h6"/>'],
+    ['alerts', 'Phone alerts', '<path d="M9 18a3 3 0 0 0 6 0M5 16c2-2 2-4 2-7a5 5 0 0 1 10 0c0 3 0 5 2 7z"/>'],
+  ];
+  function dataSheetMarkup() {
+    const icon = (shape) => `<svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${shape}</svg>`;
+    const action = ([id, label, shape], attr) => {
+      const search = id === 'search';
+      return `<button type="button" ${attr}="${id}"><span class="pds-icon">${icon(shape)}</span><span${search ? ' class="pds-search-copy"' : ''}>${label}${search ? '<small>Fighters, screens and actions</small>' : ''}</span>${search ? icon('<path d="M4 12h15m-6-6 6 6-6 6"/>') : ''}</button>`;
+    };
+    return `<section class="pds-card" aria-labelledby="phoneDataTitle">
+      <div class="pds-head"><h2 id="phoneDataTitle"><svg viewBox="0 0 28 28" width="25" height="25" fill="none" stroke="currentColor" stroke-width="1.25" aria-hidden="true"><path d="M9 2h10l7 7v10l-7 7H9l-7-7V9zM7 14h4l2-5 3 10 2-5h3"/></svg>Data &amp; Tools</h2>
+      <button type="button" class="pds-close" aria-label="Close Data and Tools">${icon('<path d="m6 6 12 12M18 6 6 18"/>')}</button></div>
+      <div class="pds-label" id="phoneDataScreens">Screens</div>
+      <div class="pds-grid pds-screens" role="group" aria-labelledby="phoneDataScreens">${DATA_ACTIONS.slice(0, 2).map(row => action(row, 'data-view')).join('')}</div>
+      <div class="pds-label" id="phoneDataTools">Tools</div>
+      <div class="pds-grid pds-tools" role="group" aria-labelledby="phoneDataTools">${DATA_ACTIONS.slice(3).map(row => action(row, 'data-tool')).join('')}</div>
+      ${action(DATA_ACTIONS[2], 'data-tool')}
+    </section>`;
+  }
   function buildTabBar() {
     if (document.getElementById('phoneTabBar')) return;
     const bar = document.createElement('nav');
@@ -337,7 +363,12 @@
     const sheet = document.createElement('div');
     sheet.id = 'phoneDataSheet';
     sheet.hidden = true;
-    sheet.innerHTML = '<div class="pds-card"><button type="button" data-view="calibration">📈 Calibration</button><button type="button" data-view="archive">🗂 Archive</button></div>';
+    sheet.innerHTML = dataSheetMarkup();
+    const dataButton = bar.querySelector('button[data-view="data"]');
+    dataButton.setAttribute('aria-controls', sheet.id);
+    dataButton.setAttribute('aria-expanded', 'false');
+    new MutationObserver(() => dataButton.setAttribute('aria-expanded', String(!sheet.hidden)))
+      .observe(sheet, { attributes: true, attributeFilter: ['hidden'] });
     document.body.appendChild(sheet);
     document.body.appendChild(bar);
     // Board filter chips: All · ▲ Over · ▼ Under, the old tabs' job.
@@ -369,9 +400,20 @@
       pressTimer = setTimeout(() => { pressed = true; sheet.hidden = true; window.__openPalette?.(); }, 450);
     }, { passive: true });
     for (const t of ['touchend', 'touchmove', 'touchcancel']) bar.addEventListener(t, () => clearTimeout(pressTimer), { passive: true });
+    const closeData = () => { sheet.hidden = true; dataButton.focus({ preventScroll: true }); };
     sheet.addEventListener('click', (ev) => {
-      const b = ev.target.closest('button[data-view]');
-      if (b) go(b.dataset.view); else sheet.hidden = true;
+      const b = ev.target.closest('button');
+      if (b?.dataset.view) go(b.dataset.view);
+      else if (b?.dataset.tool) {
+        sheet.hidden = true;
+        const tool = b.dataset.tool;
+        if (tool === 'search') window.__openPalette?.();
+        else if (tool === 'alerts') openAlerts();
+        else document.getElementById(tool)?.click();
+      } else if (ev.target === sheet || b?.classList.contains('pds-close')) closeData();
+    });
+    document.addEventListener('keydown', (ev) => {
+      if (ev.key === 'Escape' && !sheet.hidden) closeData();
     });
     function sync() {
       const active = document.querySelector('.view-tabs .tab-btn.active[data-view]')?.dataset.view || 'all';
@@ -742,28 +784,6 @@
     }
   }
 
-  // Data sheet: a Tools group so Report card and Line Shop sit a thumb away.
-  function dataSheetTools() {
-    const card = document.querySelector('#phoneDataSheet .pds-card');
-    if (!card || card.querySelector('[data-tool]')) return;
-    card.insertAdjacentHTML('afterbegin', '<div class="pds-label">Screens</div>');
-    card.insertAdjacentHTML('beforeend', '<div class="pds-label">Tools</div>'
-      + '<button type="button" data-tool="search">🔍 Search</button>'
-      + '<button type="button" data-tool="reportCardBtn">📊 Report card</button>'
-      + '<button type="button" data-tool="lineShopBtn">🛒 Line shop</button>'
-      + '<button type="button" data-tool="addBetBtn">＋ Add bet</button>'
-      + '<button type="button" data-tool="breakdownsBtn">🎙 Breakdowns</button>'
-      + '<button type="button" data-tool="alerts">🔔 Phone alerts</button>');
-    card.addEventListener('click', (ev) => {
-      const b = ev.target.closest('button[data-tool]');
-      if (!b) return;
-      document.getElementById('phoneDataSheet').hidden = true;
-      if (b.dataset.tool === 'search') { window.__openPalette?.(); return; }
-      if (b.dataset.tool === 'alerts') { openAlerts(); return; }
-      document.getElementById(b.dataset.tool)?.click();
-    });
-  }
-
   // ── GLOW-UP 612: alerts on this phone ──
   // The laptop sends a notification (Line Watch on a bet you hold, a fight whose
   // lines all went, a slip that cashed or busted, and (614) fight night live: the
@@ -1021,7 +1041,6 @@
   const pfQueue = () => { if (pfQueued) return; pfQueued = true; requestAnimationFrame(pfTick); };
   function start538() {
     buildNavBar();
-    dataSheetTools();
     new MutationObserver(pfQueue).observe(document.body, { childList: true, subtree: true });
     new MutationObserver(pfQueue).observe(document.documentElement, { attributes: true, attributeFilter: ['data-phone-view'] });
     let railQueued = false;

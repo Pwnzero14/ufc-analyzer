@@ -16,6 +16,11 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: '843', date: '2026-11-19', title: 'Data and Tools is easier to reach on iPhone',
+    text: 'The Data tab opens a compact tray with tiles for Calibration and Archive, familiar tool shortcuts, and a full-width Search button just above the tab bar.',
+    where: 'Phone > Data',
+  },
+  {
     id: '842', date: '2026-11-19', title: 'A clearer iPhone tab bar',
     text: 'The six phone tabs now use matching line icons, with a gold highlight for the current view. The tabs and their shortcuts stay in the same places.',
     where: 'Phone > Bottom tab bar',
