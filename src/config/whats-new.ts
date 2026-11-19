@@ -16,6 +16,11 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: '840', date: '2026-11-18', title: 'A sharper phone matchup card',
+    text: 'A shared matchup banner and brighter fighter nameplates make each fight easier to scan. When a fighter has posted lines but no history or projections, the collapsed card folds away the blank stat tiles.',
+    where: 'Phone > Fight Board',
+  },
+  {
     id: '839', date: '2026-11-18', title: 'Phone Fight Board is easier to scan',
     text: 'Prep Mode lists the upcoming matchups before books post. On a crowded card, each fighter shows four line chips first. Tap More lines to see the rest with their book tags and badges.',
     where: 'Phone > Fight Board',
