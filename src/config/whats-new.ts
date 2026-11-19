@@ -16,6 +16,11 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: '839', date: '2026-11-18', title: 'Phone Fight Board is easier to scan',
+    text: 'Prep Mode lists the upcoming matchups before books post. On a crowded card, each fighter shows four line chips first. Tap More lines to see the rest with their book tags and badges.',
+    where: 'Phone > Fight Board',
+  },
+  {
     id: '838', date: '2026-11-18', title: "What's New clears the iPhone notch",
     text: "The What's New notice now sits below the iPhone status bar.",
     where: "More > What's New",

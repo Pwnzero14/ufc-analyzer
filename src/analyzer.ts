@@ -46060,6 +46060,7 @@ function buildPreLinesBanner(): HTMLElement {
   const fights = upcomingCardPairs.length;
   const loaded = allFighters.filter((f) => f.db?.loaded).length;
   const title = upcomingEventName || 'Upcoming card';
+  const phone = document.documentElement.classList.contains('is-phone-web');
   const when = Number.isFinite(upcomingEventTs) && upcomingEventTs > 0
     ? new Date(upcomingEventTs).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' })
     : '';
@@ -46067,7 +46068,20 @@ function buildPreLinesBanner(): HTMLElement {
     + `<span class="prelines-tag">PREP MODE</span>`
     + `<span class="prelines-title">${spineEscape(title)}${when ? ` <i>· ${spineEscape(when)}</i>` : ''}</span>`
     + `<span class="prelines-meta"><b>${fights}</b> fights · <b>${loaded}</b>/${allFighters.length} fighter records loaded</span>`
-    + `<span class="prelines-note">Lines not posted yet. Open a fighter for history and stats; leans appear once the books post.</span>`;
+    + (phone
+      ? '<span class="prelines-note">Waiting for books to post. Matchups on this card are below.</span>'
+      : '<span class="prelines-note">Lines not posted yet. Open a fighter for history and stats; leans appear once the books post.</span>');
+  if (phone) {
+    const matchups = document.createElement('ul');
+    matchups.className = 'prelines-matchups';
+    matchups.setAttribute('aria-label', 'Upcoming matchups');
+    for (const { f1, f2 } of upcomingCardPairs) {
+      const matchup = document.createElement('li');
+      matchup.textContent = `${prettyName(f1)} vs ${prettyName(f2)}`;
+      matchups.appendChild(matchup);
+    }
+    el.appendChild(matchups);
+  }
   return el;
 }
 
