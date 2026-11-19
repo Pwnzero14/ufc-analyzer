@@ -3293,3 +3293,9 @@ html.is-phone-web:not(#_) #phoneBoardSeg { margin-top: 4px !important; padding-t
 html.is-phone-web:not(#_) #phoneBoardSeg button { min-height: 34px !important; height: 34px !important; }
 html.is-phone-web:not(#_) .slate-cmd-header.pf-closed { padding-top: 6px !important; padding-bottom: 6px !important; margin-top: 4px !important; }
 html.is-phone-web:not(#_) .fight-group-header { padding: 8px 0 6px !important; }
+
+/* Keep the notice clear of the iPhone status bar and home indicator. */
+html.is-phone-web #whatsNewModal > .whatsnew-modal-box {
+  margin-block-start: max(32px, calc(env(safe-area-inset-top, 0px) + 12px));
+  margin-block-end: max(32px, calc(env(safe-area-inset-bottom, 0px) + 12px));
+}

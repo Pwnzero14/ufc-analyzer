@@ -16,6 +16,11 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: '838', date: '2026-11-18', title: "What's New clears the iPhone notch",
+    text: "The What's New notice now sits below the iPhone status bar.",
+    where: "More > What's New",
+  },
+  {
     id: '837', date: '2026-11-18', title: 'A new look for the extension popup',
     text: 'Open Analyzer and Auto-fetch lines are now at the top. The capture display shows how many books have lines and responds when you start a fetch. Expand a book to see its fighter preview with stat labels. Find the capture guide, export, and clear actions under Capture tools & export.',
     where: 'Browser toolbar > UFC Lines',
