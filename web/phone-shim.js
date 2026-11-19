@@ -320,19 +320,20 @@
   // the top of the board (#phoneBoardSeg) and their two slots went to My Bets
   // and Live (the fight night tracker). Long-press Board for quick search.
   const TABS = [
-    { view: 'all', icon: '◉', label: 'Board', count: 'tabCountAll' },
-    { view: 'bestpicks', icon: '⚡', label: 'Picks', count: 'tabCountBestPicks' },
-    { view: 'parlaylab', icon: '🔗', label: 'Parlay' },
-    { view: 'mybets', icon: '🎟', label: 'Bets' },
-    { view: 'live', icon: '📺', label: 'Live' },
-    { view: 'data', icon: '📈', label: 'Data' },
+    { view: 'all', icon: '<rect x="3" y="4" width="18" height="16" rx="3"/><path d="M12 4v16m-5-10h2m6 0h2m-10 4h2m6 0h2"/>', label: 'Board', count: 'tabCountAll' },
+    { view: 'bestpicks', icon: '<path d="m13 2-8 12h6l-1 8 9-12h-6z"/>', label: 'Picks', count: 'tabCountBestPicks' },
+    { view: 'parlaylab', icon: '<path d="m10 13 4-4m-5 7-1 1a4 4 0 0 1-6-6l4-4a4 4 0 0 1 6 0m3 1 1-1a4 4 0 0 1 6 6l-4 4a4 4 0 0 1-6 0" transform="translate(0 -1)"/>', label: 'Parlay' },
+    { view: 'mybets', icon: '<path d="M3 7a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v2a3 3 0 0 0 0 6v2a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-2a3 3 0 0 0 0-6zM12 8v2m0 4v2"/>', label: 'Bets' },
+    { view: 'live', icon: '<path d="M2 12h4l3-7 5 14 3-7h5"/>', label: 'Live' },
+    { view: 'data', icon: '<path d="M4 4v16h16M8 16v-3m4 3V9m4 7v-5m4 5V6"/>', label: 'Data' },
   ];
   const BOARD_VIEWS = ['all', 'over', 'under'];
   function buildTabBar() {
     if (document.getElementById('phoneTabBar')) return;
     const bar = document.createElement('nav');
     bar.id = 'phoneTabBar';
-    bar.innerHTML = TABS.map((t) => `<button type="button" data-view="${t.view}"><span class="ptb-icon">${t.icon}</span><span class="ptb-label">${t.label}</span>${t.count ? '<i class="ptb-count"></i>' : ''}</button>`).join('');
+    bar.setAttribute('aria-label', 'Analyzer');
+    bar.innerHTML = TABS.map((t) => `<button type="button" data-view="${t.view}"><span class="ptb-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round">${t.icon}</svg></span><span class="ptb-label">${t.label}</span>${t.count ? '<i class="ptb-count"></i>' : ''}</button>`).join('');
     const sheet = document.createElement('div');
     sheet.id = 'phoneDataSheet';
     sheet.hidden = true;

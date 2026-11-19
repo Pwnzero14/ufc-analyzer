@@ -16,6 +16,11 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: '842', date: '2026-11-19', title: 'A clearer iPhone tab bar',
+    text: 'The six phone tabs now use matching line icons, with a gold highlight for the current view. The tabs and their shortcuts stay in the same places.',
+    where: 'Phone > Bottom tab bar',
+  },
+  {
     id: '841', date: '2026-11-19', title: 'Easier taps on the phone Fight Board',
     text: 'Details and More lines are easier to tell apart and have thumb-sized tap areas. The fighter cards and prop chips stay in the same spots.',
     where: 'Phone > Fight Board',
