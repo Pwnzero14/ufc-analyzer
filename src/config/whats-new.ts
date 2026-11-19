@@ -16,6 +16,11 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: 'trust-2026-11-19', date: '2026-11-19', title: 'TRUST retrained on UFC 334 (model v97)',
+    text: 'The learned confidence that orders the Locks was refit with UFC 334 included. On the last 7 settled cards it went 77 of 122 (63%) against 74 of 122 before; only 3 legs changed sides, all 3 hits, too few to judge.',
+    where: 'Best Picks › 🔒 Locks · 🎟 Trust Slips',
+  },
+  {
     id: '845', date: '2026-11-19', title: 'Clearer fighter details on iPhone',
     text: 'The existing Fight Hub and two-column history panels have sharper cyan and amber accents. Line values get their own badges, and Prep Mode keeps the same matchup list when books have not posted.',
     where: 'Phone > Fight Board > Details',
