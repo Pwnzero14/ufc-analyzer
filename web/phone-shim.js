@@ -1039,8 +1039,80 @@
     sheetGestures();
   }
   const pfQueue = () => { if (pfQueued) return; pfQueued = true; requestAnimationFrame(pfTick); };
+  function installPhoneSearch() {
+    const palette = document.getElementById('cmdPalette');
+    const field = document.getElementById('cmdPaletteInput');
+    const list = document.getElementById('cmdPaletteResults');
+    const header = field?.closest('.cmd-palette-input-wrap');
+    if (!palette || !header || !list) return;
+
+    header.querySelector('.cmd-palette-icon').innerHTML = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="5.5"/><path d="m15 15 4 4"/></svg>';
+    header.insertAdjacentHTML('beforeend',
+      '<button type="button" class="cmd-phone-clear" aria-label="Clear query" hidden><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>'
+      + '<button type="button" class="cmd-phone-close">Close</button>');
+    const clear = header.querySelector('.cmd-phone-clear');
+    clear.addEventListener('pointerdown', (event) => event.preventDefault());
+    clear.addEventListener('click', () => {
+      field.value = '';
+      field.dispatchEvent(new Event('input', { bubbles: true }));
+      field.focus();
+    });
+    header.querySelector('.cmd-phone-close').addEventListener('click', () => {
+      field.blur();
+      palette.click();
+    });
+
+    list.insertAdjacentHTML('afterend',
+      '<div class="cmd-phone-status"><span class="cmd-phone-count" role="status"></span>'
+      + '<span class="cmd-phone-meter" aria-hidden="true"><span class="cmd-phone-track"><i></i></span><span class="cmd-phone-caption"></span></span></div>');
+    const count = palette.querySelector('.cmd-phone-count');
+    const meter = palette.querySelector('.cmd-phone-meter');
+    const fill = meter.querySelector('i');
+    const caption = meter.querySelector('.cmd-phone-caption');
+    const updateMeter = () => {
+      const max = list.scrollHeight - list.clientHeight;
+      meter.hidden = max <= 1;
+      if (meter.hidden) return;
+      fill.style.width = Math.min(100, (list.scrollTop + list.clientHeight) / list.scrollHeight * 100) + '%';
+      caption.textContent = max - list.scrollTop <= 1 ? 'End of results' : 'More below';
+    };
+    const refreshRows = () => {
+      const titles = list.querySelectorAll('.cmd-item-name');
+      const query = field.value.trim().toLowerCase();
+      clear.hidden = !field.value;
+      count.textContent = titles.length + (titles.length === 1 ? ' result' : ' results');
+      // Highlight displayed text only; keyword matches and result order are unchanged.
+      if (query) for (const title of titles) {
+        const label = title.textContent;
+        const at = label.toLowerCase().indexOf(query);
+        if (at < 0) continue;
+        const mark = document.createElement('mark');
+        mark.textContent = label.slice(at, at + query.length);
+        title.replaceChildren(label.slice(0, at), mark, label.slice(at + query.length));
+      }
+      updateMeter();
+    };
+    list.addEventListener('scroll', updateMeter, { passive: true });
+    new ResizeObserver(updateMeter).observe(list);
+    new MutationObserver(refreshRows).observe(list, { childList: true });
+    refreshRows();
+
+    // The iPhone keyboard can shrink or move the visual viewport without resizing the layout viewport.
+    const viewport = window.visualViewport;
+    if (!viewport) return;
+    const updateViewport = () => {
+      if (palette.classList.contains('is-hidden')) return;
+      palette.style.setProperty('--cmd-vv-height', viewport.height + 'px');
+      palette.style.setProperty('--cmd-vv-top', viewport.offsetTop + 'px');
+      palette.classList.toggle('cmd-phone-keyboard', window.innerHeight - viewport.height > 100);
+    };
+    viewport.addEventListener('resize', updateViewport);
+    viewport.addEventListener('scroll', updateViewport);
+    field.addEventListener('focus', updateViewport);
+  }
   function start538() {
     buildNavBar();
+    installPhoneSearch();
     new MutationObserver(pfQueue).observe(document.body, { childList: true, subtree: true });
     new MutationObserver(pfQueue).observe(document.documentElement, { attributes: true, attributeFilter: ['data-phone-view'] });
     let railQueued = false;
