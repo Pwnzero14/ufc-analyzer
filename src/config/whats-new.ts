@@ -16,6 +16,11 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: '850', date: '2026-11-20', title: 'Engine Backtest fixed; Engine vs DraftKings as a table',
+    text: 'Engine Backtest was broken: the Backups list shared its row style, which squeezed the calibrated reads column to one word per line. It has its own layout again, now as a readout: each stat in gold, raw skill, edge and reads hit as big numbers, the details as quiet lines under them, a green edge on TRUSTED stats and the raw numbers in a dashed row below. Engine vs DraftKings lines up as a table with a header: the DK line on a plate, price, fair chance, a bar with DK\u2019s fair chance of the over (white tick) against the engine\u2019s (dot) and the gap filled in the better side\u2019s colour, then the engine\u2019s chance, the side and gap, and EV. Lines worth a look glow green. Looks only.',
+    where: 'Archive > Engine Backtest / Engine vs DraftKings (laptop)',
+  },
+  {
     id: '849', date: '2026-11-20', title: 'Best Picks explainers fold away; Trust Check as tiles',
     text: 'The long how-it-works paragraphs under Locks, Trust Slips and 100% Agreed now fold into a small HOW THIS WORKS button. Tap it to open the explainer, set in the easy-reading face in two columns. Trust Check shows each TRUST band as its own tile: the band, its hit rate as a big number (green when it is on track with the test, red when it needs retraining, grey while it has too few legs), then the record and what the test promised, with the card bars to the side. Looks only.',
     where: 'AI Best Picks > Locks / Trust Slips / 100% Agreed / Trust Check',
