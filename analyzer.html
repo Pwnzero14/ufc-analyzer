@@ -58830,7 +58830,7 @@ html:not(.is-phone-web):not(#_) body:not(.bp-compact) .best-picks-grid .best-pic
   html:not(.is-phone-web):not(#_) body :is(.fight-pair, .lean-triage > .lean-view-row) .fi-wide { gap: 7px 7px; align-items: center; }
   html:not(.is-phone-web):not(#_) body :is(.fight-pair, .lean-triage > .lean-view-row) .fi-wide > .bd-chips { display: contents; }
   html:not(.is-phone-web):not(#_) body :is(.fight-pair, .lean-triage > .lean-view-row) .fi-wide :is(.bd-chip, .sc-chip, .bd-lean, .tape-chip, .brain-chip, .ds-chip, .sos-chip, .play-pill, .held-pill, .rec-pill, .stab-chip, .lw-chip, .sharp-move-badge) {
-    display: inline-flex; align-items: center; gap: 5px; height: 24px; box-sizing: border-box;
+    display: inline-flex; align-items: center; gap: 5px; height: auto; min-height: 24px; box-sizing: border-box;
     padding: 0 9px; margin: 0 !important; line-height: 1; white-space: nowrap;
     font: 700 10px/1 'JetBrains Mono', monospace; letter-spacing: .05em; font-style: normal;
     border-width: 1px; border-style: solid;
@@ -58843,6 +58843,7 @@ html:not(.is-phone-web):not(#_) body:not(.bp-compact) .best-picks-grid .best-pic
   html:not(.is-phone-web):not(#_) body :is(.fight-pair, .lean-triage > .lean-view-row) .fi-wide .play-pill :is(.play-pill-book, .play-pill-ev) { line-height: 1; }
   html:not(.is-phone-web):not(#_) body :is(.fight-pair, .lean-triage > .lean-view-row) .fi-wide .play-pill .slate-slip-btn { height: 16px; min-width: 16px; padding: 0; line-height: 14px; }
   html:not(.is-phone-web):not(#_) body :is(.fight-pair, .lean-triage > .lean-view-row) .fi-wide .held-pill .held-tok { line-height: 1; }
+  html:not(.is-phone-web):not(#_) body :is(.fight-pair, .lean-triage > .lean-view-row) .fi-wide .held-pill { white-space: normal; flex-wrap: wrap; row-gap: 4px; padding-block: 4px; }
 
   /* the shorter card of a pair kept its spare height between the name block and
      the shelf (a dead band); the shelf now sits right under the tiles and the
@@ -58858,7 +58859,7 @@ html:not(.is-phone-web):not(#_) body:not(.bp-compact) .best-picks-grid .best-pic
   }
   html:not(.is-phone-web):not(#_) body :is(.fight-pair, .lean-triage > .lean-view-row) .fi-wide :is(.bd-chip, .tape-chip, .brain-chip, .ds-chip, .sos-chip, .play-pill):hover { transform: translateY(-1px); filter: brightness(1.2); }
   /* the play is the one tag you can act on straight away: it gets the light */
-  html:not(.is-phone-web):not(#_) body :is(.fight-pair, .lean-triage > .lean-view-row) .fi-wide .play-pill { height: 26px; padding: 0 4px 0 10px; font-size: 11px; letter-spacing: .06em; }
+  html:not(.is-phone-web):not(#_) body :is(.fight-pair, .lean-triage > .lean-view-row) .fi-wide .play-pill { min-height: 26px; padding: 0 4px 0 10px; font-size: 11px; letter-spacing: .06em; }
   html:not(.is-phone-web):not(#_) body :is(.fight-pair, .lean-triage > .lean-view-row) .fi-wide .play-pill.play-under { box-shadow: inset 0 1px 0 rgba(255,255,255,.14), 0 0 14px -2px rgba(255,58,96,.55); background: linear-gradient(100deg, rgba(255,58,96,.30), rgba(255,58,96,.08)); }
   html:not(.is-phone-web):not(#_) body :is(.fight-pair, .lean-triage > .lean-view-row) .fi-wide .play-pill.play-over { box-shadow: inset 0 1px 0 rgba(255,255,255,.14), 0 0 14px -2px rgba(0,232,122,.55); background: linear-gradient(100deg, rgba(0,232,122,.28), rgba(0,232,122,.07)); }
   html:not(.is-phone-web):not(#_) body :is(.fight-pair, .lean-triage > .lean-view-row) .fi-wide .play-pill .play-pill-ev { color: #fff; font-weight: 800; }
