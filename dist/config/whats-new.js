@@ -6,8 +6,8 @@
 //   open: a selector the window's OPEN button clicks (a More menu item, a tab).
 export const WHATS_NEW = [
     {
-        id: '847', date: '2026-11-20', title: 'A tidier read row under each fighter',
-        text: 'The tags under a fighter (breakdowns, scout, tape, brain, dossier, SOS, play, held) now share one height and face, each in its own colour. The opponent line is one readout bar across the card with grey labels and bright numbers instead of five tiny boxes. On the shorter card of a fight, the tags now sit right under the stat tiles instead of floating above an empty band. Looks only.',
+        id: '847', date: '2026-11-20', title: 'A sharper read row under each fighter',
+        text: 'The tags under a fighter (breakdowns, scout, tape, brain, SOS) now share one height and face, each in its own colour, with dossier, the play and what you hold at the end of the row; the play tag glows in its side\u2019s colour. The opponent line is now a scouting bar: his name on a plate in the card\u2019s colour, then style, average fight time and takedown defence, and an ALLOWS row with what his opponents scored against him (FP when he wins, FP when he loses, strikes a fight, round 1 strikes), each as a small label over a bright number. On the shorter card of a fight the tags sit right under the stat tiles instead of below an empty band. Looks only.',
         where: 'Fight Board, Lean Over and Lean Under (laptop)',
     },
     {
