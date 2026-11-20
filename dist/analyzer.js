@@ -12232,8 +12232,15 @@ function engineVsDkHtml() {
     const rank = (x) => (x.trusted === false ? -1 : 0) + x.edge;
     out.sort((a, b) => rank(b.e) - rank(a.e));
     const hot = out.filter(x => x.e.trusted !== false && x.e.edge >= 0.05 && (x.e.ev ?? 0) > 0).length;
-    const rows = out.map(({ f, e }) => `<div class="dke-row${e.trusted !== false && e.edge >= 0.05 && (e.ev ?? 0) > 0 ? ' hot' : e.edge < 0.03 || e.trusted === false ? ' dim' : ''}"><span class="dke-name">${prettyName(f.name)}</span>${dkEdgeChip(e)}</div>`).join('');
-    return { n: out.length, hot, html: `<div class="dke-list">${rows}</div><div class="bt-foot">DraftKings' price on each line with the bookmaker's cut removed (both sides posted: proportional; one side: a 4.5% hold assumed), against the 🎲 engine's calibrated chance at the same line. Sorted by the gap on the better side; highlighted at +5 points with positive EV at DK's actual price. NO EDGE stats sink to the bottom. The engine is a second opinion — a big gap can also mean it is missing something the market knows (injury, camp, weight cut).</div>` };
+    // GLOW-UP 850: a bar per line, DK's fair chance of the over (tick) against the engine's (dot),
+    // the gap between them filled in the better side's colour. Laptop only; the phone hides it.
+    const gapBar = (e) => {
+        const fair = Math.round(e.fairOver * 100), eng = Math.round(e.pOver * 100);
+        return `<span class="dke-gap ${e.side}" style="--fair:${fair}%;--eng:${eng}%;--lo:${Math.min(fair, eng)}%;--w:${Math.abs(fair - eng)}%" aria-hidden="true"><i class="dke-gap-fill"></i><i class="dke-gap-f"></i><i class="dke-gap-e"></i></span>`;
+    };
+    const head = '<div class="dke-row dke-head" aria-hidden="true"><span>Fighter</span><span>DK line</span><span>Price o / u</span><span>Fair</span><span>Chance of over: <b class="dke-k-f">DK fair</b> <b class="dke-k-e">engine</b></span><span>Engine</span><span>Better side · gap</span><span>EV</span><span></span></div>';
+    const rows = out.map(({ f, e }) => `<div class="dke-row${e.trusted !== false && e.edge >= 0.05 && (e.ev ?? 0) > 0 ? ' hot' : e.edge < 0.03 || e.trusted === false ? ' dim' : ''}"><span class="dke-name">${prettyName(f.name)}</span>${dkEdgeChip(e)}${gapBar(e)}</div>`).join('');
+    return { n: out.length, hot, html: `<div class="dke-list">${head}${rows}</div><div class="bt-foot">DraftKings' price on each line with the bookmaker's cut removed (both sides posted: proportional; one side: a 4.5% hold assumed), against the 🎲 engine's calibrated chance at the same line. Sorted by the gap on the better side; highlighted at +5 points with positive EV at DK's actual price. NO EDGE stats sink to the bottom. The engine is a second opinion — a big gap can also mean it is missing something the market knows (injury, camp, weight cut).</div>` };
 }
 function structP(g, k, sd) {
     if (g.kind === 'vol' && g.mix) {
