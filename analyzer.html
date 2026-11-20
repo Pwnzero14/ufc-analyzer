@@ -58814,6 +58814,106 @@ html.is-phone-web .header-overflow-panel > .ovf-col { display: contents; }
 
 /* 5 ── Best Picks: wrapped reason text keeps its last letters */
 html:not(.is-phone-web):not(#_) body:not(.bp-compact) .best-picks-grid .best-pick-reason { -webkit-mask: none; mask: none; }
+
+/* 847b: the opponent strip's laptop-only cell labels stay hidden elsewhere */
+.opp-profile-strip .opp-kx { display: none; }
+.opp-profile-strip b.opp-v { font-weight: inherit; }
+.opp-profile-strip .opp-cell > small { font-size: inherit; }
+/* ═══ GLOW-UP 847 · THE SIGNAL SHELF UNDER EACH FIGHTER ═══════════════════════
+   The row of reads under a fighter's name (breakdowns, scout, tape, brain,
+   dossier, SOS, play, held, opponent) mixed four chip heights, three fonts and
+   dashed, filled and bare outlines, and the opponent line was five tiny 8.5px
+   boxes. Every tag now shares one height, face and glass fill (each keeps its own
+   colour), and the opponent becomes one quiet readout bar across the card:
+   grey labels, bright numbers, thin dividers instead of boxes. Laptop only. */
+@media (min-width: 1101px) {
+  html:not(.is-phone-web):not(#_) body :is(.fight-pair, .lean-triage > .lean-view-row) .fi-wide { gap: 7px 7px; align-items: center; }
+  html:not(.is-phone-web):not(#_) body :is(.fight-pair, .lean-triage > .lean-view-row) .fi-wide > .bd-chips { display: contents; }
+  html:not(.is-phone-web):not(#_) body :is(.fight-pair, .lean-triage > .lean-view-row) .fi-wide :is(.bd-chip, .sc-chip, .bd-lean, .tape-chip, .brain-chip, .ds-chip, .sos-chip, .play-pill, .held-pill, .rec-pill, .stab-chip, .lw-chip, .sharp-move-badge) {
+    display: inline-flex; align-items: center; gap: 5px; height: auto; min-height: 24px; box-sizing: border-box;
+    padding: 0 9px; margin: 0 !important; line-height: 1; white-space: nowrap;
+    font: 700 10px/1 'JetBrains Mono', monospace; letter-spacing: .05em; font-style: normal;
+    border-width: 1px; border-style: solid;
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.12), inset 0 10px 12px -10px rgba(255,255,255,.10), 0 2px 8px -4px rgba(0,0,0,.8);
+  }
+  html:not(.is-phone-web):not(#_) body :is(.fight-pair, .lean-triage > .lean-view-row) .fi-wide :is(.sc-chip, .bd-lean) { border-style: solid; }
+  html:not(.is-phone-web):not(#_) body :is(.fight-pair, .lean-triage > .lean-view-row) .fi-wide .tape-chip b { color: var(--text1); font-weight: 800; }
+  html:not(.is-phone-web):not(#_) body :is(.fight-pair, .lean-triage > .lean-view-row) .fi-wide .tape-chip :is(small, .tape-film) { opacity: .7; font-size: 8.5px; }
+  html:not(.is-phone-web):not(#_) body :is(.fight-pair, .lean-triage > .lean-view-row) .fi-wide .sos-chip b { color: var(--text1); font-size: 11px; }
+  html:not(.is-phone-web):not(#_) body :is(.fight-pair, .lean-triage > .lean-view-row) .fi-wide .play-pill :is(.play-pill-book, .play-pill-ev) { line-height: 1; }
+  html:not(.is-phone-web):not(#_) body :is(.fight-pair, .lean-triage > .lean-view-row) .fi-wide .play-pill .slate-slip-btn { height: 16px; min-width: 16px; padding: 0; line-height: 14px; }
+  html:not(.is-phone-web):not(#_) body :is(.fight-pair, .lean-triage > .lean-view-row) .fi-wide .held-pill .held-tok { line-height: 1; }
+  html:not(.is-phone-web):not(#_) body :is(.fight-pair, .lean-triage > .lean-view-row) .fi-wide .held-pill { white-space: normal; flex-wrap: wrap; row-gap: 4px; padding-block: 4px; }
+
+  /* the shorter card of a pair kept its spare height between the name block and
+     the shelf (a dead band); the shelf now sits right under the tiles and the
+     spare height falls below it, so the book lines still line up across the pair */
+  html:not(.is-phone-web):not(#_) body .fight-pair .fighter-main { grid-template-rows: auto 1fr auto; }
+  html:not(.is-phone-web):not(#_) body .fight-pair .fi-wide { align-self: start; align-content: flex-start; }
+
+  /* tags fall into two groups: the reads on the left, the things you act on
+     (dossier, the play, what you hold) pushed to the right end of the row */
+  html:not(.is-phone-web):not(#_) body :is(.fight-pair, .lean-triage > .lean-view-row) .fi-wide :is(.ds-chip, .play-pill, .held-pill, .rec-pill) { order: 50; }
+  html:not(.is-phone-web):not(#_) body :is(.fight-pair, .lean-triage > .lean-view-row) .fi-wide :is(.bd-chip, .sc-chip, .bd-lean, .tape-chip, .brain-chip, .ds-chip, .sos-chip, .play-pill, .held-pill, .lw-chip, .sharp-move-badge) {
+    transition: transform 140ms ease, filter 140ms ease, box-shadow 140ms ease;
+  }
+  html:not(.is-phone-web):not(#_) body :is(.fight-pair, .lean-triage > .lean-view-row) .fi-wide :is(.bd-chip, .tape-chip, .brain-chip, .ds-chip, .sos-chip, .play-pill):hover { transform: translateY(-1px); filter: brightness(1.2); }
+  /* the play is the one tag you can act on straight away: it gets the light */
+  html:not(.is-phone-web):not(#_) body :is(.fight-pair, .lean-triage > .lean-view-row) .fi-wide .play-pill { min-height: 26px; padding: 0 4px 0 10px; font-size: 11px; letter-spacing: .06em; }
+  html:not(.is-phone-web):not(#_) body :is(.fight-pair, .lean-triage > .lean-view-row) .fi-wide .play-pill.play-under { box-shadow: inset 0 1px 0 rgba(255,255,255,.14), 0 0 14px -2px rgba(255,58,96,.55); background: linear-gradient(100deg, rgba(255,58,96,.30), rgba(255,58,96,.08)); }
+  html:not(.is-phone-web):not(#_) body :is(.fight-pair, .lean-triage > .lean-view-row) .fi-wide .play-pill.play-over { box-shadow: inset 0 1px 0 rgba(255,255,255,.14), 0 0 14px -2px rgba(0,232,122,.55); background: linear-gradient(100deg, rgba(0,232,122,.28), rgba(0,232,122,.07)); }
+  html:not(.is-phone-web):not(#_) body :is(.fight-pair, .lean-triage > .lean-view-row) .fi-wide .play-pill .play-pill-ev { color: #fff; font-weight: 800; }
+  html:not(.is-phone-web):not(#_) body :is(.fight-pair, .lean-triage > .lean-view-row) .fi-wide .play-pill .slate-slip-btn { height: 18px; min-width: 18px; line-height: 16px; }
+
+  /* the opponent: a scouting bar of stat cells, small label over a bright number */
+  html:not(.is-phone-web):not(#_) body :is(.fight-pair, .lean-triage > .lean-view-row) .fi-wide > .opp-profile-strip {
+    flex: 1 0 100% !important; order: 99; display: flex; align-items: stretch; flex-wrap: wrap; gap: 0;
+    margin: 4px 0 0 !important; padding: 0;
+    background:
+      linear-gradient(rgba(140,180,255,.05) 1px, transparent 1px) 0 0 / 100% 6px,
+      linear-gradient(90deg, rgba(var(--role, 86,195,255), .12), rgba(140,180,255,.04) 45%, rgba(140,180,255,.015));
+    border: 1px solid rgba(140,180,255,.14);
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.07), 0 6px 16px -10px #000;
+    border-radius: 0 10px 0 10px; overflow: hidden;
+  }
+  html:not(.is-phone-web):not(#_) body :is(.fight-pair, .lean-triage > .lean-view-row) .fi-wide > .opp-profile-strip :is(.opp-ph, .opp-sep) { display: none; }
+  /* row 1: who the opponent is; row 2: what his opponents did to this fighter */
+  html:not(.is-phone-web):not(#_) body :is(.fight-pair, .lean-triage > .lean-view-row) .fi-wide > .opp-profile-strip > .opp-chip-allows {
+    order: 9; flex: 1 0 100%; display: flex; flex-wrap: nowrap; align-items: stretch; padding: 0; margin: 0; min-height: 0;
+    background: rgba(2,4,12,.28); border: 0; border-top: 1px solid rgba(140,180,255,.13); border-radius: 0; box-shadow: none; white-space: normal;
+  }
+  html:not(.is-phone-web):not(#_) body :is(.fight-pair, .lean-triage > .lean-view-row) .fi-wide > .opp-profile-strip > .opp-chip-allows > .opp-row-k {
+    display: flex; align-items: center; padding: 0 10px 0 14px; min-width: 0; box-sizing: border-box;
+    color: var(--text2); font: 700 9px/1 'JetBrains Mono', monospace; letter-spacing: .16em; text-transform: uppercase;
+  }
+  html:not(.is-phone-web):not(#_) body :is(.fight-pair, .lean-triage > .lean-view-row) .fi-wide > .opp-profile-strip > .opp-chip-allows > .opp-row-k::after { content: "▸"; margin-left: 6px; color: rgba(var(--role, 86,195,255), .9); }
+  html:not(.is-phone-web):not(#_) body :is(.fight-pair, .lean-triage > .lean-view-row) .fi-wide > .opp-profile-strip > .opp-profile-vs.opp-cell { min-width: 150px; max-width: none; box-sizing: border-box; flex: 0 0 auto; }
+  html:not(.is-phone-web):not(#_) body :is(.fight-pair, .lean-triage > .lean-view-row) .fi-wide > .opp-profile-strip .opp-cell {
+    display: grid; grid-template-columns: auto auto; justify-content: start; align-content: center; column-gap: 2px; row-gap: 5px;
+    padding: 7px 11px 8px; min-height: 0; background: none; flex: 1 1 auto; max-width: 240px; min-width: 0; border: 0; border-radius: 0; box-shadow: none;
+    border-left: 1px solid rgba(140,180,255,.13); white-space: nowrap; color: var(--text2);
+  }
+  html:not(.is-phone-web):not(#_) body :is(.fight-pair, .lean-triage > .lean-view-row) .fi-wide > .opp-profile-strip .opp-cell > .opp-k {
+    grid-column: 1 / -1; display: block; white-space: normal; line-height: 1.25;
+    color: var(--text3); font: 700 8.5px/1.25 'JetBrains Mono', monospace; letter-spacing: .07em; text-transform: uppercase;
+  }
+  html:not(.is-phone-web):not(#_) body :is(.fight-pair, .lean-triage > .lean-view-row) .fi-wide > .opp-profile-strip .opp-cell > b {
+    color: #f2f6ff; font: 700 15px/1 'Orbitron', 'Space Grotesk', sans-serif; letter-spacing: .02em; text-shadow: 0 0 12px rgba(160,210,255,.35);
+  }
+  html:not(.is-phone-web):not(#_) body :is(.fight-pair, .lean-triage > .lean-view-row) .fi-wide > .opp-profile-strip .opp-cell > small { align-self: end; color: var(--text3); font: 600 10px/1 'JetBrains Mono', monospace; }
+  html:not(.is-phone-web):not(#_) body :is(.fight-pair, .lean-triage > .lean-view-row) .fi-wide > .opp-profile-strip .opp-cell > b.opp-v {
+    font: 700 13px/1 'Space Grotesk', 'Inter', sans-serif; letter-spacing: .01em; text-transform: capitalize; text-shadow: none;
+  }
+  /* the opponent's name: an angled plate in the card's own colour */
+  html:not(.is-phone-web):not(#_) body :is(.fight-pair, .lean-triage > .lean-view-row) .fi-wide > .opp-profile-strip > .opp-profile-vs {
+    border-left: 0; padding-right: 26px; margin-right: -6px;
+    background: linear-gradient(100deg, rgba(var(--role, 86,195,255), .30), rgba(var(--role, 86,195,255), .10));
+    clip-path: polygon(0 0, 100% 0, calc(100% - 14px) 100%, 0 100%);
+    box-shadow: inset 3px 0 0 rgb(var(--role, 86,195,255));
+  }
+  html:not(.is-phone-web):not(#_) body :is(.fight-pair, .lean-triage > .lean-view-row) .fi-wide > .opp-profile-strip > .opp-profile-vs + .opp-cell { border-left: 0; }
+  html:not(.is-phone-web):not(#_) body :is(.fight-pair, .lean-triage > .lean-view-row) .fi-wide > .opp-profile-strip .opp-cell-fp > b { color: var(--gold); text-shadow: 0 0 12px rgba(248,198,74,.35); }
+}
 </style>
 </head>
 <body>

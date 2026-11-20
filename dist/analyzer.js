@@ -14,7 +14,7 @@ import { TD_CONCEDED, tdConcededKey } from './data/td-conceded.js';
 import { LINE_RECORD } from './data/line-record.js';
 import { bcLineMove, bcLevel, bcCounts, bcSort, bcBoardThen } from './services/bet-check.js';
 import { RECAP_KEY } from './services/card-recap.js';
-import { BRAIN_KEY, isBrainFeed, brainFor, brainBullets, brainArcTone, gradeChipFor, brainCardFor } from './services/brain-feed.js';
+import { BRAIN_KEY, isBrainFeed, brainFor, matchupNotes, ssVerdict, brainBullets, brainArcTone, gradeChipFor, brainCardFor } from './services/brain-feed.js';
 import { SCOUT_INBOX_KEY } from './services/scouting-inbox.js';
 import { statRecordStrip, STAT_RECORD_MIN_N, STAT_RECORD_TRUST, STAT_RECORD_WEAK } from './services/stat-record.js';
 import { SOS_KEY, isSosStore, sosTier } from './services/tapology-sos.js';
@@ -33,7 +33,9 @@ import { buildVsModel, vmSnapshotLean, vmRate, VM_MIN_AGAINST } from './services
 import { LOCK_COUNT, pickLocks, lockRank, lockConfBand, lockKindKey, lockCutoffMs, snapUnderBlocked, buildLockReceipts } from './services/locks.js';
 import { archiveCardDays, cardDayOf, cardHasStarted, localDay, preCardSnaps } from './services/snap-cutoff.js';
 import { atlasFightsReady, atlasMatch, atlasPair, loadAtlasFights, ATLAS_K } from './services/corr-atlas.js';
-import { loadTmLines, tmFeatures, tmLine, TM_BLEND } from './services/tm-lines.js';
+import { loadTmLines, tmFeatures, tmHistory, tmLine, TM_BLEND } from './services/tm-lines.js';
+import ODDS_HISTORY from './data/odds-history.js';
+import { sensesKey, loadSenses, sensesReady, sensesR1, sensesCtrl, sensesTd, sensesFightMap } from './services/senses.js';
 import { loadLeanTrust, leanTrustReady, trustSidePct, isTrustStat } from './services/lean-trust.js';
 import { isFullAgree, rankFaPicks, faRecord, FA_MIN_SRCS, FA_LOG_MAX } from './services/full-agree.js';
 import { buildTrustSlips, rankTsLegs, tsRecord, tsBreakEven, TS_SIZES, trustBandCheck, TRUST_BANDS, TRUST_DRIFT_PTS, TRUST_DRIFT_CARDS, TRUST_DRIFT_MIN_N } from './services/trust-slips.js';
@@ -59,6 +61,10 @@ import { REASON_CALLS_KEY, REASON_STATS, REASON_MIN, reasonEntry, withCard, scor
 import { WHY_TAGS, WHY_MIN, whyLabel, whyShort, cleanWhy, applyWhyEdit, buildWhyScore } from './services/why-tags.js';
 import { ruleMatches } from './services/rule-test.js';
 import { lineBreakdownHtml } from './services/line-breakdown.js';
+import { cagesideSlip, handleCagesideClick } from './analyzer/cageside-slip.js';
+if (document.documentElement.classList.contains('is-phone-web')) {
+    document.addEventListener('click', handleCagesideClick);
+}
 import { divisionGridHtml } from './services/division-grid.js';
 import { _newsCache, _newsAlertFighters, NEWS_INJURY_KEYWORDS, fetchFighterNews, } from './analyzer/news.js';
 import { winBonusForPlatform, calcFPForPlatform, archiveFP, getFightFantasyValueForPlatform, isFinish, deriveStyle, } from './analyzer/fantasy-scoring.js';
@@ -73,7 +79,7 @@ import { parseCareerStats, parseFightHistoryLinks, parseFightDetailStats, parseF
 import { detectStreak, calcWeightedAvgFP, calcFPStats, calcPerRoundFP, } from './analyzer/analytics-helpers.js';
 /** The side each rule flips TO. A later pass (weight-miss) can flip a lean back; the
  *  snapshot only keeps the tag while the lean still sits on the rule's side. */
-const MODEL_RULE_SIDE = { v62: 'over', 'v64-ss': 'under', 'v64-td': 'under', v85: 'under' };
+const MODEL_RULE_SIDE = { v62: 'over', 'v64-ss': 'under', 'v64-td': 'under', v85: 'under', v89: 'under', 'v93-ss': 'over', 'v94-ss': 'under', 'v95-r1': 'over', 'v96-ss': 'over' };
 /** GLOW-UP 552f · MODEL v69 — flip rules that have switched themselves off (RULE SWITCH,
  *  under the Rule Scoreboard). Read from storage before the first lean is built; empty
  *  means every rule is on. */
@@ -7718,6 +7724,91 @@ function calcSSLean(name, db, line_ss, oppDB, dkLine, availableLines = [], money
             reasons.unshift({ icon: 'pos', text: `Under, not over: SS overs below 72 confidence on non-favourites have hit about 42% (n=282), so the under has hit 58%` });
         }
     }
+    // MODEL v93: a role swing against a hittable opponent calls the SS OVER (numbers above
+    // roleSwing). His recent low totals came against far better fighters; the lean's
+    // record-at-the-line maths cannot see that, the closing odds can.
+    const swing = history.length >= 3 ? roleSwing(name, db, oppDB, moneyline) : null;
+    if (swing) {
+        const why = `Role swing: ${roleSwingText('his opponent', swing)}`;
+        if (lean === 'over') {
+            reasons.push({ icon: 'pos', text: `${why}.` });
+        }
+        else if (_rulesOff.has('v93-ss')) {
+            ssShadow = 'v93-ss';
+            reasons.push({ icon: 'neu', text: `${why}. The v93 flip to the over is switched off: its overs stopped beating the under on recent cards` });
+        }
+        else {
+            lean = 'over';
+            conf = 62;
+            ssRule = 'v93-ss';
+            reasons.unshift({ icon: 'pos', text: `Over: ${why} (model v93)` });
+        }
+    }
+    // MODEL v94: the opposite swing, a step UP in opponent (numbers above stepUp). A no-lean
+    // becomes an under, an under gains a little confidence, an over keeps its side.
+    const up = !swing && history.length >= 3 ? stepUp(name, db, oppDB, moneyline) : null;
+    if (up) {
+        const why = `Step up: ${stepUpText('his opponent', up)}`;
+        if (lean === 'under') {
+            conf = Math.min(85, conf + 6);
+            reasons.push({ icon: 'pos', text: `${why}.` });
+        }
+        else if (lean === 'over') {
+            reasons.push({ icon: 'neu', text: `${why}. The over stays: flipping overs in this spot lost on posted lines` });
+        }
+        else if (_rulesOff.has('v94-ss')) {
+            ssShadow = 'v94-ss';
+            reasons.push({ icon: 'neu', text: `${why}. The v94 under is switched off: its unders stopped beating the over on recent cards` });
+        }
+        else {
+            lean = 'under';
+            conf = 60;
+            ssRule = 'v94-ss';
+            reasons.unshift({ icon: 'neg', text: `Under: ${why} (model v94)` });
+        }
+    }
+    // MODEL v96: the matchup verdict moves the lean. A board SS UNDER is called OVER when at
+    // least one tested over read fires (step-down spot, opponent took 80+ in each of his last
+    // two, opponent takes 5.5+ a minute over his UFC career) and no under read does (step up,
+    // opponent takes 2.5 or fewer a minute). Since 2012 one over read and no under read went
+    // over 60% of 422 rebuilt lines. On the 29-card 2026 replay (v93/v94 applied first) the
+    // flipped unders went over 27 of 35 legs (10 fights); model gate PASS 10-0 of 10.
+    // No-leans stay (3-3 as overs) and overs are untouched. engine-diag/matchup-verdict-1117/mv4.py
+    if (lean === 'under') {
+        const imp = (ml) => (ml == null || !Number.isFinite(ml) || ml === 0 ? null : ml < 0 ? -ml / (-ml + 100) : 100 / (ml + 100));
+        const pWin = imp(moneyline);
+        const oh = (oppDB?.history || []).filter(x => Number(x.timeSecs) > 0);
+        const oMins = oh.reduce((a, x) => a + Number(x.timeSecs) / 60, 0);
+        const oAbs = oMins >= 30 ? oh.reduce((a, x) => a + (Number(x.oppStats?.sigStr) || 0), 0) / oMins : null;
+        const o2 = oh.slice(0, 2).map(x => Number(x.oppStats?.sigStr) || 0);
+        const overReads = [];
+        if (pWin != null && pWin >= STEP_DOWN_FAV && history.length >= 3 && stepDownOpp(oppDB))
+            overReads.push('step-down spot');
+        if (o2.length === 2 && Math.min(...o2) >= 80)
+            overReads.push(`his opponent took ${o2[1]} and ${o2[0]} in his last two`);
+        if (oAbs != null && oAbs >= 5.5)
+            overReads.push(`his opponent takes ${oAbs.toFixed(1)} a minute`);
+        const underRead = !!up || (oAbs != null && oAbs <= 2.5);
+        if (overReads.length && !underRead && history.length >= 3) {
+            const why = `Matchup verdict: ${overReads.join(', ')}, and no read says under`;
+            if (_rulesOff.has('v96-ss')) {
+                ssShadow = 'v96-ss';
+                reasons.push({ icon: 'neu', text: `${why}. The v96 flip to the over is switched off: its overs stopped beating the under on recent cards` });
+            }
+            else {
+                lean = 'over';
+                conf = 60;
+                ssRule = 'v96-ss';
+                reasons.unshift({ icon: 'pos', text: `Over: ${why} (model v96)` });
+            }
+        }
+    }
+    // 824: say so when this is a step-down spot. The lean keeps its side: the spot is proven
+    // on rebuilt lines only, and the step-down-ss-over Challenger tracks it on posted ones.
+    const stepDown = moneyline != null && Number.isFinite(moneyline) && moneyline <= -135 && history.length >= 3 ? stepDownOpp(oppDB) : null;
+    if (stepDown) {
+        reasons.push({ icon: 'neu', text: `Step-down spot: ${stepDownText('his opponent', stepDown)}.${lean === 'under' ? ' The lean stays under until this proves itself on posted lines' : ''}` });
+    }
     // Show the EFFECTIVE projection (opp-adjusted, v6 duration-adjusted AND v37
     // market-anchored), so the headline matches the reasons and the value the score was
     // actually built from. Unconditional since v37: the anchor always applies, so the old
@@ -7744,13 +7835,94 @@ function calcSSLean(name, db, line_ss, oppDB, dkLine, availableLines = [], money
         ruleShadow: ssShadow,
     };
 }
+// ── MODEL v90 · NEW SENSES on the round 1 SS lean (services/senses.ts) ─────────────────
+// A second, independent read of every round 1 SS line: a model trained on ~48 thousand
+// rebuilt past lines that sees what the fighter cache never kept, each fighter's pace
+// round by round and takedown ATTEMPTS for and against, beside the usual record. Scored
+// on the 29 cards since April with a copy trained only on fights before them (264 lines
+// with a main-book round 1 line, the app's own code end to end):
+//   - the hand-set lean below hit 76 of 131 (58%);
+//   - where the model gave the over under 40% or 60%+, its side hit 70 of 99 (unders 53
+//     of 77, overs 17 of 22); year by year on rebuilt lines (2022-2025, each year unseen)
+//     those unders hit 62-67% and the overs 50-63% against a 40-45% over rate;
+//   - when the hand lean and the model sat on opposite sides of 50%, the hand lean hit
+//     11 of 35.
+// So: (1) a hand lean the model disagrees with becomes no lean; (2) where the hand lean
+// has nothing and the model is sure, the model gives the lean. It never flips a lean
+// (its flips went 8 of 15). Replayed through this code on those cards, round 1 SS leans
+// go from 76 of 131 (58%) to 102 of 149 (68%): overs 32 of 66 -> 31 of 51, unders 44 of
+// 65 -> 71 of 98, ahead in each third of the season (71 / 67 / 67% against 52 / 60 /
+// 62%), 17 cards better, 3 worse. The leans it added hit 37 of 53. Full-fight SS was
+// tested the same way and did not beat always-under, so SS keeps its own lean. The model
+// in the app is trained through October and has seen those cards' fights (on rebuilt
+// lines), so its own record there would be optimistic; the numbers above are the copy
+// that had not.
+// The model cannot speak for a debutant, a fighter missing from the data file, or one
+// whose cache holds a newer UFC fight than the file (the lean then stays as it was).
+const SENSES_SURE_UNDER = 0.4;
+const SENSES_SURE_OVER = 0.6;
+const sensesConf = (side) => Math.max(58, Math.min(72, Math.round(58 + (side - 0.6) * 80)));
+function sensesR1Read(name, oppName, db, line) {
+    if (!sensesReady())
+        return null;
+    const cardMs = upcomingEventTs > Date.now() - 2 * 864e5 ? upcomingEventTs : Date.now();
+    return sensesR1(name, oppName, cardMs, getScheduledRoundsContext(name).rounds ?? 3, line, tmHistory(db.history, cardMs).length);
+}
+function sensesWhy(s) {
+    const bits = [];
+    if (s.r1pm != null)
+        bits.push(`he lands ${s.r1pm.toFixed(1)} a minute in round 1`);
+    if (s.oppR1Allowed != null)
+        bits.push(`the opponent gives up ${s.oppR1Allowed.toFixed(1)} a minute in round 1`);
+    if (s.oppTdAtt != null && s.oppTdAtt >= 3)
+        bits.push(`the opponent shoots ${s.oppTdAtt.toFixed(1)} takedowns per 15 minutes`);
+    return bits.length ? ` (last 5: ${bits.join(', ')})` : '';
+}
+// MODEL v92: the takedown model's cut. Takedown lines go over about 3 times in 10, so a
+// line the model gives 45%+ is a clear lean to the over and one under it a lean to the under.
+const SENSES_TD_CUT = 0.45;
+function sensesTdRead(name, oppName, db, line) {
+    if (!sensesReady())
+        return null;
+    const cardMs = upcomingEventTs > Date.now() - 2 * 864e5 ? upcomingEventTs : Date.now();
+    return sensesTd(name, oppName, cardMs, getScheduledRoundsContext(name).rounds ?? 3, line, tmHistory(db.history, cardMs).length);
+}
+function sensesTdWhy(s) {
+    const bits = [];
+    if (s.tdAtt != null)
+        bits.push(`he shoots ${s.tdAtt.toFixed(1)} takedowns per 15 minutes`);
+    if (s.tdAcc != null && s.tdAtt != null && s.tdAtt > 0)
+        bits.push(`lands ${Math.round(s.tdAcc * 100)}% of them`);
+    if (s.oppTdDef != null)
+        bits.push(`the opponent stops ${Math.round(s.oppTdDef * 100)}% of takedowns`);
+    return bits.length ? ` (last 5: ${bits.join(', ')})` : '';
+}
+// MODEL v91: the control model's cut. Under it the line goes under about 7 times in 10;
+// at or over it the line is a coin, which is the best an over gets.
+const SENSES_CTRL_CUT = 0.45;
+function sensesCtrlRead(name, oppName, db, line) {
+    if (!sensesReady())
+        return null;
+    const cardMs = upcomingEventTs > Date.now() - 2 * 864e5 ? upcomingEventTs : Date.now();
+    return sensesCtrl(name, oppName, cardMs, getScheduledRoundsContext(name).rounds ?? 3, line, tmHistory(db.history, cardMs).length);
+}
+function sensesCtrlWhy(s) {
+    const bits = [];
+    if (s.tdAtt != null)
+        bits.push(`he shoots ${s.tdAtt.toFixed(1)} takedowns per 15 minutes`);
+    if (s.oppCtrlGiven != null)
+        bits.push(`the opponent gives up ${s.oppCtrlGiven.toFixed(1)} minutes of control per 15`);
+    if (s.oppTdDef != null)
+        bits.push(`the opponent stops ${Math.round(s.oppTdDef * 100)}% of takedowns`);
+    return bits.length ? ` (last 5: ${bits.join(', ')})` : '';
+}
 // Round-1-only significant-strikes lean (PrizePicks + Underdog + DK Sportsbook).
 // Deliberately conservative vs the full-fight SS lean: R1 is a single-round sample
 // with built-in early-finish risk, so confidence is capped lower and the weak ±0.5
 // tier collapses to a push — only corroborated signals (edge + hit-rate / form /
 // style) surface a lean. When PP and UD post different lines, the easiest line for
 // the projected direction is used (lowest for OVER, highest for UNDER).
-function calcSSR1Lean(name, db, availableLines = [], oppDB, moneyline = null) {
+function calcSSR1Lean(name, db, availableLines = [], oppDB, moneyline = null, oppName = null) {
     const lines = availableLines.filter((l) => l != null && Number.isFinite(l));
     if (!lines.length || !db || !db.loaded)
         return null;
@@ -7929,13 +8101,79 @@ function calcSSR1Lean(name, db, availableLines = [], oppDB, moneyline = null) {
             reasons.push({ icon: 'neu', text: `Moderate SS variance (±${ssStdDev.toFixed(1)}) — some R1 unpredictability` });
         }
     }
+    // MODEL v90: the new-senses model checks the hand lean, and speaks where it has none.
+    let outLine = line;
+    let sensesLead = null;
+    let r1Sense;
+    if (lean === 'push') {
+        const u = sensesR1Read(name, oppName, db, maxL);
+        const o = u && u.p < SENSES_SURE_UNDER ? null : sensesR1Read(name, oppName, db, minL);
+        if (u && u.p < SENSES_SURE_UNDER) {
+            lean = 'under';
+            outLine = maxL;
+            conf = sensesConf(1 - u.p);
+            sensesLead = `Round-by-round model: under. It gives the over ${Math.round(u.p * 100)}% at ${maxL}${sensesWhy(u)}. Sides it rated this sure hit 70 of 99 on 29 cards it had not seen (model v90)`;
+            reasons.unshift({ icon: 'neg', text: sensesLead });
+        }
+        else if (o && o.p >= SENSES_SURE_OVER) {
+            lean = 'over';
+            outLine = minL;
+            conf = sensesConf(o.p);
+            sensesLead = `Round-by-round model: over. It gives the over ${Math.round(o.p * 100)}% at ${minL}${sensesWhy(o)}. Sides it rated this sure hit 70 of 99 on 29 cards it had not seen (model v90)`;
+            reasons.unshift({ icon: 'pos', text: sensesLead });
+        }
+    }
+    else {
+        const s = sensesR1Read(name, oppName, db, line);
+        if (s) {
+            const pct = Math.round(s.p * 100);
+            if (lean === 'over' ? s.p >= 0.5 : s.p < 0.5) {
+                reasons.push({ icon: lean === 'over' ? 'pos' : 'neg', text: `Round-by-round model agrees: it gives the over ${pct}%${sensesWhy(s)}` });
+                r1Sense = 'agree';
+            }
+            else {
+                r1Sense = lean === 'over' ? 'over' : 'under';
+                reasons.unshift({ icon: 'neu', text: `No round 1 lean: the record says ${lean}, but the round-by-round model gives the over ${pct}%${sensesWhy(s)}. When the two disagreed the record's side hit 11 of 35 (model v90)` });
+                lean = 'push';
+                conf = 50;
+            }
+        }
+    }
+    // MODEL v95 (pass 827): the v93 role swing also calls the round 1 over. In the same spot
+    // (favourite, win chance 25+ points above his last fights, opponent takes 4.5+ a minute)
+    // round 1 SS went over the rebuilt line 69% of 102 since 2012 (73% of 41, then 66% of 61),
+    // against 49% of 393 for other favourites facing the same kind of opponent, and it held in
+    // every win-chance band (65 v 49, 57 v 46, 84 v 54). Posted 2026 lines: 3 fights, 6 of 6
+    // legs over (the lean had 3 under, all lost). The step UP swing did nothing for round 1 or
+    // takedowns once matched on win chance, and neither swing moved FP, TD, control or fight
+    // length. engine-diag/role-swing-props-1117/rp1.py - rp5.py.
+    let r1Rule, r1Shadow;
+    const swing = roleSwing(name, db, oppDB, moneyline);
+    if (swing) {
+        const why = `Role swing: ${roleSwingText('his opponent', swing).split('. Fighters in that spot')[0]}. Fighters in that spot went over their round 1 strike line 69% of the time (102 fights since 2012)`;
+        if (lean === 'over') {
+            reasons.push({ icon: 'pos', text: `${why}.` });
+        }
+        else if (_rulesOff.has('v95-r1')) {
+            r1Shadow = 'v95-r1';
+            reasons.push({ icon: 'neu', text: `${why}. The v95 flip to the over is switched off: its overs stopped beating the under on recent cards` });
+        }
+        else {
+            lean = 'over';
+            outLine = minL;
+            conf = 60;
+            r1Rule = 'v95-r1';
+            sensesLead = `Over: ${why} (model v95)`;
+            reasons.unshift({ icon: 'pos', text: sensesLead });
+        }
+    }
     const vtxt = proj != null ? `proj ${proj.toFixed(1)}` : `avg ${avgR1.toFixed(1)}`;
-    const headline = reasons.find(r => r.icon !== 'neu')?.text ?? reasons[0]?.text ?? '';
+    const headline = sensesLead ?? reasons.find(r => r.icon !== 'neu')?.text ?? reasons[0]?.text ?? '';
     const verdict = lean === 'over'
-        ? `R1 SS OVER ${line} (${vtxt}) — ${headline}`
+        ? `R1 SS OVER ${outLine} (${vtxt}) — ${headline}`
         : lean === 'under'
-            ? `R1 SS UNDER ${line} (${vtxt}) — ${headline}`
-            : `R1 SS NO LEAN at ${line} (${vtxt})`;
+            ? `R1 SS UNDER ${outLine} (${vtxt}) — ${headline}`
+            : `R1 SS NO LEAN at ${outLine} (${vtxt})`;
     void name;
     void moneyline;
     return {
@@ -7946,8 +8184,11 @@ function calcSSR1Lean(name, db, availableLines = [], oppDB, moneyline = null) {
         reasons,
         verdict,
         avg: effective,
-        line,
+        line: outLine,
         type: 'ss_r1',
+        rule: r1Rule,
+        ruleShadow: r1Shadow,
+        sense: r1Sense,
     };
 }
 // Knockdowns lean (PrizePicks-only, line typically 0.5 → OVER = at least one KD).
@@ -8178,16 +8419,16 @@ function calcKDLean(name, db, line_kd, oppDB) {
 // framing more often than judging one line would. The confidence recalibration
 // pass (per source-type x bucket, against realized accuracy) is what corrects
 // that over time; do not "fix" it by re-narrowing to one book.
-function bestTdLean(name, db, oppDB, dkLine, availableLines, moneyline, fallbackLine) {
+function bestTdLean(name, db, oppDB, dkLine, availableLines, moneyline, fallbackLine, oppName = null) {
     let best = null;
     for (const candidate of [...new Set(availableLines)]) {
-        const r = calcTDLean(name, db, candidate, oppDB, dkLine, availableLines, moneyline);
+        const r = calcTDLean(name, db, candidate, oppDB, dkLine, availableLines, moneyline, oppName);
         if (r && r.lean !== 'none' && (!best || r.conf > best.conf))
             best = r;
     }
-    return best ?? calcTDLean(name, db, fallbackLine, oppDB, dkLine, availableLines, moneyline);
+    return best ?? calcTDLean(name, db, fallbackLine, oppDB, dkLine, availableLines, moneyline, oppName);
 }
-function calcTDLean(name, db, line_td, oppDB, dkLine, availableLines = [], moneyline = null) {
+function calcTDLean(name, db, line_td, oppDB, dkLine, availableLines = [], moneyline = null, oppName = null) {
     if (!line_td || !db || !db.loaded)
         return null;
     const history = (db.history || []).filter(h => h.td != null);
@@ -8413,6 +8654,36 @@ function calcTDLean(name, db, line_td, oppDB, dkLine, availableLines = [], money
             reasons.unshift({ icon: 'pos', text: `Under, not over: TD overs below 63 confidence have hit about 34% (n=29), so the under has hit 66%` });
         }
     }
+    // MODEL v92: the new-senses takedown model checks the lean (after the v64 flip, so it
+    // judges the side the board would show). It reads takedown attempts and how many land,
+    // the opponent's takedown defence and control given up, and pace by round on both sides.
+    // On 29 cards it had not seen (a copy trained before April) lines it gave under 45% went
+    // over 55 of 210 and lines it gave 45%+ went over 31 of 56. A lean on the other side of
+    // that cut becomes no lean. It never calls a side itself, but where the strongest lean is
+    // removed, a lean it agrees with at another posted line can take its place (2 in the
+    // replay). Replayed through this code, TD leans go from 167 of 241 (69%) to 149 of 202
+    // (74%): overs 24 of 47 -> 16 of 28, unders 143 of 194 -> 133 of 174, ahead in each
+    // third of the season (76 / 71 / 74% against 70 / 70 / 68%), 9 cards better, 6 worse.
+    // The 39 leans it removed had hit 20, a coin. Smaller than the round 1 and control
+    // gains: the hand TD lean was already the best of the stat leans.
+    let tdSense;
+    if (lean !== 'push') {
+        const s = sensesTdRead(name, oppName, db, line_td);
+        if (s) {
+            const pct = Math.round(s.p * 100);
+            if (lean === 'over' ? s.p >= SENSES_TD_CUT : s.p < SENSES_TD_CUT) {
+                reasons.push({ icon: lean === 'over' ? 'pos' : 'neg', text: `Round-by-round model agrees: it gives the over ${pct}%${sensesTdWhy(s)}` });
+                tdSense = 'agree';
+            }
+            else {
+                tdSense = lean === 'over' ? 'over' : 'under';
+                reasons.unshift({ icon: 'neu', text: `No takedown lean: the record says ${lean}, but the round-by-round model gives the over ${pct}%${sensesTdWhy(s)}. When the two disagreed the record's side hit 20 of 39 (model v92)` });
+                lean = 'push';
+                conf = 50;
+                tdRule = undefined;
+            }
+        }
+    }
     // Effective projection = opp-adjusted AND v6 duration-adjusted, matching the reason text.
     const tdVerdict = (projTD != null || durAdjTD != null) ? `proj ${effectiveTD.toFixed(1)}` : `avg ${avgTD.toFixed(1)}`;
     const verdict = lean === 'over'
@@ -8434,6 +8705,7 @@ function calcTDLean(name, db, line_td, oppDB, dkLine, availableLines = [], money
         type: 'td',
         rule: tdRule,
         ruleShadow: tdShadow,
+        sense: tdSense,
     };
 }
 // American odds → implied probability (includes vig).
@@ -13154,7 +13426,8 @@ function buildMarketOnlyFtLean(name, line_ft, mktUnderP, db, oppDB, availableLin
     };
 }
 function calcCTRLLean(name, db, line_ctrl, // minutes
-oppDB, dkLine, availableLines = [], moneyline = null, underAvailable = null) {
+oppDB, dkLine, availableLines = [], moneyline = null, underAvailable = null, // Pick6: whether Less button is offered
+oppName = null) {
     if (!line_ctrl || !db || !db.loaded)
         return null;
     const history = (db.history || []).filter(h => Number.isFinite(Number(h.ctrlSecs)));
@@ -13441,6 +13714,33 @@ oppDB, dkLine, availableLines = [], moneyline = null, underAvailable = null) {
         lean = 'push';
         conf = 50;
     }
+    // MODEL v91: the new-senses control model checks the lean. It is trained on every UFC
+    // fight since 2015 with control given up, takedown attempts and round-by-round pace on
+    // both sides. On 29 cards it had not seen (a copy trained before April) it could tell
+    // which control lines go under (lines it gave under 45% went over 42 of 131) but never
+    // found an over worth more than a coin. So it only removes: a lean it sits on the other
+    // side of (0.45) becomes no lean. It never flips and never adds a lean. Replayed through
+    // this code on those cards, control leans go from 86 of 142 (61%) to 76 of 109 (70%):
+    // overs 21 of 51 -> 13 of 24, unders 65 of 91 -> 63 of 85, ahead in each third of the
+    // season (71 / 60 / 81% against 64 / 53 / 65%), 10 cards better, 6 worse. The 33 leans
+    // it removed had hit 10 (the overs 8 of 27).
+    let ctrlSense;
+    if (lean !== 'push') {
+        const s = sensesCtrlRead(name, oppName, db, line_ctrl);
+        if (s) {
+            const pct = Math.round(s.p * 100);
+            if (lean === 'over' ? s.p >= SENSES_CTRL_CUT : s.p < SENSES_CTRL_CUT) {
+                reasons.push({ icon: lean === 'over' ? 'pos' : 'neg', text: `Round-by-round model agrees: it gives the over ${pct}%${sensesCtrlWhy(s)}` });
+                ctrlSense = 'agree';
+            }
+            else {
+                ctrlSense = lean === 'over' ? 'over' : 'under';
+                reasons.unshift({ icon: 'neu', text: `No control lean: the record says ${lean}, but the round-by-round model gives the over ${pct}%${sensesCtrlWhy(s)}. When the two disagreed the record's side hit 10 of 33 (model v91)` });
+                lean = 'push';
+                conf = 50;
+            }
+        }
+    }
     // Pick6 doesn't always offer the Less/UNDER side for CTRL. When the scraper
     // confirmed Less is missing for this fighter, suppress UNDER recommendations
     // entirely — they're unplaceable. See project_pickem_platform_rules memory.
@@ -13483,7 +13783,8 @@ oppDB, dkLine, availableLines = [], moneyline = null, underAvailable = null) {
         verdict,
         avg: avgCTRL,
         line: line_ctrl,
-        type: 'ctrl'
+        type: 'ctrl',
+        sense: ctrlSense,
     };
 }
 // ── RENDER UTILITIES ──────────────────────────────────────────────────────
@@ -13853,6 +14154,87 @@ function trustVetoFpLean(f, book, line, lean) {
         return lean;
     const under = leanTrustPct(f, 'fp', 'under', line, book);
     return under != null && under >= TRUST_VETO_AT ? null : lean;
+}
+// ── MODEL v89 · an FP over on the fight's fantasy underdog is called under ────────────
+// Fantasy points are mostly the win: on the 129 Pick6 FP lines whose fight result is
+// saved, winners went over 51 of 66 and losers 3 of 63. So the fighter the book itself
+// prices to score less is the wrong one to call over. Measured on every settled Pick6 FP
+// line since April (713 lines, 29 cards): where a fighter's FP line sat 8+ points under
+// the opponent's on the same book, the over hit 45 of 144 (31%), and under 40% in each
+// third of the season (22%, 23%, 38%). The live leans called that over 8 times and hit 2
+// (gate: the under won the split legs 6-2, both halves). The same study found a fighter's
+// own FP average against the line predicts nothing (over 34-46% in every band), which is
+// why the projection alone can't be trusted against the role.
+// Like v85 it runs last, restores first, and has a rule switch. No other FP lean moves.
+const FP_DOG_GAP = 8;
+const FP_DOG_CONF = 62;
+/** This fighter's FP line minus the opponent's on the same book: `book` first, then
+ *  Pick6, then any book both have. Null when no book lists both. */
+function fpLineGapVsOpp(f, book) {
+    const oppNorm = f.opponent ? (normalizeName(f.opponent) || f.opponent).toLowerCase() : '';
+    const opp = oppNorm ? _fighterByNorm?.get(oppNorm) : null;
+    if (!opp)
+        return null;
+    const mine = new Map(getSourceLineEntries(f, 'fp').map(e => [e.platform, e.value]));
+    const theirs = new Map(getSourceLineEntries(opp, 'fp').map(e => [e.platform, e.value]));
+    const order = [...(book ? [book] : []), 'pick6', 'underdog', 'prizepicks', 'betr'];
+    for (const b of order) {
+        const a = mine.get(b), o = theirs.get(b);
+        if (a != null && o != null)
+            return a - o;
+    }
+    return null;
+}
+function undoFpDog(fighter) {
+    const lean = fighter.lean;
+    const o = lean?._dgOrig;
+    if (!lean || !o)
+        return;
+    lean.lean = o.lean;
+    lean.conf = o.conf;
+    lean.rule = o.rule;
+    lean.ruleShadow = o.ruleShadow;
+    if (lean.reasons) {
+        const i = lean.reasons.indexOf(o.reason);
+        if (i >= 0)
+            lean.reasons.splice(i, 1);
+    }
+    delete lean._dgOrig;
+}
+function applyFpDogToFighter(fighter) {
+    const lean = fighter.lean;
+    if (!lean || lean.lean !== 'over' || lean._dgOrig)
+        return;
+    const book = getSourceActivePlatformKey(fighter, 'fp');
+    const gap = fpLineGapVsOpp(fighter, book);
+    if (gap == null || gap > -FP_DOG_GAP)
+        return;
+    const off = _rulesOff.has('v89');
+    const by = Math.round(Math.abs(gap));
+    const reason = off
+        ? { icon: 'neu', text: `His FP line is ${by} under the opponent's, but the v89 check is switched off: its unders stopped beating the over on recent cards` }
+        : { icon: 'neg', text: `Under, not over: his FP line is ${by} under the opponent's, so the book has him losing, and FP overs need the win. Overs on lines 8+ under the opponent's have hit 45 of 144 (model v89)` };
+    lean._dgOrig = { lean: lean.lean, conf: lean.conf, rule: lean.rule, ruleShadow: lean.ruleShadow, reason };
+    if (!lean.reasons)
+        lean.reasons = [];
+    if (off) {
+        lean.ruleShadow = 'v89';
+        lean.reasons.push(reason);
+        return;
+    }
+    lean.lean = 'under';
+    lean.conf = FP_DOG_CONF;
+    lean.rule = 'v89';
+    lean.ruleShadow = undefined;
+    lean.reasons.unshift(reason);
+}
+/** v89 on one book's FP lean, for Best Picks (it re-runs calcLean per book, like v86):
+ *  an over on that book's fantasy underdog is dropped as a candidate. */
+function fpDogVetoLean(f, book, lean) {
+    if (!lean || lean.lean !== 'over' || _rulesOff.has('v89'))
+        return lean;
+    const gap = fpLineGapVsOpp(f, book);
+    return gap != null && gap <= -FP_DOG_GAP ? null : lean;
 }
 function applyWeightMissToFighter(fighter) {
     const sig = _weightMissSignals.get(fighter.name.toLowerCase());
@@ -14380,7 +14762,9 @@ function primeCaches() {
         const norm = (normalizeName(f.name) || f.name).toLowerCase();
         _fighterByNorm.set(norm, f);
     }
-    // v85: take the learned-confidence check off first, so the passes below see the leans they left.
+    // v89 then v85: take the last passes off first (newest first), so the passes below see the leans they left.
+    for (const f of allFighters)
+        undoFpDog(f);
     for (const f of allFighters)
         undoTrustVeto(f);
     // 643: UFC.com's official weigh-ins into the miss signals first (idempotent).
@@ -14399,6 +14783,9 @@ function primeCaches() {
     ensureLeanTrust();
     for (const f of allFighters)
         applyTrustVetoToFighter(f);
+    // v89: then an FP over on the fight's fantasy underdog (FP line 8+ under the opponent's) is called under.
+    for (const f of allFighters)
+        applyFpDogToFighter(f);
     // Compute effective leans now that sub-leans are adjusted.
     _leanCache = new Map();
     for (const f of allFighters) {
@@ -17077,7 +17464,8 @@ function renderBestPicks(container, renderSeq = 0) {
             if (!f.db?.loaded)
                 return null;
             const opp = f.opponent ? allFighters.find(x => x.name === f.opponent) : null;
-            return trustVetoFpLean(f, platform, book, calcLean(f.name, f.db, f.line_p6 ?? null, f.line_ud ?? null, f.line_pp ?? null, f.line_betr ?? null, f.moneyline ?? null, opp?.db ?? null, opp?.line_p6 ?? null, opp?.line_ud ?? null, opp?.line_pp ?? null, opp?.line_betr ?? null, opp?.moneyline ?? null, platform));
+            // v86 then v89: an FP over either check calls under is dropped as a candidate here.
+            return fpDogVetoLean(f, platform, trustVetoFpLean(f, platform, book, calcLean(f.name, f.db, f.line_p6 ?? null, f.line_ud ?? null, f.line_pp ?? null, f.line_betr ?? null, f.moneyline ?? null, opp?.db ?? null, opp?.line_p6 ?? null, opp?.line_ud ?? null, opp?.line_pp ?? null, opp?.line_betr ?? null, opp?.moneyline ?? null, platform)));
         };
         // Chalk filter: reject sides priced > 0.667 implied probability (= worse than
         // -200 American or below 0.5x payout). User wants to avoid "to-end-inside-the-
@@ -19595,7 +19983,7 @@ function renderBestPicks(container, renderSeq = 0) {
         };
         container.innerHTML = hasAnyPicks
             ? locksHtml + bpControlsHtml + gridHtml + buildSlateTray()
-            : '<div class="inline-empty-msg">No leans calculated yet — wait for UFCStats to finish loading</div>';
+            : '<div class="inline-empty-msg ies"><b>NO BEST PICKS YET</b><span>Best Picks fill in once lines are loaded and the fighter stats finish loading.</span></div>';
         // Hydrate Best Picks avatars from the cached headshot pipeline
         container.querySelectorAll('.bp-avatar-img[data-name]').forEach(img => {
             const nm = img.dataset['name'] || '';
@@ -20262,7 +20650,7 @@ async function persistAiLeanSnapshot(fighters) {
                     const snapBook = getSourceActivePlatformKey(f, st);
                     const snapTrust = l.lean === 'over' || l.lean === 'under' ? leanTrustPct(f, st, l.lean, snapLine, snapBook) : null;
                     const snapLk = l.lean === 'over' || l.lean === 'under' ? lockScoreFor(st, l.lean, l.conf || 0, snapTrust) : null;
-                    return [[st, { lean: l.lean, conf: l.conf || 0, line: snapLine, platform: snapBook, ...(rule ? { rule } : {}), ...(ruleShadow ? { ruleShadow } : {}), ...(snapTrust != null ? { trust: snapTrust } : {}), ...(snapLk != null && leanTrustReady() ? { lk: Math.round(snapLk) } : {}) }]];
+                    return [[st, { lean: l.lean, conf: l.conf || 0, line: snapLine, platform: snapBook, ...(rule ? { rule } : {}), ...(ruleShadow ? { ruleShadow } : {}), ...(l.sense ? { sense: l.sense } : {}), ...(snapTrust != null ? { trust: snapTrust } : {}), ...(snapLk != null && leanTrustReady() ? { lk: Math.round(snapLk) } : {}) }]];
                 })),
             };
         })
@@ -23065,7 +23453,7 @@ function renderParlayLab(container) {
                 ? `Every leg here is on the model's side, and two or more of your breakdowns lean the same way on each. Ranked like the suggestions above. ${bdBackedRecordText()} `
                 : '';
             return `<div class="parlay-suggest-card grade-${sv.grade}${sNeg ? ' psg-negev' : ''}${backedCard ? ' psg-backed' : ''}" data-suggest-legs="${legsDataAttr}" title="${bdEsc(`${backedWhy}Click to load these ${legKeys.length} legs into your slip (replaces the current selection)`)}">
-        <div class="parlay-suggest-label">${label} — Score: ${sv.score} (${sv.grade}${sNeg ? '' : ' structure'})${sNeg ? '<span class="psg-negtag" title="Well built, but priced below breakeven at every payout table available. Ranked below any suggestion that clears it.">✗ VALUE</span>' : ''}<span class="psg-load">LOAD →</span></div>
+        <div class="parlay-suggest-label"><span class="psg-rk">${label}</span><span class="psg-dash"> — </span><span class="psg-sc"><i>Score: </i><b>${sv.score}</b></span><span class="psg-gr"> (${sv.grade}${sNeg ? '' : ' structure'})</span>${sNeg ? '<span class="psg-negtag" title="Well built, but priced below breakeven at every payout table available. Ranked below any suggestion that clears it.">✗ VALUE</span>' : ''}<span class="psg-load">LOAD →</span></div>
         <div class="parlay-suggest-legs">${legsText}</div>
         <div class="parlay-suggest-meta">${combChip}${evChip}${diffChip}</div>
         <div class="parlay-suggest-score">Avg win: ${Math.round(sv.priced)}% · model conf ${Math.round(s.health.avgConfidence)}%${tags ? ` · ${tags}` : ''}</div>
@@ -24041,7 +24429,7 @@ const DATA_SECTION_GROUPS = {
     // GLOW-UP 575 — the rule and engine report cards fell into 'Other', which
     // made a poor tab name once the groups became tabs. No colour rule is keyed
     // to it, so their headers keep the default gold.
-    'base-bench': 'Scoreboards', 'division-grid': 'Scoreboards', 'rule-scoreboard': 'Scoreboards', challengers: 'Scoreboards', promotion: 'Scoreboards', 'rule-miner': 'Scoreboards', 'lean-stability': 'Scoreboards', 'reason-score': 'Scoreboards', 'ss-stack-score': 'Scoreboards', 'fp-target-score': 'Scoreboards', 'apex-unders': 'Scoreboards', 'chip-score': 'Scoreboards', 'version-league': 'Scoreboards',
+    'base-bench': 'Scoreboards', 'division-grid': 'Scoreboards', 'matchup-reads': 'Scoreboards', 'second-opinion': 'Scoreboards', 'rule-scoreboard': 'Scoreboards', challengers: 'Scoreboards', promotion: 'Scoreboards', 'rule-miner': 'Scoreboards', 'lean-stability': 'Scoreboards', 'reason-score': 'Scoreboards', 'ss-stack-score': 'Scoreboards', 'fp-target-score': 'Scoreboards', 'apex-unders': 'Scoreboards', 'chip-score': 'Scoreboards', 'version-league': 'Scoreboards',
     'engine-backtest': 'Scoreboards', 'miss-autopsy': 'Scoreboards',
     'cal-curve': 'Calibration', 'cal-diagnosis': 'Calibration', 'cal-trend': 'Calibration',
     'cal-recal': 'Calibration', 'cal-bias': 'Calibration',
@@ -24071,7 +24459,7 @@ const PALETTE_SECTIONS = [
     ['bet-check', 'Bet Check', 'mybets'], ['card-exposure', 'Card Exposure', 'mybets'], ['placed-ledger', 'My Placed Ledger', 'mybets'], ['parlay-ledger', 'My Parlay Ledger', 'mybets'],
     ['bankroll', 'Bankroll', 'mybets'], ['season-buckets', 'Season by Bucket', 'mybets'], ['vs-board', 'You vs the Board', 'mybets'], ['vs-model', 'You vs the Model', 'mybets'], ['why-tags', 'Why I Took It', 'mybets'],
     ['same-fight-score', 'Same-Fight Scorecard', 'mybets'],
-    ['base-bench', 'Base Rate Benchmark', 'archive'], ['division-grid', 'Division Heat Grid', 'archive'], ['rule-scoreboard', 'Rule Scoreboard', 'archive'], ['challengers', 'Challengers', 'archive'], ['promotion', 'Promotion Board', 'archive'], ['rule-miner', 'Rule Miner', 'archive'], ['lean-stability', 'Lean Stability', 'archive'], ['reason-score', 'Reason Scorecard', 'archive'], ['ss-stack-score', 'SS Stack Scorecard', 'archive'], ['fp-target-score', 'FP Target Scorecard', 'archive'], ['apex-unders', 'Apex Unders', 'archive'], ['chip-score', 'Chip Scorecard', 'archive'], ['version-league', 'Model Versions', 'archive'],
+    ['base-bench', 'Base Rate Benchmark', 'archive'], ['division-grid', 'Division Heat Grid', 'archive'], ['matchup-reads', 'Matchup Reads Scorecard', 'archive'], ['second-opinion', 'Second Opinion', 'archive'], ['rule-scoreboard', 'Rule Scoreboard', 'archive'], ['challengers', 'Challengers', 'archive'], ['promotion', 'Promotion Board', 'archive'], ['rule-miner', 'Rule Miner', 'archive'], ['lean-stability', 'Lean Stability', 'archive'], ['reason-score', 'Reason Scorecard', 'archive'], ['ss-stack-score', 'SS Stack Scorecard', 'archive'], ['fp-target-score', 'FP Target Scorecard', 'archive'], ['apex-unders', 'Apex Unders', 'archive'], ['chip-score', 'Chip Scorecard', 'archive'], ['version-league', 'Model Versions', 'archive'],
     ['predictions', 'Prop Line Predictions', 'archive'], ['line-accuracy', 'Predictor vs Posted Lines', 'archive'], ['engine-edges', 'Engine vs DraftKings', 'archive'],
     ['learning', 'Learning Summary', 'archive'], ['events', 'Per-Event Results', 'archive'], ['ai-accuracy', 'AI Pick Accuracy by Stat', 'archive'],
     ['entry-clv', 'Board CLV', 'archive'], ['line-timing', 'Bet Early or Late', 'archive'], ['engine-backtest', 'Engine Backtest', 'archive'], ['miss-autopsy', 'Miss Autopsy', 'archive'],
@@ -27170,6 +27558,21 @@ const RULE_SCOREBOARD = [
     { id: 'v85', version: 85, stat: 'fp', title: 'FP overs the learned model rates 65%+ under → under',
         what: 'An FP over is called under when the learned confidence (761) gives the under 65% or more on that line',
         promise: 68, promiseNote: 'the learned model\'s 65%+ sides hit 65-78% on 28 unseen cards; these overs hit 5 of 24 on 13 cards', replay: [48.3, 54.2], keepAt: 60, floor: 50 },
+    { id: 'v89', version: 89, stat: 'fp', title: 'FP overs on the fantasy underdog → under',
+        what: 'An FP over is called under when the fighter\u2019s FP line sits 8 or more under the opponent\u2019s on the same book',
+        promise: 69, promiseNote: 'the under hit 99 of 144 on every Pick6 FP line like that since April (29 cards); the live overs there hit 2 of 8', replay: [47.5, 49.2], keepAt: 60, floor: 50 },
+    { id: 'v93-ss', version: 93, stat: 'ss', title: 'Role swing vs hittable opponent \u2192 SS over',
+        what: 'An SS under or no-lean is called over when the fighter is the favourite with a win chance 25+ points above his last fights\u2019 average and the opponent takes 4.5+ SS a minute',
+        promise: 67, promiseNote: 'the over hit 67% of 103 such fights since 2012 against rebuilt lines (63% then 69%); 13 of 17 legs on 2026 posted lines', keepAt: 55, floor: 50 },
+    { id: 'v94-ss', version: 94, stat: 'ss', title: 'Step up in opponent \u2192 SS under',
+        what: 'An SS no-lean is called under when the fighter\u2019s win chance is 25+ points below his last fights\u2019 average and the opponent takes under 4.5 SS a minute',
+        promise: 60, promiseNote: 'the under hit 60% of 626 such fights since 2012 against rebuilt lines; 30 of 46 no-lean legs on 2026 posted lines', keepAt: 55, floor: 50 },
+    { id: 'v96-ss', version: 96, stat: 'ss', title: 'Matchup verdict says over \u2192 SS under becomes over',
+        what: 'An SS under is called over when at least one tested over read fires (step-down spot, opponent took 80+ in each of his last two, opponent takes 5.5+ a minute) and no under read does (step up, opponent takes 2.5 or fewer a minute)',
+        promise: 60, promiseNote: 'one over read and no under read went over 60% of 422 fights since 2012 against rebuilt lines; the flipped unders went over 27 of 35 legs on 2026 posted lines (gate 10-0)', keepAt: 55, floor: 50 },
+    { id: 'v95-r1', version: 95, stat: 'ss_r1', title: 'Role swing vs hittable opponent \u2192 round 1 SS over',
+        what: 'A round 1 SS under or no-lean is called over in the same spot as v93: the favourite with a win chance 25+ points above his last fights\u2019 average, against an opponent who takes 4.5+ SS a minute',
+        promise: 69, promiseNote: 'the round 1 over hit 69% of 102 such fights since 2012 against rebuilt lines (73% then 66%); 6 of 6 legs on 2026 posted lines', keepAt: 55, floor: 50 },
     { id: 'v63', version: 63, stat: null, title: 'Parlay legs priced at 56%',
         what: 'Parlay Lab prices every leg 55–57%; v55 priced them about 52%',
         promise: 56, promiseNote: 'legs should hit about the price v63 puts on them', keepAt: 54, floor: 50 },
@@ -27239,7 +27642,8 @@ function snapshotStatLeans(snapshots, rowsForEvent, keyOf) {
                     ? Object.entries(p.leans)
                     : [[String(p?.source || 'fp'), { lean: p?.lean, line: p?.activeLine, platform: p?.activePlatform }]];
                 for (const [stat, l] of reads) {
-                    if (stat !== 'fp' && stat !== 'ss' && stat !== 'td')
+                    // 833: round 1 SS too, so the v95-r1 rule gets its live record.
+                    if (stat !== 'fp' && stat !== 'ss' && stat !== 'td' && stat !== 'ss_r1')
                         continue;
                     const k = `${fighter}|${stat}`;
                     if (seen.has(k))
@@ -27282,7 +27686,7 @@ const RULE_SWITCH_KEY = 'rule_switch_v1';
 const RULE_SWITCH_CARDS = 10;
 const RULE_SWITCH_MIN_LEGS = 20;
 const RULE_SWITCH_ON_AT = 55;
-const FLIP_RULE_IDS = ['v62', 'v64-ss', 'v64-td', 'v85'];
+const FLIP_RULE_IDS = ['v62', 'v64-ss', 'v64-td', 'v85', 'v89', 'v93-ss', 'v94-ss', 'v95-r1', 'v96-ss'];
 let _ruleSwitchLoad = null;
 let _ruleSwitchRun = null;
 function applyRuleSwitch(state) {
@@ -27325,7 +27729,7 @@ function decideRuleSwitch(prev, rec, nowIso) {
     }
     return { on, changedAt: on === was ? (prev?.changedAt ?? null) : nowIso, ...rec };
 }
-const RULE_SWITCH_NAME = { v62: 'v62 FP flip', 'v64-ss': 'v64 SS flip', 'v64-td': 'v64 TD flip', v85: 'v85 FP over check' };
+const RULE_SWITCH_NAME = { v62: 'v62 FP flip', 'v64-ss': 'v64 SS flip', 'v64-td': 'v64 TD flip', v85: 'v85 FP over check', v89: 'v89 FP underdog check', 'v93-ss': 'v93 SS role swing flip', 'v94-ss': 'v94 SS step up under', 'v95-r1': 'v95 R1 SS role swing flip', 'v96-ss': 'v96 SS matchup verdict flip' };
 /** Re-checks every flip rule on its settled record; saves the result, and toasts and
  *  rebuilds the leans when one switches. Runs when the analyzer first reads the
  *  settled record and on every Archive render (so a settle there is picked up). A
@@ -27438,7 +27842,7 @@ function ruleScoreboardHtml(snapshots, placed, rowsForEvent, keyOf, switchState 
             (m.get(l.ek) || m.set(l.ek, { date: l.date, legs: [] }).get(l.ek)).legs.push(l);
         return [...m.values()].sort((a, b) => a.date.localeCompare(b.date));
     };
-    const STAT_LABEL = { fp: 'FP', ss: 'SS', td: 'TD' };
+    const STAT_LABEL = { fp: 'FP', ss: 'SS', ss_r1: 'R1 SS', td: 'TD' };
     let onTrack = 0, behind = 0, failing = 0, waiting = 0, switchedOff = 0;
     let liveCards = 0;
     const cards = RULE_SCOREBOARD.map((r) => {
@@ -27465,7 +27869,7 @@ function ruleScoreboardHtml(snapshots, placed, rowsForEvent, keyOf, switchState 
         else
             waiting++;
         const statusLabel = { wait: 'WAITING', early: 'EARLY', on: 'ON TRACK', behind: 'BEHIND', fail: 'FAILING', off: 'SWITCHED OFF' }[status];
-        const side = r.id === 'v62' ? 'over' : 'under';
+        const side = flipRule ? MODEL_RULE_SIDE[r.id] : 'under';
         const offDate = sw?.changedAt ? shortDate(sw.changedAt.slice(0, 10)) : '';
         const verdict = status === 'off'
             ? `Switched itself off${offDate ? ` ${offDate}` : ''}: the ${side} hit ${sw.h} of ${sw.n} on its last ${sw.cards} cards, no better than the side it replaced. Leans keep their own side; it is still graded and switches back on at ${RULE_SWITCH_ON_AT}%+.`
@@ -27497,7 +27901,7 @@ function ruleScoreboardHtml(snapshots, placed, rowsForEvent, keyOf, switchState 
             statRow = `<div class="rsb-row" title="Every ${STAT_LABEL[r.stat]} lean the model made, flipped or not, graded at its own line. Before = snapshots taken before v${r.version} (live, ${beforeCards} cards kept in storage). Replay = the backtest the rule was built on.">
           <span class="rsb-k">ALL ${STAT_LABEL[r.stat]} LEANS</span>
           <span class="rsb-v">${before.n ? `<b>${before.p}%</b> before` : '— before'} <span class="rsb-arrow">→</span> ${since.n ? `<b class="is-live">${since.p}%</b> since <em>${since.h}/${since.n}</em>` : '— since'}</span>
-          <span class="rsb-note">replay ${r.replay[0].toFixed(1)}% → ${r.replay[1].toFixed(1)}%</span>
+          <span class="rsb-note">${r.replay ? `replay ${r.replay[0].toFixed(1)}% → ${r.replay[1].toFixed(1)}%` : 'built on the 2012+ history (no app replay)'}</span>
         </div>`;
         }
         else {
@@ -27578,6 +27982,109 @@ function shadowLeanLeg(f, stat) {
 }
 /** 710: the fighter's chance to win from the moneylines, vig removed when both sides
  *  are posted (one side alone gives its raw implied chance). */
+// 824 · Step-down spot (Abdi's Hooker v Ortega read, 2026-11-16). An opponent who takes a
+// lot of strikes, carries no knockout threat and is hard to put away lets a favourite
+// stack strikes. Every UFC fight since 2012 against rebuilt SS lines
+// (engine-diag/step-down-1116): a favourite (55%+) against an opponent who takes 4.5+ SS a
+// minute, has no KO win and no knockdown in his last 5, and is durable (0-1 KO losses in
+// the last 5, 60%+ of them to a decision) went over 65% of 164 (65% in 2012-2020 and in
+// 2021 on), and 60% of 63 when the line was already 10%+ above his own average. The
+// opponent sliding, moving up in weight or being a submission man did nothing alone.
+// Real 2026 lines hold only 8 such fights (5 over), so it is tracked, not a lean rule.
+const STEP_DOWN_FAV = 0.55;
+/** The opponent's side of the spot from his last 5 fights (3 at least), or null. */
+function stepDownOpp(oppDb) {
+    const h = (oppDb?.history || []).slice(0, 5).filter(x => Number(x.timeSecs) > 0);
+    const mins = h.reduce((a, x) => a + Number(x.timeSecs) / 60, 0);
+    if (h.length < 3 || !(mins > 0))
+        return null;
+    const ko = (x) => /KO/i.test(String(x.method || ''));
+    const abspm = h.reduce((a, x) => a + (Number(x.oppStats?.sigStr) || 0), 0) / mins;
+    const koWins = h.filter(x => x.result === 'win' && ko(x)).length;
+    const kds = h.reduce((a, x) => a + (Number(x.kd) || 0), 0);
+    const koLosses = h.filter(x => x.result === 'loss' && ko(x)).length;
+    const decisions = h.filter(x => /DEC/i.test(String(x.method || ''))).length;
+    if (abspm < 4.5 || koWins > 0 || kds > 0 || koLosses > 1 || decisions / h.length < 0.6)
+        return null;
+    return { abspm, koLosses, decisions, n: h.length };
+}
+const stepDownText = (opp, o) => `${opp} takes ${o.abspm.toFixed(1)} strikes a minute, has no knockout win or knockdown in his last ${o.n} and went to a decision in ${o.decisions} of them. Favourites against an opponent like that went over their strike line 65% of the time (164 fights since 2012), and 60% when the line was already raised above their average`;
+/** The wrestler-against-a-submission-threat spot, or null. */
+function subThreatSpot(db, oppDb) {
+    if ((db?.history || []).filter(x => Number(x.timeSecs) > 0).length < 3)
+        return null;
+    const me = shadowL5(db);
+    if (!me || me.tdp15 < 2)
+        return null;
+    const all = oppDb?.history || [];
+    const subWins = all.filter(x => x.result === 'win' && /SUB/i.test(String(x.method || ''))).length;
+    if (subWins < 2)
+        return null;
+    const h = all.slice(0, 5).filter(x => Number(x.timeSecs) > 0);
+    const mins = h.reduce((a, x) => a + Number(x.timeSecs) / 60, 0);
+    const att15 = mins > 0 ? h.reduce((a, x) => a + (Number(x.sub) || 0), 0) / mins * 15 : 0;
+    return { subWins, att15, strong: subWins >= 3 && att15 >= 1, tdp15: me.tdp15 };
+}
+const subThreatText = (me, opp, s) => `${me} lands ${s.tdp15.toFixed(1)} takedowns per 15 minutes, but ${opp} has ${s.subWins} submission wins${s.att15 >= 0.5 ? ` and tries ${s.att15.toFixed(1)} per 15` : ''}. Wrestlers facing a submission threat went under their takedown line ${s.strong ? '70% of the time (155 fights since 2012) and tried about 3 takedowns where they usually try 5' : '66% of the time (671 fights since 2012), against 62% for wrestlers in general'}. It counts most when the opponent's takedown defence is leaky, and control time did not change`;
+// 825 · MODEL v93 · Role swing (Abdi's read, 2026-11-16: Hooker is the favourite for the
+// first time in a while after Tsarukyan, Saint Denis and Parnasse). The closing moneyline
+// is the market's own rating of the level of competition. A fighter who is the favourite
+// now (55%+) with a win chance 25+ points above the average of his last fights, against
+// an opponent who takes 4.5+ SS a minute, went over his rebuilt SS line 67% of 103 since
+// 2012 (63% of 41 in 2012-2020, 69% of 62 since 2021), and 82% of 28 when the opponent was
+// also a full step-down spot. The swing alone did nothing (50% of 363) and neither did
+// "favourite after two fights as the underdog" (54%); the opposite swing, a step UP of 25+
+// points, went over only 41% of 702. On this year's posted lines (29-card replay): 5
+// fights, 13 of 17 legs over, the 4 legs that flipped from under all hit. Gate THIN.
+// engine-diag/step-down-1116/sd6.py, sd7.py.
+const ROLE_SWING_MIN = 0.25;
+/** His win chance now against the average of his last fights, and what the opponent takes a minute. */
+function oddsSwing(name, db, oppDb, moneyline) {
+    if (moneyline == null || !Number.isFinite(moneyline) || moneyline === 0)
+        return null;
+    // His own price with half a typical vig taken off (the history file is vig-free).
+    const now = (moneyline < 0 ? -moneyline / (-moneyline + 100) : 100 / (moneyline + 100)) - 0.025;
+    const hist = ODDS_HISTORY.fighters[sensesKey(name)];
+    if (!hist?.length)
+        return null;
+    // Silent when the fighter cache holds a UFC fight the odds file has not seen.
+    const cardMs = upcomingEventTs > Date.now() - 2 * 864e5 ? upcomingEventTs : Date.now();
+    const ufc = tmHistory(db?.history, cardMs);
+    const lastYmd = hist[hist.length - 1][0];
+    const lastMs = Date.UTC(Math.floor(lastYmd / 10000), Math.floor(lastYmd / 100) % 100 - 1, lastYmd % 100);
+    const newest = ufc.length ? new Date(String(ufc[ufc.length - 1].date)).getTime() : NaN;
+    if (Number.isFinite(newest) && newest - lastMs > 3 * 864e5)
+        return null;
+    const prev = hist.slice(-3).map(x => x[1]).filter((v) => v != null);
+    if (prev.length < 2)
+        return null;
+    const before = prev.reduce((a, v) => a + v, 0) / prev.length;
+    const h = (oppDb?.history || []).slice(0, 5).filter(x => Number(x.timeSecs) > 0);
+    const mins = h.reduce((a, x) => a + Number(x.timeSecs) / 60, 0);
+    if (h.length < 3 || !(mins > 0))
+        return null;
+    const abspm = h.reduce((a, x) => a + (Number(x.oppStats?.sigStr) || 0), 0) / mins;
+    return { now, before, fights: prev.length, abspm };
+}
+function roleSwing(name, db, oppDb, moneyline) {
+    const r = oddsSwing(name, db, oppDb, moneyline);
+    return r && r.now >= STEP_DOWN_FAV && r.now - r.before >= ROLE_SWING_MIN && r.abspm >= 4.5 ? r : null;
+}
+// MODEL v94 (pass 826): the opposite swing, a step UP in opponent. A fighter whose win
+// chance is 25+ points BELOW the average of his last fights went over his rebuilt SS line
+// only 41% of 702 since 2012 (42% of 407 in 2012-2020, 39% of 295 since 2021); 38% of 497
+// when the opponent is hard to hit (under 3.5 a minute) and a coin flip (51% of 76) when
+// the opponent takes 4.5+, so that case is left out. Being a big underdog alone is weaker
+// (46% without the swing). On this year's posted lines (29-card replay, 23 fights): the
+// board's own unders there hit 36 of 40 (63% for SS unders in general), no-lean lines
+// went under 30 of 46 (55% for no-lean lines in general), and flipping the overs lost
+// 0 of 4, so overs are left alone. engine-diag/step-down-1116/su1.py, su2.py.
+function stepUp(name, db, oppDb, moneyline) {
+    const r = oddsSwing(name, db, oppDb, moneyline);
+    return r && r.before - r.now >= ROLE_SWING_MIN && r.abspm < 4.5 ? r : null;
+}
+const stepUpText = (opp, r) => `the market has him about ${Math.round(r.now * 100)}% to win after an average of ${Math.round(r.before * 100)}% in his last ${r.fights} fights, so this is a clear step up in opponent, and ${opp} takes only ${r.abspm.toFixed(1)} strikes a minute. Fighters in that spot went under their strike line about 60% of the time (626 fights since 2012)`;
+const roleSwingText = (opp, r) => `the market has him about ${Math.round(r.now * 100)}% to win after an average of ${Math.round(r.before * 100)}% in his last ${r.fights} fights, so this is a clear step down in opponent, and ${opp} takes ${r.abspm.toFixed(1)} strikes a minute. Fighters in that spot went over their strike line 67% of the time (103 fights since 2012)`;
 function shadowWinChance(f, opp) {
     const imp = (ml) => (!Number.isFinite(ml) || ml === 0 ? null : ml < 0 ? -ml / (-ml + 100) : 100 / (ml + 100));
     const p = imp(Number(f.moneyline ?? resolveMoneylineFromMap(f.name)));
@@ -28006,6 +28513,70 @@ const SHADOW_CHALLENGERS = [
             const leg = shadowLeanLeg(f, 'td');
             const l = leanForStat(f, 'td');
             return leg ? [{ stat: 'td', ...leg, side: 'over', live: shadowSide(l), conf: l?.conf ?? null }] : [];
+        } },
+    { id: 'matchup-verdict-ss-over', tag: 'SS', title: 'Matchup verdict: over reads and no under read \u2192 SS over',
+        what: 'A fighter with one or more tested strikes-over reads on his matchup (step-down spot, role swing, opponent taking a lot lately, open target) and no under read (step up, hard target) is called over on SS',
+        built: 61, builtNote: 'Every UFC fight since 2012 against rebuilt SS lines: 60% over of 422 with one over read (61% in 2012-2020, 60% since 2021), 63% of 106 with two, 74% of 19 with three or more, against 50% of 3,849 with no reads. Posted 2026 lines: 54% over on 18 fights with one read, 61% on 5 fights with two or more (45% with none); where the board leaned under in those fights the over won in 7 fights and lost in 2. That is too few fights to move the lean, so it is tracked. engine-diag/matchup-verdict-1117',
+        calls: (f) => {
+            const v = ssVerdict(brainMatchup(f.name)?.notes ?? []);
+            if (v?.side !== 'over')
+                return [];
+            const leg = shadowLeanLeg(f, 'ss');
+            const l = leanForStat(f, 'ss');
+            return leg ? [{ stat: 'ss', ...leg, side: 'over', live: shadowSide(l), conf: l?.conf ?? null }] : [];
+        } },
+    { id: 'matchup-verdict-ss-under', tag: 'SS', title: 'Matchup verdict: two under reads and no over read \u2192 SS under',
+        what: 'A fighter with both strikes-under reads on his matchup (a step up in opponent and a hard target) and no over read is called under on SS',
+        built: 64, builtNote: 'Every UFC fight since 2012 against rebuilt SS lines: 36% over of 272 with two under reads (38% in 2012-2020, 31% since 2021), 43% of 1,565 with one, 50% with none. Posted 2026 lines: 3 of 28 legs over on 7 fights with two under reads. engine-diag/matchup-verdict-1117',
+        calls: (f) => {
+            const v = ssVerdict(brainMatchup(f.name)?.notes ?? []);
+            if (v?.side !== 'under' || v.under.length < 2)
+                return [];
+            const leg = shadowLeanLeg(f, 'ss');
+            const l = leanForStat(f, 'ss');
+            return leg ? [{ stat: 'ss', ...leg, side: 'under', live: shadowSide(l), conf: l?.conf ?? null }] : [];
+        } },
+    { id: 'market-long-ss-over', tag: 'SS', title: 'Book favours a long fight, volume striker vs hittable opponent \u2192 SS over',
+        what: 'In a 3-round fight where the Total Rounds market gives over 2.5 a 65% chance or more (vig removed; DraftKings, else BetOnline), a fighter who lands 4+ SS a minute against an opponent who takes 4+ a minute is called over on SS',
+        built: 61, builtNote: 'Abdi\u2019s read on Hooker v Ortega (11-16): the over 2.5 being favoured matters. No history of round prices exists to test it (saved only since 11-06), so this is what the fight results imply. In 3-round fights since 2012 a fighter landing 4+ against one taking 4+ went over his rebuilt SS line 81% of 493 when the fight passed 2.5 rounds and about 30% when it did not, so a market that is right at 65% implies about 61% overs, 67% at 75%. The posted line may already price the length, which is what tracking will show. engine-diag/market-length-1117',
+        calls: (f, opp) => {
+            if (!opp || getScheduledRoundsContext(f.name).rounds === 5 || totalsSayFiveRounds(f.name, opp.name))
+                return [];
+            const dk = resolveTotalRoundsFromMap(f.name).find(x => x.line === 2.5);
+            const b = dk ? null : bolTotalFor(f.name, opp.name);
+            const po = americanToImplied(b?.over), pu = americanToImplied(b?.under);
+            const pLong = dk ? dk.pOver : b && b.line === 2.5 && po != null && pu != null && po + pu > 0 ? po / (po + pu) : null;
+            if (pLong == null || pLong < 0.65)
+                return [];
+            const me = shadowL5(f.db), them = shadowL5(opp.db);
+            if (!me || !them || me.sspm < 4 || them.abspm < 4)
+                return [];
+            const leg = shadowLeanLeg(f, 'ss');
+            const l = leanForStat(f, 'ss');
+            return leg ? [{ stat: 'ss', ...leg, side: 'over', live: shadowSide(l), conf: l?.conf ?? null }] : [];
+        } },
+    { id: 'sub-threat-td-under', tag: 'TD', title: 'Wrestler vs submission threat → TD under',
+        what: 'A fighter landing 2+ takedowns per 15 minutes (last 5, 3+ UFC fights) against an opponent with 2+ career submission wins is called under on TD',
+        built: 66, builtNote: 'Every UFC fight since 2012 against rebuilt TD lines: these went under 66% of 671 (69% in 2012-2020, 62% since 2021) against 62% for all wrestlers; 70% of 155 when the opponent also has 3+ sub wins and tries 1+ sub per 15. Real posted lines (11-12 backup): 65% of 49 against 46% of 74 for other wrestlers. It adds nothing when the opponent has good takedown defence (66% v 65%). Control time showed no effect. engine-diag/sub-threat-1117',
+        calls: (f, opp) => {
+            if (!opp || !subThreatSpot(f.db, opp.db))
+                return [];
+            const leg = shadowLeanLeg(f, 'td');
+            const l = leanForStat(f, 'td');
+            return leg ? [{ stat: 'td', ...leg, side: 'under', live: shadowSide(l), conf: l?.conf ?? null }] : [];
+        } },
+    { id: 'step-down-ss-over', tag: 'SS', title: 'Favourite vs hittable, durable, no-KO-threat opponent → SS over',
+        what: 'A fighter the moneyline gives 55% or more (vig removed) against an opponent who takes 4.5+ SS a minute, has no knockout win and no knockdown in his last 5, and is durable (at most one KO loss and 60%+ decisions in those fights) is called over on SS',
+        built: 65, builtNote: 'Every UFC fight since 2012 against rebuilt SS lines: these went over 65% of 164 (65% of 51 in 2012-2020, 65% of 113 since 2021) against 49% for everyone, and 60% of 63 when the line was already 10%+ above his own average (all such raised lines: 47%). The opponent sliding, moving up a weight class or having submission wins added nothing alone. Real 2026 lines held only 8 such fights (5 over), so this tracks it before any lean moves',
+        calls: (f, opp) => {
+            const p = shadowWinChance(f, opp);
+            if (p == null || p < STEP_DOWN_FAV)
+                return [];
+            if ((f.db?.history || []).filter(x => Number(x.timeSecs) > 0).length < 3 || !stepDownOpp(opp?.db))
+                return [];
+            const leg = shadowLeanLeg(f, 'ss');
+            const l = leanForStat(f, 'ss');
+            return leg ? [{ stat: 'ss', ...leg, side: 'over', live: shadowSide(l), conf: l?.conf ?? null }] : [];
         } },
     { id: 'big-fav-r1-over', tag: 'R1 SS', title: 'Big favourite striker vs hittable opponent → R1 SS over',
         what: 'A fighter the moneyline gives 71% or more (about −250 or shorter, vig removed) who is not a heavy grappler (under 2 takedowns per 15 and under 30 s of control a minute, last 5) against an opponent who absorbs 4+ SS a minute and is not a heavy grappler himself (last 5) is called over on round 1 SS',
@@ -29195,6 +29766,184 @@ function challengerLuckGate(diff) {
         const legs = diff.get(spec.id) || [];
         return { id: spec.id, hit: legs.filter(l => l.hit).length, n: legs.length };
     }), SHADOW_MIN_LEGS);
+}
+// ── 833 · MATCHUP READS SCORECARD ──────────────────────────────────────────────
+// Every read built in 823-832 graded in one place after each card: the three lean rules
+// (role swing v93, step up v94, round 1 role swing v95) from the saved leans, and the
+// four tracked Challengers (step-down spot, the matchup verdict both ways, the market
+// long-fight read) from their saved calls, each against the board's own lean on the same
+// line. The evidence for (or against) letting the verdict move a lean. Display only.
+const MATCHUP_READ_RULES = [
+    { id: 'v93-ss', tag: 'v93', title: 'Role swing \u2192 SS over', built: '67% of 103 since 2012' },
+    { id: 'v94-ss', tag: 'v94', title: 'Step up \u2192 SS under', built: 'under about 60% of 626 since 2012' },
+    { id: 'v96-ss', tag: 'v96', title: 'Verdict says over \u2192 SS over', built: 'over 60% of 422 since 2012; 27 of 35 flipped legs in 2026' },
+    { id: 'v95-r1', tag: 'v95', title: 'Role swing \u2192 R1 SS over', built: '69% of 102 since 2012' },
+];
+const MATCHUP_READ_CHALLENGERS = ['matchup-verdict-ss-over', 'matchup-verdict-ss-under', 'step-down-ss-over', 'market-long-ss-over', 'sub-threat-td-under'];
+function matchupReadsHtml(snapshots, log, rowsForEvent, keyOf) {
+    const { resultFor, gradeLeg, cardDate } = makeLegGrader(rowsForEvent);
+    const pct = (h, n) => (n ? `${Math.round(h / n * 100)}%` : '--');
+    const short = (d) => { const t = Date.parse(`${d}T12:00:00Z`); return Number.isFinite(t) ? new Date(t).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' }).toUpperCase() : '\u2014'; };
+    const strip = (legs) => {
+        const by = new Map();
+        for (const l of legs)
+            (by.get(l.ek) || by.set(l.ek, { date: l.date, legs: [] }).get(l.ek)).legs.push(l);
+        const cards = [...by.values()].sort((a, b) => a.date.localeCompare(b.date)).slice(-5);
+        if (!cards.length)
+            return '<span class="rsb-card-empty">Graded card by card once its calls settle</span>';
+        return cards.map(c => {
+            const h = c.legs.filter(l => l.hit).length, p = h / c.legs.length * 100;
+            return `<span class="rsb-card-chip ${p >= 60 ? 'is-on' : p > 45 ? 'is-mid' : 'is-low'}" title="${short(c.date)}: ${h} of ${c.legs.length} hit"><b>${short(c.date)}</b><span class="rsb-dots">${c.legs.slice(0, 14).map(l => `<i class="${l.hit ? 'is-hit' : 'is-miss'}"></i>`).join('')}</span><em>${h}/${c.legs.length}</em></span>`;
+        }).join('');
+    };
+    let allH = 0, allN = 0, vsW = 0, vsD = 0;
+    const cardsSeen = new Set();
+    const rows = [];
+    const graded = snapshotStatLeans(snapshots, rowsForEvent, keyOf);
+    for (const r of MATCHUP_READ_RULES) {
+        const legs = ruleLiveLegs(graded, r.id).map(l => ({ ...l, vs: null }));
+        const h = legs.filter(l => l.hit).length;
+        allH += h;
+        allN += legs.length;
+        legs.forEach(l => cardsSeen.add(l.ek));
+        rows.push(`<div class="mrs-item"><div class="rsb-top"><span class="rsb-ver">${r.tag}</span><span class="rsb-title">${r.title}</span><span class="rsb-status">LEAN RULE</span></div>
+      <div class="rsb-rows"><div class="rsb-row"><span class="rsb-k">LIVE</span><span class="rsb-v">${legs.length ? `<b class="is-live">${pct(h, legs.length)}</b> <em>${h}/${legs.length}</em>` : '\u2014'}</span><span class="rsb-note">Built on ${r.built}. It moved these legs off an under or no lean.</span></div></div>
+      <div class="rsb-strip">${strip(legs)}</div></div>`);
+    }
+    for (const id of MATCHUP_READ_CHALLENGERS) {
+        const spec = SHADOW_CHALLENGERS.find(x => x.id === id);
+        if (!spec)
+            continue;
+        const legs = [];
+        let pending = 0;
+        for (const c of log) {
+            if (c?.id !== id)
+                continue;
+            const ek = keyOf(String(c.event || '')) || c.ek;
+            if (resultFor(ek, c.fighter, c.stat, c.book) == null) {
+                if (Date.now() <= (Number(c.cardTs) || 0) + 3 * 864e5)
+                    pending++;
+                continue;
+            }
+            const hit = gradeLeg(ek, c.fighter, c.stat, c.book, c.side, Number(c.line));
+            if (hit == null)
+                continue;
+            legs.push({ ek, date: cardDate(ek, ''), hit, vs: c.live && c.live !== c.side ? hit : null });
+        }
+        const h = legs.filter(l => l.hit).length;
+        const diff = legs.filter(l => l.vs != null), W = diff.filter(l => l.vs).length;
+        allH += h;
+        allN += legs.length;
+        vsW += W;
+        vsD += diff.length;
+        legs.forEach(l => cardsSeen.add(l.ek));
+        rows.push(`<div class="mrs-item"><div class="rsb-top"><span class="rsb-ver">${spec.tag}</span><span class="rsb-title">${spec.title}</span><span class="rsb-status">TRACKED</span></div>
+      <div class="rsb-rows"><div class="rsb-row"><span class="rsb-k">ALL CALLS</span><span class="rsb-v">${legs.length ? `<b class="is-live">${pct(h, legs.length)}</b> <em>${h}/${legs.length}</em>` : '\u2014'}</span><span class="rsb-note">Built on ${spec.built}%.${pending ? ` ${pending} waiting on the next card.` : ''}</span></div>
+      <div class="rsb-row" title="Only the legs where the board leaned the other way: who was right."><span class="rsb-k">VS THE BOARD</span><span class="rsb-v">${diff.length ? `<b class="${W * 2 > diff.length ? 'is-gold' : 'is-live'}">${W}</b> <em>to ${diff.length - W}</em>` : '\u2014'}</span><span class="rsb-note">${diff.length ? `Where the board leaned the other way, this read was right ${W} times and the board ${diff.length - W}.` : 'No settled leg yet where the board leaned the other way.'}</span></div></div>
+      <div class="rsb-strip">${strip(legs)}</div></div>`);
+    }
+    const verdict = vsD < 12
+        ? `Too early to judge: ${vsD} settled leg${vsD === 1 ? '' : 's'} where a tracked read and the board disagreed (12 needed before the verdict can be offered as a lean change).`
+        : W2(vsW, vsD);
+    function W2(w, d) {
+        const z = (w - d / 2) / Math.sqrt(d / 4);
+        return z >= 1.28 ? `The tracked reads are beating the board where they disagree (${w} to ${d - w}). That is the evidence to let the verdict move the strikes lean.`
+            : z <= -1.28 ? `The board is beating the tracked reads where they disagree (${d - w} to ${w}). Keep the verdict as a note.`
+                : `Too close to call where they disagree (${w} to ${d - w}). Keep tracking.`;
+    }
+    const html = `<div class="rsb mrs">
+      <div class="rsb-intro"><span class="rsb-live"></span><span>The matchup reads from November, graded together after each card: the three lean rules from the saved leans, and the four tracked reads from their saved calls against the board's own lean on the same line.</span></div>
+      <div class="mrs-sum"><span><b>${pct(allH, allN)}</b> <em>${allH}/${allN} legs hit, ${cardsSeen.size} card${cardsSeen.size === 1 ? '' : 's'}</em></span><span><b>${vsW}</b><em> to ${vsD - vsW} against the board where they disagreed</em></span></div>
+      <div class="mrs-grid">${rows.join('')}</div>
+      <div class="rsb-verdict">${verdict}</div>
+    </div>`;
+    const summary = allN ? `${allH}/${allN} hit · vs board ${vsW}-${vsD - vsW}` : 'grades after the next card';
+    return { html, summary: `<span style="font-size:10px;color:var(--text-muted)">${summary}</span>` };
+}
+/** 835 · SECOND OPINION: the senses models (v90 R1 SS, v91 CTRL, v92 TD) check the hand
+ *  lean and remove the ones they disagree with. Snapshots keep `sense` on each read since
+ *  835 ('agree', or the side removed), so this grades both live: the leans they kept, and
+ *  the side they took away. The vetoes pay off while kept beats removed. */
+function secondOpinionHtml(snapshots, rowsForEvent, keyOf) {
+    const { gradeLeg, cardDate } = makeLegGrader(rowsForEvent);
+    const norm = (n) => normalizeName(String(n || ''))?.toLowerCase() || '';
+    const pct = (h, n) => (n ? `${Math.round(h / n * 100)}%` : '--');
+    const STATS = [['ss_r1', 'v90', 'Round 1 strikes'], ['ctrl', 'v91', 'Control time'], ['td', 'v92', 'Takedowns']];
+    const kept = {}, cut = {};
+    for (const [st] of STATS) {
+        kept[st] = [];
+        cut[st] = [];
+    }
+    const byEvent = new Map();
+    for (const s of snapshots) {
+        const ek = keyOf(String(s?.event || ''));
+        if (ek)
+            (byEvent.get(ek) || byEvent.set(ek, []).get(ek)).push(s);
+    }
+    for (const [ek, snaps] of byEvent) {
+        snaps.sort((a, b) => String(b?.capturedAt || '').localeCompare(String(a?.capturedAt || '')));
+        const date = cardDate(ek, String(snaps[0]?.capturedAt || ''));
+        const seen = new Set();
+        for (const s of snaps)
+            for (const p of (s?.picks ?? [])) {
+                const fighter = norm(p?.fighter);
+                if (!fighter || !p?.leans || typeof p.leans !== 'object')
+                    continue;
+                for (const [st] of STATS) {
+                    const l = p.leans[st];
+                    const k = `${fighter}|${st}`;
+                    if (!l || seen.has(k))
+                        continue;
+                    seen.add(k);
+                    const sense = l.sense, line = finiteLineOrNaN(l.line), platform = String(l.platform || '').toLowerCase();
+                    if (sense === 'agree' && (l.lean === 'over' || l.lean === 'under')) {
+                        const hit = gradeLeg(ek, fighter, st, platform, l.lean, line);
+                        if (hit != null)
+                            kept[st].push({ ek, date, hit });
+                    }
+                    else if (sense === 'over' || sense === 'under') {
+                        const hit = gradeLeg(ek, fighter, st, platform, sense, line);
+                        if (hit != null)
+                            cut[st].push({ ek, date, hit });
+                    }
+                }
+            }
+    }
+    const short = (d) => { const t = Date.parse(`${d}T12:00:00Z`); return Number.isFinite(t) ? new Date(t).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' }).toUpperCase() : '\u2014'; };
+    const strip = (legs) => {
+        const by = new Map();
+        for (const l of legs)
+            (by.get(l.ek) || by.set(l.ek, { date: l.date, legs: [] }).get(l.ek)).legs.push(l);
+        const cards = [...by.values()].sort((a, b) => a.date.localeCompare(b.date)).slice(-5);
+        if (!cards.length)
+            return '<span class="rsb-card-empty">Graded card by card from the next settled card</span>';
+        return cards.map(c => {
+            const h = c.legs.filter(l => l.hit).length, q = h / c.legs.length * 100;
+            return `<span class="rsb-card-chip ${q >= 60 ? 'is-on' : q > 45 ? 'is-mid' : 'is-low'}" title="${short(c.date)}: ${h} of ${c.legs.length} removed sides hit"><b>${short(c.date)}</b><span class="rsb-dots">${c.legs.slice(0, 14).map(l => `<i class="${l.hit ? 'is-hit' : 'is-miss'}"></i>`).join('')}</span></span>`;
+        }).join('');
+    };
+    let kH = 0, kN = 0, cH = 0, cN = 0;
+    const rows = STATS.map(([st, tag, title]) => {
+        const k = kept[st], c = cut[st], kh = k.filter(l => l.hit).length, ch = c.filter(l => l.hit).length;
+        kH += kh;
+        kN += k.length;
+        cH += ch;
+        cN += c.length;
+        const note = c.length < 8 ? 'Too few removed legs to judge yet.'
+            : (kh / Math.max(k.length, 1)) - ch / c.length >= 0.1 ? 'The vetoes are paying off: the leans it kept beat the side it removed.'
+                : ch / c.length >= 0.55 ? 'The removed side is hitting: the vetoes may be costing wins.' : 'About even so far.';
+        return `<div class="mrs-item"><div class="rsb-top"><span class="rsb-ver">${tag}</span><span class="rsb-title">${title}</span><span class="rsb-status">SECOND OPINION</span></div>
+      <div class="rsb-rows"><div class="rsb-row" title="Leans the round-by-round model agreed with, graded on their side."><span class="rsb-k">KEPT</span><span class="rsb-v">${k.length ? `<b class="is-live">${pct(kh, k.length)}</b> <em>${kh}/${k.length}</em>` : '\u2014'}</span><span class="rsb-note">Leans the model agreed with.</span></div>
+      <div class="rsb-row" title="Leans the model removed, graded on the side the hand lean wanted."><span class="rsb-k">REMOVED</span><span class="rsb-v">${c.length ? `<b class="${ch * 2 > c.length ? 'is-gold' : 'is-live'}">${pct(ch, c.length)}</b> <em>${ch}/${c.length}</em>` : '\u2014'}</span><span class="rsb-note">${note}</span></div></div>
+      <div class="rsb-strip">${strip(c)}</div></div>`;
+    });
+    const html = `<div class="rsb mrs">
+      <div class="rsb-intro"><span class="rsb-live"></span><span>The round-by-round models check the round 1 strikes, control and takedown leans and remove the ones they disagree with. Each card here grades both: the leans they kept, and the side they took away (as if the hand lean had stood). Saved from pass 835 on.</span></div>
+      <div class="mrs-sum"><span><b>${pct(kH, kN)}</b> <em>${kH}/${kN} kept leans hit</em></span><span><b>${pct(cH, cN)}</b><em> ${cH}/${cN} removed sides would have hit</em></span></div>
+      <div class="mrs-grid">${rows.join('')}</div>
+    </div>`;
+    const summary = kN || cN ? `kept ${pct(kH, kN)} · removed ${pct(cH, cN)}` : 'grades after the next card';
+    return { html, summary: `<span style="font-size:10px;color:var(--text-muted)">${summary}</span>` };
 }
 function challengersHtml(log, rowsForEvent, keyOf) {
     const { resultFor, gradeLeg } = makeLegGrader(rowsForEvent);
@@ -31413,7 +32162,16 @@ async function renderArchivePanel(container) {
                         + `<span class="hd-out">${hedgeReadout(pPayout, pStake, price)}</span>`
                         + `</div>`;
                 })();
-                return `<div class="plp-parlay${inIdx >= 0 ? ' is-inside' : ''}${isVoid ? ' is-void' : ''}${hedgeHtml ? ' has-hedge' : ''}${isPurple ? ' is-purple' : ''}" data-outcome="${isVoid ? 'void' : anyPending ? 'pending' : anyMiss ? 'miss' : 'hit'}" data-name="${slipSearchKey}" style="--plg-i:${cardI}"><div class="plp-head"><span class="plp-title">${p.legs.length}-LEG</span>${sgpChip}${p.legs[0]?.bookLabel ? `<span class="plp-book ${ledgerBookClass(String(p.legs[0]?.book || ''))}">${p.legs[0].bookLabel}</span>` : ''}${containTag}${leadChip}${oddsChip}${statusChip}${purpleTag}${isVoid ? '' : whyBtnHtml('slip', e.evKey, String(p.id), p.why, p.whyLate, done)}${moneyChip}${voidBtn}${removeBtn}</div><div class="plp-legs">${legRows}</div>${hedgeHtml}</div>`;
+                const phoneSlip = currentView === 'mybets' && document.documentElement.classList.contains('is-phone-web')
+                    ? cagesideSlip(String(p.legs[0]?.book || ''), String(p.legs[0]?.bookLabel || ''), legs.map(x => ({
+                        fighter: prettyName(String(x.l.fighter || 'Unknown fighter')), stat: String(x.l.stat || ''),
+                        label: String(x.l.statLabel || x.l.stat || ''), pick: String(x.l.pick || x.l.statLabel || ''),
+                        dir: String(x.l.dir || '').toUpperCase(), line: x.l.line, actual: x.actual,
+                        numerical: !outcomeKind(x.l.stat) && !mostProp(x.l.stat) && (x.l.dir === 'OVER' || x.l.dir === 'UNDER'),
+                        outcome: x.void || p.voidedAt ? 'void' : x.outcome,
+                    })), isVoid)
+                    : '';
+                return `<div class="plp-parlay${inIdx >= 0 ? ' is-inside' : ''}${isVoid ? ' is-void' : ''}${hedgeHtml ? ' has-hedge' : ''}${isPurple ? ' is-purple' : ''}" data-outcome="${isVoid ? 'void' : anyPending ? 'pending' : anyMiss ? 'miss' : 'hit'}" data-name="${slipSearchKey}" style="--plg-i:${cardI}">${phoneSlip}<div class="plp-head"><span class="plp-title">${p.legs.length}-LEG</span>${sgpChip}${p.legs[0]?.bookLabel ? `<span class="plp-book ${ledgerBookClass(String(p.legs[0]?.book || ''))}">${p.legs[0].bookLabel}</span>` : ''}${containTag}${leadChip}${oddsChip}${statusChip}${purpleTag}${isVoid ? '' : whyBtnHtml('slip', e.evKey, String(p.id), p.why, p.whyLate, done)}${moneyChip}${voidBtn}${removeBtn}</div><div class="plp-legs">${legRows}</div>${hedgeHtml}</div>`;
             }).join('');
             const evCashed = slipOutcomes.filter(o => o === 'hit').length;
             const evSettledSlips = slipOutcomes.filter(o => o !== 'pending').length;
@@ -31973,7 +32731,15 @@ async function renderArchivePanel(container) {
     const ruleBoard = (() => {
         const raw = result[STORAGE_PARLAY_PLACED_KEY];
         const placed = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {};
-        return ruleScoreboardHtml(aiSnapshots, placed, rowsForEvent, eventDedupeKey, switchState);
+        // 834: one bad rule entry (v93-v95 had no replay numbers) threw here and left
+        // My Bets and the Archive on loading skeletons; a section failing now drops only itself.
+        try {
+            return ruleScoreboardHtml(aiSnapshots, placed, rowsForEvent, eventDedupeKey, switchState);
+        }
+        catch (e) {
+            console.warn('[rule scoreboard]', e);
+            return { html: '', summary: '' };
+        }
     })();
     // GLOW-UP 552e — ideas tested live, next to the shipped rules.
     // GLOW-UP 704 — the model against the base rate.
@@ -32014,6 +32780,23 @@ async function renderArchivePanel(container) {
         }
         catch {
             return { html: '', summary: '', n: 0 };
+        }
+    })();
+    const matchupBoard = (() => {
+        try {
+            const log = Array.isArray(result[SHADOW_LOG_KEY]) ? result[SHADOW_LOG_KEY] : [];
+            return matchupReadsHtml(aiSnapshots, log, rowsForEvent, eventDedupeKey);
+        }
+        catch {
+            return { html: '', summary: '' };
+        }
+    })();
+    const secondOpinion = (() => {
+        try {
+            return secondOpinionHtml(aiSnapshots, rowsForEvent, eventDedupeKey);
+        }
+        catch {
+            return { html: '', summary: '' };
         }
     })();
     const challengerBoard = (() => {
@@ -34938,6 +35721,8 @@ your own ${c.own.hit}/${c.own.n} · taken ${c.taken.hit}/${c.taken.n} · skipped
     </div>
     ${benchBoard.html ? cSec('base-bench', '', '', 'Base Rate Benchmark', `<span style="font-size:10px;color:var(--text-muted)">${benchBoard.summary}</span>`, benchBoard.html, 'margin-bottom:12px') : ''}
     ${divBoard.html ? cSec('division-grid', '', '', 'Division Heat Grid', `<span style="font-size:10px;color:var(--text-muted)">${divBoard.summary}</span>`, divBoard.html, 'margin-bottom:12px') : ''}
+    ${matchupBoard.html ? cSec('matchup-reads', '', '', 'Matchup Reads Scorecard', matchupBoard.summary, matchupBoard.html, 'margin-bottom:12px') : ''}
+    ${secondOpinion.html ? cSec('second-opinion', '', '', 'Second Opinion', secondOpinion.summary, secondOpinion.html, 'margin-bottom:12px') : ''}
     ${cSec('rule-scoreboard', '', '', 'Rule Scoreboard', ruleBoard.summary, ruleBoard.html, 'margin-bottom:12px')}
     ${challengerBoard.html ? cSec('challengers', '', '', 'Challengers', challengerBoard.summary, challengerBoard.html, 'margin-bottom:12px') : ''}
     ${cSec('promotion', '', '', 'Promotion Board', `<span style="font-size:10px;color:var(--text-muted)">${promoBoard.summary} · which sources move the leans</span>`, promoBoard.html, 'margin-bottom:12px')}
@@ -40674,7 +41459,10 @@ function _renderFightersImpl() {
         fighters = orderFightersByCard(fighters);
     }
     if (fighters.length === 0) {
-        container.innerHTML = '<div class="inline-empty-msg">No fighters match this filter</div>';
+        // 814: say which list is empty and when it fills.
+        container.innerHTML = currentView === 'over' || currentView === 'under'
+            ? `<div class="inline-empty-msg ies"><b>NO ${currentView.toUpperCase()} LEANS RIGHT NOW</b><span>No fighter leans ${currentView === 'over' ? 'Over' : 'Under'} at the moment. This list fills once lines are loaded and the fighter stats finish. A search or filter can also hide them.</span></div>`
+            : '<div class="inline-empty-msg ies"><b>NO FIGHTERS MATCH</b><span>Nothing matches the search or filter. Clear it to see the whole card.</span></div>';
         _boardUnits = null;
         container.dataset['boardView'] = currentView;
         releaseBoardHold(container);
@@ -44457,10 +45245,12 @@ function buildFighterRow(f, oppEntry, fightIndex = 0) {
             ? parseFloat((r1Samples.reduce((s, v) => s + v, 0) / r1Samples.length).toFixed(1))
             : null;
         const chips = [];
+        // GLOW-UP 847b: each fact is a cell. Laptop shows a small label over a bright
+        // number (.opp-kx); the phone keeps the old inline text (.opp-ph), so its strip reads as before.
         if (odb.style)
-            chips.push(`<span class="opp-chip opp-chip-style">${odb.style}</span>`);
+            chips.push(`<span class="opp-chip opp-chip-style opp-cell"><span class="opp-k opp-kx">Style</span><b class="opp-v">${odb.style}</b></span>`);
         if (odb.avgTimeMins != null)
-            chips.push(`<span class="opp-chip" title="Opponent average fight time — durability (a long average means they don't get finished early, so the fight goes rounds)">⏱ ${odb.avgTimeMins.toFixed(1)}m</span>`);
+            chips.push(`<span class="opp-chip opp-cell" title="Opponent average fight time — durability (a long average means they don't get finished early, so the fight goes rounds)"><span class="opp-k opp-kx">Avg fight</span><span class="opp-ph">⏱ </span><b>${odb.avgTimeMins.toFixed(1)}</b><small>m</small></span>`);
         const allows = [];
         // 769b: one FP average mixed two different fights. What his opponents score when he
         // beats them (no win bonus) and when they beat him are far apart, so show both.
@@ -44471,19 +45261,22 @@ function buildFighterRow(f, oppEntry, fightIndex = 0) {
         };
         const fpInWins = fpWhen(false), fpInLosses = fpWhen(true);
         const oppShort = prettyName(oppName || 'opp').split(' ').slice(-1)[0];
-        if (fpInWins || fpInLosses)
-            allows.push(`FP ${fpInWins ? `${fpInWins.avg} when ${oppShort} wins` : ''}${fpInWins && fpInLosses ? ' / ' : ''}${fpInLosses ? `${fpInLosses.avg} when ${oppShort} loses (${fpInLosses.n})` : ''}`);
+        if (fpInWins)
+            allows.push(`<span class="opp-cell opp-cell-fp"><span class="opp-k opp-kx">FP · ${oppShort} wins</span><span class="opp-ph">FP </span><b>${fpInWins.avg}</b><span class="opp-ph"> when ${oppShort} wins</span></span>`);
+        if (fpInLosses)
+            allows.push(`<span class="opp-cell opp-cell-fp"><span class="opp-k opp-kx">FP · ${oppShort} loses (${fpInLosses.n})</span><span class="opp-ph">${fpInWins ? '' : 'FP '}</span><b>${fpInLosses.avg}</b><span class="opp-ph"> when ${oppShort} loses (${fpInLosses.n})</span></span>`);
         if (oppAvgSSAllowed != null)
-            allows.push(`SS ${oppAvgSSAllowed}`);
+            allows.push(`<span class="opp-cell"><span class="opp-k opp-kx">SS a fight</span><span class="opp-ph">SS </span><b>${oppAvgSSAllowed}</b></span>`);
         if (oppR1Allowed != null)
-            allows.push(`R1 ${oppR1Allowed}`);
+            allows.push(`<span class="opp-cell"><span class="opp-k opp-kx">Round 1 SS</span><span class="opp-ph">R1 </span><b>${oppR1Allowed}</b></span>`);
+        const allowsJoin = allows.map((a, k) => (k === 1 && fpInWins && fpInLosses ? '<span class="opp-sep"> / </span>' : k > 0 ? '<span class="opp-sep"> · </span>' : '') + a).join('');
         if (allows.length)
-            chips.push(`<span class="opp-chip opp-chip-allows" title="What past opponents did against this fighter. FP is split by result because the two are different fights: the first number is what opponents scored when he beat them (no win bonus), the second what they scored when they beat him, with how many such fights in brackets. SS and R1 are strikes landed on him per fight. Context only: the predicted line already accounts for the opponent.">allows ${allows.join(' · ')}</span>`);
+            chips.push(`<span class="opp-chip opp-chip-allows" title="What past opponents did against this fighter. FP is split by result because the two are different fights: the first number is what opponents scored when he beat them (no win bonus), the second what they scored when they beat him, with how many such fights in brackets. SS and R1 are strikes landed on him per fight. Context only: the predicted line already accounts for the opponent."><span class="opp-ph">allows </span><span class="opp-k opp-kx opp-row-k">Allows</span>${allowsJoin}</span>`);
         if (odb.tdDef != null)
-            chips.push(`<span class="opp-chip" title="Opponent takedown defense %">TD-def ${Math.round(odb.tdDef)}%</span>`);
+            chips.push(`<span class="opp-chip opp-cell" title="Opponent takedown defense %"><span class="opp-k">TD-def</span> <b>${Math.round(odb.tdDef)}</b><small>%</small></span>`);
         if (!chips.length)
             return '';
-        return `<div class="opp-profile-strip"><span class="opp-profile-vs" title="Opponent">vs ${prettyName(oppName || 'opp')}</span>${chips.join('')}</div>`;
+        return `<div class="opp-profile-strip"><span class="opp-profile-vs opp-cell" title="Opponent"><span class="opp-k opp-kx">Opponent</span><span class="opp-ph">vs </span><b class="opp-v">${prettyName(oppName || 'opp')}</b></span>${chips.join('')}</div>`;
     })();
     // GLOW-UP 193 L3 — projection provenance: the stat-deck tooltips already carry
     // the full "(avg + opp)/2 × norm = final" math; this surfaces it as a compact
@@ -44663,6 +45456,7 @@ function buildFighterRow(f, oppEntry, fightIndex = 0) {
         const tip = `${wm.source}${official ? '. The model already adjusts the leans for it.' : ''}`.replace(/"/g, '&quot;').replace(/</g, '&lt;');
         return `<button class="weight-miss-badge weight-miss-${wm.severity}${official ? ' weight-miss-official' : ''}" data-news-fighter="${f.name}" title="${tip}">⚖ MISS${lbsLabel ? ' ' + lbsLabel : ''}${official ? '<i>UFC</i>' : ''}</button>`;
     })()}
+        ${verdictChipHtml(f)}
         ${_newsAlertFighters.has(f.name.toLowerCase()) ? `<button class="news-warn-badge" data-news-fighter="${f.name}" title="Recent injury/withdrawal news detected — click for headlines">⚠ NEWS</button>` : ''}
         ${(() => {
         // Same-name resolution guard. A fighter carded today whose most recent
@@ -47267,6 +48061,8 @@ async function mergeAndEnrich(p6Fighters, udFighters, betrFighters, ppFighters =
                 renderFighters();
         }
     }
+    // v90: the round 1 SS lean reads the new-senses data and model; load them before the leans are built.
+    await loadSenses();
     const paired = new Set();
     entries.forEach((f) => {
         if (paired.has(f.name))
@@ -47326,10 +48122,10 @@ async function mergeAndEnrich(p6Fighters, udFighters, betrFighters, ppFighters =
         const ctrlLinesA = [f.line_p6_ctrl, f.line_ud_ctrl, f.line_pp_ctrl, f.line_betr_ctrl, f.line_dk_ctrl].filter((value) => value != null);
         const ssR1LinesA = [f.line_pp_ss_r1, f.line_ud_ss_r1, f.line_dk_ss_r1].filter((value) => value != null);
         const leanSSA = calcSSLean(f.name, dbA, ssLineA, dbB, f.line_dk_ss ?? null, ssLinesA, moneylineA);
-        const leanSSR1A = calcSSR1Lean(f.name, dbA, ssR1LinesA, dbB, moneylineA);
-        const leanTDA = bestTdLean(f.name, dbA, dbB, f.line_dk_td ?? null, tdLinesA, moneylineA, tdLineA);
+        const leanSSR1A = calcSSR1Lean(f.name, dbA, ssR1LinesA, dbB, moneylineA, opp?.name ?? null);
+        const leanTDA = bestTdLean(f.name, dbA, dbB, f.line_dk_td ?? null, tdLinesA, moneylineA, tdLineA, opp?.name ?? null);
         const leanFTA = calcFTLean(f.name, dbA, ftLineA, dbB, f.line_dk_ft ?? null, ftLinesA, moneylineA);
-        const leanCTRLA = calcCTRLLean(f.name, dbA, ctrlLineA, dbB, f.line_dk_ctrl ?? null, ctrlLinesA, moneylineA, f.line_pp_ctrl != null ? true : (f.ctrl_under_available ?? null));
+        const leanCTRLA = calcCTRLLean(f.name, dbA, ctrlLineA, dbB, f.line_dk_ctrl ?? null, ctrlLinesA, moneylineA, f.line_pp_ctrl != null ? true : (f.ctrl_under_available ?? null), opp?.name ?? null);
         const leanKDA = calcKDLean(f.name, dbA, f.line_pp_kd ?? null, dbB);
         const leanKOA = calcMethodLean('ko', f.name, dbA, f.line_p6_ko ?? null, f.p6_ko_mult ?? null, dbB, moneylineA);
         const leanSUBA = calcMethodLean('sub', f.name, dbA, f.line_p6_sub ?? null, f.p6_sub_mult ?? null, dbB, moneylineA);
@@ -47345,10 +48141,10 @@ async function mergeAndEnrich(p6Fighters, udFighters, betrFighters, ppFighters =
             const ctrlLinesB = [opp.line_p6_ctrl, opp.line_ud_ctrl, opp.line_pp_ctrl, opp.line_betr_ctrl, opp.line_dk_ctrl].filter((value) => value != null);
             const ssR1LinesB = [opp.line_pp_ss_r1, opp.line_ud_ss_r1, opp.line_dk_ss_r1].filter((value) => value != null);
             const leanSSB = calcSSLean(opp.name, dbB, ssLineB, dbA, opp.line_dk_ss ?? null, ssLinesB, moneylineB);
-            const leanSSR1B = calcSSR1Lean(opp.name, dbB, ssR1LinesB, dbA, moneylineB);
-            const leanTDB = bestTdLean(opp.name, dbB, dbA, opp.line_dk_td ?? null, tdLinesB, moneylineB, tdLineB);
+            const leanSSR1B = calcSSR1Lean(opp.name, dbB, ssR1LinesB, dbA, moneylineB, f.name);
+            const leanTDB = bestTdLean(opp.name, dbB, dbA, opp.line_dk_td ?? null, tdLinesB, moneylineB, tdLineB, f.name);
             const leanFTB = calcFTLean(opp.name, dbB, ftLineB, dbA, opp.line_dk_ft ?? null, ftLinesB, moneylineB);
-            const leanCTRLB = calcCTRLLean(opp.name, dbB, ctrlLineB, dbA, opp.line_dk_ctrl ?? null, ctrlLinesB, moneylineB, opp.line_pp_ctrl != null ? true : (opp.ctrl_under_available ?? null));
+            const leanCTRLB = calcCTRLLean(opp.name, dbB, ctrlLineB, dbA, opp.line_dk_ctrl ?? null, ctrlLinesB, moneylineB, opp.line_pp_ctrl != null ? true : (opp.ctrl_under_available ?? null), f.name);
             const leanKDB = calcKDLean(opp.name, dbB, opp.line_pp_kd ?? null, dbA);
             const leanKOB = calcMethodLean('ko', opp.name, dbB, opp.line_p6_ko ?? null, opp.p6_ko_mult ?? null, dbA, moneylineB);
             const leanSUBB = calcMethodLean('sub', opp.name, dbB, opp.line_p6_sub ?? null, opp.p6_sub_mult ?? null, dbA, moneylineB);
@@ -47986,6 +48782,7 @@ function buildPreLinesBanner() {
     const fights = upcomingCardPairs.length;
     const loaded = allFighters.filter((f) => f.db?.loaded).length;
     const title = upcomingEventName || 'Upcoming card';
+    const phone = document.documentElement.classList.contains('is-phone-web');
     const when = Number.isFinite(upcomingEventTs) && upcomingEventTs > 0
         ? new Date(upcomingEventTs).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' })
         : '';
@@ -47993,7 +48790,20 @@ function buildPreLinesBanner() {
         + `<span class="prelines-tag">PREP MODE</span>`
         + `<span class="prelines-title">${spineEscape(title)}${when ? ` <i>· ${spineEscape(when)}</i>` : ''}</span>`
         + `<span class="prelines-meta"><b>${fights}</b> fights · <b>${loaded}</b>/${allFighters.length} fighter records loaded</span>`
-        + `<span class="prelines-note">Lines not posted yet. Open a fighter for history and stats; leans appear once the books post.</span>`;
+        + (phone
+            ? '<span class="prelines-note">Waiting for books to post. Matchups on this card are below.</span>'
+            : '<span class="prelines-note">Lines not posted yet. Open a fighter for history and stats; leans appear once the books post.</span>');
+    if (phone) {
+        const matchups = document.createElement('ul');
+        matchups.className = 'prelines-matchups';
+        matchups.setAttribute('aria-label', 'Upcoming matchups');
+        for (const { f1, f2 } of upcomingCardPairs) {
+            const matchup = document.createElement('li');
+            matchup.textContent = `${prettyName(f1)} vs ${prettyName(f2)}`;
+            matchups.appendChild(matchup);
+        }
+        el.appendChild(matchups);
+    }
     return el;
 }
 // GLOW-UP 487 — #emptyState's default steps, saved before the "Ready for Next
@@ -53330,12 +54140,20 @@ function bdLeanChipHtml(l, name) {
     const tip = `Breakdown lean: ${l.n} of ${l.of} breakdowns ${l.stat === 'ml' ? `pick ${l.fighter} to win` : `lean ${l.dir.toUpperCase()}${l.fighter ? ` on ${l.fighter}` : ' on the fight time'}`}${l.line != null ? ` (${l.book} ${l.line})` : ''}${l.why ? `: ${l.why}` : ''}.${l.model ? ` The model reads ${l.model.lean.toUpperCase()} (${l.model.conf}%).` : ''} Tracked for the breakdown record; it doesn't change the model.`;
     return `<button type="button" class="bd-lean bd-lr-${l.result || 'open'}" data-bd-open="${bdEsc(name)}" title="${bdEsc(tip)}">🎙 LEAN ${bdEsc(bdLeanBet(l))}${res ? ` <b>${res}</b>` : ''}</button>`;
 }
+/** 813: the record line as stat tiles (first tile is the overall record, lit gold). Looks only. */
+function bdRecTilesHtml(cards, tiles, byStat) {
+    const tile = ([label, x], i) => {
+        const n = x[0] + x[1];
+        const p = n ? Math.round((x[0] / n) * 100) : 0;
+        return `<div class="bd-rt${i === 0 ? ' lead' : ''}${n ? '' : ' none'}"><span class="bd-rt-l">${bdEsc(label)}</span><b class="bd-rt-v">${x[0]}–${x[1]}</b><em class="bd-rt-p">${n ? `${p}%` : 'none yet'}</em><i class="bd-rt-m"><i style="width:${p}%"></i></i></div>`;
+    };
+    const by = Object.entries(byStat).map(([k, v]) => `<span class="bd-rb"><i>${bdEsc(k)}</i> ${v[0]}–${v[1]}</span>`).join('');
+    return `<div class="bd-rtiles" title="Record over ${cards} card${cards === 1 ? '' : 's'}">${tiles.map(tile).join('')}</div>${by ? `<div class="bd-rby">${by}</div>` : ''}`;
+}
 /** 616: the window's leans list and the record across cards. */
 function bdLeansHtml() {
     const leans = _bdLeans;
     const rec = bdLeanRecord(_bdLeanStore);
-    const pct = (h, m) => (h + m ? ` (${Math.round((h / (h + m)) * 100)}%)` : '');
-    const wl = (x) => `${x[0]}–${x[1]}${pct(x[0], x[1])}`;
     const graded = leans.filter(l => l.result === 'hit' || l.result === 'miss');
     const hits = graded.filter(l => l.result === 'hit').length;
     const state = !leans.length ? '' : graded.length ? `This card: ${hits}–${graded.length - hits}` : _bdLeansLocked
@@ -53350,9 +54168,8 @@ function bdLeansHtml() {
         return `<li class="bd-lrow" data-bd-open="${bdEsc(l.fighter || l.f1)}"><span class="bd-lwho">${bdEsc(who)}</span><span class="bd-lbet">${bdEsc(bdLeanBet(l))}${l.book ? ` <i>${bdEsc(l.book)}</i>` : ''}</span><span class="bd-ln">${l.n}/${l.of}</span>${model}${res}</li>`;
     }).join('');
     const total = rec.hits + rec.misses;
-    const by = Object.entries(rec.byStat).map(([k, v]) => `${k} ${v[0]}–${v[1]}`).join(' · ');
     const record = total
-        ? `<p class="bd-rec"><b>Record, ${rec.cards} card${rec.cards === 1 ? '' : 's'}: ${rec.hits}–${rec.misses}${pct(rec.hits, rec.misses)}</b> · every source agreeing ${wl(rec.unanimous)} · model agreed ${wl(rec.modelAgree)} · model read it the other way ${wl(rec.modelAgainst)}${by ? ` · ${by}` : ''}</p>`
+        ? bdRecTilesHtml(rec.cards, [[`Record · ${rec.cards} card${rec.cards === 1 ? '' : 's'}`, [rec.hits, rec.misses]], ['Every source agreed', rec.unanimous], ['Model agreed', rec.modelAgree], ['Model the other way', rec.modelAgainst]], rec.byStat)
         : '<p class="bd-rec">No graded leans yet. The record starts after this card.</p>';
     // The record sits under the heading: it's the point of the list, and a card can carry 25+ leans.
     return `<section class="bd-leans"><div class="bd-lh"><span>🎙 BREAKDOWN LEANS</span><em>${bdEsc(state)}</em></div>${record}${rows ? `<ul class="bd-llist">${rows}</ul>` : '<p class="bd-empty">No calls two or more breakdowns agree on yet.</p>'}</section>`;
@@ -53408,9 +54225,8 @@ function scoutLeansHtml() {
         return `<li class="bd-lrow sc-lrow" data-bd-open="${bdEsc(l.fighter || l.f1)}" title="${bdEsc(l.why || '')}"><span class="bd-lwho">${bdEsc(who)}</span><span class="bd-lbet">${bdEsc(bdLeanBet(l))}${l.book ? ` <i>${bdEsc(l.book)}</i>` : ''}</span>${eff(l)}${res}</li>`;
     }).join('');
     const total = rec.hits + rec.misses;
-    const by = Object.entries(rec.byStat).map(([k, v]) => `${k} ${v[0]}–${v[1]}`).join(' · ');
     const record = total
-        ? `<p class="bd-rec"><b>Record, ${rec.cards} card${rec.cards === 1 ? '' : 's'}: ${rec.hits}–${rec.misses}${scPct(rec.hits, rec.misses)}</b> · backed the model (+${SCOUT_AGREE_CONF}) ${scWl(rec.agree)} · went against it (−${SCOUT_AGAINST_CONF}) ${scWl(rec.against)} · no model lean ${scWl(rec.none)}${by ? ` · ${by}` : ''}</p>
+        ? `${bdRecTilesHtml(rec.cards, [[`Record · ${rec.cards} card${rec.cards === 1 ? '' : 's'}`, [rec.hits, rec.misses]], [`Backed the model (+${SCOUT_AGREE_CONF})`, rec.agree], [`Went against it (−${SCOUT_AGAINST_CONF})`, rec.against], ['No model lean', rec.none]], rec.byStat)}
        <p class="bd-rec sc-read">${rec.against[0] + rec.against[1] ? `When a read went against the model, the read's side won ${scWl(rec.against)}${rec.against[0] > rec.against[1] ? ', so taking confidence off was right more often than not' : rec.against[0] < rec.against[1] ? ', so the model’s side won more often: those −' + SCOUT_AGAINST_CONF + 's cost it' : ''}. ` : ''}${rec.agree[0] + rec.agree[1] ? `When it backed the model, that shared side won ${scWl(rec.agree)}.` : ''}</p>`
         : '<p class="bd-rec">No graded scout reads yet. The record starts after this card.</p>';
     return `<section class="bd-leans sc-leans"><div class="bd-lh"><span>🔎 SCOUT READS · ${bdEsc(scoutSourceName(bdDoc()))}</span><em>${bdEsc(state)}</em></div>${record}${rows ? `<ul class="bd-llist">${rows}</ul>` : ''}</section>`;
@@ -55381,42 +56197,144 @@ async function loadBrain() {
         return;
     }
     const feed = isBrainFeed(raw) ? raw : null;
-    if ((feed?.sig || '') === _brainSig)
+    // 823: the fight map reads the round-by-round data, so have it in before the chips are drawn.
+    const hadSenses = sensesReady();
+    await loadSenses();
+    const sensesNew = !hadSenses && sensesReady();
+    if ((feed?.sig || '') === _brainSig && !sensesNew)
         return;
     _brain = feed;
     _brainSig = feed?.sig || '';
     if (allFighters.length)
         renderFighters();
 }
+/** 822: the matchup notes for a fighter on the board (his identity against his opponent's). */
+function brainMatchup(name) {
+    const f = allFighters.find(x => tpSame(x.name, name));
+    const o = f ? opponentEntryOf(f) : null;
+    if (!f || !o)
+        return null;
+    const notes = matchupNotes(brainFor(_brain, f.name, tpSame)?.e, brainFor(_brain, o.name, tpSame)?.e, prettyName(o.name));
+    // 824: the step-down spot, read from the fighter cache (no brain entry needed).
+    const p = shadowWinChance(f, o), sd = p != null && p >= STEP_DOWN_FAV ? stepDownOpp(o.db) : null;
+    const rs = roleSwing(f.name, f.db ?? null, o.db, Number(f.moneyline ?? resolveMoneylineFromMap(f.name)));
+    // 828 decline watch (display only): the favourite against a 35+ opponent who was knocked out
+    // in one of his last two. Since 2012 (304 fights) the favourite won by KO 33% (21% for
+    // favourites in general) and the fight went the distance 38% (49%), in both 2012-2020 and
+    // 2021 on. It is NOT a lean: his strikes went over 49% (no edge), and this year's posted
+    // fight-time lines already price it (under 61% of 38 legs v 56% elsewhere).
+    // engine-diag/decline-watch-1117/dw1.py, dw2.py.
+    const oAge = ageAt(o.db?.dob, upcomingEventTs > Date.now() - 2 * 864e5 ? upcomingEventTs : Date.now());
+    const oLast2 = (o.db?.history || []).slice(0, 2);
+    if (p != null && p >= STEP_DOWN_FAV && oAge != null && oAge >= 35 && oLast2.some(x => x.result === 'loss' && /KO/i.test(String(x.method || '')))) {
+        notes.push({ stat: 'FT', title: 'Decline watch', text: `${prettyName(o.name)} is ${Math.floor(oAge)} and was knocked out in one of his last two fights. Favourites facing a fighter like that won by knockout 33% of the time (21% for favourites in general) and the fight went the distance 38% (49% in general), over 304 fights since 2012. The books price this in: it gave no edge on strikes or on posted fight-time lines, so it does not move a lean.` });
+    }
+    const su = rs ? null : stepUp(f.name, f.db ?? null, o.db, Number(f.moneyline ?? resolveMoneylineFromMap(f.name)));
+    if (su)
+        notes.unshift({ stat: 'SS', side: 'under', title: 'Step up', text: `For ${prettyName(f.name)} ${stepUpText(prettyName(o.name), su)}.` });
+    if (rs)
+        notes.unshift({ stat: 'SS', side: 'over', title: 'Role swing', text: `For ${prettyName(f.name)} ${roleSwingText(prettyName(o.name), rs)}.` });
+    // 825: the opponent let each of his last two opponents pile up strikes. Since 2012 a fighter
+    // facing one who took 80+ in both went over his rebuilt SS line 61% of 210 (57% then 62%),
+    // 66% of 61 at 100+ in both. "Above that opponent's own rate" added little (55%), so it is not used.
+    const o2 = (o.db?.history || []).filter(x => Number(x.timeSecs) > 0).slice(0, 2).map(x => Number(x.oppStats?.sigStr) || 0);
+    if (o2.length === 2 && Math.min(...o2) >= 80)
+        notes.unshift({ stat: 'SS', side: 'over', title: 'Taking a lot lately', text: `${prettyName(o.name)} took ${o2[1]} and ${o2[0]} strikes in his last two fights. Fighters facing an opponent who took 80+ in both went over their strike line 61% of the time (210 fights since 2012)${Math.min(...o2) >= 100 ? ', and 66% when it was 100+ in both (61 fights)' : ''}.` });
+    if (sd)
+        notes.unshift({ stat: 'SS', side: 'over', title: 'Step-down spot', text: `${stepDownText(prettyName(o.name), sd)}.` });
+    // 836: the wrestler against a submission threat (takedowns, not strikes, so the verdict ignores it).
+    const st = subThreatSpot(f.db, o.db);
+    if (st)
+        notes.push({ stat: 'TD', side: 'under', title: st.strong ? 'Submission threat' : 'Sub threat', text: `${subThreatText(prettyName(f.name), prettyName(o.name), st)}.` });
+    return notes.length ? { opp: prettyName(o.name), notes } : null;
+}
+/** 823: the fight map for a fighter on the board (where his fight is likely to happen). */
+function brainFightMap(name) {
+    const f = allFighters.find(x => tpSame(x.name, name));
+    const o = f ? opponentEntryOf(f) : null;
+    if (!f || !o)
+        return null;
+    const cardMs = upcomingEventTs > Date.now() - 2 * 864e5 ? upcomingEventTs : Date.now();
+    const m = sensesFightMap(f.name, o.name, cardMs);
+    return m ? { opp: prettyName(o.name), m } : null;
+}
+const fmLast = (n) => n.trim().split(/\s+/).slice(-1)[0] || n;
+/** The one-line read of a map: whose fight it is, or that it stays open. */
+function fightMapVerdict(m, me, opp) {
+    const pc = (v) => `${Math.round(v * 100)}%`;
+    if (m.open >= 0.75 && Math.abs(m.ctrl - m.oppCtrl) < 0.1)
+        return `Mostly open: about ${pc(m.open)} of it on the feet or scrambling.`;
+    if (m.ctrl >= 0.15 && m.oppCtrl >= 0.15)
+        return `Grappling both ways: each should hold the other for a real share.`;
+    if (m.ctrl - m.oppCtrl >= 0.1)
+        return `${me}'s fight when it hits the mat or the fence: about ${pc(m.ctrl)} in his control.`;
+    if (m.oppCtrl - m.ctrl >= 0.1)
+        return `${opp}'s fight when it hits the mat or the fence: about ${pc(m.oppCtrl)} in his control.`;
+    return `Mixed: about ${pc(m.open)} open, with spells of control each way.`;
+}
+function fightMapHtml(name, fm) {
+    const m = fm.m, me = fmLast(prettyName(name)), opp = fmLast(fm.opp);
+    const pc = (v) => Math.round(v * 100);
+    const a = pc(m.ctrl), b = pc(m.oppCtrl), o = 100 - a - b;
+    const r1 = m.r1 >= 0.6 ? `${me} likelier to land more (${pc(m.r1)}%)` : m.r1 <= 0.4 ? `${opp} likelier to land more (${pc(1 - m.r1)}%)` : 'close to even';
+    return `<section class="brain-sec"><h4>Fight map <small>vs ${tpEsc(fm.opp)}</small></h4>`
+        + `<p>${tpEsc(fightMapVerdict(m, me, opp))}</p>`
+        + `<div class="fmap" role="img" aria-label="${tpEsc(`${me} in control ${a}%, open ${o}%, ${opp} in control ${b}%`)}"><i class="fmap-a" style="flex:${Math.max(a, 1)}"></i><i class="fmap-o" style="flex:${Math.max(o, 1)}"></i><i class="fmap-b" style="flex:${Math.max(b, 1)}"></i></div>`
+        + `<div class="fmap-key"><span class="fmap-ka">${tpEsc(me)} in control <b>${a}%</b></span><span>Open <b>${o}%</b></span><span class="fmap-kb">${tpEsc(opp)} in control <b>${b}%</b></span></div>`
+        + `<dl class="brain-dl brain-ident"><dt>Takedown tries</dt><dd>${tpEsc(me)} about ${m.tda.toFixed(1)} per 15 minutes, ${tpEsc(opp)} about ${m.oppTda.toFixed(1)}.</dd><dt>Round 1 strikes</dt><dd>${tpEsc(r1)}.</dd></dl>`
+        + `<p class="fmap-note">From each fighter's last ${m.n === m.oppN ? m.n : `${m.n} and ${m.oppN}`} UFC fights. On past fights the control share missed by 14 points on average, and the side given 10+ points more control had more 77% of the time. A read, not a pick.</p></section>`;
+}
+/** 832: the matchup verdict (830) beside the lean, so a disagreement with the SS lean shows on the board. Opens the 📓 panel. */
+function verdictChipHtml(f) {
+    const v = ssVerdict(brainMatchup(f.name)?.notes ?? []);
+    if (!v || v.side === 'split')
+        return '';
+    const n = v.side === 'over' ? v.over.length : v.under.length;
+    const l = f.lean_ss?.lean;
+    const agree = l === v.side, against = (l === 'over' || l === 'under') && l !== v.side;
+    const state = agree ? 'agrees with' : against ? `disagrees with the SS ${l} lean` : 'has no SS lean beside it';
+    const tip = `${v.text} The verdict ${agree ? `agrees with the SS ${l} lean` : state}. A read, not a pick: it does not move the lean. Click for the matchup.`;
+    return `<button type="button" class="verdict-chip ${v.side}${against ? ' against' : ''}" data-brain-open="${tpEsc(f.name)}" title="${tpEsc(tip)}">⚔ SS ${n}${v.side === 'over' ? '▲' : '▼'}${against ? '<i>vs lean</i>' : ''}</button>`;
+}
 function brainChipHtml(f) {
     const hit = brainFor(_brain, f.name, tpSame);
-    if (!hit)
+    const mu = brainMatchup(f.name);
+    const fm = brainFightMap(f.name);
+    if (!hit && !mu && !fm)
         return '';
-    const e = hit.e;
+    const e = hit?.e ?? {};
     const tone = brainArcTone(e.arc);
-    const label = e.arc ? e.arc.toUpperCase() : e.scouting ? 'SCOUTED' : 'NOTES';
+    const label = e.arc ? e.arc.toUpperCase() : e.scouting ? 'SCOUTED' : e.notes?.length ? 'NOTES' : e.identity?.length ? 'PROFILE' : mu ? 'MATCHUP' : 'FIGHT MAP';
     const sc = brainBullets(e.scouting);
     const keys = sc.items.find(([k]) => /^keys/i.test(k));
     const bits = [
         e.arc ? `Arc: ${e.arc}${e.arcDate ? ` (${e.arcDate})` : ''}${e.arcNote ? `: ${e.arcNote}` : ''}` : '',
+        e.identity?.length ? `Identity: ${e.identity.map(([t]) => t).join(', ')}.` : '',
+        fm ? `Fight map: ${fightMapVerdict(fm.m, fmLast(prettyName(f.name)), fmLast(fm.opp))}` : '',
+        mu ? `Matchup vs ${mu.opp}: ${mu.notes.map(n => n.title.toLowerCase()).join(', ')}.${(v => v && v.side !== 'split' ? ` Strikes verdict: ${v.side}.` : '')(ssVerdict(mu.notes))}` : '',
         keys ? `Keys: ${keys[1]}` : '',
         e.notes?.length ? `${e.notes.length} brain note${e.notes.length === 1 ? '' : 's'} name him.` : '',
     ].filter(Boolean);
-    return `<div class="bd-chips"><button type="button" class="brain-chip brain-${tone}" data-brain-open="${tpEsc(f.name)}" title="${tpEsc(`From the brain. ${bits.join(' ')} Open for everything the brain has on him.`)}">📓 ${tpEsc(label)}${e.scouting ? '<i>🔎</i>' : ''}${e.notes?.length ? `<small>${e.notes.length}</small>` : ''}</button></div>`;
+    return `<div class="bd-chips"><button type="button" class="brain-chip brain-${tone}" data-brain-open="${tpEsc(f.name)}" title="${tpEsc(`From the brain. ${bits.join(' ')} Open for everything the brain has on him.`)}">📓 ${tpEsc(label)}${e.scouting ? '<i>🔎</i>' : ''}${mu ? '<i>⚔</i>' : ''}${e.notes?.length ? `<small>${e.notes.length}</small>` : ''}</button></div>`;
 }
 /** 695: the brain's sections on him (arc, scouting, notes), shared by 📓 BRAIN and the 🪪 dossier. */
 function brainBodyHtml(name) {
     const hit = brainFor(_brain, name, tpSame);
-    if (!hit)
+    const mu = brainMatchup(name);
+    const fm = brainFightMap(name);
+    if (!hit && !mu && !fm)
         return null;
-    const e = hit.e;
+    const e = hit?.e ?? {};
     const md = (t) => tpEsc(t).replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>');
     const arc = e.arc ? `<section class="brain-sec"><h4>Arc</h4><p><span class="brain-arc brain-${brainArcTone(e.arc)}">${tpEsc(e.arc.toUpperCase())}</span>${e.arcDate ? ` <small>${tpEsc(e.arcDate)}</small>` : ''} ${tpEsc(e.arcNote || '')}</p></section>` : '';
     const sc = brainBullets(e.scouting);
     const scout = e.scouting ? `<section class="brain-sec"><h4>Scouting</h4>${sc.head ? `<p class="brain-head">${md(sc.head)}</p>` : ''}<dl class="brain-dl">${sc.items.map(([k, v]) => `${k ? `<dt>${tpEsc(k)}</dt>` : '<dt></dt>'}<dd>${md(v)}</dd>`).join('')}</dl></section>` : '';
     const notes = e.notes?.length ? `<section class="brain-sec"><h4>In the brain's notes</h4><ul class="brain-notes">${e.notes.map(n => `<li><span>${tpEsc(n.src.replace(/^Cards\//, '').replace(/^Lessons\//, 'Lessons · '))}</span>${md(n.text)}</li>`).join('')}</ul></section>` : '';
     const tags = e.tags?.length ? `<p class="brain-tags">${e.tags.map(t => `<span>${tpEsc(t)}</span>`).join('')}</p>` : '';
-    return `${tags}${arc}${scout}${notes}<p class="tape-note">From the shared brain (ufc-brain on the laptop, ${hit.name}). The laptop pulls it every 15 minutes; the Claude sessions write it. Display only: the 🔎 scout reads are what reach the model.</p>`;
+    // 821: who he is by the round-by-round data. Each tag carried over to the next fight when tested.
+    const ident = e.identity?.length ? `<section class="brain-sec"><h4>Identity${e.identityFights ? ` <small>last ${e.identityFights} UFC fights</small>` : ''}</h4><dl class="brain-dl brain-ident">${e.identity.map(([t, why]) => `<dt>${tpEsc(t)}</dt><dd>${tpEsc(why)}</dd>`).join('')}</dl></section>` : '';
+    const match = mu ? `<section class="brain-sec"><h4>Matchup <small>vs ${tpEsc(mu.opp)}</small></h4>${(v => v ? `<p class="mu-verdict ${v.side}">${tpEsc(v.text)}</p>` : '')(ssVerdict(mu.notes))}<dl class="brain-dl brain-ident">${mu.notes.map(n => `<dt>${tpEsc(n.title)} <small>${n.stat}</small></dt><dd>${tpEsc(n.text)}</dd>`).join('')}</dl></section>` : '';
+    return `${tags}${fm ? fightMapHtml(name, fm) : ''}${match}${ident}${arc}${scout}${notes}<p class="tape-note">From the shared brain (ufc-brain on the laptop, ${hit?.name ?? prettyName(name)}). The laptop pulls it every 15 minutes; the Claude sessions write it. Display only: the 🔎 scout reads are what reach the model.</p>`;
 }
 function paintBrain(name) {
     const body = document.getElementById('brainBody');
@@ -56806,7 +57724,7 @@ function paintFightNight() {
     if (!st) {
         if (sub)
             sub.textContent = 'No card yet';
-        body.innerHTML = '<div class="fn-empty">No card found yet. Once UFCStats lists the next card, your bets on it show up here in fight order.</div>';
+        body.innerHTML = '<div class="fn-empty ies"><b>NO CARD YET</b><span>Once UFCStats lists the next card, your bets on it show up here in fight order.</span></div>';
         if (msg)
             msg.textContent = '';
         if (grade)
@@ -56830,7 +57748,7 @@ function paintFightNight() {
     if (grade)
         grade.hidden = !(phase === 'pre' || phase === 'on') || !bets;
     if (!bets) {
-        body.innerHTML = `<div class="fn-empty">No bets on ${esc(short(st.event))} yet. Bets you place, or add with ＋ Add bet, show up here in fight order.</div>`;
+        body.innerHTML = `<div class="fn-empty ies"><b>NO BETS ON THIS CARD YET</b><span>Nothing on ${esc(short(st.event))} so far. Bets you place, or add with ＋ Add bet, show up here in fight order.</span></div>`;
         return;
     }
     const m = st.money;

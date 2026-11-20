@@ -42758,8 +42758,10 @@ function buildFighterRow(f: AnalyzerFighter, oppEntry: AnalyzerFighter|null, fig
       ? parseFloat((r1Samples.reduce((s, v) => s + v, 0) / r1Samples.length).toFixed(1))
       : null;
     const chips: string[] = [];
-    if (odb.style) chips.push(`<span class="opp-chip opp-chip-style">${odb.style}</span>`);
-    if (odb.avgTimeMins != null) chips.push(`<span class="opp-chip" title="Opponent average fight time — durability (a long average means they don't get finished early, so the fight goes rounds)">⏱ ${odb.avgTimeMins.toFixed(1)}m</span>`);
+    // GLOW-UP 847b: each fact is a cell. Laptop shows a small label over a bright
+    // number (.opp-kx); the phone keeps the old inline text (.opp-ph), so its strip reads as before.
+    if (odb.style) chips.push(`<span class="opp-chip opp-chip-style opp-cell"><span class="opp-k opp-kx">Style</span><b class="opp-v">${odb.style}</b></span>`);
+    if (odb.avgTimeMins != null) chips.push(`<span class="opp-chip opp-cell" title="Opponent average fight time — durability (a long average means they don't get finished early, so the fight goes rounds)"><span class="opp-k opp-kx">Avg fight</span><span class="opp-ph">⏱ </span><b>${odb.avgTimeMins.toFixed(1)}</b><small>m</small></span>`);
     const allows: string[] = [];
     // 769b: one FP average mixed two different fights. What his opponents score when he
     // beats them (no win bonus) and when they beat him are far apart, so show both.
@@ -42770,13 +42772,15 @@ function buildFighterRow(f: AnalyzerFighter, oppEntry: AnalyzerFighter|null, fig
     };
     const fpInWins = fpWhen(false), fpInLosses = fpWhen(true);
     const oppShort = prettyName(oppName || 'opp').split(' ').slice(-1)[0];
-    if (fpInWins || fpInLosses) allows.push(`FP ${fpInWins ? `${fpInWins.avg} when ${oppShort} wins` : ''}${fpInWins && fpInLosses ? ' / ' : ''}${fpInLosses ? `${fpInLosses.avg} when ${oppShort} loses (${fpInLosses.n})` : ''}`);
-    if (oppAvgSSAllowed != null) allows.push(`SS ${oppAvgSSAllowed}`);
-    if (oppR1Allowed != null) allows.push(`R1 ${oppR1Allowed}`);
-    if (allows.length) chips.push(`<span class="opp-chip opp-chip-allows" title="What past opponents did against this fighter. FP is split by result because the two are different fights: the first number is what opponents scored when he beat them (no win bonus), the second what they scored when they beat him, with how many such fights in brackets. SS and R1 are strikes landed on him per fight. Context only: the predicted line already accounts for the opponent.">allows ${allows.join(' · ')}</span>`);
-    if (odb.tdDef != null) chips.push(`<span class="opp-chip" title="Opponent takedown defense %">TD-def ${Math.round(odb.tdDef)}%</span>`);
+    if (fpInWins) allows.push(`<span class="opp-cell opp-cell-fp"><span class="opp-k opp-kx">FP · ${oppShort} wins</span><span class="opp-ph">FP </span><b>${fpInWins.avg}</b><span class="opp-ph"> when ${oppShort} wins</span></span>`);
+    if (fpInLosses) allows.push(`<span class="opp-cell opp-cell-fp"><span class="opp-k opp-kx">FP · ${oppShort} loses (${fpInLosses.n})</span><span class="opp-ph">${fpInWins ? '' : 'FP '}</span><b>${fpInLosses.avg}</b><span class="opp-ph"> when ${oppShort} loses (${fpInLosses.n})</span></span>`);
+    if (oppAvgSSAllowed != null) allows.push(`<span class="opp-cell"><span class="opp-k opp-kx">SS a fight</span><span class="opp-ph">SS </span><b>${oppAvgSSAllowed}</b></span>`);
+    if (oppR1Allowed != null) allows.push(`<span class="opp-cell"><span class="opp-k opp-kx">Round 1 SS</span><span class="opp-ph">R1 </span><b>${oppR1Allowed}</b></span>`);
+    const allowsJoin = allows.map((a, k) => (k === 1 && fpInWins && fpInLosses ? '<span class="opp-sep"> / </span>' : k > 0 ? '<span class="opp-sep"> · </span>' : '') + a).join('');
+    if (allows.length) chips.push(`<span class="opp-chip opp-chip-allows" title="What past opponents did against this fighter. FP is split by result because the two are different fights: the first number is what opponents scored when he beat them (no win bonus), the second what they scored when they beat him, with how many such fights in brackets. SS and R1 are strikes landed on him per fight. Context only: the predicted line already accounts for the opponent."><span class="opp-ph">allows </span><span class="opp-k opp-kx opp-row-k">Allows</span>${allowsJoin}</span>`);
+    if (odb.tdDef != null) chips.push(`<span class="opp-chip opp-cell" title="Opponent takedown defense %"><span class="opp-k">TD-def</span> <b>${Math.round(odb.tdDef)}</b><small>%</small></span>`);
     if (!chips.length) return '';
-    return `<div class="opp-profile-strip"><span class="opp-profile-vs" title="Opponent">vs ${prettyName(oppName || 'opp')}</span>${chips.join('')}</div>`;
+    return `<div class="opp-profile-strip"><span class="opp-profile-vs opp-cell" title="Opponent"><span class="opp-k opp-kx">Opponent</span><span class="opp-ph">vs </span><b class="opp-v">${prettyName(oppName || 'opp')}</b></span>${chips.join('')}</div>`;
   })();
 
   // GLOW-UP 193 L3 — projection provenance: the stat-deck tooltips already carry
