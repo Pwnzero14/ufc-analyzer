@@ -16,6 +16,11 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: '849', date: '2026-11-20', title: 'Best Picks explainers fold away; Trust Check as tiles',
+    text: 'The long how-it-works paragraphs under Locks, Trust Slips and 100% Agreed now fold into a small HOW THIS WORKS button. Tap it to open the explainer, set in the easy-reading face in two columns. Trust Check shows each TRUST band as its own tile: the band, its hit rate as a big number (green when it is on track with the test, red when it needs retraining, grey while it has too few legs), then the record and what the test promised, with the card bars to the side. Looks only.',
+    where: 'AI Best Picks > Locks / Trust Slips / 100% Agreed / Trust Check',
+  },
+  {
     id: '848', date: '2026-11-20', title: 'Best Picks rows, sharper',
     text: 'Each pick in Best Overs and Best Unders now reads as one plate. The play (side, stat and line) is a lit tile in its side\u2019s colour with a big number. WIN and EV are bright numbers with quiet labels. Every tag on the row shares one height and face, each in its own colour. The reason line uses the body face with its key number lit, and the model checks (MODEL, OPPONENT, DURATION and so on) join into one green and red verdict bar. Looks only; COMPACT rows keep their own layout. Also fixed: the \u21bb mark beside EV showed raw code in its tooltip instead of the points it moved.',
     where: 'AI Best Picks > Best Overs / Best Unders (laptop)',
