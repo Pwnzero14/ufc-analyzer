@@ -16,6 +16,11 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: '847', date: '2026-11-20', title: 'A tidier read row under each fighter',
+    text: 'The tags under a fighter (breakdowns, scout, tape, brain, dossier, SOS, play, held) now share one height and face, each in its own colour. The opponent line is one readout bar across the card with grey labels and bright numbers instead of five tiny boxes. On the shorter card of a fight, the tags now sit right under the stat tiles instead of floating above an empty band. Looks only.',
+    where: 'Fight Board, Lean Over and Lean Under (laptop)',
+  },
+  {
     id: '846', date: '2026-11-19', title: 'Jump to any leg on your phone',
     text: 'My Parlay Ledger shows a book-colored octagon and a button for each leg in slip order. Tap a number to find its fighter by market. Switch between counts and finish margins when a final stat is available.',
     where: 'Phone > Bets > My Parlay Ledger',

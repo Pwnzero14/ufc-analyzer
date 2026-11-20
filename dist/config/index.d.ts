@@ -165,7 +165,7 @@ export declare function foldLetters(s: string): string;
 export declare const FP_SHRINK_K = 3;
 export declare const FP_LEAGUE_MEAN_SHARED = 69.4;
 export declare const FP_LEAGUE_MEAN_PP = 50.8;
-export declare const MODEL_VERSION = 88;
+export declare const MODEL_VERSION = 96;
 /** GLOW-UP 649: a promoted source's pull on a lean's confidence (points). */
 export declare const PROMO_AGREE_CONF = 3;
 export declare const PROMO_AGAINST_CONF = 4;
