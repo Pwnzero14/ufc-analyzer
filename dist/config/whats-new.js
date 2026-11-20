@@ -6,6 +6,11 @@
 //   open: a selector the window's OPEN button clicks (a More menu item, a tab).
 export const WHATS_NEW = [
     {
+        id: '848', date: '2026-11-20', title: 'Best Picks rows, sharper',
+        text: 'Each pick in Best Overs and Best Unders now reads as one plate. The play (side, stat and line) is a lit tile in its side\u2019s colour with a big number. WIN and EV are bright numbers with quiet labels. Every tag on the row shares one height and face, each in its own colour. The reason line uses the body face with its key number lit, and the model checks (MODEL, OPPONENT, DURATION and so on) join into one green and red verdict bar. Looks only; COMPACT rows keep their own layout. Also fixed: the \u21bb mark beside EV showed raw code in its tooltip instead of the points it moved.',
+        where: 'AI Best Picks > Best Overs / Best Unders (laptop)',
+    },
+    {
         id: '847', date: '2026-11-20', title: 'A sharper read row under each fighter',
         text: 'The tags under a fighter (breakdowns, scout, tape, brain, SOS) now share one height and face, each in its own colour, with dossier, the play and what you hold at the end of the row; the play tag glows in its side\u2019s colour. The opponent line is now a scouting bar: his name on a plate in the card\u2019s colour, then style, average fight time and takedown defence, and an ALLOWS row with what his opponents scored against him (FP when he wins, FP when he loses, strikes a fight, round 1 strikes), each as a small label over a bright number. On the shorter card of a fight the tags sit right under the stat tiles instead of below an empty band. Looks only.',
         where: 'Fight Board, Lean Over and Lean Under (laptop)',

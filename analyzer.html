@@ -58914,6 +58914,107 @@ html:not(.is-phone-web):not(#_) body:not(.bp-compact) .best-picks-grid .best-pic
   html:not(.is-phone-web):not(#_) body :is(.fight-pair, .lean-triage > .lean-view-row) .fi-wide > .opp-profile-strip > .opp-profile-vs + .opp-cell { border-left: 0; }
   html:not(.is-phone-web):not(#_) body :is(.fight-pair, .lean-triage > .lean-view-row) .fi-wide > .opp-profile-strip .opp-cell-fp > b { color: var(--gold); text-shadow: 0 0 12px rgba(248,198,74,.35); }
 }
+
+/* ═══ GLOW-UP 848 · BEST PICKS: EACH PICK READS AS ONE PLATE ══════════════════
+   A pick row was a cloud of mixed chips around a small grey play box: the play
+   (side, stat, line) was the dimmest thing on the row, WIN and EV sat in tiny
+   boxed labels, the reason ran in grey mono, and the factor checks were loose
+   tags. Now the play is a lit tile in its side's colour with a big number, WIN
+   and EV read as numbers with quiet labels, every tag shares one height and face,
+   the reason is in the body face with its key number lit, and the checks join
+   into one verdict bar. Laptop, COMPACT off (726 keeps its own grid). Looks only. */
+@media (min-width: 1101px) {
+  html:not(.is-phone-web):not(#_) body:not(.bp-compact) .best-picks-section .best-pick-row.over { --bps: 0,232,122; }
+  html:not(.is-phone-web):not(#_) body:not(.bp-compact) .best-picks-section .best-pick-row.under { --bps: 255,91,120; }
+  /* tier shows in how hard the tile is lit (it used to fade the whole low-tier tile to 72%) */
+  html:not(.is-phone-web):not(#_) body:not(.bp-compact) .best-picks-section .best-pick-row { --bpa: .6; --bpg: .26; }
+  html:not(.is-phone-web):not(#_) body:not(.bp-compact) .best-picks-section .best-pick-row.tier-low { --bpa: .42; --bpg: .15; }
+  html:not(.is-phone-web):not(#_) body:not(.bp-compact) .best-picks-section .best-pick-row.tier-high { --bpa: .9; --bpg: .36; }
+
+  /* the play: a lit tile */
+  html:not(.is-phone-web):not(#_) body:not(.bp-compact) .best-picks-section .best-pick-row .best-pick-line {
+    position: relative; display: grid; justify-items: start; align-content: center; row-gap: 4px;
+    min-width: 116px; padding: 10px 16px 11px 14px; box-sizing: border-box;
+    background: linear-gradient(160deg, rgba(var(--bps), var(--bpg)), rgba(var(--bps), .06) 55%, rgba(2,4,12,.55)) !important;
+    border: 1px solid rgba(var(--bps), var(--bpa)) !important; opacity: 1 !important; border-radius: 0 !important;
+    clip-path: polygon(0 0, calc(100% - 12px) 0, 100% 12px, 100% 100%, 12px 100%, 0 calc(100% - 12px));
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.16), inset 0 0 26px rgba(var(--bps), .14) !important;
+    color: #fff !important; text-shadow: none !important; font-size: inherit !important;
+  }
+  html:not(.is-phone-web):not(#_) body:not(.bp-compact) .best-picks-section .best-pick-row .best-pick-line::after {
+    content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 3px; background: rgb(var(--bps)); box-shadow: 0 0 10px rgba(var(--bps), .9);
+  }
+  html:not(.is-phone-web):not(#_) body:not(.bp-compact) .best-picks-section .best-pick-row .best-pick-line .bp-pick-tag {
+    color: rgb(var(--bps)) !important; background: none !important; border: 0 !important; padding: 0 !important; box-shadow: none !important;
+    font: 800 11px/1 'JetBrains Mono', monospace !important; letter-spacing: .14em; text-shadow: 0 0 10px rgba(var(--bps), .6);
+  }
+  html:not(.is-phone-web):not(#_) body:not(.bp-compact) .best-picks-section .best-pick-row .best-pick-line .bp-num {
+    font: 800 30px/1 'Orbitron', 'Space Grotesk', sans-serif !important; letter-spacing: .01em; color: #fff !important; -webkit-text-fill-color: #fff !important; background: none !important;
+    text-shadow: 0 0 16px rgba(var(--bps), .55), 0 0 2px rgba(255,255,255,.6) !important;
+  }
+  html:not(.is-phone-web):not(#_) body:not(.bp-compact) .best-picks-section .best-pick-row .best-pick-line .bp-num .bp-dec { font-size: .55em !important; opacity: .8; -webkit-text-fill-color: currentColor !important; }
+  html:not(.is-phone-web):not(#_) body:not(.bp-compact) .best-picks-section .best-pick-row .best-pick-line .bp-pick-book {
+    color: var(--text2) !important; font: 700 9px/1 'JetBrains Mono', monospace !important; letter-spacing: .12em; opacity: 1;
+    background: none !important; border: 0 !important; padding: 0 !important;
+  }
+
+  /* WIN and EV: numbers first, quiet labels */
+  html:not(.is-phone-web):not(#_) body:not(.bp-compact) .best-picks-section .best-pick-row .bp-hero-side { gap: 8px !important; }
+  html:not(.is-phone-web):not(#_) body:not(.bp-compact) .best-picks-section .best-pick-row .bp-hs { display: grid !important; grid-template-columns: 30px auto; align-items: baseline; column-gap: 6px; }
+  html:not(.is-phone-web):not(#_) body:not(.bp-compact) .best-picks-section .best-pick-row .bp-hs .bp-hs-label {
+    background: none !important; border: 0 !important; box-shadow: none !important; padding: 0 !important;
+    color: var(--text3) !important; font: 700 8.5px/1 'JetBrains Mono', monospace !important; letter-spacing: .14em;
+  }
+  html:not(.is-phone-web):not(#_) body:not(.bp-compact) .best-picks-section .best-pick-row .bp-hs .bp-hs-val { font: 700 16px/1 'Orbitron', 'Space Grotesk', sans-serif !important; letter-spacing: .01em; color: #f2f6ff; }
+  html:not(.is-phone-web):not(#_) body:not(.bp-compact) .best-picks-section .best-pick-row .bp-hs .bp-hs-val.pos { color: var(--green) !important; text-shadow: 0 0 10px rgba(0,232,122,.45); }
+  html:not(.is-phone-web):not(#_) body:not(.bp-compact) .best-picks-section .best-pick-row .bp-hs .bp-hs-val.neg { color: var(--red) !important; }
+  html:not(.is-phone-web):not(#_) body:not(.bp-compact) .best-picks-section .best-pick-row .bp-hs .bp-hs-val .bp-unit { font-size: 10px !important; opacity: .7; margin-left: 1px; }
+  html:not(.is-phone-web):not(#_) body:not(.bp-compact) .best-picks-section .best-pick-row .bp-hs .bp-hs-val::before { display: none !important; }
+
+  /* every tag one height and face (each keeps its colour) */
+  html:not(.is-phone-web):not(#_) body:not(.bp-compact) .best-picks-section .best-pick-row :is(.best-pick-meta > *, .best-pick-name > span:not(.bp-name-txt):not(.bp-vs):not(.bp-badge-extra):not(.bp-badge-more), .bp-badge-extra > span):not(.best-pick-tier) {
+    display: inline-flex !important; white-space: nowrap !important; max-width: 100%;
+    align-items: center; gap: 4px; min-height: 18px; height: auto !important; box-sizing: border-box;
+    padding: 0 6px !important; margin: 0 !important; line-height: 1 !important; vertical-align: middle;
+    font-family: 'JetBrains Mono', monospace !important; font-size: 9px !important; font-weight: 700 !important; letter-spacing: .05em !important;
+    border-radius: 0 6px 0 6px !important; border-style: solid !important; border-width: 1px !important;
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.10), inset 0 8px 10px -8px rgba(255,255,255,.10) !important;
+  }
+html:not(.is-phone-web):not(#_) body:not(.bp-compact) .best-picks-section .best-pick-row .best-pick-meta { gap: 4px 4px !important; align-content: center; }
+  html:not(.is-phone-web):not(#_) body:not(.bp-compact) .best-picks-section .best-pick-row .best-pick-name { row-gap: 4px !important; column-gap: 4px !important; }
+  html:not(.is-phone-web):not(#_) body:not(.bp-compact) .best-picks-section .best-pick-row .bp-badge-extra { display: inline-flex; flex-wrap: wrap; gap: 4px; }
+  html:not(.is-phone-web):not(#_) body:not(.bp-compact) .best-picks-section .best-pick-row .best-pick-name .bp-vs { margin-right: 6px; }
+  html:not(.is-phone-web):not(#_) body:not(.bp-compact) .best-picks-section .best-pick-row.tier-high .best-pick-line { box-shadow: inset 0 1px 0 rgba(255,255,255,.18), inset 0 0 26px rgba(var(--bps), .2), 0 0 22px -4px rgba(var(--bps), .6) !important; }
+  html:not(.is-phone-web):not(#_) body:not(.bp-compact) .best-picks-section .best-pick-row .best-pick-name .bp-name-txt { text-shadow: 0 0 14px rgba(244,247,255,.18); }
+
+  /* the reason: body face, key number lit */
+  html:not(.is-phone-web):not(#_) body:not(.bp-compact) .best-picks-section .best-pick-row .best-pick-reason {
+    font: 400 12px/1.45 'Space Grotesk', 'Inter', sans-serif !important; letter-spacing: .005em !important;
+    color: var(--text2) !important; padding-left: 12px !important;
+    border-left: 2px solid rgba(var(--bps, 140,180,255), .45) !important;
+  }
+  html:not(.is-phone-web):not(#_) body:not(.bp-compact) .best-picks-section .best-pick-row .best-pick-reason::before { display: none !important; }
+  html:not(.is-phone-web):not(#_) body:not(.bp-compact) .best-picks-section .best-pick-row .best-pick-reason .bpr-key { color: #fff !important; font: 700 12.5px/1 'JetBrains Mono', monospace !important; text-shadow: 0 0 10px rgba(var(--bps), .45); }
+
+  /* the checks: one verdict bar */
+  html:not(.is-phone-web):not(#_) body:not(.bp-compact) .best-picks-section .best-pick-row .bp-factors {
+    display: flex !important; flex-wrap: wrap; gap: 3px 0 !important; padding-left: 1px;
+    border: 0; background: none; box-shadow: none;
+  }
+  html:not(.is-phone-web):not(#_) body:not(.bp-compact) .best-picks-section .best-pick-row .bp-factors > * {
+    display: inline-flex !important; align-items: center; min-height: 20px; padding: 0 9px !important; margin: 0 0 0 -1px !important;
+    border: 1px solid rgba(140,180,255,.16) !important; border-radius: 0 !important; box-shadow: inset 0 1px 0 rgba(255,255,255,.07) !important;
+    background: rgba(2,4,12,.35);
+    font: 700 9.5px/1 'JetBrains Mono', monospace !important; letter-spacing: .08em !important;
+  }
+  html:not(.is-phone-web):not(#_) body:not(.bp-compact) .best-picks-section .best-pick-row .bp-factors > :first-child { border-radius: 0 0 0 7px !important; }
+  html:not(.is-phone-web):not(#_) body:not(.bp-compact) .best-picks-section .best-pick-row .bp-factors > :last-child { border-radius: 0 7px 0 0 !important; }
+  html:not(.is-phone-web):not(#_) body:not(.bp-compact) .best-picks-section .best-pick-row .bp-factors > .bp-factor-sup { background: linear-gradient(180deg, rgba(0,232,122,.16), rgba(0,232,122,.06)) !important; color: #6ff0b0 !important; }
+  html:not(.is-phone-web):not(#_) body:not(.bp-compact) .best-picks-section .best-pick-row .bp-factors > .bp-factor-opp { background: linear-gradient(180deg, rgba(255,91,120,.13), rgba(255,91,120,.04)) !important; color: #ff8fa3 !important; }
+
+  /* the rank: a readable numeral */
+  html:not(.is-phone-web):not(#_) body:not(.bp-compact) .best-picks-section .best-pick-row .best-pick-rank { font-family: 'Orbitron', 'Space Grotesk', sans-serif !important; font-weight: 800 !important; }
+}
 </style>
 </head>
 <body>
