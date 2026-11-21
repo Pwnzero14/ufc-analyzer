@@ -6,6 +6,11 @@
 //   open: a selector the window's OPEN button clicks (a More menu item, a tab).
 export const WHATS_NEW = [
     {
+        id: '859', date: '2026-11-21', title: 'Standings for the Rule Scoreboard and Challengers',
+        text: 'On a wide window the Rule Scoreboard and Challengers now open with a STANDINGS panel: every rule or Challenger on one row, grouped by where it stands (losing, too close, early, waiting and so on), with its hit rate on a small gauge (white tick at 50%, gold tick at what it promised or was built on) and its record. Click a row to jump to its card, which lights up when it lands. Card titles that were cut off now show in full.',
+        where: 'Archive > Rule Scoreboard / Challengers (laptop)',
+    },
+    {
         id: '858', date: '2026-11-21', title: 'Matchup Reads and Second Opinion cards read in full',
         text: 'On a wide window the Matchup Reads Scorecard and Second Opinion cards no longer cut their titles off: the tag and status sit on one line and the whole read is spelled out under them. Each record sits on its label line with the note under it at full card width, a read with no graded legs says NO GRADES YET instead of a dash, and the cards line up with their strips at the foot. The totals are now two tiles, and Matchup Reads shows a meter for how many of the 12 settled disagreements with the board its verdict has so far.',
         where: 'Archive > Matchup Reads Scorecard / Second Opinion (laptop)',
