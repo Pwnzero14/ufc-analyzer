@@ -1620,8 +1620,8 @@ html.is-phone-web #emptyState { display: none !important; }
   /* 6 · Platform bias rows: platform + prop on top, the two bars and hit % under */
   html.is-phone-web[data-phone-view="archive"] .bias-row { flex-wrap: wrap !important; align-items: center !important; gap: 8px 10px !important; padding: 10px 12px !important; height: auto !important; }
   html.is-phone-web[data-phone-view="archive"] .bias-row > .bias-main { flex: 1 1 calc(100% - 120px) !important; min-width: 0 !important; }
-  html.is-phone-web[data-phone-view="archive"] .bias-row > .bias-edge,
-  html.is-phone-web[data-phone-view="archive"] .bias-row > .bias-bar { flex: 1 1 80px !important; width: auto !important; min-width: 60px !important; }
+  html.is-phone-web[data-phone-view="archive"] .bias-row .bias-edge,
+  html.is-phone-web[data-phone-view="archive"] .bias-row .bias-bar { flex: 1 1 80px !important; width: auto !important; min-width: 60px !important; }
 
   /* 7 · My Placed Ledger: the leg table swipes sideways (it was cut off),
      fighter column pinned like the other Archive tables */
