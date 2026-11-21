@@ -29862,7 +29862,7 @@ function matchupReadsHtml(snapshots, log, rowsForEvent, keyOf) {
         allN += legs.length;
         legs.forEach(l => cardsSeen.add(l.ek));
         rows.push(`<div class="mrs-item"><div class="rsb-top"><span class="rsb-ver">${r.tag}</span><span class="rsb-title">${r.title}</span><span class="rsb-status">LEAN RULE</span></div>
-      <div class="rsb-rows"><div class="rsb-row"><span class="rsb-k">LIVE</span><span class="rsb-v">${legs.length ? `<b class="is-live">${pct(h, legs.length)}</b> <em>${h}/${legs.length}</em>` : '\u2014'}</span><span class="rsb-note">Built on ${r.built}. It moved these legs off an under or no lean.</span></div></div>
+      <div class="rsb-rows"><div class="rsb-row"><span class="rsb-k">LIVE</span><span class="rsb-v${legs.length ? '' : ' is-wait'}">${legs.length ? `<b class="is-live">${pct(h, legs.length)}</b> <em>${h}/${legs.length}</em>` : '\u2014'}</span><span class="rsb-note">Built on ${r.built}. It moved these legs off an under or no lean.</span></div></div>
       <div class="rsb-strip">${strip(legs)}</div></div>`);
     }
     for (const id of MATCHUP_READ_CHALLENGERS) {
@@ -29893,8 +29893,8 @@ function matchupReadsHtml(snapshots, log, rowsForEvent, keyOf) {
         vsD += diff.length;
         legs.forEach(l => cardsSeen.add(l.ek));
         rows.push(`<div class="mrs-item"><div class="rsb-top"><span class="rsb-ver">${spec.tag}</span><span class="rsb-title">${spec.title}</span><span class="rsb-status">TRACKED</span></div>
-      <div class="rsb-rows"><div class="rsb-row"><span class="rsb-k">ALL CALLS</span><span class="rsb-v">${legs.length ? `<b class="is-live">${pct(h, legs.length)}</b> <em>${h}/${legs.length}</em>` : '\u2014'}</span><span class="rsb-note">Built on ${spec.built}%.${pending ? ` ${pending} waiting on the next card.` : ''}</span></div>
-      <div class="rsb-row" title="Only the legs where the board leaned the other way: who was right."><span class="rsb-k">VS THE BOARD</span><span class="rsb-v">${diff.length ? `<b class="${W * 2 > diff.length ? 'is-gold' : 'is-live'}">${W}</b> <em>to ${diff.length - W}</em>` : '\u2014'}</span><span class="rsb-note">${diff.length ? `Where the board leaned the other way, this read was right ${W} times and the board ${diff.length - W}.` : 'No settled leg yet where the board leaned the other way.'}</span></div></div>
+      <div class="rsb-rows"><div class="rsb-row"><span class="rsb-k">ALL CALLS</span><span class="rsb-v${legs.length ? '' : ' is-wait'}">${legs.length ? `<b class="is-live">${pct(h, legs.length)}</b> <em>${h}/${legs.length}</em>` : '\u2014'}</span><span class="rsb-note">Built on ${spec.built}%.${pending ? ` ${pending} waiting on the next card.` : ''}</span></div>
+      <div class="rsb-row" title="Only the legs where the board leaned the other way: who was right."><span class="rsb-k">VS THE BOARD</span><span class="rsb-v${diff.length ? '' : ' is-wait'}">${diff.length ? `<b class="${W * 2 > diff.length ? 'is-gold' : 'is-live'}">${W}</b> <em>to ${diff.length - W}</em>` : '\u2014'}</span><span class="rsb-note">${diff.length ? `Where the board leaned the other way, this read was right ${W} times and the board ${diff.length - W}.` : 'No settled leg yet where the board leaned the other way.'}</span></div></div>
       <div class="rsb-strip">${strip(legs)}</div></div>`);
     }
     const verdict = vsD < 12
@@ -29908,9 +29908,9 @@ function matchupReadsHtml(snapshots, log, rowsForEvent, keyOf) {
     }
     const html = `<div class="rsb mrs">
       <div class="rsb-intro"><span class="rsb-live"></span><span>The matchup reads from November, graded together after each card: the three lean rules from the saved leans, and the four tracked reads from their saved calls against the board's own lean on the same line.</span></div>
-      <div class="mrs-sum"><span><b>${pct(allH, allN)}</b> <em>${allH}/${allN} legs hit, ${cardsSeen.size} card${cardsSeen.size === 1 ? '' : 's'}</em></span><span><b>${vsW}</b><em> to ${vsD - vsW} against the board where they disagreed</em></span></div>
+      <div class="mrs-sum"><span${allN ? '' : ' class="is-none"'}><b>${pct(allH, allN)}</b> <em>${allH}/${allN} legs hit, ${cardsSeen.size} card${cardsSeen.size === 1 ? '' : 's'}</em></span>${vsD ? `<span><b>${vsW}</b><em> to ${vsD - vsW} against the board where they disagreed</em></span>` : '<span class="is-none"><b>--</b><em> No settled leg yet where a read and the board disagreed</em></span>'}</div>
       <div class="mrs-grid">${rows.join('')}</div>
-      <div class="rsb-verdict">${verdict}</div>
+      <div class="rsb-verdict">${verdict}${vsD < 12 ? `<span class="mrs-prog" title="Settled legs where a tracked read and the board disagreed, of the 12 needed"><i style="width:${Math.round(vsD / 12 * 100)}%"></i><b>${vsD} / 12</b></span>` : ''}</div>
     </div>`;
     const summary = allN ? `${allH}/${allN} hit · vs board ${vsW}-${vsD - vsW}` : 'grades after the next card';
     return { html, summary: `<span style="font-size:10px;color:var(--text-muted)">${summary}</span>` };
@@ -29988,13 +29988,13 @@ function secondOpinionHtml(snapshots, rowsForEvent, keyOf) {
             : (kh / Math.max(k.length, 1)) - ch / c.length >= 0.1 ? 'The vetoes are paying off: the leans it kept beat the side it removed.'
                 : ch / c.length >= 0.55 ? 'The removed side is hitting: the vetoes may be costing wins.' : 'About even so far.';
         return `<div class="mrs-item"><div class="rsb-top"><span class="rsb-ver">${tag}</span><span class="rsb-title">${title}</span><span class="rsb-status">SECOND OPINION</span></div>
-      <div class="rsb-rows"><div class="rsb-row" title="Leans the round-by-round model agreed with, graded on their side."><span class="rsb-k">KEPT</span><span class="rsb-v">${k.length ? `<b class="is-live">${pct(kh, k.length)}</b> <em>${kh}/${k.length}</em>` : '\u2014'}</span><span class="rsb-note">Leans the model agreed with.</span></div>
-      <div class="rsb-row" title="Leans the model removed, graded on the side the hand lean wanted."><span class="rsb-k">REMOVED</span><span class="rsb-v">${c.length ? `<b class="${ch * 2 > c.length ? 'is-gold' : 'is-live'}">${pct(ch, c.length)}</b> <em>${ch}/${c.length}</em>` : '\u2014'}</span><span class="rsb-note">${note}</span></div></div>
+      <div class="rsb-rows"><div class="rsb-row" title="Leans the round-by-round model agreed with, graded on their side."><span class="rsb-k">KEPT</span><span class="rsb-v${k.length ? '' : ' is-wait'}">${k.length ? `<b class="is-live">${pct(kh, k.length)}</b> <em>${kh}/${k.length}</em>` : '\u2014'}</span><span class="rsb-note">Leans the model agreed with.</span></div>
+      <div class="rsb-row" title="Leans the model removed, graded on the side the hand lean wanted."><span class="rsb-k">REMOVED</span><span class="rsb-v${c.length ? '' : ' is-wait'}">${c.length ? `<b class="${ch * 2 > c.length ? 'is-gold' : 'is-live'}">${pct(ch, c.length)}</b> <em>${ch}/${c.length}</em>` : '\u2014'}</span><span class="rsb-note">${note}</span></div></div>
       <div class="rsb-strip">${strip(c)}</div></div>`;
     });
     const html = `<div class="rsb mrs">
       <div class="rsb-intro"><span class="rsb-live"></span><span>The round-by-round models check the round 1 strikes, control and takedown leans and remove the ones they disagree with. Each card here grades both: the leans they kept, and the side they took away (as if the hand lean had stood). Saved from pass 835 on.</span></div>
-      <div class="mrs-sum"><span><b>${pct(kH, kN)}</b> <em>${kH}/${kN} kept leans hit</em></span><span><b>${pct(cH, cN)}</b><em> ${cH}/${cN} removed sides would have hit</em></span></div>
+      <div class="mrs-sum"><span${kN ? '' : ' class="is-none"'}><b>${pct(kH, kN)}</b> <em>${kH}/${kN} kept leans hit</em></span><span${cN ? '' : ' class="is-none"'}><b>${pct(cH, cN)}</b><em> ${cH}/${cN} removed sides would have hit</em></span></div>
       <div class="mrs-grid">${rows.join('')}</div>
     </div>`;
     const summary = kN || cN ? `kept ${pct(kH, kN)} · removed ${pct(cH, cN)}` : 'grades after the next card';

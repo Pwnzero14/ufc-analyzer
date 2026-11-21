@@ -16,6 +16,11 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: '858', date: '2026-11-21', title: 'Matchup Reads and Second Opinion cards read in full',
+    text: 'On a wide window the Matchup Reads Scorecard and Second Opinion cards no longer cut their titles off: the tag and status sit on one line and the whole read is spelled out under them. Each record sits on its label line with the note under it at full card width, a read with no graded legs says NO GRADES YET instead of a dash, and the cards line up with their strips at the foot. The totals are now two tiles, and Matchup Reads shows a meter for how many of the 12 settled disagreements with the board its verdict has so far.',
+    where: 'Archive > Matchup Reads Scorecard / Second Opinion (laptop)',
+  },
+  {
     id: '857b', date: '2026-11-21', title: 'Scenario Dial fits the phone again',
     text: 'On the phone in portrait, an open fight\u2019s Scenario Dial was cut off at the first fighter\u2019s column: the ending chips, round bars, R1 table and Fight Theater stopped halfway. The dial now shows whole across both columns again.',
     where: 'Phone > Board > open a fight > Scenario Dial',

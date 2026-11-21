@@ -59832,6 +59832,84 @@ html:not(#_) body .dke-list > .dke-head, html:not(#_) body .dke-list .dke-gap { 
   html:not(.is-phone-web):not(#_) body .best-picks-section[data-section-id="lean-stability"] .stab-row > span[data-rc]::after { left: 0; right: 0; width: auto; height: 4px; }
   html:not(.is-phone-web):not(#_) body .best-picks-section[data-section-id="lean-stability"] .stab-row > span[data-rc]::before { background: rgba(140,180,255,.12); }
 }
+/* ═══ GLOW-UP 858 · MATCHUP READS + SECOND OPINION ════════════════════════════
+   Both scorecards share the Rule Scoreboard cards, squeezed four to a row: the
+   version tag, the title and a status chip fought for one line, so every title
+   was cut ("ROLE SWIN…", "VERDICT S…"), the notes ran to six lines beside a
+   lone dash, and the totals were a thin strip of "— 0/0". On laptop the chip
+   moves up beside the tag and the title gets its own line, the record sits on
+   the label line with the note under it at full card width, a read with no
+   graded legs says NO GRADES YET, the strips line up at the card feet, the
+   totals are tiles, and Matchup Reads shows how far it is from the 12 settled
+   disagreements its verdict needs. Narrow windows and the phone keep the old
+   cards. Looks only. */
+.mrs-prog { display: none; }
+@media (min-width: 900px) {
+  html:not(.is-phone-web):not(#_) body .best-picks-section:is([data-section-id="matchup-reads"], [data-section-id="second-opinion"]) .mrs-sum {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; padding: 0; border: 0; background: none; box-shadow: none; margin: 12px 0 4px;
+  }
+  html:not(.is-phone-web):not(#_) body .best-picks-section:is([data-section-id="matchup-reads"], [data-section-id="second-opinion"]) .mrs-sum > span {
+    display: flex; flex-direction: column; gap: 6px; padding: 12px 16px 13px;
+    background: linear-gradient(160deg, rgba(248,198,74,.1), transparent 55%), rgba(7,11,24,.85);
+    box-shadow: inset 0 2px 0 var(--gold), inset 0 0 0 1px rgba(248,198,74,.28);
+    clip-path: polygon(0 0, calc(100% - 10px) 0, 100% 10px, 100% 100%, 0 100%);
+  }
+  html:not(.is-phone-web):not(#_) body .best-picks-section:is([data-section-id="matchup-reads"], [data-section-id="second-opinion"]) .mrs-sum > span:nth-child(2) {
+    background: linear-gradient(160deg, rgba(86,195,255,.1), transparent 55%), rgba(7,11,24,.85); box-shadow: inset 0 2px 0 #56c3ff, inset 0 0 0 1px rgba(86,195,255,.28);
+  }
+  html:not(.is-phone-web):not(#_) body .best-picks-section:is([data-section-id="matchup-reads"], [data-section-id="second-opinion"]) .mrs-sum b { font: 800 26px/1 'Orbitron', sans-serif; letter-spacing: .02em; color: #ffe08a; }
+  html:not(.is-phone-web):not(#_) body .best-picks-section:is([data-section-id="matchup-reads"], [data-section-id="second-opinion"]) .mrs-sum > span:nth-child(2) b { color: #bfe6ff; text-shadow: 0 0 12px rgba(86,195,255,.45); }
+  html:not(.is-phone-web):not(#_) body .best-picks-section:is([data-section-id="matchup-reads"], [data-section-id="second-opinion"]) .mrs-sum em { margin: 0; font: 500 11px/1.35 'Space Grotesk', system-ui, sans-serif; color: rgba(200,215,240,.72); }
+  html:not(.is-phone-web):not(#_) body .best-picks-section:is([data-section-id="matchup-reads"], [data-section-id="second-opinion"]) .mrs-sum > span.is-none b { font-size: 0; text-shadow: none; align-self: flex-start; }
+  html:not(.is-phone-web):not(#_) body .best-picks-section:is([data-section-id="matchup-reads"], [data-section-id="second-opinion"]) .mrs-sum > span.is-none b::before { content: 'NO GRADES YET'; display: inline-block; font: 600 10px/1 'Orbitron', sans-serif; letter-spacing: .14em; color: rgba(200,215,240,.6); padding: 5px 8px; border: 1px solid rgba(140,180,255,.22); background: rgba(140,180,255,.05); }
+  /* cards: equal height, strips at the feet */
+  html:not(.is-phone-web):not(#_) body .best-picks-section:is([data-section-id="matchup-reads"], [data-section-id="second-opinion"]) .mrs-grid { grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 12px; align-items: stretch; }
+  html:not(.is-phone-web):not(#_) body .best-picks-section:is([data-section-id="matchup-reads"], [data-section-id="second-opinion"]) .mrs-item { display: flex; flex-direction: column; gap: 8px; }
+  html:not(.is-phone-web):not(#_) body .best-picks-section:is([data-section-id="matchup-reads"], [data-section-id="second-opinion"]) .mrs-item > .rsb-strip { margin-top: auto; }
+  /* header: tag and status on one line, the whole title under them */
+  html:not(.is-phone-web):not(#_) body .best-picks-section:is([data-section-id="matchup-reads"], [data-section-id="second-opinion"]) .mrs-item .rsb-top {
+    display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-areas: "ver status" "title title"; align-items: center; row-gap: 8px;
+  }
+  html:not(.is-phone-web):not(#_) body .best-picks-section:is([data-section-id="matchup-reads"], [data-section-id="second-opinion"]) .mrs-item .rsb-ver { grid-area: ver; justify-self: start; }
+  html:not(.is-phone-web):not(#_) body .best-picks-section:is([data-section-id="matchup-reads"], [data-section-id="second-opinion"]) .mrs-item .rsb-status { grid-area: status; justify-self: end; }
+  html:not(.is-phone-web):not(#_) body .best-picks-section:is([data-section-id="matchup-reads"], [data-section-id="second-opinion"]) .mrs-item .rsb-title {
+    grid-area: title; white-space: normal !important; overflow: visible !important; text-overflow: clip !important;
+    font-size: 12.5px !important; line-height: 1.35 !important; letter-spacing: .1em !important; text-wrap: balance;
+  }
+  /* rows: label and record on one line, the note under them */
+  html:not(.is-phone-web):not(#_) body .best-picks-section:is([data-section-id="matchup-reads"], [data-section-id="second-opinion"]) .mrs-item .rsb-row {
+    grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "k v" "note note"; align-items: center; row-gap: 6px; padding: 9px 12px 10px;
+  }
+  html:not(.is-phone-web):not(#_) body .best-picks-section:is([data-section-id="matchup-reads"], [data-section-id="second-opinion"]) .mrs-item .rsb-k { grid-area: k; }
+  html:not(.is-phone-web):not(#_) body .best-picks-section:is([data-section-id="matchup-reads"], [data-section-id="second-opinion"]) .mrs-item .rsb-v { grid-area: v; justify-self: end; text-align: right; }
+  html:not(.is-phone-web):not(#_) body .best-picks-section:is([data-section-id="matchup-reads"], [data-section-id="second-opinion"]) .mrs-item .rsb-v b { font-family: 'Orbitron', sans-serif; font-size: 18px; }
+  html:not(.is-phone-web):not(#_) body .best-picks-section:is([data-section-id="matchup-reads"], [data-section-id="second-opinion"]) .mrs-item .rsb-note {
+    grid-area: note; text-align: left !important; justify-self: stretch; max-width: none; font-size: 11px; line-height: 1.45; color: rgba(205,218,240,.75);
+  }
+  html:not(.is-phone-web):not(#_) body .best-picks-section:is([data-section-id="matchup-reads"], [data-section-id="second-opinion"]) .mrs-item .rsb-v.is-wait {
+    font-size: 0; line-height: 0; padding: 4px 7px; color: transparent; box-shadow: inset 0 0 0 1px rgba(160,200,255,.22);
+    background: repeating-linear-gradient(135deg, rgba(160,200,255,.06) 0 4px, transparent 4px 8px);
+  }
+  html:not(.is-phone-web):not(#_) body .best-picks-section:is([data-section-id="matchup-reads"], [data-section-id="second-opinion"]) .mrs-item .rsb-v.is-wait::before {
+    content: 'NO GRADES YET'; font: 700 7.5px/1 'Orbitron', sans-serif; letter-spacing: .16em; color: rgba(200,215,240,.6);
+  }
+  html:not(.is-phone-web):not(#_) body .best-picks-section:is([data-section-id="matchup-reads"], [data-section-id="second-opinion"]) .mrs-item .rsb-card-empty {
+    display: block; width: 100%; box-sizing: border-box; padding: 8px 10px; text-align: center;
+    border: 1px dashed rgba(160,200,255,.2); background: none; box-shadow: none; color: rgba(200,215,240,.5);
+  }
+  /* verdict: how far from the 12 settled disagreements it needs */
+  html:not(.is-phone-web):not(#_) body .best-picks-section[data-section-id="matchup-reads"] .rsb-verdict:has(.mrs-prog) { display: flex; align-items: center; gap: 18px; flex-wrap: wrap; }
+  html:not(.is-phone-web):not(#_) body .best-picks-section[data-section-id="matchup-reads"] .mrs-prog {
+    display: grid; grid-template-columns: 180px auto; align-items: center; gap: 10px; margin-left: auto;
+  }
+  html:not(.is-phone-web):not(#_) body .best-picks-section[data-section-id="matchup-reads"] .mrs-prog::before {
+    content: ''; grid-area: 1 / 1; height: 6px; background: repeating-linear-gradient(90deg, rgba(160,200,255,.18) 0 calc(100% / 12 - 2px), transparent calc(100% / 12 - 2px) calc(100% / 12));
+  }
+  html:not(.is-phone-web):not(#_) body .best-picks-section[data-section-id="matchup-reads"] .mrs-prog > i {
+    grid-area: 1 / 1; justify-self: start; height: 6px; min-width: 0; background: var(--gold); box-shadow: 0 0 8px rgba(248,198,74,.6);
+  }
+  html:not(.is-phone-web):not(#_) body .best-picks-section[data-section-id="matchup-reads"] .mrs-prog > b { font: 800 12px/1 'Orbitron', sans-serif; letter-spacing: .06em; color: #ffe08a; white-space: nowrap; }
+}
 </style>
 </head>
 <body>
