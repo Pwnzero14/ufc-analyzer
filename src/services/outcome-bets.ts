@@ -54,7 +54,8 @@ export interface OutcomeKind {
 
 const ROUND_ONE: Array<[string, string]> = [['1', 'R1'], ['2', 'R2'], ['3', 'R3'], ['4', 'R4'], ['5', 'R5']];
 const ROUND_SETS: Array<[string, string]> = [
-  ...ROUND_ONE, ['1,2', 'R1 or R2'], ['2,3', 'R2 or R3'], ['1,2,3', 'R1-R3'], ['3,4', 'R3 or R4'], ['4,5', 'R4 or R5'],
+  // 860: every FanDuel KO/TKO and Submission Round Combo (5 rounds), in FanDuel's order.
+  ...ROUND_ONE, ['1,2', 'R1 or R2'], ['1,2,3', 'R1-R3'], ['2,3', 'R2 or R3'], ['2,3,4', 'R2-R4'], ['3,4', 'R3 or R4'], ['3,4,5', 'R3-R5'], ['4,5', 'R4 or R5'],
 ];
 // 751: "To Win Fight and Total Rounds" (Fanatics' "Winner + Total Rounds"): the
 // fighter wins AND the fight's length is under / over a Total Rounds point. X.5
