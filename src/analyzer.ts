@@ -3342,7 +3342,8 @@ function ssStackScorecardHtml(log: SsStackLogEntry[], rowsForEvent: (key: string
     const m = rowsForEvent(ek).find(r => !r.dismissed && String(r.propType) === 'SS' && norm(r.fighter) === f && Number.isFinite(Number(r.result)) && !(Date.parse(r.date) > nowTs));
     return m ? Number(m.result) : null;
   };
-  type G = { event: string; rank: number; label: string; hit: boolean; pDist: number | null; finMax: number; unders: number; detail: string };
+  // 867: cardTs, under and legs feed the laptop's card headings and leg gauges.
+  type G = { event: string; rank: number; label: string; hit: boolean; pDist: number | null; finMax: number; unders: number; detail: string; cardTs?: number; under?: boolean; legs?: Array<[string, number, number]>; bk?: string };
   const graded: G[] = [];
   for (const e of log) {
     if (!e || !Array.isArray(e.stacks)) continue;
@@ -3352,7 +3353,7 @@ function ssStackScorecardHtml(log: SsStackLogEntry[], rowsForEvent: (key: string
       const ra = ssResult(ek, s.a), rb = ssResult(ek, s.b);
       if (ra == null || rb == null || ra === s.la || rb === s.lb) continue;
       const sur = (n: string): string => prettyName(n).split(' ').slice(-1)[0];
-      graded.push({ event: e.event, rank: s.rank, label: `${sur(s.a)} vs ${sur(s.b)}`, hit: ra > s.la && rb > s.lb, pDist: s.pDist, finMax: s.finMax, unders: s.unders, detail: `${sur(s.a)} ${ra} vs ${s.la} · ${sur(s.b)} ${rb} vs ${s.lb}` });
+      graded.push({ event: e.event, rank: s.rank, label: `${sur(s.a)} vs ${sur(s.b)}`, hit: ra > s.la && rb > s.lb, pDist: s.pDist, finMax: s.finMax, unders: s.unders, detail: `${sur(s.a)} ${ra} vs ${s.la} · ${sur(s.b)} ${rb} vs ${s.lb}`, cardTs: e.cardTs, legs: [[sur(s.a), ra, s.la], [sur(s.b), rb, s.lb]] });
     }
   }
   // 786: the under stacks, graded at the app's lines saved with them.
@@ -3365,7 +3366,7 @@ function ssStackScorecardHtml(log: SsStackLogEntry[], rowsForEvent: (key: string
       const ra = ssResult(ek, s.a), rb = ssResult(ek, s.b);
       if (ra == null || rb == null || ra === s.la || rb === s.lb) continue;
       const sur = (n: string): string => prettyName(n).split(' ').slice(-1)[0];
-      gU.push({ event: e.event, rank: s.rank, label: `${sur(s.a)} vs ${sur(s.b)}`, hit: ra < s.la && rb < s.lb, pDist: null, finMax: s.finMax, unders: 0, detail: `${sur(s.a)} ${ra} vs ${s.la} · ${sur(s.b)} ${rb} vs ${s.lb} (${s.book === 'underdog' ? 'UD' : 'PP'} ${s.mult}x)` });
+      gU.push({ event: e.event, rank: s.rank, label: `${sur(s.a)} vs ${sur(s.b)}`, hit: ra < s.la && rb < s.lb, pDist: null, finMax: s.finMax, unders: 0, detail: `${sur(s.a)} ${ra} vs ${s.la} · ${sur(s.b)} ${rb} vs ${s.lb} (${s.book === 'underdog' ? 'UD' : 'PP'} ${s.mult}x)`, cardTs: e.cardTs, under: true, legs: [[sur(s.a), ra, s.la], [sur(s.b), rb, s.lb]], bk: `${s.book === 'underdog' ? 'UD' : 'PP'} ${s.mult}x` });
     }
   }
   const tally = (xs: G[]): string => (xs.length ? `${xs.filter(x => x.hit).length}/${xs.length}` : '—');
@@ -3374,16 +3375,41 @@ function ssStackScorecardHtml(log: SsStackLogEntry[], rowsForEvent: (key: string
   if (!graded.length && !gU.length) return { summary, html: '<div class="dke-empty">Each card\'s top 3 SS stacks are saved when Best Picks shows them and graded here once the card settles. The first card logged is the next one you open Best Picks for.</div>' };
   const withD = graded.filter(g => g.pDist != null);
   const hiD = withD.filter(g => (g.pDist as number) >= 0.6), loD = withD.filter(g => (g.pDist as number) < 0.6);
+  // 867: the replay's (or past) rate as a tick on each meter (laptop only).
+  const rate = (t: string): string => { const m = /^(\d+)\/(\d+)$/.exec(t); return m && Number(m[2]) ? (100 * Number(m[1]) / Number(m[2])).toFixed(1) : ''; };
   const cols = [
-    ['TOP STACK', tally(rank(1)), `replay ${SS_STACK_STATS.r1}`],
-    ['#2', tally(rank(2)), `replay ${SS_STACK_STATS.r2}`],
-    ['#3', tally(rank(3)), `replay ${SS_STACK_STATS.r3}`],
-    ['DK distance 60%+', tally(hiD), 'stacks DK expects to go the distance'],
-    ['DK distance under 60%', tally(loD), withD.length < 15 ? `${withD.length} of ~15 needed to compare` : 'if 60%+ wins clearly, DK distance joins the ranking'],
-    ['UNDER STACKS', tally(gU), `past top 3 ${SS_UNDER_STATS.top3}; UD needs 39%, PP 50%`],
-  ].map(([k, v, n], i) => { const m = /^(\d+)\/(\d+)$/.exec(v); return `<div class="ssc-col${i === 0 ? ' top' : ''}"><span class="ssc-k">${k}</span><b>${v}</b><i>${n}</i>${m ? `<span class="ssc-meter"><i style="width:${Math.round(100 * Number(m[1]) / Number(m[2]))}%"></i></span>` : ''}</div>`; }).join('');
-  const rows = [...graded.slice(0, 15), ...gU.slice(0, 9).map(g => ({ ...g, label: `▼ ${g.label}` }))].map(g => `<div class="ssc-row ${g.hit ? 'hit' : 'miss'}"><span class="ssc-rk">#${g.rank}</span><span class="ssc-lab" title="${g.event.replace(/"/g, '&quot;')}">${g.label}</span><span class="ssc-det">${g.detail}</span><span>${g.pDist != null ? `DK dist ${Math.round(g.pDist * 100)}%` : ''}</span><span class="${g.hit ? 'pos' : 'neg'}">${g.hit ? (g.label.startsWith('▼') ? '✓ both under' : '✓ both over') : '✗ missed'}</span></div>`).join('');
-  return { summary, html: `<div class="ssc-head">${cols}</div><div class="ssc-list">${rows}</div><div class="bt-foot">Graded on the lines shown when the stack was saved (the ACTIVE book's). DK's goes-the-distance price is logged with each stack. When ~15 graded stacks have it, compare the two DK rows: if the 60%+ row clearly wins, it is worth adding to the ranking.</div>` };
+    ['TOP STACK', tally(rank(1)), `replay ${SS_STACK_STATS.r1}`, rate(SS_STACK_STATS.r1)],
+    ['#2', tally(rank(2)), `replay ${SS_STACK_STATS.r2}`, rate(SS_STACK_STATS.r2)],
+    ['#3', tally(rank(3)), `replay ${SS_STACK_STATS.r3}`, rate(SS_STACK_STATS.r3)],
+    ['DK distance 60%+', tally(hiD), 'stacks DK expects to go the distance', ''],
+    ['DK distance under 60%', tally(loD), withD.length < 15 ? `${withD.length} of ~15 needed to compare` : 'if 60%+ wins clearly, DK distance joins the ranking', ''],
+    ['UNDER STACKS', tally(gU), `past top 3 ${SS_UNDER_STATS.top3}; UD needs 39%, PP 50%`, rate(SS_UNDER_STATS.top3)],
+  ].map(([k, v, n, mk], i) => { const m = /^(\d+)\/(\d+)$/.exec(v); return `<div class="ssc-col${i === 0 ? ' top' : ''}"><span class="ssc-k">${k}</span><b>${v}</b><i>${n}</i>${m ? `<span class="ssc-meter"><i style="width:${Math.round(100 * Number(m[1]) / Number(m[2]))}%"></i></span>${mk ? `<u class="ssc-mk" style="--m:${mk}" title="${i === 5 ? 'Past top 3 under stacks' : 'What the replay promised'}: ${Math.round(Number(mk))}%"></u>` : ''}` : ''}</div>`; }).join('');
+  // 867: each leg against its line, the line at the middle of the gauge (laptop only; the phone keeps the text).
+  const leg = ([n, r, l]: [string, number, number], under: boolean): string => {
+    const ok = under ? r < l : r > l;
+    const fill = l > 0 ? Math.max(0, Math.min(100, (r / (2 * l)) * 100)) : 0;
+    return `<span class="ssc-leg ${ok ? 'ok' : 'no'}"><b>${tpEsc(n)}</b><i>${r}</i><em>/ ${l}</em><u style="--v:${fill.toFixed(1)}"></u></span>`;
+  };
+  const shown = [...graded.slice(0, 15), ...gU.slice(0, 9).map(g => ({ ...g, label: `▼ ${g.label}` }))];
+  let lastCard = '';
+  const rows = shown.map(g => {
+    // 867: a heading each time the card (or over/under) changes (laptop only). The gauges
+    // go last in the row so the phone's nth-child grid areas keep their cells.
+    const ck = `${g.under ? 'u' : 'o'}|${g.event}`;
+    let cardHead = '';
+    if (ck !== lastCard) {
+      lastCard = ck;
+      const same = shown.filter(x => x.event === g.event && !!x.under === !!g.under);
+      const day = g.cardTs ? new Date(g.cardTs).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }) : '';
+      cardHead = `<div class="ssc-card${g.under ? ' u' : ''}"><span>${g.under ? '▼ UNDER STACKS · ' : ''}${tpEsc(g.event)}</span>${day ? `<i>${day}</i>` : ''}<b>${same.filter(x => x.hit).length}/${same.length}</b><em>${g.under ? 'both under' : 'both over'}</em></div>`;
+    }
+    const legs = g.legs ? `<span class="ssc-legs">${g.legs.map(x => leg(x, !!g.under)).join('')}${g.bk ? `<s>${g.bk}</s>` : ''}</span>` : '';
+    const dk = g.pDist != null ? `DK dist ${Math.round(g.pDist * 100)}%<i class="ssc-dkg" style="--p:${Math.round(g.pDist * 100)}"></i>` : '';
+    return `${cardHead}<div class="ssc-row ${g.hit ? 'hit' : 'miss'}"><span class="ssc-rk">#${g.rank}</span><span class="ssc-lab" title="${g.event.replace(/"/g, '&quot;')}">${g.label}</span><span class="ssc-det">${g.detail}</span><span class="ssc-dk">${dk}</span><span class="${g.hit ? 'pos' : 'neg'}">${g.hit ? (g.label.startsWith('▼') ? '✓ both under' : '✓ both over') : '✗ missed'}</span>${legs}</div>`;
+  }).join('');
+  const key = '<div class="ssc-key">Each leg\'s bar puts its line at the <b>white tick</b>: a fill past it went over. A tile\'s tick marks what the replay promised; the DK bar\'s <b>gold tick</b> is 60%.</div>';
+  return { summary, html: `<div class="ssc-head">${cols}</div>${key}<div class="ssc-list">${rows}</div><div class="bt-foot">Graded on the lines shown when the stack was saved (the ACTIVE book's). DK's goes-the-distance price is logged with each stack. When ~15 graded stacks have it, compare the two DK rows: if the 60%+ row clearly wins, it is worth adding to the ranking.</div>` };
 }
 
 // ── GLOW-UP 544e · CAREER TREND TIMELINE ─────────────────────────────────────
@@ -52082,14 +52108,17 @@ function reasonSectionHtml(): { html: string; summary: string } {
   const same = ready.filter(x => x.verdict === 'same').sort((a, b) => (b.right + b.wrong) - (a.right + a.wrong));
   const few = r.rows.filter(x => x.verdict === 'few');
   const pct = (v: number): string => `${Math.round(v * 100)}%`;
-  const row = (x: ReasonRow): string => `<div class="rs-row" title="${tpEsc(RS_VERDICT[x.verdict][1])}"><span class="rs-k">${tpEsc(x.key)}</span><span class="rs-st">${RS_STAT[x.stat] || x.stat}</span><span class="rs-dir ${x.dir}">${x.dir === 'up' ? '▲ OVER' : '▼ UNDER'}</span><span><b>${x.right}–${x.wrong}</b></span><span class="rs-rate">${pct(x.rate)}</span><span class="rs-base">${pct(x.base)}</span><span class="rs-gap ${x.gap > 0 ? 'pos' : x.gap < 0 ? 'neg' : ''}">${x.gap > 0 ? '+' : ''}${x.gap.toFixed(1)}</span><span><u class="rs-v rs-${x.verdict}">${RS_VERDICT[x.verdict][0]}</u></span></div>`;
+  const row = (x: ReasonRow): string => `<div class="rs-row" title="${tpEsc(RS_VERDICT[x.verdict][1])}"><span class="rs-k">${tpEsc(x.key)}</span><span class="rs-st">${RS_STAT[x.stat] || x.stat}</span><span class="rs-dir ${x.dir}">${x.dir === 'up' ? '▲ OVER' : '▼ UNDER'}</span><span><b>${x.right}–${x.wrong}</b></span><span class="rs-rate">${pct(x.rate)}<em class="rs-bar${x.gap > 0 ? ' pos' : x.gap < 0 ? ' neg' : ''}" style="--r:${Math.round(x.rate * 100)};--b:${Math.round(x.base * 100)}"></em></span><span class="rs-base">${pct(x.base)}</span><span class="rs-gap ${x.gap > 0 ? 'pos' : x.gap < 0 ? 'neg' : ''}">${x.gap > 0 ? '+' : ''}${x.gap.toFixed(1)}</span><span><u class="rs-v rs-${x.verdict}">${RS_VERDICT[x.verdict][0]}</u></span></div>`;
   const head = '<div class="rs-row head"><span>reason</span><span>stat</span><span>points</span><span>record</span><span>its way</span><span>side alone</span><span>pts</span><span></span></div>';
   const block = (title: string, list: ReasonRow[]): string => list.length ? `<div class="mine-h">${title}</div><div class="vsm-scroll"><div class="rs-table">${head}${list.map(row).join('')}</div></div>` : '';
   const tiles = `<div class="vsb-tiles"><div class="vsb-tile"><span>CARDS</span><b>${r.cards}</b><em>graded${_reasonFirst ? ` · since ${tpEsc(_reasonFirst)}` : ''}</em></div><div class="vsb-tile"><span>CALLS</span><b>${r.graded}</b><em>reasons graded</em></div><div class="vsb-tile rs-t-adds"><span>ADD AN EDGE</span><b>${adds.length}</b><em>of ${ready.length} with ${REASON_MIN}+</em></div><div class="vsb-tile rs-t-trails"><span>POINT THE WRONG WAY</span><b>${trails.length}</b><em>worse than the side</em></div></div>`;
+  // 867: how far the reasons have come: every tracked reason by verdict (laptop only).
+  const seg = (cls: string, n: number, what: string): string => (n ? `<i class="rs-sg ${cls}" style="flex-grow:${n}" title="${n} ${what}"></i>` : '');
+  const split = `<div class="rs-split"><div class="rs-split-h"><b>${r.rows.length}</b><span>REASONS TRACKED</span><em>${ready.length} with a verdict · ${few.length} still under ${REASON_MIN} graded calls</em></div><div class="rs-split-bar">${seg('adds', adds.length, 'add an edge')}${seg('trails', trails.length, 'point the wrong way')}${seg('same', same.length, 'no extra edge')}${seg('few', few.length, 'collecting')}</div><div class="rs-split-k"><span class="adds">${adds.length} add an edge</span><span class="trails">${trails.length} wrong way</span><span class="same">${same.length} no extra edge</span><span class="few">${few.length} collecting</span></div></div>`;
   const fewHtml = few.length ? `<details class="rs-few"><summary>COLLECTING · ${few.length} reason${few.length === 1 ? '' : 's'} under ${REASON_MIN} graded calls</summary><div class="vsm-scroll"><div class="rs-table">${head}${few.slice(0, 60).map(row).join('')}</div></div></details>` : '';
   return {
     summary: `${r.cards} card${r.cards === 1 ? '' : 's'} · ${adds.length} add an edge · ${trails.length} point the wrong way`,
-    html: `${intro}${tiles}${block('ADD AN EDGE', adds)}${block('POINT THE WRONG WAY', trails)}${same.length ? `<details class="rs-few"><summary>NO EXTRA EDGE · ${same.length} reason${same.length === 1 ? '' : 's'} about as good as the side alone</summary><div class="vsm-scroll"><div class="rs-table">${head}${same.map(row).join('')}</div></div></details>` : ''}${fewHtml}`,
+    html: `<div class="promo-top">${intro}${tiles}${split}</div>${block('ADD AN EDGE', adds)}${block('POINT THE WRONG WAY', trails)}${same.length ? `<details class="rs-few"><summary>NO EXTRA EDGE · ${same.length} reason${same.length === 1 ? '' : 's'} about as good as the side alone</summary><div class="vsm-scroll"><div class="rs-table">${head}${same.map(row).join('')}</div></div></details>` : ''}${fewHtml}`,
   };
 }
 function stabilitySectionHtml(): { html: string; summary: string; n: number } {

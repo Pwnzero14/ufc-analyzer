@@ -60027,6 +60027,129 @@ html:not(#_) body .dke-list > .dke-head, html:not(#_) body .dke-list .dke-gap { 
   html:not(.is-phone-web):not(#_) body .best-picks-section:is([data-section-id="promotion"], [data-section-id="rule-miner"]) .promo-row { grid-template-columns: 30px minmax(0, 1fr) 180px 130px 104px; column-gap: 12px; }
   html:not(.is-phone-web):not(#_) body .best-picks-section:is([data-section-id="promotion"], [data-section-id="rule-miner"]) .mine-row { grid-template-columns: minmax(0, 1fr) 130px 130px 66px 56px 140px; column-gap: 12px; }
 }
+/* GLOW-UP 867 · REASON SCORECARD + SS STACK SCORECARD AS READOUTS
+   Reason Scorecard: on a wide window the explainer reads as one column beside
+   the tiles, with a strip under them splitting every tracked reason by verdict
+   (add an edge, wrong way, no extra edge, still collecting). Each reason's
+   "its way" rate sits on a bar with a white tick at the side alone, the points
+   gap is a chip, and the folded lists open from full-width bars.
+   SS Stack Scorecard: six tiles across the panel, each meter with a white tick
+   at what the replay promised. Stacks are grouped under their card with the
+   card's tally, and each leg is a gauge with its line at the middle tick (fill
+   past it went over), DK's distance price on a bar with a gold tick at 60%.
+   Narrow windows and the phone keep the old layout. Looks only. */
+.rs-split, .rs-bar, .ssc-legs, .ssc-card, .ssc-mk, .ssc-dkg, .ssc-key { display: none; }
+@media (min-width: 900px) {
+  html:not(.is-phone-web):not(#_) body .best-picks-section[data-section-id="reason-score"] .promo-top { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); grid-template-rows: auto 1fr; gap: 12px 14px; margin: 4px 2px 14px; }
+  html:not(.is-phone-web):not(#_) body .best-picks-section[data-section-id="reason-score"] .promo-top > .promo-note { grid-row: 1 / span 2; columns: auto; margin: 0; max-width: none; }
+  html:not(.is-phone-web):not(#_) body .best-picks-section[data-section-id="reason-score"] .promo-top > .vsb-tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin: 0; align-items: stretch; }
+  html:not(.is-phone-web):not(#_) body .best-picks-section[data-section-id="reason-score"] .promo-top > .vsb-tiles > .vsb-tile { min-width: 0; }
+  html:not(.is-phone-web):not(#_) body .best-picks-section[data-section-id="reason-score"] .promo-top > .vsb-tiles > .vsb-tile b { font-size: 28px; }
+  html:not(.is-phone-web):not(#_) body .best-picks-section[data-section-id="reason-score"] .promo-top > .vsb-tiles > .vsb-tile span { letter-spacing: .12em; white-space: nowrap; }
+  html:not(.is-phone-web):not(#_) body .best-picks-section[data-section-id="reason-score"] .rs-split {
+    display: flex; flex-direction: column; justify-content: center; gap: 9px; min-width: 0; padding: 11px 16px 12px;
+    background: linear-gradient(160deg, rgba(86,195,255,.07), transparent 60%), rgba(7,11,24,.88);
+    box-shadow: inset 0 0 0 1px rgba(140,180,255,.16);
+    clip-path: polygon(0 0, calc(100% - 11px) 0, 100% 11px, 100% 100%, 0 100%);
+  }
+  html:not(.is-phone-web):not(#_) body .best-picks-section[data-section-id="reason-score"] .rs-split-h { display: flex; align-items: baseline; gap: 10px; min-width: 0; }
+  html:not(.is-phone-web):not(#_) body .best-picks-section[data-section-id="reason-score"] .rs-split-h b { font: 800 22px/1 'Orbitron', sans-serif; color: #fff; text-shadow: 0 0 12px rgba(150,215,255,.35); }
+  html:not(.is-phone-web):not(#_) body .best-picks-section[data-section-id="reason-score"] .rs-split-h span { font: 700 8px/1 'Orbitron', sans-serif; letter-spacing: .2em; color: rgba(200,215,240,.75); }
+  html:not(.is-phone-web):not(#_) body .best-picks-section[data-section-id="reason-score"] .rs-split-h em { margin-left: auto; font: 500 10.5px/1.2 'JetBrains Mono', ui-monospace, monospace; font-style: normal; color: rgba(200,215,240,.68); text-align: right; }
+  html:not(.is-phone-web):not(#_) body .best-picks-section[data-section-id="reason-score"] .rs-split-bar { display: flex; gap: 2px; height: 10px; background: rgba(140,180,255,.06); }
+  html:not(.is-phone-web):not(#_) body .best-picks-section[data-section-id="reason-score"] .rs-sg { flex-basis: 0; min-width: 4px; }
+  html:not(.is-phone-web):not(#_) body .best-picks-section[data-section-id="reason-score"] .rs-sg.adds { background: #20df8f; box-shadow: 0 0 8px rgba(0,232,122,.55); }
+  html:not(.is-phone-web):not(#_) body .best-picks-section[data-section-id="reason-score"] .rs-sg.trails { background: #ff5b78; box-shadow: 0 0 8px rgba(255,91,120,.5); }
+  html:not(.is-phone-web):not(#_) body .best-picks-section[data-section-id="reason-score"] .rs-sg.same { background: rgba(86,195,255,.8); box-shadow: 0 0 8px rgba(86,195,255,.45); }
+  html:not(.is-phone-web):not(#_) body .best-picks-section[data-section-id="reason-score"] .rs-sg.few { background: repeating-linear-gradient(135deg, rgba(200,215,240,.32) 0 3px, rgba(200,215,240,.1) 3px 6px); }
+  html:not(.is-phone-web):not(#_) body .best-picks-section[data-section-id="reason-score"] .rs-split-k { display: flex; flex-wrap: wrap; gap: 4px 16px; font: 500 10.5px/1.2 'JetBrains Mono', ui-monospace, monospace; color: rgba(200,215,240,.75); }
+  html:not(.is-phone-web):not(#_) body .best-picks-section[data-section-id="reason-score"] .rs-split-k span::before { content: ''; display: inline-block; width: 8px; height: 8px; margin-right: 6px; vertical-align: 0; }
+  html:not(.is-phone-web):not(#_) body .best-picks-section[data-section-id="reason-score"] .rs-split-k .adds::before { background: #20df8f; }
+  html:not(.is-phone-web):not(#_) body .best-picks-section[data-section-id="reason-score"] .rs-split-k .trails::before { background: #ff5b78; }
+  html:not(.is-phone-web):not(#_) body .best-picks-section[data-section-id="reason-score"] .rs-split-k .same::before { background: rgba(86,195,255,.8); }
+  html:not(.is-phone-web):not(#_) body .best-picks-section[data-section-id="reason-score"] .rs-split-k .few::before { background: repeating-linear-gradient(135deg, rgba(200,215,240,.45) 0 2px, rgba(200,215,240,.12) 2px 4px); }
+  /* the folded lists open from full-width bars */
+  html:not(.is-phone-web):not(#_) body .best-picks-section[data-section-id="reason-score"] .rs-few { margin-top: 10px; }
+  html:not(.is-phone-web):not(#_) body .best-picks-section[data-section-id="reason-score"] .rs-few > summary {
+    display: flex; align-items: center; gap: 10px; margin: 0; padding: 11px 16px; list-style: none; cursor: pointer;
+    font: 700 9px/1 'Orbitron', sans-serif; letter-spacing: .18em; color: #ffe08a;
+    background: linear-gradient(90deg, rgba(248,198,74,.1), rgba(248,198,74,.02) 60%, transparent), rgba(7,11,24,.8);
+    box-shadow: inset 3px 0 0 rgba(248,198,74,.75), inset 0 0 0 1px rgba(248,198,74,.22);
+    clip-path: polygon(0 0, calc(100% - 10px) 0, 100% 10px, 100% 100%, 0 100%);
+  }
+  html:not(.is-phone-web):not(#_) body .best-picks-section[data-section-id="reason-score"] .rs-few > summary::-webkit-details-marker { display: none; }
+  html:not(.is-phone-web):not(#_) body .best-picks-section[data-section-id="reason-score"] .rs-few > summary::before { content: '▸'; font-size: 11px; transition: transform 140ms ease; }
+  html:not(.is-phone-web):not(#_) body .best-picks-section[data-section-id="reason-score"] .rs-few[open] > summary::before { transform: rotate(90deg); }
+  html:not(.is-phone-web):not(#_) body .best-picks-section[data-section-id="reason-score"] .rs-few > summary::after { content: 'SHOW'; margin-left: auto; font-size: 8px; letter-spacing: .2em; color: rgba(200,215,240,.7); }
+  html:not(.is-phone-web):not(#_) body .best-picks-section[data-section-id="reason-score"] .rs-few[open] > summary::after { content: 'HIDE'; }
+  html:not(.is-phone-web):not(#_) body .best-picks-section[data-section-id="reason-score"] .rs-few > summary:hover { background: linear-gradient(90deg, rgba(248,198,74,.18), rgba(248,198,74,.04) 60%, transparent), rgba(7,11,24,.8); }
+  html:not(.is-phone-web):not(#_) body .best-picks-section[data-section-id="reason-score"] .rs-few > .vsm-scroll { margin-top: 8px; }
+  /* reason rows */
+  html:not(.is-phone-web):not(#_) body .best-picks-section[data-section-id="reason-score"] .rs-row { grid-template-columns: minmax(0, 1fr) 60px 92px 76px 220px 84px 72px 140px; column-gap: 14px; font-size: 11px; }
+  html:not(.is-phone-web):not(#_) body .best-picks-section[data-section-id="reason-score"] .rs-row:not(.head) { padding-block: 9px; }
+  html:not(.is-phone-web):not(#_) body .best-picks-section[data-section-id="reason-score"] .rs-row:not(.head) .rs-k { font: 600 12.5px/1.25 'Space Grotesk', system-ui, sans-serif; color: #e9eeff; }
+  html:not(.is-phone-web):not(#_) body .best-picks-section[data-section-id="reason-score"] .rs-row:not(.head) .rs-rate { position: relative; padding-bottom: 11px; font: 700 12px/1 'JetBrains Mono', ui-monospace, monospace; color: #fff; }
+  html:not(.is-phone-web):not(#_) body .best-picks-section[data-section-id="reason-score"] .rs-row:not(.head) .rs-bar { display: block; position: absolute; left: 0; right: 0; bottom: 0; height: 4px; background: rgba(140,180,255,.13); }
+  html:not(.is-phone-web):not(#_) body .best-picks-section[data-section-id="reason-score"] .rs-bar::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: calc(var(--r) * 1%); background: rgba(86,195,255,.85); box-shadow: 0 0 8px rgba(86,195,255,.5); }
+  html:not(.is-phone-web):not(#_) body .best-picks-section[data-section-id="reason-score"] .rs-bar.pos::before { background: #20df8f; box-shadow: 0 0 8px rgba(0,232,122,.55); }
+  html:not(.is-phone-web):not(#_) body .best-picks-section[data-section-id="reason-score"] .rs-bar.neg::before { background: #ff5b78; box-shadow: 0 0 8px rgba(255,91,120,.5); }
+  html:not(.is-phone-web):not(#_) body .best-picks-section[data-section-id="reason-score"] .rs-bar::after { content: ''; position: absolute; left: calc(var(--b) * 1%); top: -3px; bottom: -3px; width: 2px; margin-left: -1px; background: #eaf6ff; box-shadow: 0 0 6px rgba(234,246,255,.8); }
+  html:not(.is-phone-web):not(#_) body .best-picks-section[data-section-id="reason-score"] .rs-row:not(.head) .rs-base { font: 500 11px/1 'JetBrains Mono', ui-monospace, monospace; color: #eaf6ff; }
+  html:not(.is-phone-web):not(#_) body .best-picks-section[data-section-id="reason-score"] .rs-row:not(.head) .rs-gap { justify-self: end; padding: 4px 7px; font: 800 11px/1 'Orbitron', sans-serif; letter-spacing: .02em; color: #eaf6ff; background: rgba(140,180,255,.08); box-shadow: inset 0 0 0 1px rgba(140,180,255,.3); }
+  html:not(.is-phone-web):not(#_) body .best-picks-section[data-section-id="reason-score"] .rs-row:not(.head) .rs-gap.pos { color: #7df0b8; background: rgba(0,232,122,.1); box-shadow: inset 0 0 0 1px rgba(0,232,122,.42); }
+  html:not(.is-phone-web):not(#_) body .best-picks-section[data-section-id="reason-score"] .rs-row:not(.head) .rs-gap.neg { color: #ff9aac; background: rgba(255,91,120,.1); box-shadow: inset 0 0 0 1px rgba(255,91,120,.42); }
+
+  /* SS Stack Scorecard tiles */
+  html:not(.is-phone-web):not(#_) body .best-picks-section[data-section-id="ss-stack-score"] .ssc-head { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 10px; margin: 4px 2px 14px; }
+  html:not(.is-phone-web):not(#_) body .best-picks-section[data-section-id="ss-stack-score"] .ssc-col { min-width: 0; padding-bottom: 18px; }
+  html:not(.is-phone-web):not(#_) body .best-picks-section[data-section-id="ss-stack-score"] .ssc-col b { font-family: 'Orbitron', sans-serif; font-size: 26px; }
+  html:not(.is-phone-web):not(#_) body .best-picks-section[data-section-id="ss-stack-score"] .ssc-col i { line-height: 1.35; }
+  html:not(.is-phone-web):not(#_) body .best-picks-section[data-section-id="ss-stack-score"] .ssc-mk { display: block; position: absolute; left: calc(14px + (100% - 28px) * var(--m) / 100); bottom: 3px; width: 2px; height: 10px; margin-left: -1px; z-index: 1; background: #eaf6ff; box-shadow: 0 0 6px rgba(234,246,255,.8); }
+  html:not(.is-phone-web):not(#_) body .best-picks-section[data-section-id="ss-stack-score"] .ssc-key { display: block; margin: -4px 4px 10px; font: 500 10.5px/1.4 'JetBrains Mono', ui-monospace, monospace; color: rgba(200,215,240,.7); }
+  html:not(.is-phone-web):not(#_) body .best-picks-section[data-section-id="ss-stack-score"] .ssc-key b { color: #eaf6ff; font-weight: 700; }
+  /* stacks under their card */
+  html:not(.is-phone-web):not(#_) body .best-picks-section[data-section-id="ss-stack-score"] .ssc-list { max-width: none; gap: 5px; }
+  html:not(.is-phone-web):not(#_) body .best-picks-section[data-section-id="ss-stack-score"] .ssc-card { display: flex; align-items: baseline; gap: 10px; margin: 12px 2px 2px; padding: 0 4px 7px; box-shadow: inset 0 -1px 0 rgba(248,198,74,.35); }
+  html:not(.is-phone-web):not(#_) body .best-picks-section[data-section-id="ss-stack-score"] .ssc-list > .ssc-card:first-child { margin-top: 0; }
+  html:not(.is-phone-web):not(#_) body .best-picks-section[data-section-id="ss-stack-score"] .ssc-card span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 700 9.5px/1.2 'Orbitron', sans-serif; letter-spacing: .16em; text-transform: uppercase; color: #ffe08a; }
+  html:not(.is-phone-web):not(#_) body .best-picks-section[data-section-id="ss-stack-score"] .ssc-card.u span { color: #9fdcff; }
+  html:not(.is-phone-web):not(#_) body .best-picks-section[data-section-id="ss-stack-score"] .ssc-card.u { box-shadow: inset 0 -1px 0 rgba(86,195,255,.35); }
+  html:not(.is-phone-web):not(#_) body .best-picks-section[data-section-id="ss-stack-score"] .ssc-card i { font: 500 10.5px/1 'JetBrains Mono', ui-monospace, monospace; font-style: normal; color: rgba(200,215,240,.6); }
+  html:not(.is-phone-web):not(#_) body .best-picks-section[data-section-id="ss-stack-score"] .ssc-card b { margin-left: auto; font: 800 14px/1 'Orbitron', sans-serif; color: #fff; }
+  html:not(.is-phone-web):not(#_) body .best-picks-section[data-section-id="ss-stack-score"] .ssc-card em { font: 600 8px/1 'Orbitron', sans-serif; font-style: normal; letter-spacing: .16em; text-transform: uppercase; color: rgba(200,215,240,.65); }
+  html:not(.is-phone-web):not(#_) body .best-picks-section[data-section-id="ss-stack-score"] .ssc-row { grid-template-columns: 30px minmax(150px, .75fr) minmax(0, 2.4fr) 170px 118px; column-gap: 18px; padding: 9px 14px 9px 18px; }
+  html:not(.is-phone-web):not(#_) body .best-picks-section[data-section-id="ss-stack-score"] .ssc-row > .ssc-det { display: none; }
+  html:not(.is-phone-web):not(#_) body .best-picks-section[data-section-id="ss-stack-score"] .ssc-row > .ssc-legs { order: 1; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; align-items: end; gap: 22px; min-width: 0; }
+  html:not(.is-phone-web):not(#_) body .best-picks-section[data-section-id="ss-stack-score"] .ssc-row > .ssc-dk, html:not(.is-phone-web):not(#_) body .best-picks-section[data-section-id="ss-stack-score"] .ssc-row > .pos, html:not(.is-phone-web):not(#_) body .best-picks-section[data-section-id="ss-stack-score"] .ssc-row > .neg { order: 2; }
+  html:not(.is-phone-web):not(#_) body .best-picks-section[data-section-id="ss-stack-score"] .ssc-row > .pos, html:not(.is-phone-web):not(#_) body .best-picks-section[data-section-id="ss-stack-score"] .ssc-row > .neg { justify-self: end; }
+  html:not(.is-phone-web):not(#_) body .best-picks-section[data-section-id="ss-stack-score"] .ssc-lab { font: 700 12.5px/1.2 'Space Grotesk', system-ui, sans-serif; color: #e9eeff; }
+  html:not(.is-phone-web):not(#_) body .best-picks-section[data-section-id="ss-stack-score"] .ssc-leg { position: relative; display: flex; align-items: baseline; gap: 6px; min-width: 0; padding-bottom: 11px; }
+  html:not(.is-phone-web):not(#_) body .best-picks-section[data-section-id="ss-stack-score"] .ssc-leg b { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 600 11.5px/1.2 'Space Grotesk', system-ui, sans-serif; color: #dfe8ff; }
+  html:not(.is-phone-web):not(#_) body .best-picks-section[data-section-id="ss-stack-score"] .ssc-leg i { font: 800 13px/1 'Orbitron', sans-serif; font-style: normal; color: var(--c); }
+  html:not(.is-phone-web):not(#_) body .best-picks-section[data-section-id="ss-stack-score"] .ssc-leg em { font: 500 10.5px/1 'JetBrains Mono', ui-monospace, monospace; font-style: normal; color: rgba(200,215,240,.6); }
+  html:not(.is-phone-web):not(#_) body .best-picks-section[data-section-id="ss-stack-score"] .ssc-leg.ok { --c: #20df8f; --g: rgba(0,232,122,.55); }
+  html:not(.is-phone-web):not(#_) body .best-picks-section[data-section-id="ss-stack-score"] .ssc-leg.no { --c: #ff5b78; --g: rgba(255,91,120,.5); }
+  html:not(.is-phone-web):not(#_) body .best-picks-section[data-section-id="ss-stack-score"] .ssc-leg u { position: absolute; left: 0; right: 0; bottom: 0; height: 4px; text-decoration: none; background: rgba(140,180,255,.13); }
+  html:not(.is-phone-web):not(#_) body .best-picks-section[data-section-id="ss-stack-score"] .ssc-leg u::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: calc(var(--v) * 1%); background: var(--c); box-shadow: 0 0 8px var(--g); }
+  html:not(.is-phone-web):not(#_) body .best-picks-section[data-section-id="ss-stack-score"] .ssc-leg u::after { content: ''; position: absolute; left: 50%; top: -3px; bottom: -3px; width: 2px; margin-left: -1px; background: #eaf6ff; box-shadow: 0 0 6px rgba(234,246,255,.8); }
+  html:not(.is-phone-web):not(#_) body .best-picks-section[data-section-id="ss-stack-score"] .ssc-legs s { align-self: center; text-decoration: none; white-space: nowrap; padding: 4px 7px; font: 700 8px/1 'Orbitron', sans-serif; letter-spacing: .12em; color: #9fdcff; background: rgba(86,195,255,.08); box-shadow: inset 0 0 0 1px rgba(86,195,255,.3); }
+  html:not(.is-phone-web):not(#_) body .best-picks-section[data-section-id="ss-stack-score"] .ssc-dk { position: relative; padding-bottom: 11px; font: 500 10.5px/1 'JetBrains Mono', ui-monospace, monospace; color: rgba(200,215,240,.75); }
+  html:not(.is-phone-web):not(#_) body .best-picks-section[data-section-id="ss-stack-score"] .ssc-row > .ssc-dk:empty { display: none; }
+  html:not(.is-phone-web):not(#_) body .best-picks-section[data-section-id="ss-stack-score"] .ssc-row:has(> .ssc-dk:empty) > .ssc-legs { grid-column: 3 / span 2; }
+  html:not(.is-phone-web):not(#_) body .best-picks-section[data-section-id="ss-stack-score"] .ssc-dkg { display: block; position: absolute; left: 0; right: 0; bottom: 0; height: 4px; background: rgba(140,180,255,.13); }
+  html:not(.is-phone-web):not(#_) body .best-picks-section[data-section-id="ss-stack-score"] .ssc-dkg::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: calc(var(--p) * 1%); background: rgba(86,195,255,.85); box-shadow: 0 0 8px rgba(86,195,255,.5); }
+  html:not(.is-phone-web):not(#_) body .best-picks-section[data-section-id="ss-stack-score"] .ssc-dkg::after { content: ''; position: absolute; left: 60%; top: -3px; bottom: -3px; width: 2px; margin-left: -1px; background: #f8c64a; box-shadow: 0 0 6px rgba(248,198,74,.9); }
+}
+@media (min-width: 900px) and (max-width: 1199px) {
+  html:not(.is-phone-web):not(#_) body .best-picks-section[data-section-id="reason-score"] .promo-top > .vsb-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  html:not(.is-phone-web):not(#_) body .best-picks-section[data-section-id="reason-score"] .rs-row { grid-template-columns: minmax(0, 1fr) 48px 80px 64px 150px 64px 64px 130px; column-gap: 10px; }
+  html:not(.is-phone-web):not(#_) body .best-picks-section[data-section-id="ss-stack-score"] .ssc-head { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  html:not(.is-phone-web):not(#_) body .best-picks-section[data-section-id="ss-stack-score"] .ssc-row { grid-template-columns: 28px minmax(110px, .7fr) minmax(0, 2.4fr) 120px 104px; column-gap: 12px; }
+  html:not(.is-phone-web):not(#_) body .best-picks-section[data-section-id="ss-stack-score"] .ssc-row > .ssc-legs { gap: 14px; }
+  html:not(.is-phone-web):not(#_) body .best-picks-section[data-section-id="reason-score"] .rs-split-h { flex-wrap: wrap; row-gap: 6px; }
+  html:not(.is-phone-web):not(#_) body .best-picks-section[data-section-id="reason-score"] .rs-split-h span { white-space: nowrap; }
+  html:not(.is-phone-web):not(#_) body .best-picks-section[data-section-id="reason-score"] .rs-split-h em { flex-basis: 100%; margin-left: 0; text-align: left; }
+}
 </style>
 </head>
 <body>

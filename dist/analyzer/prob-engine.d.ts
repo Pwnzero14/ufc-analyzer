@@ -172,7 +172,12 @@ type JointOpts = {
      *  plays the same odds as the fantasy predictor (DK method / round prices, else
      *  the fight-time line). A finish's minute comes from `d` inside that round. */
     ends?: JointEnd[];
+    /** 866: each fighter's expected non-sig strikes for his SS, his control, the
+     *  control the other man has on him, the minutes and his takedowns (the
+     *  fantasy predictor's nonSigExpected). Missing = his flat per-minute pace. */
+    nonSig?: [NonSigFn | null, NonSigFn | null];
 };
+export type NonSigFn = (ss: number, ctrlSec: number, heldSec: number, t: number, td: number) => number;
 export type JointEnd = {
     winner: 0 | 1;
     method: 'KO/TKO' | 'SUB' | 'DEC';

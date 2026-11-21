@@ -71,7 +71,7 @@ import { winBonusForPlatform, calcFPForPlatform, archiveFP, getFightFantasyValue
 import { DEFAULT_VENUE, resolveVenueFactor } from './analyzer/venue-factors.js';
 import { fetchFighterImageUrl, fetchFighterCountry } from './analyzer/fighter-image.js';
 import { fanIntelBadgeHtml } from './analyzer/fan-intel.js';
-import { ctrlCapSec, ctrlCapShare, ctrlMatchPace, decisionHistory, finishRate, fpxLenFallback, predictFantasy, scenarioStats, scenarioFp, fpNeeds, nonSigFit, FPX_DEC_HIST_HALF_LIFE, FPX_DEC_HIST_K, FPX_CV_MUL } from './analyzer/fantasy-predictor.js';
+import { ctrlCapSec, ctrlCapShare, ctrlMatchPace, ctrlPerMin, decisionHistory, finishRate, fpxLenFallback, heldCtrlSec, nonSigExpected, nonSigProfile, NS_LEAGUE, FPX_NS_MUL, predictFantasy, scenarioStats, scenarioFp, fpNeeds, nonSigFit, FPX_DEC_HIST_HALF_LIFE, FPX_DEC_HIST_K, FPX_CV_MUL } from './analyzer/fantasy-predictor.js';
 import { simulateSgp, sgpChance, sgpIdeas, sgpHistoryFit, americanFair, sgpEv, sgpGradeActual, sgpReport } from './analyzer/sgp-sim.js';
 import { lenFromMinuteBuckets, lenFromLadder, lenFromSurvival, lenFromHistory, expectedMinutes, pDecisionOf, ratesFor, probOverVolume, probAtLeastCount, simulateFP, seedOf, normCdf, simulateFightJoint, simulateScenarios, DEFAULT_TUNE, standingFactor, WIN_PACE, winLossPace } from './analyzer/prob-engine.js';
 import { styleMatchupEdge, calcOpponentDefenseScore, calcMatchupPatternEdge, } from './analyzer/style-matchup.js';
@@ -2072,7 +2072,7 @@ function buildFighterDB(name, ufcData) {
             const os = f.oppStats;
             const oppWon = f.result === 'loss';
             const fp = (os.sigStr != null)
-                ? calcFPForPlatform('pick6', os.sigStr, os.totStr, os.ctrlSecs, f.timeSecs, os.kd, os.td, null, os.sub, oppWon, f.method, f.round)
+                ? calcFPForPlatform('pick6', os.sigStr, os.totStr, os.ctrlSecs, f.timeSecs, os.kd, os.td, os.rev ?? null, os.sub, oppWon, f.method, f.round)
                 : null;
             return {
                 opp: f.opp,
@@ -2086,7 +2086,7 @@ function buildFighterDB(name, ufcData) {
                 totStr: os.totStr ?? null,
                 td: os.td ?? null,
                 kd: os.kd ?? null,
-                rev: null,
+                rev: os.rev ?? null,
                 sub: os.sub ?? null,
                 ctrlSecs: os.ctrlSecs ?? null,
                 timeSecs: f.timeSecs ?? null,
@@ -2162,13 +2162,20 @@ function ufcstatsCacheTtlMs(name) {
         h = (h * 31 + name.charCodeAt(i)) >>> 0;
     return 86400000 + (h % (8 * 60 * 60 * 1000));
 }
+// 865: the map was kept for the page's whole life, so a tab opened before a card
+// ended never learned it had ended and kept serving pre-fight copies (11-21:
+// Horiguchi and Vallejos missed their Qatar fight while their opponents, fetched
+// later, had it). Now it is rebuilt every minute, and a card whose Fight night
+// recap is saved (every fight has a result) counts from that moment, not 6 PM.
 let _cardResultStamps = null;
+let _cardResultStampsAt = 0;
 async function loadCardResultStamps() {
-    if (_cardResultStamps)
+    if (_cardResultStamps && Date.now() - _cardResultStampsAt < 60000)
         return _cardResultStamps;
     const map = new Map();
     try {
-        const raw = await storageGet(['upcoming_ufc_card', 'last_completed_ufc_card']);
+        const raw = await storageGet(['upcoming_ufc_card', 'last_completed_ufc_card', 'fight_night_recap_v1']);
+        const recaps = (raw['fight_night_recap_v1'] || {});
         // BOTH keys, deliberately. `upcoming_ufc_card` still names the card that just
         // finished until the event flips, which is precisely the window this fixes.
         for (const key of ['upcoming_ufc_card', 'last_completed_ufc_card']) {
@@ -2178,7 +2185,10 @@ async function loadCardResultStamps() {
             const iso = toIsoDateOrNull(card.date);
             if (!iso)
                 continue;
-            const resultsAt = new Date(`${iso}T00:00:00`).getTime() + 18 * 60 * 60 * 1000;
+            let resultsAt = new Date(`${iso}T00:00:00`).getTime() + 18 * 60 * 60 * 1000;
+            const recapAt = Number(recaps[cardWeekKey(cardEventName(card.event || '', card.fighters))]?.at);
+            if (Number.isFinite(recapAt) && recapAt > Date.now() - 14 * 86400000 && recapAt < resultsAt)
+                resultsAt = recapAt;
             if (!Number.isFinite(resultsAt) || Date.now() < resultsAt)
                 continue; // not over yet
             for (const ft of card.fighters) {
@@ -2195,6 +2205,7 @@ async function loadCardResultStamps() {
     }
     catch { /* storage unavailable — fall back to the plain TTL */ }
     _cardResultStamps = map;
+    _cardResultStampsAt = Date.now();
     return map;
 }
 const _ufcstatsOutcome = new Map();
@@ -2213,7 +2224,10 @@ async function fetchFromUFCStats(name) {
         const cached = await storageGet([cacheKey]);
         const hit = cached[cacheKey];
         const hitTtl = hit?.partial ? UFCSTATS_PARTIAL_TTL_MS : ufcstatsCacheTtlMs(name);
-        if (hit && (Date.now() - hit.fetchedAt < hitTtl)) {
+        // 865: copies saved before opponents' reversals were read score the opponent
+        // 5 short per reversal in FP ALLOWED; fetch those once more.
+        const noOppRev = !!hit && Array.isArray(hit.fightHistory) && hit.fightHistory.some(f => f?.oppStats && !('rev' in f.oppStats));
+        if (hit && !noOppRev && (Date.now() - hit.fetchedAt < hitTtl)) {
             // Within the TTL, but did this fighter compete since we cached them?
             const stamp = (await loadCardResultStamps()).get((normalizeName(name) || name).toLowerCase());
             if (stamp && cached[cacheKey].fetchedAt < stamp.resultsAt) {
@@ -3267,7 +3281,7 @@ function ssStackScorecardHtml(log, rowsForEvent, keyOf) {
             if (ra == null || rb == null || ra === s.la || rb === s.lb)
                 continue;
             const sur = (n) => prettyName(n).split(' ').slice(-1)[0];
-            graded.push({ event: e.event, rank: s.rank, label: `${sur(s.a)} vs ${sur(s.b)}`, hit: ra > s.la && rb > s.lb, pDist: s.pDist, finMax: s.finMax, unders: s.unders, detail: `${sur(s.a)} ${ra} vs ${s.la} · ${sur(s.b)} ${rb} vs ${s.lb}` });
+            graded.push({ event: e.event, rank: s.rank, label: `${sur(s.a)} vs ${sur(s.b)}`, hit: ra > s.la && rb > s.lb, pDist: s.pDist, finMax: s.finMax, unders: s.unders, detail: `${sur(s.a)} ${ra} vs ${s.la} · ${sur(s.b)} ${rb} vs ${s.lb}`, cardTs: e.cardTs, legs: [[sur(s.a), ra, s.la], [sur(s.b), rb, s.lb]] });
         }
     }
     // 786: the under stacks, graded at the app's lines saved with them.
@@ -3283,7 +3297,7 @@ function ssStackScorecardHtml(log, rowsForEvent, keyOf) {
             if (ra == null || rb == null || ra === s.la || rb === s.lb)
                 continue;
             const sur = (n) => prettyName(n).split(' ').slice(-1)[0];
-            gU.push({ event: e.event, rank: s.rank, label: `${sur(s.a)} vs ${sur(s.b)}`, hit: ra < s.la && rb < s.lb, pDist: null, finMax: s.finMax, unders: 0, detail: `${sur(s.a)} ${ra} vs ${s.la} · ${sur(s.b)} ${rb} vs ${s.lb} (${s.book === 'underdog' ? 'UD' : 'PP'} ${s.mult}x)` });
+            gU.push({ event: e.event, rank: s.rank, label: `${sur(s.a)} vs ${sur(s.b)}`, hit: ra < s.la && rb < s.lb, pDist: null, finMax: s.finMax, unders: 0, detail: `${sur(s.a)} ${ra} vs ${s.la} · ${sur(s.b)} ${rb} vs ${s.lb} (${s.book === 'underdog' ? 'UD' : 'PP'} ${s.mult}x)`, cardTs: e.cardTs, under: true, legs: [[sur(s.a), ra, s.la], [sur(s.b), rb, s.lb]], bk: `${s.book === 'underdog' ? 'UD' : 'PP'} ${s.mult}x` });
         }
     }
     const tally = (xs) => (xs.length ? `${xs.filter(x => x.hit).length}/${xs.length}` : '—');
@@ -3293,16 +3307,41 @@ function ssStackScorecardHtml(log, rowsForEvent, keyOf) {
         return { summary, html: '<div class="dke-empty">Each card\'s top 3 SS stacks are saved when Best Picks shows them and graded here once the card settles. The first card logged is the next one you open Best Picks for.</div>' };
     const withD = graded.filter(g => g.pDist != null);
     const hiD = withD.filter(g => g.pDist >= 0.6), loD = withD.filter(g => g.pDist < 0.6);
+    // 867: the replay's (or past) rate as a tick on each meter (laptop only).
+    const rate = (t) => { const m = /^(\d+)\/(\d+)$/.exec(t); return m && Number(m[2]) ? (100 * Number(m[1]) / Number(m[2])).toFixed(1) : ''; };
     const cols = [
-        ['TOP STACK', tally(rank(1)), `replay ${SS_STACK_STATS.r1}`],
-        ['#2', tally(rank(2)), `replay ${SS_STACK_STATS.r2}`],
-        ['#3', tally(rank(3)), `replay ${SS_STACK_STATS.r3}`],
-        ['DK distance 60%+', tally(hiD), 'stacks DK expects to go the distance'],
-        ['DK distance under 60%', tally(loD), withD.length < 15 ? `${withD.length} of ~15 needed to compare` : 'if 60%+ wins clearly, DK distance joins the ranking'],
-        ['UNDER STACKS', tally(gU), `past top 3 ${SS_UNDER_STATS.top3}; UD needs 39%, PP 50%`],
-    ].map(([k, v, n], i) => { const m = /^(\d+)\/(\d+)$/.exec(v); return `<div class="ssc-col${i === 0 ? ' top' : ''}"><span class="ssc-k">${k}</span><b>${v}</b><i>${n}</i>${m ? `<span class="ssc-meter"><i style="width:${Math.round(100 * Number(m[1]) / Number(m[2]))}%"></i></span>` : ''}</div>`; }).join('');
-    const rows = [...graded.slice(0, 15), ...gU.slice(0, 9).map(g => ({ ...g, label: `▼ ${g.label}` }))].map(g => `<div class="ssc-row ${g.hit ? 'hit' : 'miss'}"><span class="ssc-rk">#${g.rank}</span><span class="ssc-lab" title="${g.event.replace(/"/g, '&quot;')}">${g.label}</span><span class="ssc-det">${g.detail}</span><span>${g.pDist != null ? `DK dist ${Math.round(g.pDist * 100)}%` : ''}</span><span class="${g.hit ? 'pos' : 'neg'}">${g.hit ? (g.label.startsWith('▼') ? '✓ both under' : '✓ both over') : '✗ missed'}</span></div>`).join('');
-    return { summary, html: `<div class="ssc-head">${cols}</div><div class="ssc-list">${rows}</div><div class="bt-foot">Graded on the lines shown when the stack was saved (the ACTIVE book's). DK's goes-the-distance price is logged with each stack. When ~15 graded stacks have it, compare the two DK rows: if the 60%+ row clearly wins, it is worth adding to the ranking.</div>` };
+        ['TOP STACK', tally(rank(1)), `replay ${SS_STACK_STATS.r1}`, rate(SS_STACK_STATS.r1)],
+        ['#2', tally(rank(2)), `replay ${SS_STACK_STATS.r2}`, rate(SS_STACK_STATS.r2)],
+        ['#3', tally(rank(3)), `replay ${SS_STACK_STATS.r3}`, rate(SS_STACK_STATS.r3)],
+        ['DK distance 60%+', tally(hiD), 'stacks DK expects to go the distance', ''],
+        ['DK distance under 60%', tally(loD), withD.length < 15 ? `${withD.length} of ~15 needed to compare` : 'if 60%+ wins clearly, DK distance joins the ranking', ''],
+        ['UNDER STACKS', tally(gU), `past top 3 ${SS_UNDER_STATS.top3}; UD needs 39%, PP 50%`, rate(SS_UNDER_STATS.top3)],
+    ].map(([k, v, n, mk], i) => { const m = /^(\d+)\/(\d+)$/.exec(v); return `<div class="ssc-col${i === 0 ? ' top' : ''}"><span class="ssc-k">${k}</span><b>${v}</b><i>${n}</i>${m ? `<span class="ssc-meter"><i style="width:${Math.round(100 * Number(m[1]) / Number(m[2]))}%"></i></span>${mk ? `<u class="ssc-mk" style="--m:${mk}" title="${i === 5 ? 'Past top 3 under stacks' : 'What the replay promised'}: ${Math.round(Number(mk))}%"></u>` : ''}` : ''}</div>`; }).join('');
+    // 867: each leg against its line, the line at the middle of the gauge (laptop only; the phone keeps the text).
+    const leg = ([n, r, l], under) => {
+        const ok = under ? r < l : r > l;
+        const fill = l > 0 ? Math.max(0, Math.min(100, (r / (2 * l)) * 100)) : 0;
+        return `<span class="ssc-leg ${ok ? 'ok' : 'no'}"><b>${tpEsc(n)}</b><i>${r}</i><em>/ ${l}</em><u style="--v:${fill.toFixed(1)}"></u></span>`;
+    };
+    const shown = [...graded.slice(0, 15), ...gU.slice(0, 9).map(g => ({ ...g, label: `▼ ${g.label}` }))];
+    let lastCard = '';
+    const rows = shown.map(g => {
+        // 867: a heading each time the card (or over/under) changes (laptop only). The gauges
+        // go last in the row so the phone's nth-child grid areas keep their cells.
+        const ck = `${g.under ? 'u' : 'o'}|${g.event}`;
+        let cardHead = '';
+        if (ck !== lastCard) {
+            lastCard = ck;
+            const same = shown.filter(x => x.event === g.event && !!x.under === !!g.under);
+            const day = g.cardTs ? new Date(g.cardTs).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }) : '';
+            cardHead = `<div class="ssc-card${g.under ? ' u' : ''}"><span>${g.under ? '▼ UNDER STACKS · ' : ''}${tpEsc(g.event)}</span>${day ? `<i>${day}</i>` : ''}<b>${same.filter(x => x.hit).length}/${same.length}</b><em>${g.under ? 'both under' : 'both over'}</em></div>`;
+        }
+        const legs = g.legs ? `<span class="ssc-legs">${g.legs.map(x => leg(x, !!g.under)).join('')}${g.bk ? `<s>${g.bk}</s>` : ''}</span>` : '';
+        const dk = g.pDist != null ? `DK dist ${Math.round(g.pDist * 100)}%<i class="ssc-dkg" style="--p:${Math.round(g.pDist * 100)}"></i>` : '';
+        return `${cardHead}<div class="ssc-row ${g.hit ? 'hit' : 'miss'}"><span class="ssc-rk">#${g.rank}</span><span class="ssc-lab" title="${g.event.replace(/"/g, '&quot;')}">${g.label}</span><span class="ssc-det">${g.detail}</span><span class="ssc-dk">${dk}</span><span class="${g.hit ? 'pos' : 'neg'}">${g.hit ? (g.label.startsWith('▼') ? '✓ both under' : '✓ both over') : '✗ missed'}</span>${legs}</div>`;
+    }).join('');
+    const key = '<div class="ssc-key">Each leg\'s bar puts its line at the <b>white tick</b>: a fill past it went over. A tile\'s tick marks what the replay promised; the DK bar\'s <b>gold tick</b> is 60%.</div>';
+    return { summary, html: `<div class="ssc-head">${cols}</div>${key}<div class="ssc-list">${rows}</div><div class="bt-foot">Graded on the lines shown when the stack was saved (the ACTIVE book's). DK's goes-the-distance price is logged with each stack. When ~15 graded stacks have it, compare the two DK rows: if the 60%+ row clearly wins, it is worth adding to the ranking.</div>` };
 }
 // ── GLOW-UP 544e · CAREER TREND TIMELINE ─────────────────────────────────────
 // Every UFC fight a fighter has, oldest to newest, as SS / FP / TD bars on
@@ -9695,7 +9734,7 @@ function fpxModel(f, opp) {
         // 626: with no DK method prices a finisher owns more of the finishes and a
         // decision fighter's wins go long more often.
         const fin = [finishRate(f.db?.history), finishRate(opp?.db?.history)];
-        const res = predictFantasy({ d: lf?.d ?? m.d, r: m.r, lines, pWin: m.pWin, koShare: m.koShare, oppKoShare: fpxKoShare(opp?.db), fpLines, seed: seedOf(`${f.name}|fpx|${m.d.source}`), tune: { ns: nonSigFit(f.db?.history), revPerMin: fpxRevPace(f.db), ctrlMatch: ctrlMatchPace(m.r.ctrlSecPerMin, opp?.db?.history).pace, ctrlCapSec: cap.sec, ctrlCapShare: cap.share, decHist: dh, fin, decLine: { own: f.db?.history, opp: opp?.db?.history } }, mov, rmov });
+        const res = predictFantasy({ d: lf?.d ?? m.d, r: m.r, lines, pWin: m.pWin, koShare: m.koShare, oppKoShare: fpxKoShare(opp?.db), fpLines, seed: seedOf(`${f.name}|fpx|${m.d.source}`), tune: { ns: nonSigFit(f.db?.history), nsp: nonSigProfile(f.db?.history, opp?.db?.history), oppCtrlPace: fpxOppCtrlPace(f, opp), revPerMin: fpxRevPace(f.db), ctrlMatch: ctrlMatchPace(m.r.ctrlSecPerMin, opp?.db?.history).pace, ctrlCapSec: cap.sec, ctrlCapShare: cap.share, decHist: dh, fin, decLine: { own: f.db?.history, opp: opp?.db?.history } }, mov, rmov });
         const posted = posted0.map((x, i) => ({ ...x, pOver: res.sims[i].pOver, sim: res.sims[i] }));
         res.sims = res.sims.slice(posted0.length);
         v = { m, d: lf?.d ?? m.d, lines, res, posted, cap, dh, len: lf ? { how: lf.how, ft: lf.how === 'ft-line' ? ftLine : null } : null };
@@ -10851,7 +10890,7 @@ function sdSimulate(f, opp) {
     const ends = fm && fm.d.maxMin === mA.d.maxMin ? fm.res.scenarios.filter(x => x.p > 0).map(x => ({ winner: x.won ? 0 : 1, method: x.method, round: x.round, p: x.p })) : undefined;
     const d = ends ? fm.d : mA.d;
     const src = !ends ? 'his record and the moneyline' : fm.res.rmov ? "DK's round and method prices" : fm.res.mov ? "DK's method prices" : fm.len ? (fm.len.how === 'distance' ? "DK's distance price" : 'the fight-time line') : fm.d.source === 'history' ? 'past fight times and the moneyline' : "DK's length markets and the moneyline";
-    const outs = simulateScenarios({ d, r: [rA, rB], pWinA: mA.pWin, koShare: [mA.koShare, mB.koShare], hw: [mA.hw, mB.hw], legs: [...legs.map(l => l.leg), ...fb.legs], groups: fb.groups.map(g => g.map(i => i + legs.length)), seed: seedOf(`${fk}|scenario`), n: SD_N, fin: SD_FIN, ends });
+    const outs = simulateScenarios({ d, r: [rA, rB], pWinA: mA.pWin, koShare: [mA.koShare, mB.koShare], hw: [mA.hw, mB.hw], legs: [...legs.map(l => l.leg), ...fb.legs], groups: fb.groups.map(g => g.map(i => i + legs.length)), seed: seedOf(`${fk}|scenario`), n: SD_N, fin: SD_FIN, ends, nonSig: [sdNonSigFn(A, B), sdNonSigFn(B, A)] });
     const all = outs.find(o => o.key === 'all');
     // 700: the same endings by the records alone, to flag where DK's prices part from them.
     let rec = null;
@@ -11252,7 +11291,8 @@ function buildFantasyPredictorHtml(f, opp) {
     // 619c — what each ending needs to clear the main posted line (the UD/P6/Betr
     // line, else PrizePicks'), and both in the tooltip.
     const nsFit = nonSigFit(f.db?.history);
-    const nsRatio = nsFit ? nsFit.a : res.pace.ss > 0 ? res.pace.nonSig / res.pace.ss : 0;
+    const nsp866 = nonSigProfile(f.db?.history, opp?.db?.history);
+    const nsRatio = nsp866 ? NS_LEAGUE.ss * FPX_NS_MUL * nsp866.own * nsp866.opp : nsFit ? nsFit.a : res.pace.ss > 0 ? res.pace.nonSig / res.pace.ss : 0;
     const needTxt = (s, sc, line) => {
         const e = (sc === 'ud' ? udPost[0] : ppPost[0])?.sim.ends[s.key];
         const n = fpNeeds(s.stats, e?.n ? e.mid : s.fp[sc], line, sc, nsRatio);
@@ -11278,7 +11318,7 @@ function buildFantasyPredictorHtml(f, opp) {
       <span>${Math.round(s.stats.ss)}</span><span>${f1(s.stats.td)}</span><span>${f1(s.stats.ctrlSec / 60)}</span><span>${f1(s.stats.kd)}</span>
       ${fpCell(s.fp.ud, udLine, udPost[0], s.key)}${fpCell(s.fp.pp, ppLine, ppPost[0], s.key)}${needCell(s)}</div>`;
     const tR = Array.from({ length: res.rounds }, (_, k) => res.scenarios.find(s => s.won && s.method === 'KO/TKO' && s.round === k + 1)?.t ?? k * 5 + 2.5);
-    const st = { ns: nonSigFit(f.db?.history), rev: fpxRevPace(f.db), cap: fm.cap, dh: fm.dh, pace: res.pace, pWin: res.pWin, rounds: res.rounds, maxMin: m.d.maxMin, tR, ud: udLine, pp: ppLine, ssL: lines.ss?.line ?? null, tdL: lines.td?.line ?? null, ctrlL: lines.ctrl?.line ?? null };
+    const st = { ns: nonSigFit(f.db?.history), nsp: nonSigProfile(f.db?.history, opp?.db?.history), oc: fpxOppCtrlPace(f, opp), rev: fpxRevPace(f.db), cap: fm.cap, dh: fm.dh, pace: res.pace, pWin: res.pWin, rounds: res.rounds, maxMin: m.d.maxMin, tR, ud: udLine, pp: ppLine, ssL: lines.ss?.line ?? null, tdL: lines.td?.line ?? null, ctrlL: lines.ctrl?.line ?? null };
     const lineHint = (l) => (l != null ? `<i>line ${l}</i>` : '');
     const roundOpts = Array.from({ length: res.rounds }, (_, k) => `<option value="${k + 1}">R${k + 1}</option>`).join('');
     return `<div class="pe-panel fpx-panel" data-fpx="${JSON.stringify(st).replace(/"/g, '&quot;')}">
@@ -12048,9 +12088,30 @@ function fpTargetScorecardHtml(log, rowsForEvent, keyOf) {
 /** 666: his strikes (all) for these SS and this much control: SS plus his own
  *  non-sig strikes (so many per SS, so many per control minute; nonSigFit), else
  *  the line pace's non-sig-to-SS ratio. */
-function fpxStrFor(st, ss, ctrlMin) {
+function fpxStrFor(st, ss, ctrlMin, w) {
+    // 866: with both records, the league model × his factor × what this opponent
+    // gives up, counting the control this opponent should have on him.
+    if (st.nsp && w)
+        return Math.round(ss + nonSigExpected(st.nsp, ss, ctrlMin * 60, heldCtrlSec(st.oc ?? 0, w.t, st.pWin, w.won, ctrlMin * 60), w.t, w.td));
     const nonSig = st.ns ? ss * st.ns.a + ctrlMin * st.ns.b : st.pace.ss > 0 ? ss * (st.pace.nonSig / st.pace.ss) : 0;
     return Math.round(ss + nonSig);
+}
+/** 866: the WHAT IF ending's minutes, result and takedowns, for the STR estimate. */
+function fpxWhatIfCtx(panel, st) {
+    const q = (k) => panel.querySelector(`[data-fpx-in="${k}"]`);
+    const won = q('res')?.value !== 'L', method = q('method')?.value || 'KO/TKO';
+    const round = method === 'DEC' ? st.rounds : Math.max(1, Number(q('round')?.value) || 1);
+    return { t: method === 'DEC' ? st.maxMin : st.tR[round - 1] ?? round * 5 - 2.5, won, td: Math.max(0, Number(q('td')?.value) || 0) };
+}
+/** 866: the Scenario dial's non-sig strikes for one fighter from both records. */
+function sdNonSigFn(f, opp) {
+    const p = nonSigProfile(f.db?.history, opp.db?.history);
+    return p ? (ss, c, held, t, td) => nonSigExpected(p, ss, c, held, t, td) : null;
+}
+/** 866: the opponent's control pace on him (seconds a minute): the opponent's own
+ *  control rate against what he has given up. */
+function fpxOppCtrlPace(f, opp) {
+    return opp?.db?.history?.length ? ctrlMatchPace(ctrlPerMin(opp.db.history), f.db?.history).pace : 0;
 }
 /** Refill the STR box from SS and CTRL while it's still his estimate (not typed over). */
 function fpxStrEstimate(panel) {
@@ -12059,7 +12120,7 @@ function fpxStrEstimate(panel) {
     if (!st || !el)
         return;
     const num = (k) => Math.max(0, Number(panel.querySelector(`[data-fpx-in="${k}"]`)?.value) || 0);
-    const est = fpxStrFor(st, num('ss'), fpxCtrlRead(panel) / 60);
+    const est = fpxStrFor(st, num('ss'), fpxCtrlRead(panel) / 60, fpxWhatIfCtx(panel, st));
     const hint = panel.querySelector('[data-fpx-strhint]');
     if (el.dataset['auto'] === '0') {
         if (hint)
@@ -12068,7 +12129,7 @@ function fpxStrEstimate(panel) {
     }
     el.value = String(est);
     if (hint)
-        hint.textContent = st.ns ? `est. ${st.ns.a.toFixed(2)}/SS + ${st.ns.b.toFixed(1)}/ctrl min · ${st.ns.n} fights` : 'est. from his pace';
+        hint.textContent = st.nsp ? `est. his ×${st.nsp.own.toFixed(2)} · opp gives up ×${st.nsp.opp.toFixed(2)}` : st.ns ? `est. ${st.ns.a.toFixed(2)}/SS + ${st.ns.b.toFixed(1)}/ctrl min · ${st.ns.n} fights` : 'est. from his pace';
 }
 /** 862: the CTRL box reads m:ss ("0:49", ":49", "2:05") or plain minutes ("1.5"); seconds. */
 function fpxCtrlSecs(v) {
@@ -12149,7 +12210,7 @@ function fpxScore(panel) {
     // 666: strikes are their own box (all strikes landed, SS included); an empty box
     // reads as his estimate. Sub attempts (PrizePicks only) ride at his pace.
     const strBox = q('str')?.value;
-    const strV = Math.max(ssV, strBox != null && strBox !== '' ? num('str') : fpxStrFor(st, ssV, fpxCtrlRead(panel) / 60));
+    const strV = Math.max(ssV, strBox != null && strBox !== '' ? num('str') : fpxStrFor(st, ssV, fpxCtrlRead(panel) / 60, { t, won, td: num('td') }));
     const nonSig = strV - ssV;
     const revV = num('rev');
     const sub = st.pace.sub * t + (won && method === 'SUB' ? 1 : 0);
@@ -12165,7 +12226,7 @@ function fpxScore(panel) {
     const need = (sc, v, line) => {
         if (line == null || v > line)
             return '';
-        const n = fpNeeds(stats, v, line, sc, st.ns ? st.ns.a : st.pace.ss > 0 ? st.pace.nonSig / st.pace.ss : 0);
+        const n = fpNeeds(stats, v, line, sc, st.nsp ? NS_LEAGUE.ss * FPX_NS_MUL * st.nsp.own * st.nsp.opp : st.ns ? st.ns.a : st.pace.ss > 0 ? st.pace.nonSig / st.pace.ss : 0);
         return `<em class="fpx-needs">needs ${Math.ceil(n.ss)} SS or +${n.extraTd} TD</em>`;
     };
     out.innerHTML = `<span>UD·P6 <b>${ud.toFixed(1)}</b>${cmp(ud, st.ud, 'posted')}${need('ud', ud, st.ud)}<em class="fpx-math">${math}</em></span><span>PP <b>${fp.pp.toFixed(1)}</b>${cmp(fp.pp, st.pp, 'PP')}${need('pp', fp.pp, st.pp)}</span>`;
@@ -12191,7 +12252,7 @@ document.addEventListener('input', (e) => {
     const k = el.getAttribute('data-fpx-in');
     if (k === 'str')
         el.dataset['auto'] = el.value === '' ? '1' : '0';
-    if (k === 'ss' || k === 'ctrl' || k === 'str')
+    if (k === 'ss' || k === 'ctrl' || k === 'str' || k === 'td')
         fpxStrEstimate(panel);
     fpxScore(panel);
 });
@@ -12706,7 +12767,7 @@ async function runEngineBacktest(rows) {
                 const mins = own.reduce((a, h) => a + (Number(h.timeSecs) > 0 ? Number(h.timeSecs) / 60 : 0), 0);
                 const fls = fpOnDay.get(key) || [{ platform: plat, line }];
                 const res = predictFantasy({ d: lf?.d ?? d, r: rates, lines, pWin, koShare: koOf(own), oppKoShare: koOf(opp), fpLines: fls, seed: seedOf(`${key}|fpx`), n: 1500,
-                    tune: { ns: nonSigFit(own), revPerMin: mins > 0 ? own.reduce((a, h) => a + (Number(h.rev) || 0), 0) / mins : 0, ctrlMatch: ctrlMatchPace(rates.ctrlSecPerMin, opp).pace, ctrlCapSec: ctrlCapSec(own, opp), ctrlCapShare: ctrlCapShare(own, opp), decHist: decisionHistory(own, opp, at), fin: [finishRate(own), finishRate(opp)], decLine: { own, opp, now: at } } });
+                    tune: { ns: nonSigFit(own), nsp: nonSigProfile(own, opp), oppCtrlPace: ctrlMatchPace(ctrlPerMin(opp), own).pace, revPerMin: mins > 0 ? own.reduce((a, h) => a + (Number(h.rev) || 0), 0) / mins : 0, ctrlMatch: ctrlMatchPace(rates.ctrlSecPerMin, opp).pace, ctrlCapSec: ctrlCapSec(own, opp), ctrlCapShare: ctrlCapShare(own, opp), decHist: decisionHistory(own, opp, at), fin: [finishRate(own), finishRate(opp)], decLine: { own, opp, now: at } } });
                 out = new Map(fls.map((x, i) => [`${x.platform}|${x.line}`, { p: res.sims[i].pOver, med: res.sims[i].median, spread: (res.sims[i].p90 - res.sims[i].p10) / 2.563 }]));
             }
             catch {
@@ -50150,8 +50211,8 @@ async function archivePerformanceForRosterFighter(name, ufcData, opts) {
         const oppName = normalizeName(oppStats?.oppName || opponent) || String(oppStats?.oppName || opponent || 'Unknown Opponent');
         if (oppStats && (oppStats.sigStr != null || oppStats.td != null || oppStats.kd != null || oppStats.ctrlSecs != null)) {
             const oppWon = fight.result === 'loss';
-            const oppFantasy = archiveFP(calcFPForPlatform('pick6', oppStats.sigStr, oppStats.totStr, oppStats.ctrlSecs, fight.timeSecs, oppStats.kd, oppStats.td, null, oppStats.sub, oppWon, fight.method, fight.round));
-            const oppFantasyPP = archiveFP(calcFPForPlatform('prizepicks', oppStats.sigStr, oppStats.totStr, oppStats.ctrlSecs, fight.timeSecs, oppStats.kd, oppStats.td, null, oppStats.sub, oppWon, fight.method, fight.round));
+            const oppFantasy = archiveFP(calcFPForPlatform('pick6', oppStats.sigStr, oppStats.totStr, oppStats.ctrlSecs, fight.timeSecs, oppStats.kd, oppStats.td, oppStats.rev ?? null, oppStats.sub, oppWon, fight.method, fight.round));
+            const oppFantasyPP = archiveFP(calcFPForPlatform('prizepicks', oppStats.sigStr, oppStats.totStr, oppStats.ctrlSecs, fight.timeSecs, oppStats.kd, oppStats.td, oppStats.rev ?? null, oppStats.sub, oppWon, fight.method, fight.round));
             records.push({ fighter: oppName, opponent: fighterNorm, event: eventName, date: dateIso, propType: 'Fantasy', result: oppFantasy });
             records.push({ fighter: oppName, opponent: fighterNorm, event: eventName, date: dateIso, propType: 'Fantasy_PP', result: oppFantasyPP });
             if (oppStats.sigStr != null)
@@ -53682,8 +53743,9 @@ function cardWeekAgo(ts) {
 }
 /** The finished card and the next one (pickCardWeekCards). */
 async function cardWeekCards() {
-    const raw = await storageGet(['upcoming_ufc_card', 'last_completed_ufc_card']);
-    return pickCardWeekCards(raw['upcoming_ufc_card'], raw['last_completed_ufc_card']);
+    // 864: Fight night's recap marks a card whose every fight has a result.
+    const raw = await storageGet(['upcoming_ufc_card', 'last_completed_ufc_card', 'fight_night_recap_v1']);
+    return pickCardWeekCards(raw['upcoming_ufc_card'], raw['last_completed_ufc_card'], Date.now(), raw['fight_night_recap_v1']);
 }
 /** 808: predictions saved for a card after the finished one, made after it ended
  *  (a Generate run by hand counts; UFCStats may not list the next card in
@@ -53780,7 +53842,7 @@ async function loadCardWeekView() {
     const left = CARD_WEEK_STEPS.filter(s => !state?.done[s.id]).length;
     _cw.canRun = !!finished && left > 0;
     _cw.msg = !finished
-        ? `UFCStats has no finished card from the last two weeks. Run this the day after a card.`
+        ? `UFCStats has no finished card from the last two weeks. Run this once every fight on a card has a result.`
         : left === 0 ? `✓ ${fin} is wrapped up.`
             : 'It stops and says why if a step needs you. Steps already done for this card are skipped.';
     // 556f: where the autopilot last stopped on this card, so the window says why.
@@ -55223,14 +55285,17 @@ function reasonSectionHtml() {
     const same = ready.filter(x => x.verdict === 'same').sort((a, b) => (b.right + b.wrong) - (a.right + a.wrong));
     const few = r.rows.filter(x => x.verdict === 'few');
     const pct = (v) => `${Math.round(v * 100)}%`;
-    const row = (x) => `<div class="rs-row" title="${tpEsc(RS_VERDICT[x.verdict][1])}"><span class="rs-k">${tpEsc(x.key)}</span><span class="rs-st">${RS_STAT[x.stat] || x.stat}</span><span class="rs-dir ${x.dir}">${x.dir === 'up' ? '▲ OVER' : '▼ UNDER'}</span><span><b>${x.right}–${x.wrong}</b></span><span class="rs-rate">${pct(x.rate)}</span><span class="rs-base">${pct(x.base)}</span><span class="rs-gap ${x.gap > 0 ? 'pos' : x.gap < 0 ? 'neg' : ''}">${x.gap > 0 ? '+' : ''}${x.gap.toFixed(1)}</span><span><u class="rs-v rs-${x.verdict}">${RS_VERDICT[x.verdict][0]}</u></span></div>`;
+    const row = (x) => `<div class="rs-row" title="${tpEsc(RS_VERDICT[x.verdict][1])}"><span class="rs-k">${tpEsc(x.key)}</span><span class="rs-st">${RS_STAT[x.stat] || x.stat}</span><span class="rs-dir ${x.dir}">${x.dir === 'up' ? '▲ OVER' : '▼ UNDER'}</span><span><b>${x.right}–${x.wrong}</b></span><span class="rs-rate">${pct(x.rate)}<em class="rs-bar${x.gap > 0 ? ' pos' : x.gap < 0 ? ' neg' : ''}" style="--r:${Math.round(x.rate * 100)};--b:${Math.round(x.base * 100)}"></em></span><span class="rs-base">${pct(x.base)}</span><span class="rs-gap ${x.gap > 0 ? 'pos' : x.gap < 0 ? 'neg' : ''}">${x.gap > 0 ? '+' : ''}${x.gap.toFixed(1)}</span><span><u class="rs-v rs-${x.verdict}">${RS_VERDICT[x.verdict][0]}</u></span></div>`;
     const head = '<div class="rs-row head"><span>reason</span><span>stat</span><span>points</span><span>record</span><span>its way</span><span>side alone</span><span>pts</span><span></span></div>';
     const block = (title, list) => list.length ? `<div class="mine-h">${title}</div><div class="vsm-scroll"><div class="rs-table">${head}${list.map(row).join('')}</div></div>` : '';
     const tiles = `<div class="vsb-tiles"><div class="vsb-tile"><span>CARDS</span><b>${r.cards}</b><em>graded${_reasonFirst ? ` · since ${tpEsc(_reasonFirst)}` : ''}</em></div><div class="vsb-tile"><span>CALLS</span><b>${r.graded}</b><em>reasons graded</em></div><div class="vsb-tile rs-t-adds"><span>ADD AN EDGE</span><b>${adds.length}</b><em>of ${ready.length} with ${REASON_MIN}+</em></div><div class="vsb-tile rs-t-trails"><span>POINT THE WRONG WAY</span><b>${trails.length}</b><em>worse than the side</em></div></div>`;
+    // 867: how far the reasons have come: every tracked reason by verdict (laptop only).
+    const seg = (cls, n, what) => (n ? `<i class="rs-sg ${cls}" style="flex-grow:${n}" title="${n} ${what}"></i>` : '');
+    const split = `<div class="rs-split"><div class="rs-split-h"><b>${r.rows.length}</b><span>REASONS TRACKED</span><em>${ready.length} with a verdict · ${few.length} still under ${REASON_MIN} graded calls</em></div><div class="rs-split-bar">${seg('adds', adds.length, 'add an edge')}${seg('trails', trails.length, 'point the wrong way')}${seg('same', same.length, 'no extra edge')}${seg('few', few.length, 'collecting')}</div><div class="rs-split-k"><span class="adds">${adds.length} add an edge</span><span class="trails">${trails.length} wrong way</span><span class="same">${same.length} no extra edge</span><span class="few">${few.length} collecting</span></div></div>`;
     const fewHtml = few.length ? `<details class="rs-few"><summary>COLLECTING · ${few.length} reason${few.length === 1 ? '' : 's'} under ${REASON_MIN} graded calls</summary><div class="vsm-scroll"><div class="rs-table">${head}${few.slice(0, 60).map(row).join('')}</div></div></details>` : '';
     return {
         summary: `${r.cards} card${r.cards === 1 ? '' : 's'} · ${adds.length} add an edge · ${trails.length} point the wrong way`,
-        html: `${intro}${tiles}${block('ADD AN EDGE', adds)}${block('POINT THE WRONG WAY', trails)}${same.length ? `<details class="rs-few"><summary>NO EXTRA EDGE · ${same.length} reason${same.length === 1 ? '' : 's'} about as good as the side alone</summary><div class="vsm-scroll"><div class="rs-table">${head}${same.map(row).join('')}</div></div></details>` : ''}${fewHtml}`,
+        html: `<div class="promo-top">${intro}${tiles}${split}</div>${block('ADD AN EDGE', adds)}${block('POINT THE WRONG WAY', trails)}${same.length ? `<details class="rs-few"><summary>NO EXTRA EDGE · ${same.length} reason${same.length === 1 ? '' : 's'} about as good as the side alone</summary><div class="vsm-scroll"><div class="rs-table">${head}${same.map(row).join('')}</div></div></details>` : ''}${fewHtml}`,
     };
 }
 function stabilitySectionHtml() {

@@ -40,7 +40,7 @@ export function cardDateMs(raw) {
 /** The card to wrap up: of the two UFCStats cards on hand (the upcoming one and the
  *  last completed one), the latest dated before today, since a card fought today is
  *  still going. The next card is the upcoming one, if it is a different card. */
-export function pickCardWeekCards(upcoming, lastCompleted, now = Date.now()) {
+export function pickCardWeekCards(upcoming, lastCompleted, now = Date.now(), ended) {
     const midnight = new Date(now);
     midnight.setHours(0, 0, 0, 0);
     const today = midnight.getTime();
@@ -55,7 +55,10 @@ export function pickCardWeekCards(upcoming, lastCompleted, now = Date.now()) {
     };
     const up = toCard(upcoming);
     const last = toCard(lastCompleted);
-    const past = [up, last].filter((c) => c != null && c.ts < today).sort((a, b) => b.ts - a.ts);
+    // 864: a card fought today counts once every fight has a result (its Fight night
+    // recap is saved, keyed by cardWeekKey), so Card week can run that night.
+    const over = (c) => c.ts < today || (!!ended && ended[c.key] != null && c.ts < today + 86400000);
+    const past = [up, last].filter((c) => c != null && over(c)).sort((a, b) => b.ts - a.ts);
     const finished = past[0] && today - past[0].ts <= 14 * 86400000 ? past[0] : null;
     const next = up && up.ts >= today && (!finished || up.key !== finished.key) ? up : null;
     return { finished, next };
