@@ -16,6 +16,11 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: '861', date: '2026-11-21', title: 'Promotion Board and Rule Miner as readouts',
+    text: 'On a wide window the Promotion Board explainer reads as one column beside four tiles: what is in the model, what is ready, what is on pace (hitting 58%+ but short of 40 calls) and what is below the bar. Each record sits on a full-width bar with a white tick at 50% and a gold tick at the 58% promotion line, and a source short of its 40 calls shows a chip that fills toward them. Rule Miner records get full-width bars too, the held-out bar has a white tick at the side alone, and a new EDGE chip says by how many points the rule beat it.',
+    where: 'Archive > Promotion Board / Rule Miner (laptop)',
+  },
+  {
     id: '860', date: '2026-11-21', title: 'Every KO and submission round combo in Add bet',
     text: 'KO + RND and SUB + RND gain the two FanDuel round combos that were missing, R2,3,4 and R3,4,5, at the foot of the round list. Everything that was there stays as it was. A leg wins when the fighter wins by that method in any round on the list, and grades on settle like the rest.',
     where: '\uff0b Add bet > Fight result > KO + RND / SUB + RND',
