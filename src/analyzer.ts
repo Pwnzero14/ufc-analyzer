@@ -31986,19 +31986,19 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
             ${deleteBtn(d.display)}
           </div>`;
         }
-        chips.push(`<span class="evr-chip" title="Market overs rate — share of all archived lines that settled OVER">OVERS ${d.hits}/${d.total}</span>`);
+        chips.push(`<span class="evr-chip" title="Market overs rate — share of all archived lines that settled OVER"><span class="evr-ck">OVERS</span> ${d.hits}/${d.total}</span>`);
         if (d.unresolved > 0) chips.push(`<span class="evr-chip pending">${d.unresolved} PENDING</span>`);
         if (d.clvTracked > 0) {
           const avgAbs = d.clvMoved > 0 ? (d.clvAbsSum / d.clvMoved).toFixed(2) : '0.00';
-          chips.push(`<span class="evr-chip" title="Closing-line value: how many lines moved from open, and the average absolute move">CLV ${d.clvMoved}/${d.clvTracked} · |Δ| ${avgAbs}</span>`);
+          chips.push(`<span class="evr-chip" title="Closing-line value: how many lines moved from open, and the average absolute move"><span class="evr-ck">CLV</span> ${d.clvMoved}/${d.clvTracked} · |Δ| ${avgAbs}</span>`);
           const agreement = aiClvAgreementMap.get(key);
           if (agreement) {
             const pct = Math.round((agreement.aligned / agreement.total) * 100);
-            chips.push(`<span class="evr-chip agree ${pct >= 60 ? 'good' : pct >= 40 ? 'mid' : 'bad'}" title="How often the AI lean direction matched the market's line movement (${agreement.aligned}/${agreement.total})">AI×CLV ${pct}%</span>`);
+            chips.push(`<span class="evr-chip agree ${pct >= 60 ? 'good' : pct >= 40 ? 'mid' : 'bad'}" title="How often the AI lean direction matched the market's line movement (${agreement.aligned}/${agreement.total})"><span class="evr-ck">AI×CLV</span> ${pct}%</span>`);
           }
           const bm = d.biggestMover;
           if (bm) {
-            chips.push(`<span class="evr-chip mover" title="Biggest line move of the event">⚡ ${bm.fighter} ${bm.propType} ${bm.openLine}→${bm.line} (${bm.delta > 0 ? '+' : ''}${bm.delta.toFixed(1)})</span>`);
+            chips.push(`<span class="evr-chip mover" title="Biggest line move of the event"><span class="evr-ck">⚡</span> ${bm.fighter} ${bm.propType} ${bm.openLine}→${bm.line} (${bm.delta > 0 ? '+' : ''}${bm.delta.toFixed(1)})</span>`);
           }
         }
         // GLOW-UP 464 L4 — the big number is the MARKET's overs share, not a
@@ -32011,6 +32011,9 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
         return `<div class="event-row">
           <div class="event-pct" style="color:${rate === null ? 'var(--text3)' : rate >= 60 ? 'var(--green)' : rate >= 40 ? 'var(--gold)' : 'var(--red)'}">${rate !== null ? rate + '%' : '—'}<span class="evr-pct-k" title="Market overs rate: the share of this card's archived lines that settled OVER">OVERS</span></div>
           <div style="flex:1;min-width:0"><div class="best-pick-name" style="font-size:12px">${d.display}${aiBadge}${aiMeter}</div><div class="evr-chips">${chips.join('')}</div></div>
+          ${ai
+            ? `<div class="evr-airead ${aiRate! >= 60 ? 'good' : aiRate! >= 45 ? 'mid' : 'bad'}" title="AI lean accuracy this event: ${ai.hits}/${ai.total} lean directions correct. The tick on the meter is 50%."><span class="evr-ar-k">AI LEANS</span><b>${aiRate}%</b><span class="evr-ar-n">${ai.hits}/${ai.total}</span><span class="evr-aimeter ${aiRate! >= 60 ? 'good' : aiRate! >= 45 ? 'mid' : 'bad'}"><i style="width:${aiRate}%"></i></span></div>`
+            : `<div class="evr-airead none" title="No graded AI leans for this event"><span class="evr-ar-k">AI LEANS</span><b>—</b></div>`}
           ${deleteBtn(d.display)}
         </div>`;
       }).join('')
@@ -32205,7 +32208,7 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
   // ── Per-platform summary ────────────────────────────────────────────────
   const PLAT_LABELS: Record<string, string> = { pick6: 'Pick6', underdog: 'UD', prizepicks: 'PP', betr: 'Betr', draftkings_sportsbook: 'DK' };
   const platSummaryHtml = platSummary.size > 0
-    ? `<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px">` +
+    ? `<div class="bias-psum" style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px">` +
       [...platSummary.entries()]
         .filter(([, v]) => v.total >= 1)
         .sort((a, b) => (b[1].hits / b[1].total) - (a[1].hits / a[1].total))
@@ -32213,10 +32216,10 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
           const pct = Math.round((v.hits / v.total) * 100);
           const avgEdge = (v.edgeSum / v.total).toFixed(1);
           const col = pct >= 65 ? 'var(--green)' : pct >= 45 ? 'var(--amber)' : 'var(--red)';
-          return `<span class="bps-chip" style="font-size:11px;padding:3px 8px;border-radius:5px;background:var(--surface2)">
-            <span style="color:var(--text-muted)">${PLAT_LABELS[plat] || plat.toUpperCase()}</span>
-            <span style="color:${col};font-weight:700;margin-left:4px">${pct}%</span>
-            <span style="color:var(--text-muted);font-size:10px;margin-left:3px">${v.hits}/${v.total} · edge ${Number(avgEdge) > 0 ? '+' : ''}${avgEdge}</span>
+          return `<span class="bps-chip" title="${PLAT_LABELS[plat] || plat}: ${v.hits} of ${v.total} priced lines settled OVER; average edge (result minus line) ${Number(avgEdge) > 0 ? '+' : ''}${avgEdge}" style="font-size:11px;padding:3px 8px;border-radius:5px;background:var(--surface2)">
+            <span class="bps-pl" style="color:var(--text-muted)">${PLAT_LABELS[plat] || plat.toUpperCase()}</span>
+            <span class="bps-pc" style="color:${col};font-weight:700;margin-left:4px">${pct}%</span>
+            <span class="bps-sb" style="color:var(--text-muted);font-size:10px;margin-left:3px">${v.hits}/${v.total} · edge ${Number(avgEdge) > 0 ? '+' : ''}${avgEdge}</span>
           </span>`;
         }).join('') + `</div>`
     : '';
@@ -32250,9 +32253,9 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
     return ` <span class="bias-verdict fair" title="Lines track results within ±${thr} (n=${total}) — no exploitable shading">≈ FAIR</span>`;
   };
   const biasHtml = biasSorted.length
-    ? `<div style="display:flex;gap:12px;font-size:10px;margin-bottom:6px;padding:0 4px">
-        <span style="flex:1;color:var(--text-muted)">Platform / Prop</span>
-        ${biasHdr('Avg Edge', 'avgEdge')} &nbsp; ${biasHdr('Hit%', 'hitRate')} &nbsp; ${biasHdr('N', 'total')}
+    ? `<div class="bias-head" style="display:flex;gap:16px;font-size:10px;margin-bottom:6px;padding:0 4px">
+        <span class="bias-h0" style="flex:1;color:var(--text-muted)">Platform / Prop</span>
+        ${biasHdr('Avg Edge', 'avgEdge')}${biasHdr('Hit%', 'hitRate')}${biasHdr('N', 'total')}
        </div>` +
       // ── GLOW-UP 364 · the bias panel printed a raw storage key ──────────────
       // DRAFTKINGS_SPORTSBOOK, underscore and all — the only label in this panel
@@ -32272,8 +32275,8 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
         return `<div class="bias-row">
         <span class="bias-platform" title="${x.platform}">${x.platform.replace(/^draftkings_/, 'dk_').replace(/_/g, ' ').toUpperCase()}</span>
         <div class="bias-main"><div class="bias-prop">${x.propType}${biasVerdict(x.propType, x.avgEdge, x.total)}</div><div class="bias-sub">${x.total} records · avg edge ${x.avgEdge > 0 ? '+' : ''}${x.avgEdge}</div></div>
-        ${edgeBar}<span class="bias-bar"><span style="width:${Math.max(2, Math.min(100, x.hitRate))}%;background:${rc}"></span></span>
-        <span class="bias-rate" style="color:${rc}">${x.hitRate}%</span>
+        <span class="bias-edgecol"><b class="bias-ev ${x.avgEdge >= 0 ? 'pos' : 'neg'}">${x.avgEdge > 0 ? '+' : ''}${x.avgEdge}</b>${edgeBar}</span><span class="bias-hitcol"><span class="bias-bar"><span style="width:${Math.max(2, Math.min(100, x.hitRate))}%;background:${rc}"></span></span>
+        <span class="bias-rate" style="color:${rc}">${x.hitRate}%</span></span><span class="bias-cnt" title="Records">${x.total}</span>
       </div>`; }).join('')
     : '<div class="inline-empty-msg">No resolved outcomes yet</div>';
 

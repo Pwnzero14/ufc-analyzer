@@ -6,6 +6,11 @@
 //   open: a selector the window's OPEN button clicks (a More menu item, a tab).
 export const WHATS_NEW = [
     {
+        id: '854', date: '2026-11-21', title: 'Per-Event Results and Platform Bias as readouts',
+        text: 'Per-Event Results: each card leads with its overs share on a plate, its numbers (overs, line moves, AI\u00d7CLV, biggest move) sit in labelled tiles, and the AI lean rate has its own readout on the right with the meter under it. Platform Bias: the five books are stat tiles (the share of lines that went over, the record and the average edge), and the table lines up under its header with the edge as a number beside its bar, the over % beside its bar, and the number of records in its own column. Looks only.',
+        where: 'Archive > Per-Event Results / Platform Bias (laptop)',
+    },
+    {
         id: '853', date: '2026-11-21', title: 'Hit Rate boards as leaderboards; accuracy tiles fill the width',
         text: 'The Fantasy, SS and TD Hit Rate lists had picked up the Best Picks row look, so the floor % was clipped inside a small medal, the top row wore a crown and the event count sat in a lit tile. Each row now reads as a leaderboard line: the floor % on a plate marked FLOOR, the name, then a bar from the floor (solid) up to what was observed (faded, with a white tick), the stat and the number of events. A long faded stretch means a short sample. AI Pick Accuracy and Board CLV tiles fill the width with the hit rate or the average CLV as a big number, the record in the corner and the over/under or beat/other splits as small tiles. Looks only.',
         where: 'Archive > Hit Rate / AI Pick Accuracy / Board CLV (laptop)',
