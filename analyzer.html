@@ -51858,6 +51858,9 @@ html:not(.is-phone-web) .dsn-actions { padding-top: 1px; }
 .ab-pickw { display: flex; gap: 4px; min-width: 0; }
 .ab-pickw > * { flex: 1 1 0; min-width: 0; }
 .ab-pickw.has-spread > .ab-line { flex: 0 0 52px; }
+/* 861: ± flips a round spread's sign (the iPhone number pad has no minus). */
+.ab-pickw.has-spread > .ab-sign { flex: 0 0 34px; min-height: 34px; border-radius: 8px; border: 1px solid var(--line, rgba(255,255,255,.18)); background: rgba(255,255,255,.06); color: var(--text); font-size: 16px; font-weight: 700; cursor: pointer; padding: 0; }
+.ab-pickw.has-spread > .ab-sign:active { background: rgba(255,255,255,.16); }
 .ab-leg optgroup { font-style: normal; color: var(--gold); }
 .ab-leg optgroup option { color: var(--text); }
 .oc-grade { cursor: pointer; background: none; border: 1px dashed color-mix(in srgb, var(--gold) 55%, transparent); border-radius: 4px; padding: 0 4px; line-height: 1.4; }
