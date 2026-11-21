@@ -47,7 +47,7 @@ export declare function cardDateMs(raw: string): number;
 /** The card to wrap up: of the two UFCStats cards on hand (the upcoming one and the
  *  last completed one), the latest dated before today, since a card fought today is
  *  still going. The next card is the upcoming one, if it is a different card. */
-export declare function pickCardWeekCards(upcoming: unknown, lastCompleted: unknown, now?: number): {
+export declare function pickCardWeekCards(upcoming: unknown, lastCompleted: unknown, now?: number, ended?: Record<string, unknown> | null): {
     finished: CardWeekCard | null;
     next: CardWeekCard | null;
 };

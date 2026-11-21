@@ -119,6 +119,8 @@ export declare function linePace(d: LenDist, r: FighterRates, lines: FpxLines, t
  *  `revPerMin`: his reversal pace. */
 export type FpxTune = {
     ns?: FpxNs | null;
+    nsp?: FpxNsp | null;
+    oppCtrlPace?: number;
     winPace?: {
         ss: number;
         td: number;
@@ -165,6 +167,49 @@ export declare function nonSigFit(hist: Array<{
     totStr?: number | null;
     ctrlSecs?: number | null;
 }> | null | undefined, k?: number): FpxNs | null;
+export declare const NS_LEAGUE: {
+    ss: number;
+    ctrl: number;
+    held: number;
+    min: number;
+    td: number;
+};
+export declare const NS_K = 30;
+export declare const FPX_NS_MUL = 1.05;
+export type FpxNsp = {
+    own: number;
+    opp: number;
+    n: number;
+    on: number;
+};
+type NsHist = {
+    sigStr?: number | null;
+    totStr?: number | null;
+    ctrlSecs?: number | null;
+    timeSecs?: number | null;
+    td?: number | null;
+    oppStats?: {
+        sigStr?: number | null;
+        totStr?: number | null;
+        ctrlSecs?: number | null;
+    } | null;
+};
+export declare function nsLeague(ss: number, ctrlMin: number, heldMin: number, t: number, td: number): number;
+/** His non-sig factor and the opponent's give-up factor (1 = league). Null
+ *  when neither record has a usable fight. */
+export declare function nonSigProfile(own: NsHist[] | null | undefined, opp: NsHist[] | null | undefined, k?: number): FpxNsp | null;
+/** Expected non-sig strikes for this SS, his control, the control he's under,
+ *  the minutes and his takedowns. */
+export declare function nonSigExpected(p: FpxNsp, ss: number, ctrlSec: number, heldSec: number, t: number, td: number): number;
+/** The control seconds his opponent should have on him in this ending: the
+ *  opponent's matchup control pace over the minutes, more when the opponent
+ *  wins, never more than the minutes he isn't controlling himself. */
+export declare function heldCtrlSec(oppPace: number, t: number, pWin: number, won: boolean, ownCtrlSec: number, ctrlWinPace?: number): number;
+/** His control per minute over his record (seconds). */
+export declare function ctrlPerMin(hist: Array<{
+    ctrlSecs?: number | null;
+    timeSecs?: number | null;
+}> | null | undefined): number;
 /** Fantasy points for one ending, UD/Pick6/Betr scoring and PrizePicks'. The
  *  60-second R1 finish bonus is left out here (see pQuickR1). */
 export declare function scenarioFp(s: FpxStats, won: boolean, method: string, round: number, t: number): {

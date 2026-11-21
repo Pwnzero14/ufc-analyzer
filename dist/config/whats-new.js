@@ -6,6 +6,26 @@
 //   open: a selector the window's OPEN button clicks (a More menu item, a tab).
 export const WHATS_NEW = [
     {
+        id: '867', date: '2026-11-21', title: 'Reason Scorecard and SS Stack Scorecard as readouts',
+        text: 'On a wide window the Reason Scorecard explainer reads as one column beside its tiles, with a strip under them that splits every tracked reason by verdict: add an edge, wrong way, no extra edge, still collecting. Each reason\u2019s \u201cits way\u201d rate sits on a bar with a white tick at the side alone (green when it beats it, red when it trails), the points gap is a chip, and the folded lists open from full-width bars. The SS Stack Scorecard puts its six tiles across the panel with a white tick at what the replay promised, groups the stacks under their card with that card\u2019s tally, and shows each leg as a gauge with its line at the middle tick (a fill past it went over), plus DK\u2019s distance price on a bar with a gold tick at 60%. The phone keeps its layout. Looks only.',
+        where: 'Archive > Reason Scorecard / SS Stack Scorecard (laptop)',
+    },
+    {
+        id: '866', date: '2026-11-21', title: 'Non-significant strikes count the control he is under',
+        text: 'Underdog, Pick6 and Betr pay 0.2 for every strike, significant or not. The predictor used to guess his non-significant strikes from his SS and his own control only, so a fighter pinned on the fence or held down who keeps digging short shots (Horiguchi: 17 SS but 158 total strikes while Almabayev held him 9:43) got almost nothing for it. Now the estimate comes from about 17,600 UFC fighter-fights: his SS, his control, the control his opponent should have on him, the minutes and his takedowns. On top of that, how far his own record runs above that, and how much this opponent gives up (Almabayev\u2019s opponents land 63% more than usual). It feeds the endings table, the most likely win and loss, the UD\u00b7P6 cards, the STR box in WHAT IF (its hint shows both factors) and the Scenario dial\u2019s FP legs. On 772 past UD/Pick6/Betr FP lines: right side 53.0% \u2192 54.1%, Brier .2563 \u2192 .2554, better in both halves of the season. Nights like Horiguchi\u2019s 141 still can\u2019t be called ahead from records: his decision win now shows about 43 non-sig strikes instead of 24. The board\u2019s leans don\u2019t change; FP TARGETS and the fantasy predictor\u2019s Challenger read the new numbers.',
+        where: 'Fight card > a fighter > \ud83e\uddee Fantasy line predictor (WHAT IF) and \ud83c\udfb2 Scenario dial',
+    },
+    {
+        id: '865', date: '2026-11-21', title: 'FP allowed counts reversals, fighter histories refresh after the card',
+        text: 'FP ALLOWED BY in Stat Head-to-Head (and the opponent rows the archive writes) left out the other fighter\u2019s reversals, 5 points each: Horiguchi showed 71.5 against Almabayev when he scored 76.47. Reversals now count, and fighters saved before this fix load again once. A fight that just ended could also be missing from one fighter\u2019s FP HISTORY while his opponent\u2019s showed it, because a tab opened before the card kept old copies until 6 PM or later. Now a fighter loads again as soon as the card\u2019s Fight night recap is saved (every fight has a result), and the check renews every minute.',
+        where: 'Open fight > FP > Stat Head-to-Head',
+    },
+    {
+        id: '864', date: '2026-11-21', title: 'Card week opens the night of the card',
+        text: 'Card week used to wait until midnight after a card before it would wrap it up. Now it counts the card as finished as soon as every fight has a result (the moment Fight night shows its NIGHT RECAP), so you can back up, settle, learn and clear the lines right after the main event. Autopilot still runs by itself the morning after.',
+        where: '\u22ef More > \ud83d\uddd3 Card week',
+    },
+    {
         id: '863', date: '2026-11-21', title: 'Promotion Board and Rule Miner as readouts',
         text: 'On a wide window the Promotion Board explainer reads as one column beside four tiles: what is in the model, what is ready, what is on pace (hitting 58%+ but short of 40 calls) and what is below the bar. Each record sits on a full-width bar with a white tick at 50% and a gold tick at the 58% promotion line, and a source short of its 40 calls shows a chip that fills toward them. Rule Miner records get full-width bars too, the held-out bar has a white tick at the side alone, and a new EDGE chip says by how many points the rule beat it.',
         where: 'Archive > Promotion Board / Rule Miner (laptop)',

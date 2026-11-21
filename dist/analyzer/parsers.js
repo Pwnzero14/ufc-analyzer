@@ -266,6 +266,8 @@ export function parseFightDetailStatsOpponent(html, fighterName, fighterDetailUr
     const totStr = firstNum(val(4));
     const td = firstNum(val(5));
     const sub = firstNum(val(7));
+    // 865: reversals too, or the opponent's FP misses 5 a reversal (Horiguchi 11-21: 71.5 vs 76.47).
+    const rev = firstNum(val(8));
     let ctrlSecs = null;
     const ctrlM = val(9).match(/(\d+):(\d{2})/);
     if (ctrlM)
@@ -306,6 +308,6 @@ export function parseFightDetailStatsOpponent(html, fighterName, fighterDetailUr
             break;
         }
     }
-    return { oppName, kd, sigStr, sigStrR1, sigStrBody, sigStrLeg, totStr, td, sub, ctrlSecs };
+    return { oppName, kd, sigStr, sigStrR1, sigStrBody, sigStrLeg, totStr, td, sub, rev, ctrlSecs };
 }
 //# sourceMappingURL=parsers.js.map
