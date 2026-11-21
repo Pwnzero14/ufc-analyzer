@@ -1060,6 +1060,33 @@ async function removePlacedParlay(evKey: string, id: string): Promise<boolean> {
   } catch { return false; }
 }
 
+/**
+ * 852 — remove one placed LEG from My Placed Ledger by its key. The leg-level
+ * twin of removePlacedParlay: a straight bet cashed out early, or recorded by
+ * mistake, used to stay in the ledger even with its stake and payout zeroed,
+ * because zeroing money leaves the leg itself (and its grade) in place. The
+ * record goes entirely, so it leaves My Bets, Bet Check, the money totals and
+ * your record together. Settling only ever grades legs that exist, so nothing
+ * re-creates it. On the phone the same write reaches the laptop as a delete op
+ * through the outbox (phone-shim diffBets).
+ */
+async function removePlacedLeg(evKey: string, legKey: string): Promise<boolean> {
+  try {
+    const payload = await storageGet<Record<string, unknown>>([STORAGE_BEST_PICKS_PLACED_KEY]);
+    const raw = payload[STORAGE_BEST_PICKS_PLACED_KEY];
+    const all = raw && typeof raw === 'object' && !Array.isArray(raw) ? { ...(raw as Record<string, Record<string, BestPicksPlacedRecord>>) } : {};
+    const legs = all[evKey] ? { ...all[evKey] } : null;
+    if (!legs || !legs[legKey]) return false;
+    delete legs[legKey];
+    if (Object.keys(legs).length) all[evKey] = legs; else delete all[evKey];
+    await storageSet({ [STORAGE_BEST_PICKS_PLACED_KEY]: all });
+    // The current card's ● PLACED map is written back whole by
+    // persistBestPicksPlaced; drop the leg there too so it cannot come back.
+    if (String(evKey) === bestPicksEventKey()) { bestPicksPlaced.delete(legKey); bestPicksPlacedSig = ''; }
+    return true;
+  } catch { return false; }
+}
+
 // GLOW-UP 180: module-level cache so the synchronous Parlay Lab render can
 // read the personal record without a storage round-trip; refreshed async
 // and signature-gated so it re-renders exactly once when the data changes.
@@ -30246,7 +30273,7 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
           : `<button class="plc-money" data-plcm-ev="${escM(e.evKey)}" data-plcm-key="${escM(l.legKey)}" data-plcm-settled="${l.outcome === 'pending' ? '' : '1'}" title="Straight bet: risked $${fmtMoney(lStake)}${lPayout != null ? `, TO WIN $${fmtMoney(lPayout)} total return` : ' — no TO WIN recorded'}.${lActual ? ` The book actually returned $${fmtMoney(lReturned!)}.` : lPL != null ? ' P&L below is PROJECTED from TO WIN and assumes all-or-nothing — record the actual return if it paid a partial.' : ''} Click to edit.">$${fmtMoney(lStake)}${lPL != null ? ` <i class="plp-pl ${lPL >= 0 ? 'pos' : 'neg'}${lActual ? '' : ' est'}">${lActual ? '' : '≈'}${lPL >= 0 ? '+' : '−'}$${fmtMoney(Math.abs(lPL))}</i>` : ''}</button>`;
         const searchKey = ledgerSearchKey(`${r.name} ${r.opponent || ''}`);
         return `<div class="plg-leg${nFight > 1 ? ' in-group' : ''}${isGroupHead ? ' group-head' : ''}${hm ? ` is-hedge hedge-${hm.kind}` : ''}" data-outcome="${l.outcome}" data-name="${searchKey}" data-book="${ledgerFacetKey(String(r.book || ''))}" data-stat="${ledgerFacetKey(String(r.source || ''))}" data-side="${ledgerFacetKey(String(r.dir || ''))}" data-timing="${timingCohort(e.evKey, Number(r.placedAt) || 0)?.key || ''}" style="--plg-i:${Math.min(rowI, 28)}">
-          <span class="plc-name" data-who="${ledgerSearchKey(r.name)}"><span class="plc-nm" title="${String(r.pretty).replace(/"/g, '&quot;')}">${r.pretty}</span>${legMoney}${whyBtnHtml('leg', e.evKey, l.legKey, r.why, r.whyLate, l.outcome !== 'pending', 'why-in-name')}</span>
+          <span class="plc-name" data-who="${ledgerSearchKey(r.name)}"><span class="plc-nm" title="${String(r.pretty).replace(/"/g, '&quot;')}">${r.pretty}</span>${legMoney}${whyBtnHtml('leg', e.evKey, l.legKey, r.why, r.whyLate, l.outcome !== 'pending', 'why-in-name')}<button type="button" class="plc-remove" data-plcr-ev="${escM(e.evKey)}" data-plcr-key="${escM(l.legKey)}" data-plcr-sum="${escM(`${r.pretty} ${r.dir || ''} ${r.line ?? ''} ${String(r.statLabel || '').toUpperCase()}${r.bookLabel ? ` (${r.bookLabel})` : ''}`.replace(/\s+/g, ' ').trim())}" title="Remove this leg from the ledger: a cashed-out bet, or one recorded by mistake. It leaves My Bets, your record and the money totals.">✕</button></span>
           <span class="plc-bet"${hm ? ` title="${hedgeTip}"` : ''}>${outcomeKind(r.source) ? outcomeBetHtml(r.source, r.dir, r.statLabel, r.name) : mostProp(r.source) ? `<b class="bps-dir ov" title="${mostProp(r.source)!.label}: ${prettyName(String(r.name))} ${mostProp(r.source)!.says} ${prettyName(String(r.opponent || 'his opponent')).replace(/"/g, '&quot;')}. ${mostProp(r.source)!.tie ? 'Wins on equal counts.' : 'A tie loses.'}">${mostProp(r.source)!.tie ? 'TIE' : 'MOST'}</b>${statCellHtml(String(r.source), String(r.statLabel), String(r.name), r.book, null, 'OVER', false, l.outcome === 'pending' ? null : l.actual)}` : `<b class="bps-dir ${r.dir === 'OVER' ? 'ov' : 'un'}">${r.dir}</b><span class="bps-line">${r.line ?? '—'}</span>${statCellHtml(String(r.source), String(r.statLabel), String(r.name), r.book, r.line, String(r.dir), String(e.evKey).trim().toLowerCase() === bestPicksEventKey())}`}</span>
           <span class="bps-vs">${r.opponent ? `vs ${r.opponent}` : ''}</span>
           <span class="plc-book-cell">${r.bookLabel ? `<span class="plg-book ${bookTone(r.book)}">${r.bookLabel}</span>` : ''}</span>
@@ -34959,6 +34986,19 @@ Optional note (e.g. "Ochoa withdrew"). Leave blank to skip.`, '');
       const d = btn.dataset;
       const line = d.rsgL ? Number(d.rsgL) : NaN;
       openJudgesModal(d.rsgF || '', Number(d.rsgR), Number.isFinite(line) ? line : null, () => void renderArchivePanel(container));
+    });
+  });
+  // 852 — ✕ on a placed leg (cashed out, or recorded by mistake).
+  container.querySelectorAll<HTMLElement>('.plc-remove').forEach(btn => {
+    btn.addEventListener('click', async (ev) => {
+      ev.stopPropagation();
+      const evKey = btn.dataset.plcrEv || '';
+      const key = btn.dataset.plcrKey || '';
+      if (!evKey || !key) return;
+      if (!confirm(`Remove this placed leg?\n\n${btn.dataset.plcrSum || key}\n\nIt leaves My Placed Ledger, My Bets, your record and the money totals. Add it again from Add bet if this was a mistake.`)) return;
+      const ok = await removePlacedLeg(evKey, key);
+      showToast(ok ? '✕ Leg removed from ledger' : 'Could not remove that leg');
+      if (ok) void renderArchivePanel(container);
     });
   });
   container.querySelectorAll<HTMLElement>('.plp-remove').forEach(btn => {
