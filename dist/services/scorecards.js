@@ -11,7 +11,8 @@
 // opponent's (30-27 is 3). The leg covers when that plus its spread is above 0
 // (outcome-bets.ts).
 //
-// Corners: the image's file name is "<red>-vs-<blue>" and the red corner's
+// Corners: the image's file name was "<red>-vs-<blue>" (862: from 11-21 it is
+// "<winner>-def-<loser>", so corners come from the card's ufc.com event page) and the red corner's
 // scores are on the left. On a decision the judges' totals must also agree
 // with who won; a card that doesn't is left alone. Anything that doesn't read
 // cleanly leaves the leg for his ○ tap.
@@ -148,6 +149,9 @@ export function articleImages(html) {
         const raw = attr('data-src') || widest || attr('src');
         if (!raw || raw.startsWith('data:'))
             continue;
+        // 862: a fight photo standing in until the card goes up, not a scorecard.
+        if (/gettyimages/i.test(raw))
+            continue;
         const url = new URL(raw.replace(/&amp;/g, '&'), 'https://www.ufc.com').href;
         const file = decodeURIComponent(new URL(url).pathname.split('/').pop() || '').replace(/\.[a-z0-9]+$/i, '').toLowerCase()
             .replace(/^(official-)?scorecards?[-_]/, '').replace(/[-_]\d+$/, '');
@@ -181,6 +185,34 @@ export function imageFor(images, f) {
         const ws = words(image.heading);
         if (names(ws, f.fighter) && names(ws, f.opponent))
             return { image, fighterRed: null };
+    }
+    return null;
+}
+/** 862: the card's ufc.com event page, as the scorecards article links it. */
+export function eventLink(articleHtml) {
+    const m = articleHtml.match(/href="((?:https?:\/\/(?:www\.)?ufc\.com)?\/event\/[a-z0-9-]+)"/i);
+    return m ? new URL(m[1], 'https://www.ufc.com').href : null;
+}
+/** 862: each bout's corners from the ufc.com event page (red listed first). From
+ *  11-21 the scorecard images are named "<winner>-def-<loser>", not
+ *  "<red>-vs-<blue>", so a finish's corners come from here. */
+export function eventCorners(eventHtml) {
+    const out = [];
+    const re = /c-listing-fight__corner-name--red"[^>]*>([\s\S]*?)<\/div>[\s\S]*?c-listing-fight__corner-name--blue"[^>]*>([\s\S]*?)<\/div>/gi;
+    for (const m of eventHtml.matchAll(re)) {
+        const red = words(stripTags(m[1])), blue = words(stripTags(m[2]));
+        if (red.length && blue.length)
+            out.push({ red, blue });
+    }
+    return out;
+}
+/** 862: whether the fighter is the red corner, from the event page's bouts. */
+export function cornerFromEvent(corners, f) {
+    for (const c of corners) {
+        if (names(c.red, f.fighter) && names(c.blue, f.opponent))
+            return true;
+        if (names(c.red, f.opponent) && names(c.blue, f.fighter))
+            return false;
     }
     return null;
 }
@@ -336,17 +368,21 @@ export async function readCardScorecards(event, fights, deps) {
     catch (e) {
         listProblem = e instanceof Error ? e.message : String(e);
     }
-    if (article)
-        images = articleImages(await deps.text(article));
+    let articleHtml = '';
+    if (article) {
+        articleHtml = await deps.text(article);
+        images = articleImages(articleHtml);
+    }
     // 581: the list page can be missing, slow to link a card, or shaped
     // differently than expected; try the addresses ufc.com names these at.
     if (!images.length) {
         for (const url of guessArticles(event)) {
             if (url === article)
                 continue;
-            let got;
+            let got, html;
             try {
-                got = articleImages(await deps.text(url));
+                html = await deps.text(url);
+                got = articleImages(html);
             }
             catch {
                 continue;
@@ -354,6 +390,7 @@ export async function readCardScorecards(event, fights, deps) {
             if (got.length) {
                 article = url;
                 images = got;
+                articleHtml = html;
                 break;
             }
         }
@@ -363,6 +400,21 @@ export async function readCardScorecards(event, fights, deps) {
     if (!images.length)
         return { rows: [], notes: [`the article has no scorecard images yet (${article})`], article };
     const rows = [];
+    // 862: corners for images that don't name them, read once from the event page.
+    let corners = null;
+    const cornersFor = async (f) => {
+        if (corners == null) {
+            corners = [];
+            const ev = eventLink(articleHtml);
+            if (ev) {
+                try {
+                    corners = eventCorners(await deps.text(ev));
+                }
+                catch { /* left for a tap */ }
+            }
+        }
+        return cornerFromEvent(corners, f);
+    };
     for (const f of fights) {
         const hit = imageFor(images, f);
         if (!hit) {
@@ -370,8 +422,9 @@ export async function readCardScorecards(event, fights, deps) {
             continue;
         }
         try {
+            const fighterRed = hit.fighterRed ?? await cornersFor(f);
             const { px, w, h } = await deps.pixels(hit.image.url);
-            const got = rowsFromCard(f, readScorecard(px, w, h), hit.fighterRed);
+            const got = rowsFromCard(f, readScorecard(px, w, h), fighterRed);
             rows.push(...got.rows);
             notes.push(got.note);
         }

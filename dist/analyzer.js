@@ -11296,7 +11296,7 @@ function buildFantasyPredictorHtml(f, opp) {
       <label>SS <input type="number" min="0" step="1" data-fpx-in="ss">${lineHint(st.ssL)}</label>
       <label title="Strikes landed, all of them: UFCStats' Total strikes, significant included. Underdog, Pick6 and Betr pay 0.2 for each and 0.2 more for each significant one (the SS box). Starts at his own non-sig rate for these SS and this much control; type your own.">STR <input type="number" min="0" step="1" data-fpx-in="str"><em class="fpx-hint" data-fpx-strhint></em></label>
       <label>TD <input type="number" min="0" step="1" data-fpx-in="td">${lineHint(st.tdL)}</label>
-      <label>CTRL m <input type="number" min="0" step="0.5" data-fpx-in="ctrl">${lineHint(st.ctrlL)}</label>
+      <label title="Control time as minutes:seconds, e.g. 0:49 or 2:15. A plain number is minutes (1.5 = 1:30).">CTRL m:ss <input type="text" inputmode="decimal" placeholder="0:49" size="5" data-fpx-in="ctrl"><em class="fpx-hint" data-fpx-ctrlhint></em>${lineHint(st.ctrlL)}</label>
       <label>KD <input type="number" min="0" step="1" data-fpx-in="kd"></label>
       <label title="Reversals and sweeps: 5 each on Underdog / Pick6 / Betr, nothing on PrizePicks. Starts at his own rate.">REV <input type="number" min="0" step="1" data-fpx-in="rev"></label>
       <label class="fpx-q" title="Underdog / Pick6 / Betr add 25 for a finish inside the first 60 seconds"><input type="checkbox" data-fpx-in="quick"> inside 60s</label>
@@ -12059,7 +12059,7 @@ function fpxStrEstimate(panel) {
     if (!st || !el)
         return;
     const num = (k) => Math.max(0, Number(panel.querySelector(`[data-fpx-in="${k}"]`)?.value) || 0);
-    const est = fpxStrFor(st, num('ss'), num('ctrl'));
+    const est = fpxStrFor(st, num('ss'), fpxCtrlRead(panel) / 60);
     const hint = panel.querySelector('[data-fpx-strhint]');
     if (el.dataset['auto'] === '0') {
         if (hint)
@@ -12069,6 +12069,29 @@ function fpxStrEstimate(panel) {
     el.value = String(est);
     if (hint)
         hint.textContent = st.ns ? `est. ${st.ns.a.toFixed(2)}/SS + ${st.ns.b.toFixed(1)}/ctrl min · ${st.ns.n} fights` : 'est. from his pace';
+}
+/** 862: the CTRL box reads m:ss ("0:49", ":49", "2:05") or plain minutes ("1.5"); seconds. */
+function fpxCtrlSecs(v) {
+    const t = String(v ?? '').trim().replace(/[^\d:.]/g, '');
+    if (!t)
+        return 0;
+    if (t.includes(':')) {
+        const [m, sec] = t.split(':');
+        const mm = Number(m || 0), ss = Number(sec || 0);
+        return Number.isFinite(mm) && Number.isFinite(ss) ? Math.max(0, Math.round(mm * 60 + ss)) : 0;
+    }
+    const n = Number(t);
+    return Number.isFinite(n) ? Math.max(0, Math.round(n * 60)) : 0;
+}
+const fpxClock = (sec) => `${Math.floor(sec / 60)}:${String(Math.round(sec % 60)).padStart(2, '0')}`;
+/** Seconds of control in the WHAT IF box, and the hint beside it saying how it read. */
+function fpxCtrlRead(panel) {
+    const el = panel.querySelector('[data-fpx-in="ctrl"]');
+    const sec = fpxCtrlSecs(el?.value);
+    const hint = panel.querySelector('[data-fpx-ctrlhint]');
+    if (hint)
+        hint.textContent = el && el.value.trim() !== '' ? `= ${sec}s${el.value.includes(':') ? '' : ` (${fpxClock(sec)})`}` : '';
+    return sec;
 }
 function fpxRead(panel) {
     try {
@@ -12095,7 +12118,7 @@ function fpxDefaults(panel) {
         el.value = v; };
     set('ss', String(Math.round(s.ss)));
     set('td', String(Math.round(s.td)));
-    set('ctrl', (Math.round(s.ctrlSec / 30) / 2).toString());
+    set('ctrl', fpxClock(Math.round(s.ctrlSec)));
     set('kd', String(Math.round(s.kd)));
     // 666: strikes (all of them) and reversals, each its own box.
     set('rev', String(Math.round(s.rev ?? 0)));
@@ -12126,11 +12149,11 @@ function fpxScore(panel) {
     // 666: strikes are their own box (all strikes landed, SS included); an empty box
     // reads as his estimate. Sub attempts (PrizePicks only) ride at his pace.
     const strBox = q('str')?.value;
-    const strV = Math.max(ssV, strBox != null && strBox !== '' ? num('str') : fpxStrFor(st, ssV, num('ctrl')));
+    const strV = Math.max(ssV, strBox != null && strBox !== '' ? num('str') : fpxStrFor(st, ssV, fpxCtrlRead(panel) / 60));
     const nonSig = strV - ssV;
     const revV = num('rev');
     const sub = st.pace.sub * t + (won && method === 'SUB' ? 1 : 0);
-    const stats = { ss: ssV, nonSig, td: num('td'), ctrlSec: num('ctrl') * 60, kd: num('kd'), sub, rev: revV };
+    const stats = { ss: ssV, nonSig, td: num('td'), ctrlSec: fpxCtrlRead(panel), kd: num('kd'), sub, rev: revV };
     const fp = scenarioFp(stats, won, method, round, t);
     const ud = fp.ud + (quickEl?.checked ? FANTASY_SCORING.quickWinBonus : 0);
     // The sum, term by term (Underdog / Pick6 / Betr): 0.2 a strike, 0.2 more a significant one.
