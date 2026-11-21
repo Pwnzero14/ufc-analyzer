@@ -16,6 +16,11 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: '862', date: '2026-11-21', title: 'Round spreads grade on finishes again, CTRL box takes m:ss',
+    text: 'ufc.com changed how it names its scorecard images on 11-21 (winner-def-loser instead of red-vs-blue), so a fight that ended in a finish couldn\u2019t tell which corner was which and a round spread on an earlier round sat on GRADE. The laptop now reads the corners from the card\u2019s ufc.com event page and grades it a few minutes after the scorecard goes up, as before. Fight photos ufc.com posts before a scorecard are skipped. In the fantasy predictor\u2019s WHAT IF row the CTRL box now reads minutes:seconds (0:49, 2:15); a plain number still means minutes, and the box shows the seconds it read (= 49s) so .49 can\u2019t pass for 0:49.',
+    where: 'My Bets (round spread legs) \u00b7 fighter panel > \ud83e\uddee FANTASY LINE PREDICTOR > WHAT IF',
+  },
+  {
     id: '861', date: '2026-11-21', title: 'Round spreads take a minus on the phone',
     text: 'In Add bet, a RND SPREAD line box opened the iPhone number pad, which has no minus or plus key, so -1.5 couldn\u2019t be typed. It now opens the regular keyboard, and a \u00b1 button beside it flips the sign: type 1.5, tap \u00b1 for -1.5, tap again for +1.5.',
     where: '\uff0b Add bet > Fight result > RND SPREAD',
