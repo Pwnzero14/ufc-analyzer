@@ -16,6 +16,11 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: '863', date: '2026-11-21', title: 'Promotion Board and Rule Miner as readouts',
+    text: 'On a wide window the Promotion Board explainer reads as one column beside four tiles: what is in the model, what is ready, what is on pace (hitting 58%+ but short of 40 calls) and what is below the bar. Each record sits on a full-width bar with a white tick at 50% and a gold tick at the 58% promotion line, and a source short of its 40 calls shows a chip that fills toward them. Rule Miner records get full-width bars too, the held-out bar has a white tick at the side alone, and a new EDGE chip says by how many points the rule beat it.',
+    where: 'Archive > Promotion Board / Rule Miner (laptop)',
+  },
+  {
     id: '862', date: '2026-11-21', title: 'Round spreads grade on finishes again, CTRL box takes m:ss',
     text: 'ufc.com changed how it names its scorecard images on 11-21 (winner-def-loser instead of red-vs-blue), so a fight that ended in a finish couldn\u2019t tell which corner was which and a round spread on an earlier round sat on GRADE. The laptop now reads the corners from the card\u2019s ufc.com event page and grades it a few minutes after the scorecard goes up, as before. Fight photos ufc.com posts before a scorecard are skipped. In the fantasy predictor\u2019s WHAT IF row the CTRL box now reads minutes:seconds (0:49, 2:15); a plain number still means minutes, and the box shows the seconds it read (= 49s) so .49 can\u2019t pass for 0:49.',
     where: 'My Bets (round spread legs) \u00b7 fighter panel > \ud83e\uddee FANTASY LINE PREDICTOR > WHAT IF',

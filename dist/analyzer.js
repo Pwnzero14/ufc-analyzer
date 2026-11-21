@@ -11296,7 +11296,7 @@ function buildFantasyPredictorHtml(f, opp) {
       <label>SS <input type="number" min="0" step="1" data-fpx-in="ss">${lineHint(st.ssL)}</label>
       <label title="Strikes landed, all of them: UFCStats' Total strikes, significant included. Underdog, Pick6 and Betr pay 0.2 for each and 0.2 more for each significant one (the SS box). Starts at his own non-sig rate for these SS and this much control; type your own.">STR <input type="number" min="0" step="1" data-fpx-in="str"><em class="fpx-hint" data-fpx-strhint></em></label>
       <label>TD <input type="number" min="0" step="1" data-fpx-in="td">${lineHint(st.tdL)}</label>
-      <label>CTRL m <input type="number" min="0" step="0.5" data-fpx-in="ctrl">${lineHint(st.ctrlL)}</label>
+      <label title="Control time as minutes:seconds, e.g. 0:49 or 2:15. A plain number is minutes (1.5 = 1:30).">CTRL m:ss <input type="text" inputmode="decimal" placeholder="0:49" size="5" data-fpx-in="ctrl"><em class="fpx-hint" data-fpx-ctrlhint></em>${lineHint(st.ctrlL)}</label>
       <label>KD <input type="number" min="0" step="1" data-fpx-in="kd"></label>
       <label title="Reversals and sweeps: 5 each on Underdog / Pick6 / Betr, nothing on PrizePicks. Starts at his own rate.">REV <input type="number" min="0" step="1" data-fpx-in="rev"></label>
       <label class="fpx-q" title="Underdog / Pick6 / Betr add 25 for a finish inside the first 60 seconds"><input type="checkbox" data-fpx-in="quick"> inside 60s</label>
@@ -12059,7 +12059,7 @@ function fpxStrEstimate(panel) {
     if (!st || !el)
         return;
     const num = (k) => Math.max(0, Number(panel.querySelector(`[data-fpx-in="${k}"]`)?.value) || 0);
-    const est = fpxStrFor(st, num('ss'), num('ctrl'));
+    const est = fpxStrFor(st, num('ss'), fpxCtrlRead(panel) / 60);
     const hint = panel.querySelector('[data-fpx-strhint]');
     if (el.dataset['auto'] === '0') {
         if (hint)
@@ -12069,6 +12069,29 @@ function fpxStrEstimate(panel) {
     el.value = String(est);
     if (hint)
         hint.textContent = st.ns ? `est. ${st.ns.a.toFixed(2)}/SS + ${st.ns.b.toFixed(1)}/ctrl min · ${st.ns.n} fights` : 'est. from his pace';
+}
+/** 862: the CTRL box reads m:ss ("0:49", ":49", "2:05") or plain minutes ("1.5"); seconds. */
+function fpxCtrlSecs(v) {
+    const t = String(v ?? '').trim().replace(/[^\d:.]/g, '');
+    if (!t)
+        return 0;
+    if (t.includes(':')) {
+        const [m, sec] = t.split(':');
+        const mm = Number(m || 0), ss = Number(sec || 0);
+        return Number.isFinite(mm) && Number.isFinite(ss) ? Math.max(0, Math.round(mm * 60 + ss)) : 0;
+    }
+    const n = Number(t);
+    return Number.isFinite(n) ? Math.max(0, Math.round(n * 60)) : 0;
+}
+const fpxClock = (sec) => `${Math.floor(sec / 60)}:${String(Math.round(sec % 60)).padStart(2, '0')}`;
+/** Seconds of control in the WHAT IF box, and the hint beside it saying how it read. */
+function fpxCtrlRead(panel) {
+    const el = panel.querySelector('[data-fpx-in="ctrl"]');
+    const sec = fpxCtrlSecs(el?.value);
+    const hint = panel.querySelector('[data-fpx-ctrlhint]');
+    if (hint)
+        hint.textContent = el && el.value.trim() !== '' ? `= ${sec}s${el.value.includes(':') ? '' : ` (${fpxClock(sec)})`}` : '';
+    return sec;
 }
 function fpxRead(panel) {
     try {
@@ -12095,7 +12118,7 @@ function fpxDefaults(panel) {
         el.value = v; };
     set('ss', String(Math.round(s.ss)));
     set('td', String(Math.round(s.td)));
-    set('ctrl', (Math.round(s.ctrlSec / 30) / 2).toString());
+    set('ctrl', fpxClock(Math.round(s.ctrlSec)));
     set('kd', String(Math.round(s.kd)));
     // 666: strikes (all of them) and reversals, each its own box.
     set('rev', String(Math.round(s.rev ?? 0)));
@@ -12126,11 +12149,11 @@ function fpxScore(panel) {
     // 666: strikes are their own box (all strikes landed, SS included); an empty box
     // reads as his estimate. Sub attempts (PrizePicks only) ride at his pace.
     const strBox = q('str')?.value;
-    const strV = Math.max(ssV, strBox != null && strBox !== '' ? num('str') : fpxStrFor(st, ssV, num('ctrl')));
+    const strV = Math.max(ssV, strBox != null && strBox !== '' ? num('str') : fpxStrFor(st, ssV, fpxCtrlRead(panel) / 60));
     const nonSig = strV - ssV;
     const revV = num('rev');
     const sub = st.pace.sub * t + (won && method === 'SUB' ? 1 : 0);
-    const stats = { ss: ssV, nonSig, td: num('td'), ctrlSec: num('ctrl') * 60, kd: num('kd'), sub, rev: revV };
+    const stats = { ss: ssV, nonSig, td: num('td'), ctrlSec: fpxCtrlRead(panel), kd: num('kd'), sub, rev: revV };
     const fp = scenarioFp(stats, won, method, round, t);
     const ud = fp.ud + (quickEl?.checked ? FANTASY_SCORING.quickWinBonus : 0);
     // The sum, term by term (Underdog / Pick6 / Betr): 0.2 a strike, 0.2 more a significant one.
@@ -32959,17 +32982,25 @@ async function renderArchivePanel(container) {
             const status = c.trackOnly ? 'TRACK ONLY' : c.inModel ? (c.kind === 'scout' && !_promos['scout'] ? 'IN THE MODEL (v74)' : 'IN THE MODEL') : autoOff ? 'SWITCHED ITSELF OFF' : lucky(c) ? 'LUCKY?' : r ? 'READY' : c.n ? `${c.n}/${PROMO_MIN_N} CALLS` : 'NO RECORD YET';
             const cls = c.inModel ? 'in' : r ? 'ready' : 'wait';
             const recTxt = `${c.hit}/${c.n}`;
+            // 863: the calls chip doubles as a progress bar toward the ${PROMO_MIN_N}-call bar (laptop).
+            const callsAttr = !c.trackOnly && !c.inModel && !autoOff && !lucky(c) && !r && c.n ? ` is-calls" style="--c:${Math.min(1, c.n / PROMO_MIN_N).toFixed(3)}` : '';
             const btn = phone || c.trackOnly ? '' : c.inModel
                 ? `<button type="button" class="promo-btn out" data-promo-id="${c.id}" data-promo-on="0" data-promo-rec="${recTxt}" title="Take it out of the model: it stops moving leans from the next refresh. Its record keeps counting.">TAKE OUT</button>`
                 : r || (c.kind === 'scout')
                     ? `<button type="button" class="promo-btn in" data-promo-id="${c.id}" data-promo-on="1" data-promo-rec="${recTxt}" title="Let it move the leans: +${PROMO_AGREE_CONF} confidence when it calls the lean’s side, −${PROMO_AGAINST_CONF} when it calls the other. Never flips a lean.">${c.kind === 'scout' ? 'PUT BACK' : 'PROMOTE'}</button>`
                     : '';
             const basis = c.kind === 'challenger' ? 'where it differs from the live lean' : 'every graded lean';
-            return `<div class="promo-row ${cls}"><span class="promo-i">${c.icon}</span><span class="promo-t" title="${tpEsc(c.what)}">${tpEsc(c.title)}<em>${tpEsc(c.extra)}</em></span><span class="promo-r" title="${recTxt} ${basis}"><b>${pct(c.hit, c.n)}</b><i>${recTxt}</i></span><span class="promo-s ${cls}">${status}</span><span class="promo-a">${btn}</span></div>`;
+            return `<div class="promo-row ${cls}"><span class="promo-i">${c.icon}</span><span class="promo-t" title="${tpEsc(c.what)}">${tpEsc(c.title)}<em>${tpEsc(c.extra)}</em></span><span class="promo-r" title="${recTxt} ${basis}"><b>${pct(c.hit, c.n)}</b><i>${recTxt}</i><span class="promo-mk" style="--bar:${Math.round(PROMO_MIN_RATE * 100)}"></span></span><span class="promo-s ${cls}${callsAttr}">${status}</span><span class="promo-a">${btn}</span></div>`;
         }).join('') + (quiet.length ? `<div class="promo-row wait"><span class="promo-i">⚑</span><span class="promo-t" title="${tpEsc(quiet.map(c => c.title).join(' · '))}">${quiet.length} more with no graded calls yet<em>${tpEsc(quiet.slice(0, 4).map(c => c.title).join(' · '))}${quiet.length > 4 ? ' …' : ''}</em></span><span class="promo-r"><b>—</b></span><span class="promo-s wait">WAITING</span><span class="promo-a"></span></div>` : '');
         const nIn = cands.filter(c => c.inModel).length, nReady = cands.filter(c => !c.inModel && ready(c)).length;
+        // 863: the board at a glance (laptop): what is in, what is ready, and who is on pace for the bar.
+        const pool = cands.filter(c => !c.inModel && !c.trackOnly && c.n > 0 && !ready(c));
+        const onPace = pool.filter(c => c.hit / c.n >= PROMO_MIN_RATE).length;
+        const below = pool.length - onPace;
+        const tile = (k, cls, v, em, tip) => `<div class="promo-tile ${cls}" title="${tip}"><span>${k}</span><b>${v}</b><em>${em}</em></div>`;
+        const tiles = `<div class="promo-tiles">${tile('IN THE MODEL', 'in', nIn, nIn ? tpEsc(cands.filter(c => c.inModel).map(c => c.title).join(' · ')) : 'nothing promoted', 'Sources moving the leans now.')}${tile('READY', 'ready', nReady, `${PROMO_MIN_N}+ calls at ${Math.round(PROMO_MIN_RATE * 100)}%+`, 'Cleared the bar and can be promoted.')}${tile('ON PACE', 'pace', onPace, `${Math.round(PROMO_MIN_RATE * 100)}%+, short of ${PROMO_MIN_N} calls`, 'Hitting at the promotion rate but still short of the calls it needs (or held back as LUCKY?).')}${tile('BELOW THE BAR', 'below', below, `under ${Math.round(PROMO_MIN_RATE * 100)}% so far`, 'Graded calls, hitting under the promotion rate so far.')}</div>`;
         const head = `<div class="promo-note">A source can move the leans once it has <b>${PROMO_MIN_N}</b> graded calls at <b>${Math.round(PROMO_MIN_RATE * 100)}%</b> or better (a Challenger counted where it differs from the live lean, and it has to keep its WINNING once all ${SHADOW_CHALLENGERS.length} Challengers are judged together, or it shows <b>LUCKY?</b>). A promoted Challenger that hits 50% or less on its last ${PROMO_SWITCH_CARDS} cards (${PROMO_SWITCH_MIN_LEGS}+ legs) switches itself off, and back on at ${PROMO_SWITCH_ON_AT}%. Promoted, it adds <b>+${PROMO_AGREE_CONF}</b> confidence when it calls the lean’s side and takes <b>−${PROMO_AGAINST_CONF}</b> when it calls the other, and from ${NUDGE_MIN_N} graded calls that push grows or shrinks with its record (about the same at 58%, half again at 65%+, nothing near 50%); it never flips a lean. Each lean snapshot records what was promoted, so the Archive can compare.${phone ? ' Promote from the laptop.' : ''}</div>`;
-        return { summary: `${nIn} in the model · ${nReady} ready`, html: `${head}<div class="promo-list"><div class="promo-row head"><span></span><span>source</span><span>record</span><span>status</span><span></span></div>${rows}</div>` };
+        return { summary: `${nIn} in the model · ${nReady} ready`, html: `<div class="promo-top">${head}${tiles}</div><div class="promo-list"><div class="promo-row head"><span></span><span>source</span><span>record</span><span>status</span><span></span></div>${rows}</div>` };
     })();
     // Returns { hits, total } for AI picks in a snapshot cross-referenced against archive rows for the same event.
     function computeAiAccuracy(snap, eventArchiveRows) {
@@ -55351,13 +55382,15 @@ function minerSectionHtml() {
         return `${intro}<p class="tape-none">${phone ? 'The laptop runs the miner.' : 'Not run yet.'}</p>${phone ? '' : '<div class="rt-row rt-go"><button type="button" class="rt-btn" data-miner-run>▶ RUN NOW</button></div>'}`;
     const r = m.run;
     const sum = `<div class="vsb-tiles"><div class="vsb-tile" title="Settled cards searched; the newest ${r.testCards} were held out."><span>CARDS</span><b>${r.cards}</b><em>${r.trainCards} searched · ${r.testCards} held out</em></div><div class="vsb-tile" title="Rules tried on the older cards."><span>TRIED</span><b>${r.tried}</b><em>${r.found} won on the older cards</em></div><div class="vsb-tile you" title="Rules that also won on the held-out newest cards."><span>HELD UP</span><b>${r.kept.length}</b><em>${m.adopted.length} adopted as Challengers</em></div></div>`;
-    const row = (x, adopted) => `<div class="mine-row${adopted ? ' in' : ''}"><span class="mine-t">${tpEsc(x.text)}</span><span>${rec(x.train)}</span><span>${rec(x.test)}</span><span class="mine-b">${Math.round(mineRate(x.baseTest) * 100)}%</span><span class="promo-a">${adopted && !phone ? `<button type="button" class="promo-btn out" data-miner-drop="${x.id}" title="Stop logging it. It won't be adopted again.">DROP</button>` : adopted ? '' : '<em class="mine-w">waiting for a free slot</em>'}</span></div>`;
-    const head = '<div class="mine-row head"><span>rule</span><span>older cards</span><span>held out</span><span>side alone</span><span></span></div>';
+    // 863: on the laptop the held-out bar carries a tick at the side alone, and EDGE is the gap between them.
+    const edge = (x) => { const e = Math.round(mineRate(x.test) * 100) - Math.round(mineRate(x.baseTest) * 100); return `<span class="mine-edge ${e > 0 ? 'pos' : e < 0 ? 'neg' : 'even'}" title="Held-out hit rate minus the side alone on the same held-out cards, in points.">${e > 0 ? '+' : e < 0 ? '\u2212' : ''}${Math.abs(e)}</span>`; };
+    const row = (x, adopted) => `<div class="mine-row${adopted ? ' in' : ''}"><span class="mine-t">${tpEsc(x.text)}</span><span>${rec(x.train)}</span><span>${rec(x.test)}<em class="mine-tk" style="--b:${Math.round(mineRate(x.baseTest) * 100)}"></em></span><span class="mine-b">${Math.round(mineRate(x.baseTest) * 100)}%</span>${edge(x)}<span class="promo-a">${adopted && !phone ? `<button type="button" class="promo-btn out" data-miner-drop="${x.id}" title="Stop logging it. It won't be adopted again.">DROP</button>` : adopted ? '' : '<em class="mine-w">waiting for a free slot</em>'}</span></div>`;
+    const head = '<div class="mine-row head"><span>rule</span><span>older cards</span><span>held out</span><span>side alone</span><span class="mine-edge">edge</span><span></span></div>';
     const ad = m.adopted.length ? `<div class="mine-h">ADOPTED AS CHALLENGERS</div><div class="promo-list">${head}${m.adopted.map(x => row(x, true)).join('')}</div>` : '<p class="tape-none">Nothing has held up on the held-out cards yet.</p>';
     const waiting = r.kept.filter(k => !m.adopted.some(a => a.id === k.id) && !m.dropped.includes(k.id));
     const wt = waiting.length ? `<div class="mine-h">ALSO HELD UP</div><div class="promo-list">${head}${waiting.map(x => row(x, false)).join('')}</div>` : '';
     const when = new Date(m.at).toLocaleString([], { weekday: 'short', hour: 'numeric', minute: '2-digit' });
-    return `${intro}${sum}${ad}${wt}<div class="vsm-foot">Last run ${when}.${phone ? '' : ' <button type="button" class="rt-btn rt-copy" data-miner-run>▶ RUN NOW</button>'}</div>`;
+    return `<div class="promo-top">${intro}${sum}</div>${ad}${wt}<div class="vsm-foot">Last run ${when}.${phone ? '' : ' <button type="button" class="rt-btn rt-copy" data-miner-run>▶ RUN NOW</button>'}</div>`;
 }
 // ── GLOW-UP 648 · 🧪 RULE TESTER (services/rule-test.ts) ──────────────────────
 // ⋯ More › 🧪 Rule tester. Describe a rule and get its record on every settled
@@ -58325,7 +58358,9 @@ function addBetPickHtml(l) {
         return '';
     const inner = k.picks
         ? `<select class="ab-pick"><option value="">${k.pickHint ? `${k.pickHint[0].toUpperCase()}${k.pickHint.slice(1)}…` : 'Round…'}</option>${k.picks.map(([v, t]) => `<option value="${v}"${v === l.pick ? ' selected' : ''}>${t}</option>`).join('')}</select>`
-            + (k.spread ? `<input class="ab-line" inputmode="decimal" placeholder="-1.5" value="${abEsc(l.line)}">` : '')
+            // 863: the iPhone decimal pad has no minus or plus key, so a spread takes the
+            // text keyboard and a ± button flips the sign.
+            + (k.spread ? `<input class="ab-line" inputmode="text" autocomplete="off" placeholder="-1.5" value="${abEsc(l.line)}"><button type="button" class="ab-sign" title="Flip the sign (+ / -)">±</button>` : '')
         : k.hand ? `<input class="ab-pick ab-hand" placeholder="As the book words it" value="${abEsc(l.pick)}">` : '';
     return `<span class="ab-pickw${k.spread ? ' has-spread' : ''}">${inner}</span>`;
 }
@@ -58679,7 +58714,7 @@ async function saveAddBet() {
                 paintAddBet();
                 return;
             }
-            const spread = kind.spread ? Number(l.line.trim()) : NaN;
+            const spread = kind.spread ? Number(l.line.trim().replace(/[\u2212\u2013\u2014]/g, '-').replace(/\s+/g, '')) : NaN;
             if (kind.spread && !Number.isFinite(spread)) {
                 _ab.msg = `Leg ${i + 1} needs the spread, like -1.5.`;
                 paintAddBet();
@@ -58936,6 +58971,16 @@ function bindAddBet() {
         if (t.classList.contains('ab-del')) {
             _ab.legs.splice(i, 1);
             paintAddBet();
+        }
+        if (t.classList.contains('ab-sign')) {
+            const inp = t.parentElement?.querySelector('.ab-line');
+            if (!inp)
+                return;
+            const v = inp.value.trim().replace(/^[+\u2212]/, '');
+            const next = v.startsWith('-') ? `+${v.slice(1)}` : `-${v}`;
+            inp.value = next === '-' || next === '+' ? (v.startsWith('-') ? '+' : '-') : next;
+            _ab.legs[i].line = inp.value;
+            inp.focus();
         }
     });
 }

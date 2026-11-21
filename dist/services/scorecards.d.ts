@@ -62,6 +62,20 @@ export declare function imageFor(images: ArticleImage[], f: SpreadFight): {
     image: ArticleImage;
     fighterRed: boolean | null;
 } | null;
+/** 862: the card's ufc.com event page, as the scorecards article links it. */
+export declare function eventLink(articleHtml: string): string | null;
+/** 862: each bout's corners from the ufc.com event page (red listed first). From
+ *  11-21 the scorecard images are named "<winner>-def-<loser>", not
+ *  "<red>-vs-<blue>", so a finish's corners come from here. */
+export declare function eventCorners(eventHtml: string): Array<{
+    red: string[];
+    blue: string[];
+}>;
+/** 862: whether the fighter is the red corner, from the event page's bouts. */
+export declare function cornerFromEvent(corners: Array<{
+    red: string[];
+    blue: string[];
+}>, f: SpreadFight): boolean | null;
 export interface SpreadRow {
     fighter: string;
     opponent: string;
