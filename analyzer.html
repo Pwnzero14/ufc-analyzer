@@ -59569,7 +59569,7 @@ html:not(#_) body .dke-list > .dke-head, html:not(#_) body .dke-list .dke-gap { 
 @media (min-width: 900px) {
   html:not(.is-phone-web):not(#_) body .best-picks-section[data-section-id="version-league"] .vl-table { max-width: none; }
   html:not(.is-phone-web):not(#_) body .best-picks-section[data-section-id="version-league"] .vl-row {
-    grid-template-columns: 104px 64px repeat(3, minmax(130px, 1fr)) minmax(170px, 1.1fr); column-gap: 24px; padding-inline: 18px;
+    grid-template-columns: 88px 50px repeat(3, minmax(100px, 1fr)) minmax(128px, 1fr); column-gap: 14px; padding-inline: 14px;
   }
   html:not(.is-phone-web):not(#_) body .best-picks-section[data-section-id="version-league"] .vl-row:not(.head) { padding-block: 7px 8px; }
   html:not(.is-phone-web):not(#_) body .best-picks-section[data-section-id="version-league"] .vl-row > span { text-align: left; min-width: 0; }
@@ -59673,6 +59673,11 @@ html:not(#_) body .dke-list > .dke-head, html:not(#_) body .dke-list .dke-gap { 
   html:not(.is-phone-web):not(#_) body .best-picks-section[data-section-id="version-league"] .vl-tc.pend > b { color: #ffe08a; font-size: 8px; letter-spacing: .16em; }
   html:not(.is-phone-web):not(#_) body .best-picks-section[data-section-id="version-league"] .vl-tc.pend > i {
     height: 45px; background: repeating-linear-gradient(180deg, rgba(248,198,74,.22) 0 4px, transparent 4px 8px); box-shadow: inset 0 0 0 1px rgba(248,198,74,.55);
+  }
+}
+@media (min-width: 1200px) {
+  html:not(.is-phone-web):not(#_) body .best-picks-section[data-section-id="version-league"] .vl-row {
+    grid-template-columns: 104px 64px repeat(3, minmax(130px, 1fr)) minmax(170px, 1.1fr); column-gap: 24px; padding-inline: 18px;
   }
 }
 @keyframes vl856-pulse { 50% { opacity: .35; } }
