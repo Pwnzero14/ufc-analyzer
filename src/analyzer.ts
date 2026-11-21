@@ -2218,7 +2218,7 @@ function buildFighterDB(name: string, ufcData: UFCStatsData|null): FighterDB {
         const os = f.oppStats as FightStats;
         const oppWon = f.result === 'loss';
         const fp = (os.sigStr != null)
-          ? calcFPForPlatform('pick6', os.sigStr, os.totStr, os.ctrlSecs, f.timeSecs, os.kd, os.td, null, os.sub, oppWon, f.method, f.round)
+          ? calcFPForPlatform('pick6', os.sigStr, os.totStr, os.ctrlSecs, f.timeSecs, os.kd, os.td, (os as { rev?: number | null }).rev ?? null, os.sub, oppWon, f.method, f.round)
           : null;
         return {
           opp: f.opp,
@@ -2232,7 +2232,7 @@ function buildFighterDB(name: string, ufcData: UFCStatsData|null): FighterDB {
           totStr: os.totStr ?? null,
           td: os.td ?? null,
           kd: os.kd ?? null,
-          rev: null,
+          rev: (os as { rev?: number | null }).rev ?? null,
           sub: os.sub ?? null,
           ctrlSecs: os.ctrlSecs ?? null,
           timeSecs: f.timeSecs ?? null,
@@ -2332,12 +2332,19 @@ function ufcstatsCacheTtlMs(name: string): number {
 // self-limiting — once a fetch lands after resultsAt the condition stops firing,
 // so this cannot loop.
 interface _CompletedCardStamp { resultsAt: number; event: string }
+// 865: the map was kept for the page's whole life, so a tab opened before a card
+// ended never learned it had ended and kept serving pre-fight copies (11-21:
+// Horiguchi and Vallejos missed their Qatar fight while their opponents, fetched
+// later, had it). Now it is rebuilt every minute, and a card whose Fight night
+// recap is saved (every fight has a result) counts from that moment, not 6 PM.
 let _cardResultStamps: Map<string, _CompletedCardStamp> | null = null;
+let _cardResultStampsAt = 0;
 async function loadCardResultStamps(): Promise<Map<string, _CompletedCardStamp>> {
-  if (_cardResultStamps) return _cardResultStamps;
+  if (_cardResultStamps && Date.now() - _cardResultStampsAt < 60_000) return _cardResultStamps;
   const map = new Map<string, _CompletedCardStamp>();
   try {
-    const raw = await storageGet<Record<string, any>>(['upcoming_ufc_card', 'last_completed_ufc_card']);
+    const raw = await storageGet<Record<string, any>>(['upcoming_ufc_card', 'last_completed_ufc_card', 'fight_night_recap_v1']);
+    const recaps = (raw['fight_night_recap_v1'] || {}) as Record<string, { at?: number } | undefined>;
     // BOTH keys, deliberately. `upcoming_ufc_card` still names the card that just
     // finished until the event flips, which is precisely the window this fixes.
     for (const key of ['upcoming_ufc_card', 'last_completed_ufc_card']) {
@@ -2345,7 +2352,9 @@ async function loadCardResultStamps(): Promise<Map<string, _CompletedCardStamp>>
       if (!card?.fighters?.length || !card.date) continue;
       const iso = toIsoDateOrNull(card.date);
       if (!iso) continue;
-      const resultsAt = new Date(`${iso}T00:00:00`).getTime() + 18 * 60 * 60 * 1000;
+      let resultsAt = new Date(`${iso}T00:00:00`).getTime() + 18 * 60 * 60 * 1000;
+      const recapAt = Number(recaps[cardWeekKey(cardEventName(card.event || '', card.fighters))]?.at);
+      if (Number.isFinite(recapAt) && recapAt > Date.now() - 14 * 86_400_000 && recapAt < resultsAt) resultsAt = recapAt;
       if (!Number.isFinite(resultsAt) || Date.now() < resultsAt) continue; // not over yet
       for (const ft of card.fighters) {
         for (const nm of [ft?.f1, ft?.f2]) {
@@ -2358,6 +2367,7 @@ async function loadCardResultStamps(): Promise<Map<string, _CompletedCardStamp>>
     }
   } catch { /* storage unavailable — fall back to the plain TTL */ }
   _cardResultStamps = map;
+  _cardResultStampsAt = Date.now();
   return map;
 }
 
@@ -2384,7 +2394,10 @@ async function fetchFromUFCStats(name: string): Promise<UFCStatsData|null> {
     const cached = await storageGet<Record<string, UFCStatsData | undefined>>([cacheKey]);
     const hit = cached[cacheKey];
     const hitTtl = hit?.partial ? UFCSTATS_PARTIAL_TTL_MS : ufcstatsCacheTtlMs(name);
-    if (hit && (Date.now() - hit.fetchedAt < hitTtl)) {
+    // 865: copies saved before opponents' reversals were read score the opponent
+    // 5 short per reversal in FP ALLOWED; fetch those once more.
+    const noOppRev = !!hit && Array.isArray(hit.fightHistory) && (hit.fightHistory as Array<{ oppStats?: Record<string, unknown> | null }>).some(f => f?.oppStats && !('rev' in f.oppStats));
+    if (hit && !noOppRev && (Date.now() - hit.fetchedAt < hitTtl)) {
       // Within the TTL, but did this fighter compete since we cached them?
       const stamp = (await loadCardResultStamps()).get((normalizeName(name) || name).toLowerCase());
       if (stamp && cached[cacheKey]!.fetchedAt < stamp.resultsAt) {
@@ -47349,8 +47362,8 @@ async function archivePerformanceForRosterFighter(
     const oppName = normalizeName(oppStats?.oppName || opponent) || String(oppStats?.oppName || opponent || 'Unknown Opponent');
     if (oppStats && (oppStats.sigStr != null || oppStats.td != null || oppStats.kd != null || oppStats.ctrlSecs != null)) {
       const oppWon = fight.result === 'loss';
-      const oppFantasy = archiveFP(calcFPForPlatform('pick6', oppStats.sigStr, oppStats.totStr, oppStats.ctrlSecs, fight.timeSecs, oppStats.kd, oppStats.td, null, oppStats.sub, oppWon, fight.method, fight.round));
-      const oppFantasyPP = archiveFP(calcFPForPlatform('prizepicks', oppStats.sigStr, oppStats.totStr, oppStats.ctrlSecs, fight.timeSecs, oppStats.kd, oppStats.td, null, oppStats.sub, oppWon, fight.method, fight.round));
+      const oppFantasy = archiveFP(calcFPForPlatform('pick6', oppStats.sigStr, oppStats.totStr, oppStats.ctrlSecs, fight.timeSecs, oppStats.kd, oppStats.td, oppStats.rev ?? null, oppStats.sub, oppWon, fight.method, fight.round));
+      const oppFantasyPP = archiveFP(calcFPForPlatform('prizepicks', oppStats.sigStr, oppStats.totStr, oppStats.ctrlSecs, fight.timeSecs, oppStats.kd, oppStats.td, oppStats.rev ?? null, oppStats.sub, oppWon, fight.method, fight.round));
       records.push({ fighter: oppName, opponent: fighterNorm, event: eventName, date: dateIso, propType: 'Fantasy', result: oppFantasy });
       records.push({ fighter: oppName, opponent: fighterNorm, event: eventName, date: dateIso, propType: 'Fantasy_PP', result: oppFantasyPP });
       if (oppStats.sigStr != null) records.push({ fighter: oppName, opponent: fighterNorm, event: eventName, date: dateIso, propType: 'SS', result: Number(oppStats.sigStr) });

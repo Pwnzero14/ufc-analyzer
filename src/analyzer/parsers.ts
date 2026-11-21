@@ -5,7 +5,7 @@
 import type { CareerStats } from '../types/index.js';
 import { parsePhysicals } from '../services/fighter-facts.js';
 
-export interface OppStats { oppName?: string|null; kd?: number|null; sigStr?: number|null; sigStrR1?: number|null; sigStrBody?: number|null; sigStrLeg?: number|null; totStr?: number|null; td?: number|null; sub?: number|null; ctrlSecs?: number|null }
+export interface OppStats { oppName?: string|null; kd?: number|null; sigStr?: number|null; sigStrR1?: number|null; sigStrBody?: number|null; sigStrLeg?: number|null; totStr?: number|null; td?: number|null; sub?: number|null; rev?: number|null; ctrlSecs?: number|null }
 export interface UFCFightHistory { result: string; opponent: string; event: string; method: string; round: number|null; date: string|null; kd?: number|null; sigStr?: number|null; sigStrR1?: number|null; sigStrBody?: number|null; sigStrLeg?: number|null; totStr?: number|null; td?: number|null; sub?: number|null; rev?: number|null; ctrlSecs?: number|null; timeSecs?: number|null; oppStats?: OppStats|null; fightUrl?: string }
 
 export function parseCareerStats(html: string): CareerStats {
@@ -261,6 +261,8 @@ export function parseFightDetailStatsOpponent(html: string, fighterName: string,
   const totStr = firstNum(val(4));
   const td     = firstNum(val(5));
   const sub    = firstNum(val(7));
+  // 865: reversals too, or the opponent's FP misses 5 a reversal (Horiguchi 11-21: 71.5 vs 76.47).
+  const rev    = firstNum(val(8));
   let ctrlSecs: number|null = null;
   const ctrlM  = val(9).match(/(\d+):(\d{2})/);
   if (ctrlM) ctrlSecs = parseInt(ctrlM[1]) * 60 + parseInt(ctrlM[2]);
@@ -304,5 +306,5 @@ export function parseFightDetailStatsOpponent(html: string, fighterName: string,
     }
   }
 
-  return { oppName, kd, sigStr, sigStrR1, sigStrBody, sigStrLeg, totStr, td, sub, ctrlSecs };
+  return { oppName, kd, sigStr, sigStrR1, sigStrBody, sigStrLeg, totStr, td, sub, rev, ctrlSecs };
 }
