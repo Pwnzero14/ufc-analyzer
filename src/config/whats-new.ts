@@ -16,6 +16,11 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: '856', date: '2026-11-21', title: 'Model Versions as a leaderboard',
+    text: 'The Model Versions table now fills the width. Each version sits on a plate with a pip per card it ran, the board, overs and unders hit rates are big coloured numbers over a full-width bar with a tick at 50%, and the head-to-head column is a chip: = means the same sides as the version before, \u25b2 it won the legs where they split, \u25bc it lost them. A strip above the table shows each version\u2019s board hit rate from oldest to newest, with the best (12+ legs) and the latest called out, and the model running now gets a NOW row and an empty column until its first card is graded.',
+    where: 'Archive > Model Versions (laptop)',
+  },
+  {
     id: '855', date: '2026-11-21', title: 'Prop Archive Grading as readouts',
     text: 'The lean engine\u2019s A\u2013D curve and the Best Picks board\u2019s now sit side by side as two cards, so you can read one against the other: each grade on a plate, its hit rate as a big number, then the bar, the record and the edge. Platform x Stat Hit Rates is a grid of tiles in the same ranked order, each with the book and stat, the hit rate as a big number, the sample size, the edge and a bar. Looks only.',
     where: 'Archive > Prop Archive Grading (laptop)',
