@@ -59233,6 +59233,17 @@ html:not(#_) body .dke-list > .dke-head, html:not(#_) body .dke-list .dke-gap { 
   html:not(.is-phone-web):not(#_) body .plbt-bcell.best::after { position: absolute; right: 9px; top: 50%; transform: translateY(-50%); margin: 0; font-size: 11px; opacity: 1; text-shadow: 0 0 8px rgba(0,232,122,.7); }
   html:not(.is-phone-web):not(#_) body .plbt-grid { justify-self: stretch; text-align: center; margin-left: 0; padding: 4px 8px; border-radius: 0; font-size: 9px; letter-spacing: .04em; }
 }
+/* 852 — ✕ remove on a placed leg. Rides inside .plc-name (no new grid track,
+   see bug 347). Always faintly visible: the phone has no hover. */
+.plc-remove {
+  flex: none; margin-left: 4px; padding: 0 4px; border-radius: 4px;
+  font-size: 9px; line-height: 1.4; font-weight: 700; color: var(--text3, #8a93a6);
+  background: transparent; border: 1px solid rgba(255,255,255,0.10); cursor: pointer;
+  opacity: 0.45; transition: opacity 0.15s ease, color 0.15s ease, border-color 0.15s ease, background 0.15s ease;
+}
+.plg-leg:hover .plc-remove, .plc-remove:focus-visible { opacity: 1; }
+.plc-remove:hover { color: #ff8fa3; border-color: rgba(255,91,120,0.45); background: rgba(255,91,120,0.10); }
+.plg-colhead .plc-remove { display: none; }
 </style>
 </head>
 <body>

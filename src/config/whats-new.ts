@@ -16,6 +16,11 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: '852', date: '2026-11-21', title: '\u2715 removes a placed leg',
+    text: 'Every leg in My Placed Ledger has a small \u2715 beside its name. Tap it, confirm, and the leg is gone: from the ledger, My Bets, your record and the money totals. Use it for a bet you cashed out or recorded by mistake (zeroing the stake left the leg showing). Works on the phone too; the laptop picks the removal up from the outbox.',
+    where: 'My Bets > My Placed Ledger',
+  },
+  {
     id: '851', date: '2026-11-21', title: 'Predictor vs Posted Lines, as a readout',
     text: 'The three stat cards (SS, TD, FP) now lead with the line error as a big number, with the bias as a chip beside it (red when the model lines above the books, green below), the sample size in the corner and the bar against the result scatter underneath. The per-book table fills the width: each book\u2019s SS, TD and FP sit in their own tiles with a big error number and the bias next to it, and the book the model matches closest on a stat is lit green with \u2726. Looks only.',
     where: 'Archive > Predictor vs Posted Lines (laptop)',
