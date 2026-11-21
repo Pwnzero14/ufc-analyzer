@@ -6,9 +6,14 @@
 //   open: a selector the window's OPEN button clicks (a More menu item, a tab).
 export const WHATS_NEW = [
     {
-        id: '861', date: '2026-11-21', title: 'Promotion Board and Rule Miner as readouts',
+        id: '863', date: '2026-11-21', title: 'Promotion Board and Rule Miner as readouts',
         text: 'On a wide window the Promotion Board explainer reads as one column beside four tiles: what is in the model, what is ready, what is on pace (hitting 58%+ but short of 40 calls) and what is below the bar. Each record sits on a full-width bar with a white tick at 50% and a gold tick at the 58% promotion line, and a source short of its 40 calls shows a chip that fills toward them. Rule Miner records get full-width bars too, the held-out bar has a white tick at the side alone, and a new EDGE chip says by how many points the rule beat it.',
         where: 'Archive > Promotion Board / Rule Miner (laptop)',
+    },
+    {
+        id: '861', date: '2026-11-21', title: 'Round spreads take a minus on the phone',
+        text: 'In Add bet, a RND SPREAD line box opened the iPhone number pad, which has no minus or plus key, so -1.5 couldn\u2019t be typed. It now opens the regular keyboard, and a \u00b1 button beside it flips the sign: type 1.5, tap \u00b1 for -1.5, tap again for +1.5.',
+        where: '\uff0b Add bet > Fight result > RND SPREAD',
     },
     {
         id: '860', date: '2026-11-21', title: 'Every KO and submission round combo in Add bet',

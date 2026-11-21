@@ -32959,7 +32959,7 @@ async function renderArchivePanel(container) {
             const status = c.trackOnly ? 'TRACK ONLY' : c.inModel ? (c.kind === 'scout' && !_promos['scout'] ? 'IN THE MODEL (v74)' : 'IN THE MODEL') : autoOff ? 'SWITCHED ITSELF OFF' : lucky(c) ? 'LUCKY?' : r ? 'READY' : c.n ? `${c.n}/${PROMO_MIN_N} CALLS` : 'NO RECORD YET';
             const cls = c.inModel ? 'in' : r ? 'ready' : 'wait';
             const recTxt = `${c.hit}/${c.n}`;
-            // 861: the calls chip doubles as a progress bar toward the ${PROMO_MIN_N}-call bar (laptop).
+            // 863: the calls chip doubles as a progress bar toward the ${PROMO_MIN_N}-call bar (laptop).
             const callsAttr = !c.trackOnly && !c.inModel && !autoOff && !lucky(c) && !r && c.n ? ` is-calls" style="--c:${Math.min(1, c.n / PROMO_MIN_N).toFixed(3)}` : '';
             const btn = phone || c.trackOnly ? '' : c.inModel
                 ? `<button type="button" class="promo-btn out" data-promo-id="${c.id}" data-promo-on="0" data-promo-rec="${recTxt}" title="Take it out of the model: it stops moving leans from the next refresh. Its record keeps counting.">TAKE OUT</button>`
@@ -32970,7 +32970,7 @@ async function renderArchivePanel(container) {
             return `<div class="promo-row ${cls}"><span class="promo-i">${c.icon}</span><span class="promo-t" title="${tpEsc(c.what)}">${tpEsc(c.title)}<em>${tpEsc(c.extra)}</em></span><span class="promo-r" title="${recTxt} ${basis}"><b>${pct(c.hit, c.n)}</b><i>${recTxt}</i><span class="promo-mk" style="--bar:${Math.round(PROMO_MIN_RATE * 100)}"></span></span><span class="promo-s ${cls}${callsAttr}">${status}</span><span class="promo-a">${btn}</span></div>`;
         }).join('') + (quiet.length ? `<div class="promo-row wait"><span class="promo-i">⚑</span><span class="promo-t" title="${tpEsc(quiet.map(c => c.title).join(' · '))}">${quiet.length} more with no graded calls yet<em>${tpEsc(quiet.slice(0, 4).map(c => c.title).join(' · '))}${quiet.length > 4 ? ' …' : ''}</em></span><span class="promo-r"><b>—</b></span><span class="promo-s wait">WAITING</span><span class="promo-a"></span></div>` : '');
         const nIn = cands.filter(c => c.inModel).length, nReady = cands.filter(c => !c.inModel && ready(c)).length;
-        // 861: the board at a glance (laptop): what is in, what is ready, and who is on pace for the bar.
+        // 863: the board at a glance (laptop): what is in, what is ready, and who is on pace for the bar.
         const pool = cands.filter(c => !c.inModel && !c.trackOnly && c.n > 0 && !ready(c));
         const onPace = pool.filter(c => c.hit / c.n >= PROMO_MIN_RATE).length;
         const below = pool.length - onPace;
@@ -55359,7 +55359,7 @@ function minerSectionHtml() {
         return `${intro}<p class="tape-none">${phone ? 'The laptop runs the miner.' : 'Not run yet.'}</p>${phone ? '' : '<div class="rt-row rt-go"><button type="button" class="rt-btn" data-miner-run>▶ RUN NOW</button></div>'}`;
     const r = m.run;
     const sum = `<div class="vsb-tiles"><div class="vsb-tile" title="Settled cards searched; the newest ${r.testCards} were held out."><span>CARDS</span><b>${r.cards}</b><em>${r.trainCards} searched · ${r.testCards} held out</em></div><div class="vsb-tile" title="Rules tried on the older cards."><span>TRIED</span><b>${r.tried}</b><em>${r.found} won on the older cards</em></div><div class="vsb-tile you" title="Rules that also won on the held-out newest cards."><span>HELD UP</span><b>${r.kept.length}</b><em>${m.adopted.length} adopted as Challengers</em></div></div>`;
-    // 861: on the laptop the held-out bar carries a tick at the side alone, and EDGE is the gap between them.
+    // 863: on the laptop the held-out bar carries a tick at the side alone, and EDGE is the gap between them.
     const edge = (x) => { const e = Math.round(mineRate(x.test) * 100) - Math.round(mineRate(x.baseTest) * 100); return `<span class="mine-edge ${e > 0 ? 'pos' : e < 0 ? 'neg' : 'even'}" title="Held-out hit rate minus the side alone on the same held-out cards, in points.">${e > 0 ? '+' : e < 0 ? '\u2212' : ''}${Math.abs(e)}</span>`; };
     const row = (x, adopted) => `<div class="mine-row${adopted ? ' in' : ''}"><span class="mine-t">${tpEsc(x.text)}</span><span>${rec(x.train)}</span><span>${rec(x.test)}<em class="mine-tk" style="--b:${Math.round(mineRate(x.baseTest) * 100)}"></em></span><span class="mine-b">${Math.round(mineRate(x.baseTest) * 100)}%</span>${edge(x)}<span class="promo-a">${adopted && !phone ? `<button type="button" class="promo-btn out" data-miner-drop="${x.id}" title="Stop logging it. It won't be adopted again.">DROP</button>` : adopted ? '' : '<em class="mine-w">waiting for a free slot</em>'}</span></div>`;
     const head = '<div class="mine-row head"><span>rule</span><span>older cards</span><span>held out</span><span>side alone</span><span class="mine-edge">edge</span><span></span></div>';
@@ -58335,7 +58335,9 @@ function addBetPickHtml(l) {
         return '';
     const inner = k.picks
         ? `<select class="ab-pick"><option value="">${k.pickHint ? `${k.pickHint[0].toUpperCase()}${k.pickHint.slice(1)}…` : 'Round…'}</option>${k.picks.map(([v, t]) => `<option value="${v}"${v === l.pick ? ' selected' : ''}>${t}</option>`).join('')}</select>`
-            + (k.spread ? `<input class="ab-line" inputmode="decimal" placeholder="-1.5" value="${abEsc(l.line)}">` : '')
+            // 863: the iPhone decimal pad has no minus or plus key, so a spread takes the
+            // text keyboard and a ± button flips the sign.
+            + (k.spread ? `<input class="ab-line" inputmode="text" autocomplete="off" placeholder="-1.5" value="${abEsc(l.line)}"><button type="button" class="ab-sign" title="Flip the sign (+ / -)">±</button>` : '')
         : k.hand ? `<input class="ab-pick ab-hand" placeholder="As the book words it" value="${abEsc(l.pick)}">` : '';
     return `<span class="ab-pickw${k.spread ? ' has-spread' : ''}">${inner}</span>`;
 }
@@ -58689,7 +58691,7 @@ async function saveAddBet() {
                 paintAddBet();
                 return;
             }
-            const spread = kind.spread ? Number(l.line.trim()) : NaN;
+            const spread = kind.spread ? Number(l.line.trim().replace(/[\u2212\u2013\u2014]/g, '-').replace(/\s+/g, '')) : NaN;
             if (kind.spread && !Number.isFinite(spread)) {
                 _ab.msg = `Leg ${i + 1} needs the spread, like -1.5.`;
                 paintAddBet();
@@ -58946,6 +58948,16 @@ function bindAddBet() {
         if (t.classList.contains('ab-del')) {
             _ab.legs.splice(i, 1);
             paintAddBet();
+        }
+        if (t.classList.contains('ab-sign')) {
+            const inp = t.parentElement?.querySelector('.ab-line');
+            if (!inp)
+                return;
+            const v = inp.value.trim().replace(/^[+\u2212]/, '');
+            const next = v.startsWith('-') ? `+${v.slice(1)}` : `-${v}`;
+            inp.value = next === '-' || next === '+' ? (v.startsWith('-') ? '+' : '-') : next;
+            _ab.legs[i].line = inp.value;
+            inp.focus();
         }
     });
 }
