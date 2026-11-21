@@ -16,6 +16,11 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: '860', date: '2026-11-21', title: 'Every KO and submission round combo in Add bet',
+    text: 'KO + RND and SUB + RND now list every FanDuel round combo: R1 or R2, R1-R3, R2 or R3, R2-R4 (Rounds 2, 3 or 4), R3 or R4, R3-R5 (Rounds 3, 4 or 5) and R4 or R5, beside the single rounds. A leg wins when the fighter wins by that method in any round on the list, and grades on settle like the rest.',
+    where: '\uff0b Add bet > Fight result > KO + RND / SUB + RND',
+  },
+  {
     id: '859', date: '2026-11-21', title: 'Standings for the Rule Scoreboard and Challengers',
     text: 'On a wide window the Rule Scoreboard and Challengers now open with a STANDINGS panel: every rule or Challenger on one row, grouped by where it stands (losing, too close, early, waiting and so on), with its hit rate on a small gauge (white tick at 50%, gold tick at what it promised or was built on) and its record. Click a row to jump to its card, which lights up when it lands. Card titles that were cut off now show in full.',
     where: 'Archive > Rule Scoreboard / Challengers (laptop)',
