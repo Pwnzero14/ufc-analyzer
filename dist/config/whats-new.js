@@ -6,6 +6,11 @@
 //   open: a selector the window's OPEN button clicks (a More menu item, a tab).
 export const WHATS_NEW = [
     {
+        id: '851', date: '2026-11-21', title: 'Predictor vs Posted Lines, as a readout',
+        text: 'The three stat cards (SS, TD, FP) now lead with the line error as a big number, with the bias as a chip beside it (red when the model lines above the books, green below), the sample size in the corner and the bar against the result scatter underneath. The per-book table fills the width: each book\u2019s SS, TD and FP sit in their own tiles with a big error number and the bias next to it, and the book the model matches closest on a stat is lit green with \u2726. Looks only.',
+        where: 'Archive > Predictor vs Posted Lines (laptop)',
+    },
+    {
         id: '850', date: '2026-11-20', title: 'Engine Backtest fixed; Engine vs DraftKings as a table',
         text: 'Engine Backtest was broken: the Backups list shared its row style, which squeezed the calibrated reads column to one word per line. It has its own layout again, now as a readout: each stat in gold, raw skill, edge and reads hit as big numbers, the details as quiet lines under them, a green edge on TRUSTED stats and the raw numbers in a dashed row below. Engine vs DraftKings lines up as a table with a header: the DK line on a plate, price, fair chance, a bar with DK\u2019s fair chance of the over (white tick) against the engine\u2019s (dot) and the gap filled in the better side\u2019s colour, then the engine\u2019s chance, the side and gap, and EV. Lines worth a look glow green. Looks only.',
         where: 'Archive > Engine Backtest / Engine vs DraftKings (laptop)',

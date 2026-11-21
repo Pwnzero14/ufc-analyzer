@@ -27495,7 +27495,7 @@ placedLegs = []) {
             const cells = STATS_BT.map(k => {
                 const c = bt.byBook[b][k];
                 const lead = bestBookFor[k] === b && c && c.n;
-                return `<span class="plbt-bcell${lead ? ' best' : ''}"${lead ? ` title="Closest ${k} pricing to the model of any book here (MAE ${f(c.mae)} over n=${c.n}). Not a verdict on the book — it means the model and this book currently disagree least about ${k}, so a disagreement HERE is the one worth a second look."` : ''}>${k} ${c && c.n ? `<b>${f(c.mae)}</b> <i>${c.bias >= 0 ? '+' : ''}${f(c.bias)}</i>` : '—'}</span>`;
+                return `<span class="plbt-bcell${lead ? ' best' : ''}"${lead ? ` title="Closest ${k} pricing to the model of any book here (MAE ${f(c.mae)} over n=${c.n}). Not a verdict on the book — it means the model and this book currently disagree least about ${k}, so a disagreement HERE is the one worth a second look."` : ''}><small class="plbt-k">${k}</small> ${c && c.n ? `<b>${f(c.mae)}</b> <i>${c.bias >= 0 ? '+' : ''}${f(c.bias)}</i>` : '—'}</span>`;
             }).join('');
             const leadTag = s.leads
                 ? `<span class="plbt-lead" title="Closest of the ${books.length} books on ${s.leads} of the three stats.">×${s.leads}</span>`
