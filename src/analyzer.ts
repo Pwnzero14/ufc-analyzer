@@ -50746,8 +50746,9 @@ function cardWeekAgo(ts: number): string {
 
 /** The finished card and the next one (pickCardWeekCards). */
 async function cardWeekCards(): Promise<{ finished: CardWeekCard | null; next: CardWeekCard | null }> {
-  const raw = await storageGet<Record<string, UpcomingCard | undefined>>(['upcoming_ufc_card', 'last_completed_ufc_card']);
-  return pickCardWeekCards(raw['upcoming_ufc_card'], raw['last_completed_ufc_card']);
+  // 864: Fight night's recap marks a card whose every fight has a result.
+  const raw = await storageGet<Record<string, unknown>>(['upcoming_ufc_card', 'last_completed_ufc_card', 'fight_night_recap_v1']);
+  return pickCardWeekCards(raw['upcoming_ufc_card'], raw['last_completed_ufc_card'], Date.now(), raw['fight_night_recap_v1'] as Record<string, unknown> | undefined);
 }
 
 /** 808: predictions saved for a card after the finished one, made after it ended
@@ -50836,7 +50837,7 @@ async function loadCardWeekView(): Promise<void> {
   const left = CARD_WEEK_STEPS.filter(s => !state?.done[s.id]).length;
   _cw.canRun = !!finished && left > 0;
   _cw.msg = !finished
-    ? `UFCStats has no finished card from the last two weeks. Run this the day after a card.`
+    ? `UFCStats has no finished card from the last two weeks. Run this once every fight on a card has a result.`
     : left === 0 ? `✓ ${fin} is wrapped up.`
     : 'It stops and says why if a step needs you. Steps already done for this card are skipped.';
   // 556f: where the autopilot last stopped on this card, so the window says why.
