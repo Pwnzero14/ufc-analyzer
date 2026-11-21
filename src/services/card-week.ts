@@ -54,7 +54,7 @@ export function cardDateMs(raw: string): number {
 /** The card to wrap up: of the two UFCStats cards on hand (the upcoming one and the
  *  last completed one), the latest dated before today, since a card fought today is
  *  still going. The next card is the upcoming one, if it is a different card. */
-export function pickCardWeekCards(upcoming: unknown, lastCompleted: unknown, now = Date.now()): { finished: CardWeekCard | null; next: CardWeekCard | null } {
+export function pickCardWeekCards(upcoming: unknown, lastCompleted: unknown, now = Date.now(), ended?: Record<string, unknown> | null): { finished: CardWeekCard | null; next: CardWeekCard | null } {
   const midnight = new Date(now); midnight.setHours(0, 0, 0, 0);
   const today = midnight.getTime();
   const toCard = (c: StoredCard): CardWeekCard | null => {
@@ -66,7 +66,10 @@ export function pickCardWeekCards(upcoming: unknown, lastCompleted: unknown, now
   };
   const up = toCard(upcoming as StoredCard);
   const last = toCard(lastCompleted as StoredCard);
-  const past = [up, last].filter((c): c is CardWeekCard => c != null && c.ts < today).sort((a, b) => b.ts - a.ts);
+  // 864: a card fought today counts once every fight has a result (its Fight night
+  // recap is saved, keyed by cardWeekKey), so Card week can run that night.
+  const over = (c: CardWeekCard): boolean => c.ts < today || (!!ended && ended[c.key] != null && c.ts < today + 86_400_000);
+  const past = [up, last].filter((c): c is CardWeekCard => c != null && over(c)).sort((a, b) => b.ts - a.ts);
   const finished = past[0] && today - past[0].ts <= 14 * 86_400_000 ? past[0] : null;
   const next = up && up.ts >= today && (!finished || up.key !== finished.key) ? up : null;
   return { finished, next };
