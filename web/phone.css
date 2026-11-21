@@ -3269,8 +3269,18 @@ html.is-phone-web .data-subnav:not(.dsn-tabbed) .dsn-rail {
 html.is-phone-web .fighter-detail .detail-panel.lean-panel { max-height: none !important; overflow-y: visible !important; }
 @media (max-width: 700px) {
   html.is-phone-web .fight-pair > .fighter-row.expanded:first-child { overflow: visible !important; }
+  /* 857: the 743 holo cards clip each card to its cut-corner shape (and isolate it), which
+     cut the widened Scenario Dial off at the first column and let the second card paint over
+     the rest. The open first card's shape now reaches across the second column (same cut
+     corners), and it sits one layer up, so the dial shows whole across both columns. */
+  html.is-phone-web .fight-pair > .fighter-row.expanded:first-child {
+    z-index: 1;
+    clip-path: polygon(var(--cut, 14px) 0, calc(200% + 40px) 0, calc(200% + 40px) calc(100% - var(--cut, 14px)), 100% calc(100% - var(--cut, 14px)), calc(100% - var(--cut, 14px)) 100%, 0 100%, 0 var(--cut, 14px));
+  }
+  /* the dial's glass is see-through, which let the card edge and the gap show as a seam down its middle */
+  html.is-phone-web .fight-pair > .fighter-row.expanded:first-child > .fighter-detail > .detail-grid > .sd-panel { background-color: #0b1122 !important; }
   html.is-phone-web .fight-pair > .fighter-row:first-child > .fighter-detail > .detail-grid > .sd-panel {
-    width: calc(200% + 20px) !important; max-width: none !important; position: relative; z-index: 3;
+    width: calc(200% + 20px) !important; max-width: none !important; position: relative; z-index: 4; /* 857: over the card's 743 frame (z 3) */
     background: linear-gradient(180deg, #0f1629, #0a0f1e) !important;
   }
   html.is-phone-web .fight-pair > .fighter-row:last-child > .fighter-detail > .detail-grid > .sd-panel {
