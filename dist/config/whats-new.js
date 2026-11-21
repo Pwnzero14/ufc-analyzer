@@ -6,6 +6,16 @@
 //   open: a selector the window's OPEN button clicks (a More menu item, a tab).
 export const WHATS_NEW = [
     {
+        id: '857b', date: '2026-11-21', title: 'Scenario Dial fits the phone again',
+        text: 'On the phone in portrait, an open fight\u2019s Scenario Dial was cut off at the first fighter\u2019s column: the ending chips, round bars, R1 table and Fight Theater stopped halfway. The dial now shows whole across both columns again.',
+        where: 'Phone > Board > open a fight > Scenario Dial',
+    },
+    {
+        id: '857', date: '2026-11-21', title: 'Base Rate Benchmark and Lean Stability as readouts',
+        text: 'Base Rate Benchmark: the six tiles now sit as the two tests they answer, SIDE (the model against taking the under on the same legs) and PICK (its unders against every posted line). On a wide window the stat table fills the width with a SIDE TEST and PICK TEST band over its columns, each hit rate is a big coloured number over a bar with a tick at 50%, and the edges are chips that glow when AHEAD or BEHIND. Each card row shows its side and pick edge as bars either side of zero. Lean Stability gets the same look as Model Versions: stat plates, big rates, full-width bars.',
+        where: 'Archive > Base Rate Benchmark / Lean Stability (laptop)',
+    },
+    {
         id: '856', date: '2026-11-21', title: 'Model Versions as a leaderboard',
         text: 'The Model Versions table now fills the width. Each version sits on a plate with a pip per card it ran, the board, overs and unders hit rates are big coloured numbers over a full-width bar with a tick at 50%, and the head-to-head column is a chip: = means the same sides as the version before, \u25b2 it won the legs where they split, \u25bc it lost them. A strip above the table shows each version\u2019s board hit rate from oldest to newest, with the best (12+ legs) and the latest called out, and the model running now gets a NOW row and an empty column until its first card is graded.',
         where: 'Archive > Model Versions (laptop)',

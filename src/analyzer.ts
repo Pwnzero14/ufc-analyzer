@@ -28443,22 +28443,33 @@ function baseBenchHtml(
     ['EVERY LINE UNDER', frac(all.base), `${pc(all.base)} · every posted line`],
     ['PICK EDGE', sgn(all.pick), 'pts · does it choose better unders?'],
   ];
+  const tests = '<span class="bb-test-k">SIDE TEST <i>· does it beat taking the under on the same legs?</i></span><span class="bb-test-k">PICK TEST <i>· does it pick better unders than every posted line?</i></span>';
   const head = cols.map(([k, v, n], i) => { const m = /^(\d+)\/(\d+)$/.exec(v); return `<div class="ssc-col${i === 0 ? ' top' : ''}"><span class="ssc-k">${k}</span><b${/^[+-]\d+$/.test(v) ? ` class="${v.startsWith('+') ? 'pos' : 'neg'}"` : ''}>${v}</b><i>${n}</i>${m ? `<span class="ssc-meter"><i style="width:${Math.round(100 * Number(m[1]) / Number(m[2]))}%"></i></span>` : ''}</div>`; }).join('');
-  const cell = (r: { h: number; n: number }): string => (r.n ? `${r.h}/${r.n} <small>${pc(r)}</small>` : '—');
+  const cell = (r: { h: number; n: number }): string => (r.n ? `<span class="bb-f">${r.h}/${r.n}</span> <small>${pc(r)}</small>` : '—');
+  // 857: laptop readouts read the share and tone off the cell.
+  const cs = (r: { h: number; n: number }): string => {
+    if (!r.n) return '<span class="bb-c">—</span>';
+    const p = Math.round(r.h / r.n * 100);
+    return `<span class="bb-c ${p >= 58 ? 't-hi' : p < 50 ? 't-lo' : 't-mid'}${r.n < 10 ? ' t-thin' : ''}" style="--p:${p}">${cell(r)}</span>`;
+  };
+  // 857: per card, the side and pick edges as bars either side of zero (±30 pts fills).
+  const dbar = (k: string, v: number | null): string => v == null
+    ? `<span class="bb-db"><em>${k}</em><span class="bb-db-t"></span><b>—</b></span>`
+    : `<span class="bb-db ${v > 0 ? 'pos' : v < 0 ? 'neg' : ''}" style="--d:${Math.min(30, Math.abs(v)) / 30}"><em>${k}</em><span class="bb-db-t"><i></i></span><b>${sgn(v)}</b></span>`;
   const edge = (v: number | null, read: BenchRead): string => `<span class="bb-edge r-${read.toLowerCase()}${v == null ? '' : v > 0 ? ' pos' : v < 0 ? ' neg' : ''}" title="${read === 'THIN' ? `Under ${BENCH_MIN} legs` : read === 'LEVEL' ? 'Not clear yet' : read === 'AHEAD' ? 'Ahead, one-sided z ' + BENCH_Z : 'Behind, one-sided z ' + BENCH_Z}">${sgn(v)}<i>${read}</i></span>`;
-  const statRows = rows.map(r => `<div class="bb-row${r.stat === 'all' ? ' bb-all' : ''}"><span class="bb-stat">${BENCH_LABEL[r.stat]}</span><span>${cell(r.model)}</span><span>${cell(r.under)}</span>${edge(r.side, r.sideRead)}<span>${cell(r.overs)}</span><span>${cell(r.unders)}</span><span>${cell(r.base)}</span>${edge(r.pick, r.pickRead)}<span>${cell(r.none)}</span><span>${r.cards}</span></div>`).join('');
+  const statRows = rows.map(r => `<div class="bb-row${r.stat === 'all' ? ' bb-all' : ''}"><span class="bb-stat">${BENCH_LABEL[r.stat]}</span>${cs(r.model)}${cs(r.under)}${edge(r.side, r.sideRead)}${cs(r.overs)}${cs(r.unders)}${cs(r.base)}${edge(r.pick, r.pickRead)}${cs(r.none)}<span class="bb-n">${r.cards}</span></div>`).join('');
   const day = (d: string): string => { const t = Date.parse(d + 'T12:00:00Z'); return Number.isFinite(t) ? new Date(t).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' }).toUpperCase() : d; };
   const cardRows = [...byCard.entries()].sort((a, b) => (dates.get(b[0]) || '').localeCompare(dates.get(a[0]) || '')).slice(0, 10).map(([ek, c]) => {
     const side = c.model.n ? Math.round((c.model.h - c.under.h) / c.model.n * 100) : null;
     const pick = c.unders.n && c.base.n ? Math.round((c.unders.h / c.unders.n - c.base.h / c.base.n) * 100) : null;
-    return `<div class="bb-crow"><span title="${ek.replace(/"/g, '&quot;')}">${day(dates.get(ek) || '')}</span><span>${cell(c.model)}</span><span>${cell(c.under)}</span><span class="${side == null ? '' : side > 0 ? 'pos' : side < 0 ? 'neg' : ''}">${sgn(side)}</span><span>${cell(c.unders)}</span><span>${cell(c.base)}</span><span class="${pick == null ? '' : pick > 0 ? 'pos' : pick < 0 ? 'neg' : ''}">${sgn(pick)}</span></div>`;
+    return `<div class="bb-crow"><span title="${ek.replace(/"/g, '&quot;')}">${day(dates.get(ek) || '')}</span><span>${cell(c.model)}</span><span>${cell(c.under)}</span><span class="${side == null ? '' : side > 0 ? 'pos' : side < 0 ? 'neg' : ''}">${sgn(side)}</span><span>${cell(c.unders)}</span><span>${cell(c.base)}</span><span class="${pick == null ? '' : pick > 0 ? 'pos' : pick < 0 ? 'neg' : ''}">${sgn(pick)}</span><span class="bb-cbars">${dbar('SIDE', side)}${dbar('PICK', pick)}</span></div>`;
   }).join('');
   return {
     summary, n: leaned.length,
-    html: `<div class="ssc-head">${head}</div>
-      <div class="bb-wrap"><div class="bb-table"><div class="bb-row bb-hd"><span>STAT</span><span>MODEL</span><span>ALWAYS UNDER</span><span>SIDE EDGE</span><span>ITS OVERS</span><span>ITS UNDERS</span><span>EVERY LINE UNDER</span><span>PICK EDGE</span><span>NO LEAN · UNDER</span><span>CARDS</span></div>${statRows}</div></div>
+    html: `<div class="ssc-head">${tests}${head}</div>
+      <div class="bb-wrap"><div class="bb-table"><div class="bb-row bb-grp"><span>SIDE TEST</span><span>PICK TEST</span></div><div class="bb-row bb-hd"><span>STAT</span><span>MODEL</span><span>ALWAYS UNDER</span><span>SIDE EDGE</span><span>ITS OVERS</span><span>ITS UNDERS</span><span>EVERY LINE UNDER</span><span>PICK EDGE</span><span>NO LEAN · UNDER</span><span>CARDS</span></div>${statRows}</div></div>
       <div class="bb-sub">By card, newest first</div>
-      <div class="bb-wrap"><div class="bb-ctable"><div class="bb-crow bb-hd"><span>CARD</span><span>MODEL</span><span>ALWAYS UNDER</span><span>SIDE</span><span>ITS UNDERS</span><span>EVERY LINE</span><span>PICK</span></div>${cardRows}</div></div>
+      <div class="bb-wrap"><div class="bb-ctable"><div class="bb-crow bb-hd"><span>CARD</span><span>MODEL</span><span>ALWAYS UNDER</span><span>SIDE</span><span>ITS UNDERS</span><span>EVERY LINE</span><span>PICK</span><span class="bb-cbars">EDGE PER CARD · LEFT OF 0 BEHIND, RIGHT AHEAD</span></div>${cardRows}</div></div>
       <div class="bt-foot">The newest read per fighter and stat before each card, graded at its own line (FT once a fight). SIDE: the model and "always under" agree on every under lean, so the gap comes only from its overs, which have to hit more than half the time to beat the under they replaced. PICK: its under leans against every posted line's under on the same cards (the median line across books, FP on the standard scoring), so it asks whether the model chooses better unders than the pile. NO LEAN · UNDER is how the legs it passed on went. AHEAD or BEHIND needs ${BENCH_MIN}+ legs and a one-sided z of ${BENCH_Z}. Display only: nothing here moves a lean.</div>`,
   };
 }
