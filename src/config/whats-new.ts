@@ -16,6 +16,11 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: '861', date: '2026-11-21', title: 'Round spreads take a minus on the phone',
+    text: 'In Add bet, a RND SPREAD line box opened the iPhone number pad, which has no minus or plus key, so -1.5 couldn\u2019t be typed. It now opens the regular keyboard, and a \u00b1 button beside it flips the sign: type 1.5, tap \u00b1 for -1.5, tap again for +1.5.',
+    where: '\uff0b Add bet > Fight result > RND SPREAD',
+  },
+  {
     id: '860', date: '2026-11-21', title: 'Every KO and submission round combo in Add bet',
     text: 'KO + RND and SUB + RND gain the two FanDuel round combos that were missing, R2,3,4 and R3,4,5, at the foot of the round list. Everything that was there stays as it was. A leg wins when the fighter wins by that method in any round on the list, and grades on settle like the rest.',
     where: '\uff0b Add bet > Fight result > KO + RND / SUB + RND',

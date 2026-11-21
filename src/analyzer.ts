@@ -54723,7 +54723,9 @@ function addBetPickHtml(l: AddBetLeg): string {
   if (!k) return '';
   const inner = k.picks
     ? `<select class="ab-pick"><option value="">${k.pickHint ? `${k.pickHint[0].toUpperCase()}${k.pickHint.slice(1)}…` : 'Round…'}</option>${k.picks.map(([v, t]) => `<option value="${v}"${v === l.pick ? ' selected' : ''}>${t}</option>`).join('')}</select>`
-      + (k.spread ? `<input class="ab-line" inputmode="decimal" placeholder="-1.5" value="${abEsc(l.line)}">` : '')
+      // 861: the iPhone decimal pad has no minus or plus key, so a spread takes the
+      // text keyboard and a ± button flips the sign.
+      + (k.spread ? `<input class="ab-line" inputmode="text" autocomplete="off" placeholder="-1.5" value="${abEsc(l.line)}"><button type="button" class="ab-sign" title="Flip the sign (+ / -)">±</button>` : '')
     : k.hand ? `<input class="ab-pick ab-hand" placeholder="As the book words it" value="${abEsc(l.pick)}">` : '';
   return `<span class="ab-pickw${k.spread ? ' has-spread' : ''}">${inner}</span>`;
 }
@@ -55009,7 +55011,7 @@ async function saveAddBet(): Promise<void> {
       const pick = l.pick.trim();
       if (kind.picks && !pick) { _ab.msg = kind.pickHint ? `Leg ${i + 1} needs its ${kind.pickHint}${kind.key === 'wrnd' ? ', like Under 0.5' : ', like R1 KO/TKO/DQ'}.` : `Leg ${i + 1} needs its round${kind.picks.some(p => p[0].includes(',')) ? 's' : ''}.`; paintAddBet(); return; }
       if (kind.hand && !kind.picks && !pick) { _ab.msg = `Leg ${i + 1} needs the bet, as the book words it.`; paintAddBet(); return; }
-      const spread = kind.spread ? Number(l.line.trim()) : NaN;
+      const spread = kind.spread ? Number(l.line.trim().replace(/[\u2212\u2013\u2014]/g, '-').replace(/\s+/g, '')) : NaN;
       if (kind.spread && !Number.isFinite(spread)) { _ab.msg = `Leg ${i + 1} needs the spread, like -1.5.`; paintAddBet(); return; }
       const hitO = addBetResolve(card, l.who);
       const bookLabelO = (ADD_BET_BOOKS.find(b => b[0] === _ab.book) || ['', 'Other'])[1];
@@ -55186,6 +55188,15 @@ function bindAddBet(): void {
     if (!t || i < 0) return;
     if (t.classList.contains('ab-dir')) { _ab.legs[i].dir = _ab.legs[i].dir === 'OVER' ? 'UNDER' : 'OVER'; paintAddBet(); }
     if (t.classList.contains('ab-del')) { _ab.legs.splice(i, 1); paintAddBet(); }
+    if (t.classList.contains('ab-sign')) {
+      const inp = t.parentElement?.querySelector<HTMLInputElement>('.ab-line');
+      if (!inp) return;
+      const v = inp.value.trim().replace(/^[+\u2212]/, '');
+      const next = v.startsWith('-') ? `+${v.slice(1)}` : `-${v}`;
+      inp.value = next === '-' || next === '+' ? (v.startsWith('-') ? '+' : '-') : next;
+      _ab.legs[i].line = inp.value;
+      inp.focus();
+    }
   });
 }
 
