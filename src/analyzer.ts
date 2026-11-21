@@ -32072,9 +32072,10 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
       // misleading red or green and the reader cannot tell which they are
       // looking at. Thin rows show the floor in ink.
       const floorTone = x.total < 5 ? 'var(--text3)' : rateTone(floorPct);
-      return `<div class="best-pick-row${thin ? ' rt-thin' : ''}">
-          <div class="best-pick-rank rt-floor" style="color:${floorTone}" title="Wilson 95% lower bound on ${x.hits}/${x.total} — the rate this record can defend, which is what the board is sorted on. The observed rate is ${x.rate}%; the gap between the two IS the sample size.${x.total < 5 ? ' Not colour-graded: under five fights the grade would be a statement about the sample, not the fighter.' : ''}">${floorPct}%</div>
+      return `<div class="best-pick-row rt-row${thin ? ' rt-thin' : ''}">
+          <div class="best-pick-rank rt-floor" style="color:${floorTone};--rt-c:${floorTone}" title="Wilson 95% lower bound on ${x.hits}/${x.total} — the rate this record can defend, which is what the board is sorted on. The observed rate is ${x.rate}%; the gap between the two IS the sample size.${x.total < 5 ? ' Not colour-graded: under five fights the grade would be a statement about the sample, not the fighter.' : ''}">${floorPct}%</div>
           <div><div class="best-pick-name">${prettyName(x.fighter)}</div><div class="best-pick-reason"><b class="rt-raw">${x.rate}%</b> observed · ${x.hits}/${x.total} over${thin ? ` <i class="rt-thinmark" title="Fewer than four fights — one result moves this by ${Math.round(100 / x.total)} points.">thin</i>` : ''}</div></div>
+          <span class="rt-range" style="--lo:${floorPct}%;--hi:${x.rate}%;--c:${floorTone}" title="Solid: the floor this record can defend (${floorPct}%). Faded: the stretch up to what was observed (${x.rate}%). A long faded stretch is a short sample."><i class="rt-range-lo"></i><i class="rt-range-hi"></i></span>
           <div class="best-pick-meta"><span class="best-pick-platform">${tag}</span></div>
           <div class="best-pick-line">${x.total} event${x.total === 1 ? '' : 's'}</div>
         </div>`;
@@ -32121,7 +32122,7 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
     const read = readable
       ? `<span class="asb-read ${gap! > 0 ? 'un' : 'ov'}" title="${label} leans are ${Math.abs(gap!)} points better on the ${gap! > 0 ? 'UNDER' : 'OVER'} side (${gap! > 0 ? `${Math.round(uP!)}% vs ${Math.round(oP!)}%` : `${Math.round(oP!)}% vs ${Math.round(uP!)}%`}), over ${d.overTotal} over and ${d.underTotal} under picks. The aggregate ${pct}% above averages the two and hides it. This is the model's direction accuracy, not a claim about the market.">${gap! > 0 ? '▼ UNDER' : '▲ OVER'} CARRIES +${Math.abs(gap!)}</span>`
       : '';
-    return `<span class="archive-stat-badge"${lowN ? '' : ` style="--asb-color:${color}"`}><span class="asb-label">${label}</span><span class="asb-val" style="color:${color}">${d.hits}/${d.total} <span style="opacity:0.7">(${pct}%)${nTag}</span></span><span class="asb-bar"><span style="width:${Math.max(2, Math.min(100, pct))}%;background:${color}"></span><span class="asb-tick" title="~55% — rough break-even zone for pick-em entries"></span></span>${splits}${read}</span>`;
+    return `<span class="archive-stat-badge"${lowN ? '' : ` style="--asb-color:${color}"`}><span class="asb-label">${label}</span><span class="asb-val" style="color:${color}"><span class="asb-frac">${d.hits}/${d.total}</span> <span class="asb-pct" style="opacity:0.7"><span class="asb-par">(</span>${pct}%<span class="asb-par">)</span>${nTag}</span></span><span class="asb-bar"><span style="width:${Math.max(2, Math.min(100, pct))}%;background:${color}"></span><span class="asb-tick" title="~55% — rough break-even zone for pick-em entries"></span></span>${splits}${read}</span>`;
   };
   const statSummaryHtml = `
     <div class="archive-stat-summary">
@@ -32191,7 +32192,7 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
           clvSplit('OTHER', d.nonPosHit, d.nonPosResolved, 'Picks where the close was flat or moved against you — hit rate')
         }${gapVerdict}</span>`
       : '';
-    return `<span class="archive-stat-badge"><span class="asb-label">${label}</span><span class="asb-val"><span style="color:${clvColor};font-weight:700">${avgClv > 0 ? '+' : ''}${avgClv.toFixed(2)}</span> <span style="opacity:0.7;font-size:9px">· <span style="color:${beatColor}">${beatPct}% beat</span>${hitStr}${nTag}</span></span>${splits}</span>`;
+    return `<span class="archive-stat-badge" style="--asb-tone:${clvColor}"><span class="asb-label">${label}</span><span class="asb-val"><span class="asb-big" style="color:${clvColor};font-weight:700">${avgClv > 0 ? '+' : ''}${avgClv.toFixed(2)}</span> <span class="asb-sub" style="opacity:0.7;font-size:9px"><span class="asb-dot">· </span><span style="color:${beatColor}">${beatPct}% beat</span>${hitStr}${nTag}</span></span>${splits}</span>`;
   };
   const entryClvHtml = `
     <div class="archive-stat-summary">

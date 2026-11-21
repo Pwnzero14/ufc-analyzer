@@ -824,6 +824,42 @@ async function removePlacedParlay(evKey, id) {
         return false;
     }
 }
+/**
+ * 852 — remove one placed LEG from My Placed Ledger by its key. The leg-level
+ * twin of removePlacedParlay: a straight bet cashed out early, or recorded by
+ * mistake, used to stay in the ledger even with its stake and payout zeroed,
+ * because zeroing money leaves the leg itself (and its grade) in place. The
+ * record goes entirely, so it leaves My Bets, Bet Check, the money totals and
+ * your record together. Settling only ever grades legs that exist, so nothing
+ * re-creates it. On the phone the same write reaches the laptop as a delete op
+ * through the outbox (phone-shim diffBets).
+ */
+async function removePlacedLeg(evKey, legKey) {
+    try {
+        const payload = await storageGet([STORAGE_BEST_PICKS_PLACED_KEY]);
+        const raw = payload[STORAGE_BEST_PICKS_PLACED_KEY];
+        const all = raw && typeof raw === 'object' && !Array.isArray(raw) ? { ...raw } : {};
+        const legs = all[evKey] ? { ...all[evKey] } : null;
+        if (!legs || !legs[legKey])
+            return false;
+        delete legs[legKey];
+        if (Object.keys(legs).length)
+            all[evKey] = legs;
+        else
+            delete all[evKey];
+        await storageSet({ [STORAGE_BEST_PICKS_PLACED_KEY]: all });
+        // The current card's ● PLACED map is written back whole by
+        // persistBestPicksPlaced; drop the leg there too so it cannot come back.
+        if (String(evKey) === bestPicksEventKey()) {
+            bestPicksPlaced.delete(legKey);
+            bestPicksPlacedSig = '';
+        }
+        return true;
+    }
+    catch {
+        return false;
+    }
+}
 // GLOW-UP 180: module-level cache so the synchronous Parlay Lab render can
 // read the personal record without a storage round-trip; refreshed async
 // and signature-gated so it re-renders exactly once when the data changes.
@@ -31531,7 +31567,7 @@ async function renderArchivePanel(container) {
                     : `<button class="plc-money" data-plcm-ev="${escM(e.evKey)}" data-plcm-key="${escM(l.legKey)}" data-plcm-settled="${l.outcome === 'pending' ? '' : '1'}" title="Straight bet: risked $${fmtMoney(lStake)}${lPayout != null ? `, TO WIN $${fmtMoney(lPayout)} total return` : ' — no TO WIN recorded'}.${lActual ? ` The book actually returned $${fmtMoney(lReturned)}.` : lPL != null ? ' P&L below is PROJECTED from TO WIN and assumes all-or-nothing — record the actual return if it paid a partial.' : ''} Click to edit.">$${fmtMoney(lStake)}${lPL != null ? ` <i class="plp-pl ${lPL >= 0 ? 'pos' : 'neg'}${lActual ? '' : ' est'}">${lActual ? '' : '≈'}${lPL >= 0 ? '+' : '−'}$${fmtMoney(Math.abs(lPL))}</i>` : ''}</button>`;
                 const searchKey = ledgerSearchKey(`${r.name} ${r.opponent || ''}`);
                 return `<div class="plg-leg${nFight > 1 ? ' in-group' : ''}${isGroupHead ? ' group-head' : ''}${hm ? ` is-hedge hedge-${hm.kind}` : ''}" data-outcome="${l.outcome}" data-name="${searchKey}" data-book="${ledgerFacetKey(String(r.book || ''))}" data-stat="${ledgerFacetKey(String(r.source || ''))}" data-side="${ledgerFacetKey(String(r.dir || ''))}" data-timing="${timingCohort(e.evKey, Number(r.placedAt) || 0)?.key || ''}" style="--plg-i:${Math.min(rowI, 28)}">
-          <span class="plc-name" data-who="${ledgerSearchKey(r.name)}"><span class="plc-nm" title="${String(r.pretty).replace(/"/g, '&quot;')}">${r.pretty}</span>${legMoney}${whyBtnHtml('leg', e.evKey, l.legKey, r.why, r.whyLate, l.outcome !== 'pending', 'why-in-name')}</span>
+          <span class="plc-name" data-who="${ledgerSearchKey(r.name)}"><span class="plc-nm" title="${String(r.pretty).replace(/"/g, '&quot;')}">${r.pretty}</span>${legMoney}${whyBtnHtml('leg', e.evKey, l.legKey, r.why, r.whyLate, l.outcome !== 'pending', 'why-in-name')}<button type="button" class="plc-remove" data-plcr-ev="${escM(e.evKey)}" data-plcr-key="${escM(l.legKey)}" data-plcr-sum="${escM(`${r.pretty} ${r.dir || ''} ${r.line ?? ''} ${String(r.statLabel || '').toUpperCase()}${r.bookLabel ? ` (${r.bookLabel})` : ''}`.replace(/\s+/g, ' ').trim())}" title="Remove this leg from the ledger: a cashed-out bet, or one recorded by mistake. It leaves My Bets, your record and the money totals.">✕</button></span>
           <span class="plc-bet"${hm ? ` title="${hedgeTip}"` : ''}>${outcomeKind(r.source) ? outcomeBetHtml(r.source, r.dir, r.statLabel, r.name) : mostProp(r.source) ? `<b class="bps-dir ov" title="${mostProp(r.source).label}: ${prettyName(String(r.name))} ${mostProp(r.source).says} ${prettyName(String(r.opponent || 'his opponent')).replace(/"/g, '&quot;')}. ${mostProp(r.source).tie ? 'Wins on equal counts.' : 'A tie loses.'}">${mostProp(r.source).tie ? 'TIE' : 'MOST'}</b>${statCellHtml(String(r.source), String(r.statLabel), String(r.name), r.book, null, 'OVER', false, l.outcome === 'pending' ? null : l.actual)}` : `<b class="bps-dir ${r.dir === 'OVER' ? 'ov' : 'un'}">${r.dir}</b><span class="bps-line">${r.line ?? '—'}</span>${statCellHtml(String(r.source), String(r.statLabel), String(r.name), r.book, r.line, String(r.dir), String(e.evKey).trim().toLowerCase() === bestPicksEventKey())}`}</span>
           <span class="bps-vs">${r.opponent ? `vs ${r.opponent}` : ''}</span>
           <span class="plc-book-cell">${r.bookLabel ? `<span class="plg-book ${bookTone(r.book)}">${r.bookLabel}</span>` : ''}</span>
@@ -33450,9 +33486,10 @@ async function renderArchivePanel(container) {
             // misleading red or green and the reader cannot tell which they are
             // looking at. Thin rows show the floor in ink.
             const floorTone = x.total < 5 ? 'var(--text3)' : rateTone(floorPct);
-            return `<div class="best-pick-row${thin ? ' rt-thin' : ''}">
-          <div class="best-pick-rank rt-floor" style="color:${floorTone}" title="Wilson 95% lower bound on ${x.hits}/${x.total} — the rate this record can defend, which is what the board is sorted on. The observed rate is ${x.rate}%; the gap between the two IS the sample size.${x.total < 5 ? ' Not colour-graded: under five fights the grade would be a statement about the sample, not the fighter.' : ''}">${floorPct}%</div>
+            return `<div class="best-pick-row rt-row${thin ? ' rt-thin' : ''}">
+          <div class="best-pick-rank rt-floor" style="color:${floorTone};--rt-c:${floorTone}" title="Wilson 95% lower bound on ${x.hits}/${x.total} — the rate this record can defend, which is what the board is sorted on. The observed rate is ${x.rate}%; the gap between the two IS the sample size.${x.total < 5 ? ' Not colour-graded: under five fights the grade would be a statement about the sample, not the fighter.' : ''}">${floorPct}%</div>
           <div><div class="best-pick-name">${prettyName(x.fighter)}</div><div class="best-pick-reason"><b class="rt-raw">${x.rate}%</b> observed · ${x.hits}/${x.total} over${thin ? ` <i class="rt-thinmark" title="Fewer than four fights — one result moves this by ${Math.round(100 / x.total)} points.">thin</i>` : ''}</div></div>
+          <span class="rt-range" style="--lo:${floorPct}%;--hi:${x.rate}%;--c:${floorTone}" title="Solid: the floor this record can defend (${floorPct}%). Faded: the stretch up to what was observed (${x.rate}%). A long faded stretch is a short sample."><i class="rt-range-lo"></i><i class="rt-range-hi"></i></span>
           <div class="best-pick-meta"><span class="best-pick-platform">${tag}</span></div>
           <div class="best-pick-line">${x.total} event${x.total === 1 ? '' : 's'}</div>
         </div>`;
@@ -33498,7 +33535,7 @@ async function renderArchivePanel(container) {
         const read = readable
             ? `<span class="asb-read ${gap > 0 ? 'un' : 'ov'}" title="${label} leans are ${Math.abs(gap)} points better on the ${gap > 0 ? 'UNDER' : 'OVER'} side (${gap > 0 ? `${Math.round(uP)}% vs ${Math.round(oP)}%` : `${Math.round(oP)}% vs ${Math.round(uP)}%`}), over ${d.overTotal} over and ${d.underTotal} under picks. The aggregate ${pct}% above averages the two and hides it. This is the model's direction accuracy, not a claim about the market.">${gap > 0 ? '▼ UNDER' : '▲ OVER'} CARRIES +${Math.abs(gap)}</span>`
             : '';
-        return `<span class="archive-stat-badge"${lowN ? '' : ` style="--asb-color:${color}"`}><span class="asb-label">${label}</span><span class="asb-val" style="color:${color}">${d.hits}/${d.total} <span style="opacity:0.7">(${pct}%)${nTag}</span></span><span class="asb-bar"><span style="width:${Math.max(2, Math.min(100, pct))}%;background:${color}"></span><span class="asb-tick" title="~55% — rough break-even zone for pick-em entries"></span></span>${splits}${read}</span>`;
+        return `<span class="archive-stat-badge"${lowN ? '' : ` style="--asb-color:${color}"`}><span class="asb-label">${label}</span><span class="asb-val" style="color:${color}"><span class="asb-frac">${d.hits}/${d.total}</span> <span class="asb-pct" style="opacity:0.7"><span class="asb-par">(</span>${pct}%<span class="asb-par">)</span>${nTag}</span></span><span class="asb-bar"><span style="width:${Math.max(2, Math.min(100, pct))}%;background:${color}"></span><span class="asb-tick" title="~55% — rough break-even zone for pick-em entries"></span></span>${splits}${read}</span>`;
     };
     const statSummaryHtml = `
     <div class="archive-stat-summary">
@@ -33566,7 +33603,7 @@ async function renderArchivePanel(container) {
         const splits = (d.posResolved || d.nonPosResolved)
             ? `<span class="asb-splits">${clvSplit('BEAT', d.posHit, d.posResolved, 'Picks where your entry beat the close — hit rate')}${clvSplit('OTHER', d.nonPosHit, d.nonPosResolved, 'Picks where the close was flat or moved against you — hit rate')}${gapVerdict}</span>`
             : '';
-        return `<span class="archive-stat-badge"><span class="asb-label">${label}</span><span class="asb-val"><span style="color:${clvColor};font-weight:700">${avgClv > 0 ? '+' : ''}${avgClv.toFixed(2)}</span> <span style="opacity:0.7;font-size:9px">· <span style="color:${beatColor}">${beatPct}% beat</span>${hitStr}${nTag}</span></span>${splits}</span>`;
+        return `<span class="archive-stat-badge" style="--asb-tone:${clvColor}"><span class="asb-label">${label}</span><span class="asb-val"><span class="asb-big" style="color:${clvColor};font-weight:700">${avgClv > 0 ? '+' : ''}${avgClv.toFixed(2)}</span> <span class="asb-sub" style="opacity:0.7;font-size:9px"><span class="asb-dot">· </span><span style="color:${beatColor}">${beatPct}% beat</span>${hitStr}${nTag}</span></span>${splits}</span>`;
     };
     const entryClvHtml = `
     <div class="archive-stat-summary">
@@ -37447,6 +37484,22 @@ Optional note (e.g. "Ochoa withdrew"). Leave blank to skip.`, '');
             const d = btn.dataset;
             const line = d.rsgL ? Number(d.rsgL) : NaN;
             openJudgesModal(d.rsgF || '', Number(d.rsgR), Number.isFinite(line) ? line : null, () => void renderArchivePanel(container));
+        });
+    });
+    // 852 — ✕ on a placed leg (cashed out, or recorded by mistake).
+    container.querySelectorAll('.plc-remove').forEach(btn => {
+        btn.addEventListener('click', async (ev) => {
+            ev.stopPropagation();
+            const evKey = btn.dataset.plcrEv || '';
+            const key = btn.dataset.plcrKey || '';
+            if (!evKey || !key)
+                return;
+            if (!confirm(`Remove this placed leg?\n\n${btn.dataset.plcrSum || key}\n\nIt leaves My Placed Ledger, My Bets, your record and the money totals. Add it again from Add bet if this was a mistake.`))
+                return;
+            const ok = await removePlacedLeg(evKey, key);
+            showToast(ok ? '✕ Leg removed from ledger' : 'Could not remove that leg');
+            if (ok)
+                void renderArchivePanel(container);
         });
     });
     container.querySelectorAll('.plp-remove').forEach(btn => {
