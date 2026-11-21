@@ -17,7 +17,7 @@ export interface WhatsNewEntry {
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
     id: '860', date: '2026-11-21', title: 'Every KO and submission round combo in Add bet',
-    text: 'KO + RND and SUB + RND now list every FanDuel round combo: R1 or R2, R1,2,3, R2 or R3, R2,3,4, R3 or R4, R3,4,5 and R4 or R5, beside the single rounds. A leg wins when the fighter wins by that method in any round on the list, and grades on settle like the rest.',
+    text: 'KO + RND and SUB + RND gain the two FanDuel round combos that were missing, R2,3,4 and R3,4,5, at the foot of the round list. Everything that was there stays as it was. A leg wins when the fighter wins by that method in any round on the list, and grades on settle like the rest.',
     where: '\uff0b Add bet > Fight result > KO + RND / SUB + RND',
   },
   {
