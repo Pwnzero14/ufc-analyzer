@@ -26868,6 +26868,32 @@ function recheckRuleSwitchesSoon(): void {
   }, 2000);
 }
 
+// ── GLOW-UP 859 · standings over the Rule Scoreboard and Challengers ─────────
+// One row per rule or Challenger, grouped by status, so the long wall of cards
+// has an overview on a wide window. A row jumps to its card. Hidden on the phone
+// and narrow windows (CSS). Looks only.
+type RsbStand = { id: string; tag: string; title: string; status: string; p: number | null; h: number; n: number; mark: number; floor: number };
+function rsbStandingsHtml(items: RsbStand[], order: Array<[string, string]>, note: string): string {
+  const groups = order.map(([st, label]) => {
+    const its = items.filter(i => i.status === st).sort((a, b) => b.n - a.n || (b.p ?? -1) - (a.p ?? -1));
+    if (!its.length) return '';
+    const rows = its.map(i => `<button type="button" class="rsb-se${i.p == null ? '' : i.p > i.floor ? ' is-up' : i.p < i.floor ? ' is-dn' : ' is-even'}" data-rsb-jump="${i.id}" title="${ctEsc(i.title)}: ${i.p == null ? 'nothing settled yet' : `${i.h} of ${i.n} hit (${i.p}%)`}. Gold tick: ${i.mark}%. Click to jump to its card."><span class="rsb-se-tag">${i.tag}</span><span class="rsb-se-name">${ctEsc(i.title)}</span><span class="rsb-se-bar" style="--p:${i.p ?? 0};--pr:${i.mark};--fl:${i.floor}"><i></i></span><b>${i.p == null ? '--' : `${i.p}%`}</b><em>${i.p == null ? '' : `${i.h}/${i.n}`}</em></button>`).join('');
+    return `<div class="rsb-sg st-${st}"><div class="rsb-sg-h"><b>${label}</b><i>${its.length}</i></div><div class="rsb-sg-list">${rows}</div></div>`;
+  }).join('');
+  return `<div class="rsb-stand"><div class="rsb-stand-head"><b>STANDINGS</b><em>${note}</em></div>${groups}</div>`;
+}
+document.addEventListener('click', (e) => {
+  const btn = (e.target as HTMLElement | null)?.closest?.('[data-rsb-jump]') as HTMLElement | null;
+  if (!btn) return;
+  e.stopPropagation();
+  const card = document.getElementById(btn.getAttribute('data-rsb-jump') || '');
+  if (!card) return;
+  const calm = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+  card.scrollIntoView({ behavior: calm ? 'auto' : 'smooth', block: 'center' });
+  card.classList.remove('rsb-flash'); void card.offsetWidth; card.classList.add('rsb-flash');
+  setTimeout(() => card.classList.remove('rsb-flash'), 1800);
+});
+
 function ruleScoreboardHtml(
   snapshots: Array<Record<string, any>>,
   placed: Record<string, PlacedParlay[]>,
@@ -26911,6 +26937,7 @@ function ruleScoreboardHtml(
 
   let onTrack = 0, behind = 0, failing = 0, waiting = 0, switchedOff = 0;
   let liveCards = 0;
+  const stand: RsbStand[] = [];
   const cards = RULE_SCOREBOARD.map((r) => {
     const flipRule = r.stat != null;
     const live: RuleLeg[] = flipRule
@@ -26926,6 +26953,7 @@ function ruleScoreboardHtml(
       : L.n === 0 ? 'wait' : L.n < RULE_MIN_LEGS ? 'early' : L.p >= r.keepAt ? 'on' : L.p > r.floor || (!flipRule && L.p >= r.floor) ? 'behind' : 'fail';
     if (status === 'on') onTrack++; else if (status === 'behind') behind++; else if (status === 'fail') failing++; else if (status === 'off') switchedOff++; else waiting++;
     const statusLabel = ({ wait: 'WAITING', early: 'EARLY', on: 'ON TRACK', behind: 'BEHIND', fail: 'FAILING', off: 'SWITCHED OFF' } as Record<string, string>)[status];
+    stand.push({ id: `rsb-r-${r.id}`, tag: `v${r.version}`, title: r.title, status, p: L.n ? L.p : null, h: L.h, n: L.n, mark: r.promise, floor: flipRule ? 50 : 52 });
     const side = flipRule ? MODEL_RULE_SIDE[r.id as ModelRuleId] : 'under';
     const offDate = sw?.changedAt ? shortDate(sw.changedAt.slice(0, 10)) : '';
     const verdict = status === 'off'
@@ -26979,7 +27007,7 @@ function ruleScoreboardHtml(
         }).join('')
       : `<span class="rsb-card-empty">Card by card, once v${r.version} legs settle</span>`;
 
-    return `<div class="rsb-card st-${status}">
+    return `<div class="rsb-card st-${status}" id="rsb-r-${r.id}">
         <div class="rsb-top"><span class="rsb-ver">v${r.version}</span><span class="rsb-title">${r.title}</span><span class="rsb-status">${statusLabel}</span></div>
         <div class="rsb-what">${r.what}.</div>
         <div class="rsb-main"><div class="rsb-big" style="--p:${fillW}">${big}</div>${meter}</div>
@@ -27008,6 +27036,7 @@ function ruleScoreboardHtml(
     : [switchedOff && `${switchedOff} switched off`, onTrack && `${onTrack} on track`, behind && `${behind} behind`, failing && `${failing} failing`, waiting && `${waiting} early`].filter(Boolean).join(' · ') + ` · ${liveCards} card${liveCards === 1 ? '' : 's'}`;
   const html = `<div class="rsb">
       <div class="rsb-intro"><span class="rsb-live"></span><span>This week's rules, graded live on each settled card against the record they were built on. A flip earns its keep when the side it calls beats the side it replaced, so <b>over 50%</b> means keep it. A flip that falls to 50% or less on its last ${RULE_SWITCH_CARDS} cards (${RULE_SWITCH_MIN_LEGS}+ legs) switches itself off until it is back at ${RULE_SWITCH_ON_AT}%.</span></div>
+      ${rsbStandingsHtml(stand, [['off', 'SWITCHED OFF'], ['fail', 'FAILING'], ['behind', 'BEHIND'], ['on', 'ON TRACK'], ['early', 'EARLY'], ['wait', 'WAITING']], 'How often the side each rule calls has hit since it shipped. Gold tick: what it promised. Click one to jump to its card.')}
       <div class="rsb-grid">${cards.join('')}</div>
     </div>`;
   return { html, summary: `<span style="font-size:10px;color:var(--text-muted)">${summary}</span>` };
@@ -28822,6 +28851,7 @@ function challengersHtml(
   const tested = SHADOW_CHALLENGERS.length;
   const pendingCards = new Set<string>();
   const gradedCards = new Set<string>();
+  const stand: RsbStand[] = [];
   const cards = SHADOW_CHALLENGERS.map((spec) => {
     type Leg = { c: ShadowCall; ek: string; hit: boolean; differs: boolean };
     const legs: Leg[] = [];
@@ -28848,6 +28878,7 @@ function challengersHtml(
       : z >= 1.28 ? (gate.has(spec.id) ? 'on' : 'lucky') : z <= -1.28 ? 'fail' : 'behind';
     if (status === 'on') winning++; else if (status === 'lucky') lucky++; else if (status === 'fail') losing++; else if (status === 'behind') close++; else if (status === 'early') early++; else logged++;
     const statusLabel = ({ wait: 'WAITING', logged: 'LOGGED', early: 'EARLY', on: 'WINNING', lucky: 'LUCKY?', behind: 'TOO CLOSE', fail: 'LOSING' } as Record<string, string>)[status];
+    stand.push({ id: `rsb-c-${spec.id}`, tag: spec.tag, title: spec.title, status: status === 'logged' ? 'wait' : status, p: D ? pct(W, D) : null, h: W, n: D, mark: spec.built, floor: 50 });
     const pendCard = pending.length ? cardLabel(Math.max(...pending.map(c => Number(c.cardTs) || 0))) : '';
     const verdict = status === 'wait'
       ? 'Logs its first calls before the next card.'
@@ -28899,7 +28930,7 @@ function challengersHtml(
     const whatHtml = skipM
       ? `${spec.what.slice(0, skipM.index)}.<span class="rsb-skip" title="Style caveat: the idea skips these fights because it didn't hold there in past fights."><b>SKIPS</b>${skipM[1].replace(/^not\s+/, '')}</span>`
       : `${spec.what}.`;
-    return `<div class="rsb-card st-${status === 'logged' ? 'wait' : status === 'lucky' ? 'behind' : status}">
+    return `<div class="rsb-card st-${status === 'logged' ? 'wait' : status === 'lucky' ? 'behind' : status}" id="rsb-c-${spec.id}">
         <div class="rsb-top"><span class="rsb-ver">${spec.tag}</span><span class="rsb-title">${spec.title}</span><span class="rsb-status">${statusLabel}</span></div>
         <div class="rsb-what">${whatHtml}</div>
         <div class="rsb-main"><div class="rsb-big" style="--p:${D ? pct(W, D) : 0}">${big}</div>${meter}</div>
@@ -28918,6 +28949,7 @@ function challengersHtml(
     : [winning && `${winning} winning`, lucky && `${lucky} lucky?`, losing && `${losing} losing`, close && `${close} too close`, early && `${early} early`, logged && `${logged} waiting`].filter(Boolean).join(' · ') + ` · ${gradedCards.size} card${gradedCards.size === 1 ? '' : 's'}`;
   const html = `<div class="rsb rsb-board-chal">
       <div class="rsb-intro"><span class="rsb-live"></span><span>Ideas tested live before they can change a pick. Each one's calls are saved before the card next to what the live model says on the same line, then graded once the card settles. Only the legs where they differ count, so <b>over 50%</b> means the idea beats the live lean. All ${tested} are judged together, so <b>WINNING</b> means a lead that luck across that many ideas wouldn't explain (false-discovery rate ${Math.round(FDR_Q * 100)}%); a lead that doesn't clear it shows <b>LUCKY?</b>.</span></div>
+      ${rsbStandingsHtml(stand, [['on', 'WINNING'], ['lucky', 'LUCKY?'], ['fail', 'LOSING'], ['behind', 'TOO CLOSE'], ['early', 'EARLY'], ['wait', 'WAITING']], `All ${tested} on the legs where each differs from the live lean. Gold tick: its record before it was added. Click one to jump to its card.`)}
       <div class="rsb-grid">${cards.join('')}</div>
     </div>`;
   return { html, summary: `<span style="font-size:10px;color:var(--text-muted)">${summary}</span>` };
