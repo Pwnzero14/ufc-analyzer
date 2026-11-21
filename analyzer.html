@@ -59684,6 +59684,154 @@ html:not(#_) body .dke-list > .dke-head, html:not(#_) body .dke-list .dke-gap { 
 @media (prefers-reduced-motion: reduce) {
   html:not(.is-phone-web):not(#_) body .best-picks-section[data-section-id="version-league"] .vl-pend-t::before { animation: none; }
 }
+/* ═══ GLOW-UP 857 · BASE RATE BENCHMARK + LEAN STABILITY AS READOUTS ═════════
+   Base Rate Benchmark is the first Scoreboard, and it was three blocks of small
+   mono fractions: six tiles in a ragged row, a 10-column stat table held to
+   max-content (706) so the right fifth sat empty, and a by-card table at half
+   width. On laptop the tiles now sit as the two tests they are (SIDE: model vs
+   taking the under on the same legs; PICK: its unders vs every posted line), and
+   from 1200px the stat table runs full width with a SIDE TEST / PICK TEST band
+   over its columns, each hit rate a big coloured number over a bar with a 50%
+   tick, and the edges as chips. Each card row gets its side and pick edge as
+   bars either side of zero. Lean Stability gets the Model Versions treatment.
+   Narrow windows and the phone keep the old tables. Looks only. */
+.bb-test-k, .bb-grp, .bb-cbars { display: none; }
+@media (min-width: 900px) {
+  /* tiles: the two tests */
+  html:not(.is-phone-web):not(#_) body .best-picks-section[data-section-id="base-bench"] .ssc-head {
+    display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px 12px; margin-bottom: 16px;
+  }
+  html:not(.is-phone-web):not(#_) body .best-picks-section[data-section-id="base-bench"] .ssc-col { min-width: 0; grid-row: 2; }
+  html:not(.is-phone-web):not(#_) body .best-picks-section[data-section-id="base-bench"] .ssc-col:nth-of-type(n+4) { grid-row: 4; }
+  html:not(.is-phone-web):not(#_) body .best-picks-section[data-section-id="base-bench"] .bb-test-k {
+    display: flex; align-items: baseline; gap: 8px; grid-column: 1 / -1; grid-row: 1; padding: 0 2px 6px;
+    font: 700 8px/1 'Orbitron', sans-serif; letter-spacing: .22em; color: #ffe08a;
+    border-bottom: 1px solid rgba(248,198,74,.28);
+  }
+  html:not(.is-phone-web):not(#_) body .best-picks-section[data-section-id="base-bench"] .bb-test-k:nth-of-type(2) { grid-row: 3; margin-top: 8px; color: #9fd0ff; border-bottom-color: rgba(143,196,255,.3); }
+  html:not(.is-phone-web):not(#_) body .best-picks-section[data-section-id="base-bench"] .bb-test-k i {
+    font: 500 10px/1 'Space Grotesk', system-ui, sans-serif; font-style: normal; letter-spacing: 0; color: rgba(190,205,235,.62);
+  }
+}
+@media (min-width: 1200px) {
+  html:not(.is-phone-web):not(#_) body .best-picks-section[data-section-id="base-bench"] .ssc-head { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  html:not(.is-phone-web):not(#_) body .best-picks-section[data-section-id="base-bench"] .ssc-col:nth-of-type(n) { grid-row: 2; }
+  html:not(.is-phone-web):not(#_) body .best-picks-section[data-section-id="base-bench"] .bb-test-k { grid-column: 1 / 4; }
+  html:not(.is-phone-web):not(#_) body .best-picks-section[data-section-id="base-bench"] .bb-test-k:nth-of-type(2) { grid-column: 4 / 7; grid-row: 1; margin-top: 0; }
+  /* stat table: full width readouts */
+  html:not(.is-phone-web):not(#_) body .best-picks-section[data-section-id="base-bench"] .bb-wrap { max-width: none; }
+  html:not(.is-phone-web):not(#_) body .best-picks-section[data-section-id="base-bench"] :is(.bb-table, .bb-ctable) { width: auto; min-width: 0; }
+  html:not(.is-phone-web):not(#_) body .best-picks-section[data-section-id="base-bench"] .bb-row {
+    grid-template-columns: 58px repeat(2, minmax(92px, 1fr)) minmax(96px, .85fr) minmax(92px, 1fr) repeat(2, minmax(92px, 1fr)) minmax(96px, .85fr) minmax(92px, 1fr) 36px;
+    column-gap: 14px; padding: 8px 14px;
+  }
+  html:not(.is-phone-web):not(#_) body .best-picks-section[data-section-id="base-bench"] .bb-row.bb-hd { padding-block: 7px; }
+  html:not(.is-phone-web):not(#_) body .best-picks-section[data-section-id="base-bench"] .bb-grp {
+    display: grid; padding-block: 9px 0; border-bottom: 0; background: none;
+    font: 700 7.5px/1 'Orbitron', sans-serif; letter-spacing: .24em;
+  }
+  html:not(.is-phone-web):not(#_) body .best-picks-section[data-section-id="base-bench"] .bb-grp > span {
+    padding: 0 0 6px; color: #ffe08a; border-bottom: 2px solid rgba(248,198,74,.55); box-shadow: 0 6px 10px -8px rgba(248,198,74,.6);
+  }
+  html:not(.is-phone-web):not(#_) body .best-picks-section[data-section-id="base-bench"] .bb-grp > span:first-child { grid-column: 2 / 5; }
+  html:not(.is-phone-web):not(#_) body .best-picks-section[data-section-id="base-bench"] .bb-grp > span:last-child { grid-column: 6 / 9; color: #9fd0ff; border-bottom-color: rgba(143,196,255,.6); box-shadow: 0 6px 10px -8px rgba(143,196,255,.6); }
+  html:not(.is-phone-web):not(#_) body .best-picks-section[data-section-id="base-bench"] .bb-stat { font: 800 11px/1 'Orbitron', sans-serif; letter-spacing: .08em; color: #fff; }
+  html:not(.is-phone-web):not(#_) body .best-picks-section[data-section-id="base-bench"] .bb-all .bb-stat { color: #ffe08a; }
+  html:not(.is-phone-web):not(#_) body .best-picks-section[data-section-id="base-bench"] .bb-c {
+    position: relative; display: flex; align-items: baseline; gap: 7px; min-width: 0; padding-bottom: 10px;
+    background: linear-gradient(rgba(220,232,255,.5), rgba(220,232,255,.5)) 50% calc(100% - 4px) / 1px 4px no-repeat;
+  }
+  html:not(.is-phone-web):not(#_) body .best-picks-section[data-section-id="base-bench"] .bb-c > small {
+    order: -1; margin: 0; min-width: 2.9em; font: 800 14px/1 'Orbitron', sans-serif; letter-spacing: .02em; color: #ffd27a;
+    text-shadow: 0 0 12px color-mix(in srgb, currentColor 35%, transparent);
+  }
+  html:not(.is-phone-web):not(#_) body .best-picks-section[data-section-id="base-bench"] .bb-c.t-hi > small { color: #7df0b8; }
+  html:not(.is-phone-web):not(#_) body .best-picks-section[data-section-id="base-bench"] .bb-c.t-lo > small { color: #ff9db0; }
+  html:not(.is-phone-web):not(#_) body .best-picks-section[data-section-id="base-bench"] .bb-c.t-thin > small { opacity: .6; text-shadow: none; }
+  html:not(.is-phone-web):not(#_) body .best-picks-section[data-section-id="base-bench"] .bb-all .bb-c > small { font-size: 16px; }
+  html:not(.is-phone-web):not(#_) body .best-picks-section[data-section-id="base-bench"] .bb-f { font: 600 9.5px/1 'JetBrains Mono', monospace; color: rgba(190,205,235,.7); white-space: nowrap; }
+  html:not(.is-phone-web):not(#_) body .best-picks-section[data-section-id="base-bench"] .bb-c[style]::before,
+  html:not(.is-phone-web):not(#_) body .best-picks-section[data-section-id="base-bench"] .bb-c[style]::after {
+    content: ''; position: absolute; left: 0; bottom: 0; height: 3px; pointer-events: none;
+  }
+  html:not(.is-phone-web):not(#_) body .best-picks-section[data-section-id="base-bench"] .bb-c[style]::before { right: 0; background: rgba(140,180,255,.12); }
+  html:not(.is-phone-web):not(#_) body .best-picks-section[data-section-id="base-bench"] .bb-c[style]::after { width: calc(var(--p, 0) * 1%); background: var(--gold); box-shadow: 0 0 8px rgba(248,198,74,.45); }
+  html:not(.is-phone-web):not(#_) body .best-picks-section[data-section-id="base-bench"] .bb-c.t-hi::after { background: var(--green); box-shadow: 0 0 8px rgba(0,232,122,.5); }
+  html:not(.is-phone-web):not(#_) body .best-picks-section[data-section-id="base-bench"] .bb-c.t-lo::after { background: var(--red); box-shadow: 0 0 8px rgba(255,91,120,.45); }
+  html:not(.is-phone-web):not(#_) body .best-picks-section[data-section-id="base-bench"] .bb-c.t-thin::after { opacity: .4; box-shadow: none; }
+  html:not(.is-phone-web):not(#_) body .best-picks-section[data-section-id="base-bench"] .bb-c:not([style]) { color: rgba(190,205,235,.35); }
+  /* edges: chips */
+  html:not(.is-phone-web):not(#_) body .best-picks-section[data-section-id="base-bench"] .bb-row .bb-edge {
+    justify-self: start; align-items: center; gap: 7px; padding: 4px 8px 4px 9px; font: 800 13px/1 'Orbitron', sans-serif; letter-spacing: .02em;
+    color: #e9eeff; background: rgba(140,180,255,.05); box-shadow: inset 0 0 0 1px rgba(140,180,255,.2);
+  }
+  html:not(.is-phone-web):not(#_) body .best-picks-section[data-section-id="base-bench"] .bb-row .bb-edge.pos { color: #7df0b8; background: rgba(0,232,122,.07); box-shadow: inset 0 0 0 1px rgba(0,232,122,.35); }
+  html:not(.is-phone-web):not(#_) body .best-picks-section[data-section-id="base-bench"] .bb-row .bb-edge.neg { color: #ff9db0; background: rgba(255,91,120,.07); box-shadow: inset 0 0 0 1px rgba(255,91,120,.35); }
+  html:not(.is-phone-web):not(#_) body .best-picks-section[data-section-id="base-bench"] .bb-row .bb-edge i { font: 700 7px/1 'Orbitron', sans-serif; letter-spacing: .14em; }
+  html:not(.is-phone-web):not(#_) body .best-picks-section[data-section-id="base-bench"] .bb-row .bb-edge.r-ahead { box-shadow: inset 0 0 0 1px rgba(0,232,122,.6), 0 0 12px -4px rgba(0,232,122,.7); }
+  html:not(.is-phone-web):not(#_) body .best-picks-section[data-section-id="base-bench"] .bb-row .bb-edge.r-behind { box-shadow: inset 0 0 0 1px rgba(255,91,120,.6), 0 0 12px -4px rgba(255,91,120,.6); }
+  html:not(.is-phone-web):not(#_) body .best-picks-section[data-section-id="base-bench"] .bb-n { color: rgba(190,205,235,.55); text-align: right; }
+  /* by card: edge bars either side of zero */
+  html:not(.is-phone-web):not(#_) body .best-picks-section[data-section-id="base-bench"] .bb-crow {
+    grid-template-columns: 62px repeat(2, minmax(92px, .7fr)) 46px repeat(2, minmax(92px, .7fr)) 46px minmax(280px, 2fr); column-gap: 14px; padding: 7px 14px;
+  }
+  html:not(.is-phone-web):not(#_) body .best-picks-section[data-section-id="base-bench"] .bb-crow > span:first-child { font: 700 10px/1 'Orbitron', sans-serif; letter-spacing: .08em; color: #fff; }
+  html:not(.is-phone-web):not(#_) body .best-picks-section[data-section-id="base-bench"] .bb-crow > :is(.pos, .neg) { font-weight: 800; }
+  html:not(.is-phone-web):not(#_) body .best-picks-section[data-section-id="base-bench"] .bb-crow .bb-cbars { display: grid; gap: 4px; min-width: 0; }
+  html:not(.is-phone-web):not(#_) body .best-picks-section[data-section-id="base-bench"] .bb-crow.bb-hd .bb-cbars { display: block; color: rgba(255,224,138,.75); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  html:not(.is-phone-web):not(#_) body .best-picks-section[data-section-id="base-bench"] .bb-db { display: grid; grid-template-columns: 34px minmax(0, 1fr) 30px; align-items: center; gap: 8px; }
+  html:not(.is-phone-web):not(#_) body .best-picks-section[data-section-id="base-bench"] .bb-db > em { font: 700 7px/1 'Orbitron', sans-serif; font-style: normal; letter-spacing: .16em; color: rgba(190,205,235,.55); }
+  html:not(.is-phone-web):not(#_) body .best-picks-section[data-section-id="base-bench"] .bb-db > b { font: 700 9.5px/1 'JetBrains Mono', monospace; text-align: right; color: rgba(190,205,235,.7); }
+  html:not(.is-phone-web):not(#_) body .best-picks-section[data-section-id="base-bench"] .bb-db.pos > b { color: #7df0b8; }
+  html:not(.is-phone-web):not(#_) body .best-picks-section[data-section-id="base-bench"] .bb-db.neg > b { color: #ff9db0; }
+  html:not(.is-phone-web):not(#_) body .best-picks-section[data-section-id="base-bench"] .bb-db-t {
+    position: relative; height: 6px; background: linear-gradient(90deg, rgba(255,91,120,.06), rgba(140,180,255,.08) 50%, rgba(0,232,122,.06));
+  }
+  html:not(.is-phone-web):not(#_) body .best-picks-section[data-section-id="base-bench"] .bb-db-t::before {
+    content: ''; position: absolute; left: calc(50% - .5px); top: -3px; bottom: -3px; width: 1px; background: rgba(220,232,255,.5);
+  }
+  html:not(.is-phone-web):not(#_) body .best-picks-section[data-section-id="base-bench"] .bb-db-t > i {
+    position: absolute; top: 0; bottom: 0; width: calc(var(--d, 0) * 50%); min-width: 2px;
+  }
+  html:not(.is-phone-web):not(#_) body .best-picks-section[data-section-id="base-bench"] .bb-db.pos .bb-db-t > i { left: 50%; background: linear-gradient(90deg, rgba(0,232,122,.45), var(--green)); box-shadow: 0 0 8px -1px rgba(0,232,122,.7); }
+  html:not(.is-phone-web):not(#_) body .best-picks-section[data-section-id="base-bench"] .bb-db.neg .bb-db-t > i { right: 50%; background: linear-gradient(270deg, rgba(255,91,120,.45), var(--red)); box-shadow: 0 0 8px -1px rgba(255,91,120,.6); }
+  html:not(.is-phone-web):not(#_) body .best-picks-section[data-section-id="base-bench"] .bb-db:not(.pos):not(.neg) .bb-db-t > i { left: calc(50% - 1px); background: rgba(220,232,255,.6); }
+}
+/* Lean Stability: the Model Versions (856) treatment */
+@media (min-width: 900px) {
+  html:not(.is-phone-web):not(#_) body .best-picks-section[data-section-id="lean-stability"] .vsb-tiles {
+    display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)) auto; gap: 12px; align-items: stretch;
+  }
+  html:not(.is-phone-web):not(#_) body .best-picks-section[data-section-id="lean-stability"] .vsb-tile { min-width: 0; }
+  html:not(.is-phone-web):not(#_) body .best-picks-section[data-section-id="lean-stability"] .vsb-tile b { font: 800 28px/1.1 'Orbitron', sans-serif; letter-spacing: .02em; }
+  html:not(.is-phone-web):not(#_) body .best-picks-section[data-section-id="lean-stability"] .vsm-tv { padding-inline: 4px; }
+  html:not(.is-phone-web):not(#_) body .best-picks-section[data-section-id="lean-stability"] .stab-table { max-width: none; }
+  html:not(.is-phone-web):not(#_) body .best-picks-section[data-section-id="lean-stability"] .stab-row { grid-template-columns: 92px repeat(3, minmax(0, 1fr)); column-gap: 28px; padding-inline: 18px; }
+  html:not(.is-phone-web):not(#_) body .best-picks-section[data-section-id="lean-stability"] .stab-row:not(.head) { padding-block: 7px 8px; }
+  html:not(.is-phone-web):not(#_) body .best-picks-section[data-section-id="lean-stability"] .stab-row > span { text-align: left; min-width: 0; }
+  html:not(.is-phone-web):not(#_) body .best-picks-section[data-section-id="lean-stability"] .stab-row:not(.head) .vsm-k {
+    justify-self: start; padding: 5px 10px 5px 9px; font: 800 11px/1 'Orbitron', sans-serif; letter-spacing: .08em; color: #fff;
+    background: linear-gradient(180deg, rgba(140,180,255,.12), rgba(140,180,255,.04)); box-shadow: inset 0 0 0 1px rgba(140,180,255,.22), inset 2px 0 0 rgba(140,180,255,.55);
+    clip-path: polygon(0 0, calc(100% - 7px) 0, 100% 7px, 100% 100%, 0 100%);
+  }
+  html:not(.is-phone-web):not(#_) body .best-picks-section[data-section-id="lean-stability"] .stab-row:not(.head) > span:not(:first-child) {
+    display: flex; align-items: baseline; gap: 9px; padding-bottom: 12px;
+    background: linear-gradient(rgba(220,232,255,.55), rgba(220,232,255,.55)) 50% calc(100% - 4px) / 1px 4px no-repeat;
+  }
+  html:not(.is-phone-web):not(#_) body .best-picks-section[data-section-id="lean-stability"] .stab-row:not(.head) > span:not(:first-child) > i {
+    order: -1; margin: 0; min-width: 3.1em; font: 800 16px/1 'Orbitron', sans-serif; letter-spacing: .02em; color: #ffd27a;
+    text-shadow: 0 0 12px color-mix(in srgb, currentColor 35%, transparent);
+  }
+  html:not(.is-phone-web):not(#_) body .best-picks-section[data-section-id="lean-stability"] .stab-row:not(.head) > span:not(:first-child)[data-rc="hi"] > i { color: #7df0b8; }
+  html:not(.is-phone-web):not(#_) body .best-picks-section[data-section-id="lean-stability"] .stab-row:not(.head) > span:not(:first-child)[data-rc="lo"] > i { color: #ff9db0; }
+  html:not(.is-phone-web):not(#_) body .best-picks-section[data-section-id="lean-stability"] .stab-row:not(.head) > span:not(:first-child)[data-rc-thin] > i { opacity: .62; text-shadow: none; }
+  html:not(.is-phone-web):not(#_) body .best-picks-section[data-section-id="lean-stability"] .stab-row > span:not([data-rc="hi"]):not([data-rc="mid"]):not([data-rc="lo"]):not(:first-child) { background: none; }
+  html:not(.is-phone-web):not(#_) body .best-picks-section[data-section-id="lean-stability"] .stab-row > span:not([data-rc="hi"]):not([data-rc="mid"]):not([data-rc="lo"]):not(:first-child) > i { font-size: 12px; color: rgba(190,205,235,.35); text-shadow: none; }
+  html:not(.is-phone-web):not(#_) body .best-picks-section[data-section-id="lean-stability"] .stab-row b { font: 600 10px/1 'JetBrains Mono', monospace; color: rgba(190,205,235,.72); }
+  html:not(.is-phone-web):not(#_) body .best-picks-section[data-section-id="lean-stability"] .stab-row > span[data-rc]::before,
+  html:not(.is-phone-web):not(#_) body .best-picks-section[data-section-id="lean-stability"] .stab-row > span[data-rc]::after { left: 0; right: 0; width: auto; height: 4px; }
+  html:not(.is-phone-web):not(#_) body .best-picks-section[data-section-id="lean-stability"] .stab-row > span[data-rc]::before { background: rgba(140,180,255,.12); }
+}
 </style>
 </head>
 <body>
