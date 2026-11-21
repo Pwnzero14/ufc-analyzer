@@ -34240,13 +34240,13 @@ async function renderArchivePanel(container) {
         const col = pct >= 60 ? 'var(--green)' : pct >= 48 ? 'var(--amber)' : 'var(--red)';
         const barW = Math.round(Math.min(100, pct));
         return `<div class="grade-row">
-      <span style="font-family:'Space Grotesk',sans-serif;font-size:16px;font-weight:900;color:${col};min-width:22px">${g}</span>
+      <span class="grd-letter" style="font-family:'Space Grotesk',sans-serif;font-size:16px;font-weight:900;color:${col};min-width:22px">${g}</span><b class="grd-pct" style="color:${col}">${pct}%</b>
       <div class="grade-bar-bg">
         <div class="grade-bar-fill" data-fill-width="${barW}%" style="width:0%;background:${col};opacity:0.65"></div>
         <span class="grade-bar-pct">${pct}%</span>
       </div>
-      <span style="font-family:'JetBrains Mono',monospace;font-size:10px;color:var(--text3);min-width:52px;text-align:right">${d.hits}/${d.total}</span>
-      <span style="font-family:'JetBrains Mono',monospace;font-size:10px;color:${Number(avgE) >= 0 ? 'var(--green)' : 'var(--red)'};min-width:44px;text-align:right">${Number(avgE) > 0 ? '+' : ''}${avgE}</span>
+      <span class="grd-rec" style="font-family:'JetBrains Mono',monospace;font-size:10px;color:var(--text3);min-width:52px;text-align:right">${d.hits}/${d.total}</span>
+      <span class="grd-edge" style="font-family:'JetBrains Mono',monospace;font-size:10px;color:${Number(avgE) >= 0 ? 'var(--green)' : 'var(--red)'};min-width:44px;text-align:right">${Number(avgE) > 0 ? '+' : ''}${avgE}</span>
     </div>`;
     }).filter(Boolean).join('');
     // Platform x Stat heatmap
@@ -34263,26 +34263,26 @@ async function renderArchivePanel(container) {
         // .833, still above .620 — which is why this uses an interval bound instead.
         .sort((a, b) => wilsonBound(b.hits, b.total, true) - wilsonBound(a.hits, a.total, true) || b.total - a.total);
     const platStatHtml = platStatEntries.length > 0
-        ? `<div style="display:flex;gap:12px;font-size:10px;margin-bottom:6px;padding:0 6px">
+        ? `<div class="ps-head" style="display:flex;gap:12px;font-size:10px;margin-bottom:6px;padding:0 6px">
         <span style="flex:1;color:var(--text3);font-family:'JetBrains Mono',monospace">Platform / Stat</span>
         <span style="color:var(--text3);font-family:'JetBrains Mono',monospace;min-width:48px;text-align:right">Hit Rate</span>
         <span style="color:var(--text3);font-family:'JetBrains Mono',monospace;min-width:44px;text-align:right">Avg Edge</span>
         <span style="color:var(--text3);font-family:'JetBrains Mono',monospace;min-width:36px;text-align:right">N</span>
-       </div>` +
+       </div><div class="ps-rows">` +
             platStatEntries.map(x => {
                 const col = x.pct >= 60 ? 'var(--green)' : x.pct >= 48 ? 'var(--amber)' : 'var(--red)';
                 const platLabel = PLAT_LABELS[x.plat] || x.plat.toUpperCase();
-                return `<div class="plat-stat-row">
-          <div style="flex:0 0 150px;display:flex;align-items:center;gap:6px">
+                return `<div class="plat-stat-row" style="--psc:${col}">
+          <div class="ps-name" style="flex:0 0 150px;display:flex;align-items:center;gap:6px">
             <span style="font-family:'Space Grotesk',sans-serif;font-size:11px;font-weight:700;color:var(--text)">${platLabel}</span>
             <span style="font-family:'JetBrains Mono',monospace;font-size:10px;color:var(--text3)">${x.stat}</span>
           </div>
           <span class="ps-bar"><span style="width:${Math.max(2, Math.min(100, x.pct))}%;background:${col}"></span></span>
-          <span style="font-family:'Space Grotesk',sans-serif;font-size:12px;font-weight:700;color:${col};min-width:48px;text-align:right">${x.pct}%</span>
-          <span style="font-family:'JetBrains Mono',monospace;font-size:10px;color:${x.avgEdge >= 0 ? 'var(--green)' : 'var(--red)'};min-width:44px;text-align:right">${x.avgEdge > 0 ? '+' : ''}${x.avgEdge}</span>
-          <span style="font-family:'JetBrains Mono',monospace;font-size:10px;color:var(--text3);min-width:36px;text-align:right">${x.total}</span>
+          <span class="ps-pct" style="font-family:'Space Grotesk',sans-serif;font-size:12px;font-weight:700;color:${col};min-width:48px;text-align:right">${x.pct}%</span>
+          <span class="ps-edge" style="font-family:'JetBrains Mono',monospace;font-size:10px;color:${x.avgEdge >= 0 ? 'var(--green)' : 'var(--red)'};min-width:44px;text-align:right">${x.avgEdge > 0 ? '+' : ''}${x.avgEdge}</span>
+          <span class="ps-n" style="font-family:'JetBrains Mono',monospace;font-size:10px;color:var(--text3);min-width:36px;text-align:right">${x.total}</span>
         </div>`;
-            }).join('')
+            }).join('') + `</div>`
         : '';
     // Best & worst platform+grade combos
     const platGradeAll = Array.from(gradingByPlatGrade.entries())
@@ -34350,28 +34350,31 @@ async function renderArchivePanel(container) {
         const pct = Math.round((d.hits / d.total) * 100);
         const col = pct >= 60 ? 'var(--green)' : pct >= 48 ? 'var(--amber)' : 'var(--red)';
         return `<div class="grade-row">
-      <span style="font-family:'Space Grotesk',sans-serif;font-size:16px;font-weight:900;color:${col};min-width:22px">${g}</span>
+      <span class="grd-letter" style="font-family:'Space Grotesk',sans-serif;font-size:16px;font-weight:900;color:${col};min-width:22px">${g}</span><b class="grd-pct" style="color:${col}">${pct}%</b>
       <div class="grade-bar-bg">
         <div class="grade-bar-fill" data-fill-width="${Math.round(Math.min(100, pct))}%" style="width:0%;background:${col};opacity:0.65"></div>
         <span class="grade-bar-pct">${pct}%</span>
       </div>
-      <span style="font-family:'JetBrains Mono',monospace;font-size:10px;color:var(--text3);min-width:52px;text-align:right">${d.hits}/${d.total}</span>
-      <span style="font-family:'JetBrains Mono',monospace;font-size:10px;color:${d.edgeSum / d.total >= 0 ? 'var(--green)' : 'var(--red)'};min-width:44px;text-align:right">${d.edgeSum / d.total > 0 ? '+' : ''}${(d.edgeSum / d.total).toFixed(1)}</span>
+      <span class="grd-rec" style="font-family:'JetBrains Mono',monospace;font-size:10px;color:var(--text3);min-width:52px;text-align:right">${d.hits}/${d.total}</span>
+      <span class="grd-edge" style="font-family:'JetBrains Mono',monospace;font-size:10px;color:${d.edgeSum / d.total >= 0 ? 'var(--green)' : 'var(--red)'};min-width:44px;text-align:right">${d.edgeSum / d.total > 0 ? '+' : ''}${(d.edgeSum / d.total).toFixed(1)}</span>
     </div>`;
     }).filter(Boolean).join('') : '';
     const gradingDashboardHtml = gradingTotalPicks > 0 ? `
+    <div class="grd-pair"><div class="grd-col grd-lean">
     <div style="margin-bottom:10px">
       <span style="font-family:'JetBrains Mono',monospace;font-size:9px;color:var(--text3);text-transform:uppercase;letter-spacing:0.1em" title="The LEAN ENGINE's picks (ai_lean_snapshots_v1) — what this panel and the Calibration Curve have always measured. It is NOT what Best Picks served; that is the block below.">Lean engine · by confidence grade — ${gradingTotalPicks} graded picks${leanRate != null ? ` · <b style="color:${leanRate >= 53 ? 'var(--green)' : 'var(--red)'}">${leanRate}%</b>` : ''}</span>
     </div>
     ${gradeBreakdownHtml ? `<div style="margin-bottom:14px">${gradeBreakdownHtml}</div>` : ''}
-    ${boardBreakdownHtml ? `<div style="margin-bottom:14px">
+    </div>
+    ${boardBreakdownHtml ? `<div class="grd-col grd-board" style="margin-bottom:14px">
       <div style="margin-bottom:6px">
         <span style="font-family:'JetBrains Mono',monospace;font-size:9px;color:var(--text3);text-transform:uppercase;letter-spacing:0.1em" title="What BEST PICKS actually served (best_picks_snapshots_v1), graded by the identical rule as the block above. These are two different populations — Best Picks runs its own lean engine — and until GLOW-UP 446 nothing in the app graded this one, so the healthy curve above was describing picks you were not betting.">Best Picks board · same grader — ${boardTotal} graded picks${boardRate != null ? ` · <b style="color:${boardRate >= 53 ? 'var(--green)' : 'var(--red)'}">${boardRate}%</b>` : ''}</span>
         ${!boardMono ? `<span style="font-family:'JetBrains Mono',monospace;font-size:8.5px;color:var(--amber);margin-left:8px;border:1px solid rgba(240,180,40,0.3);border-radius:3px;padding:1px 5px" title="The board's grades do not descend A→D: a higher grade is not landing more often than a lower one. Confidence is carrying no information about whether the pick hits. The lean engine's curve above IS monotonic, so the recalibration that works there is not reaching here.">⚠ NOT MONOTONIC</span>` : ''}
       </div>
       ${boardBreakdownHtml}
     </div>` : ''}
-    ${platStatHtml ? `<div style="margin-bottom:14px;padding:10px 12px;background:var(--bg3);border:1px solid var(--border);border-radius:6px">
+    </div>
+    ${platStatHtml ? `<div class="ps-wrap" style="margin-bottom:14px;padding:10px 12px;background:var(--bg3);border:1px solid var(--border);border-radius:6px">
       <div style="font-family:'JetBrains Mono',monospace;font-size:9px;color:var(--text3);text-transform:uppercase;letter-spacing:0.1em;margin-bottom:8px">Platform x Stat Hit Rates</div>
       ${platStatHtml}
     </div>` : ''}
