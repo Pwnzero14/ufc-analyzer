@@ -16,6 +16,11 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: '865', date: '2026-11-21', title: 'FP allowed counts reversals, fighter histories refresh after the card',
+    text: 'FP ALLOWED BY in Stat Head-to-Head (and the opponent rows the archive writes) left out the other fighter\u2019s reversals, 5 points each: Horiguchi showed 71.5 against Almabayev when he scored 76.47. Reversals now count, and fighters saved before this fix load again once. A fight that just ended could also be missing from one fighter\u2019s FP HISTORY while his opponent\u2019s showed it, because a tab opened before the card kept old copies until 6 PM or later. Now a fighter loads again as soon as the card\u2019s Fight night recap is saved (every fight has a result), and the check renews every minute.',
+    where: 'Open fight > FP > Stat Head-to-Head',
+  },
+  {
     id: '864', date: '2026-11-21', title: 'Card week opens the night of the card',
     text: 'Card week used to wait until midnight after a card before it would wrap it up. Now it counts the card as finished as soon as every fight has a result (the moment Fight night shows its NIGHT RECAP), so you can back up, settle, learn and clear the lines right after the main event. Autopilot still runs by itself the morning after.',
     where: '\u22ef More > \ud83d\uddd3 Card week',
