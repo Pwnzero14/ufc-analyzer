@@ -6,6 +6,16 @@
 //   open: a selector the window's OPEN button clicks (a More menu item, a tab).
 export const WHATS_NEW = [
     {
+        id: '853', date: '2026-11-21', title: 'Hit Rate boards as leaderboards; accuracy tiles fill the width',
+        text: 'The Fantasy, SS and TD Hit Rate lists had picked up the Best Picks row look, so the floor % was clipped inside a small medal, the top row wore a crown and the event count sat in a lit tile. Each row now reads as a leaderboard line: the floor % on a plate marked FLOOR, the name, then a bar from the floor (solid) up to what was observed (faded, with a white tick), the stat and the number of events. A long faded stretch means a short sample. AI Pick Accuracy and Board CLV tiles fill the width with the hit rate or the average CLV as a big number, the record in the corner and the over/under or beat/other splits as small tiles. Looks only.',
+        where: 'Archive > Hit Rate / AI Pick Accuracy / Board CLV (laptop)',
+    },
+    {
+        id: '852', date: '2026-11-21', title: '\u2715 removes a placed leg',
+        text: 'Every leg in My Placed Ledger has a small \u2715 beside its name. Tap it, confirm, and the leg is gone: from the ledger, My Bets, your record and the money totals. Use it for a bet you cashed out or recorded by mistake (zeroing the stake left the leg showing). Works on the phone too; the laptop picks the removal up from the outbox.',
+        where: 'My Bets > My Placed Ledger',
+    },
+    {
         id: '851', date: '2026-11-21', title: 'Predictor vs Posted Lines, as a readout',
         text: 'The three stat cards (SS, TD, FP) now lead with the line error as a big number, with the bias as a chip beside it (red when the model lines above the books, green below), the sample size in the corner and the bar against the result scatter underneath. The per-book table fills the width: each book\u2019s SS, TD and FP sit in their own tiles with a big error number and the bias next to it, and the book the model matches closest on a stat is lit green with \u2726. Looks only.',
         where: 'Archive > Predictor vs Posted Lines (laptop)',
