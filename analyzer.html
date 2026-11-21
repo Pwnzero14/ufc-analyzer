@@ -59556,6 +59556,129 @@ html:not(#_) body .dke-list > .dke-head, html:not(#_) body .dke-list .dke-gap { 
   html:not(.is-phone-web):not(#_) body .best-picks-section[data-section-id="grading"] .ps-bar { grid-area: bar; width: 100% !important; height: 6px !important; margin: 0 !important; border-radius: 0 !important; }
   html:not(.is-phone-web):not(#_) body .best-picks-section[data-section-id="grading"] .ps-bar > span { border-radius: 0 !important; box-shadow: 0 0 8px color-mix(in srgb, var(--psc) 50%, transparent); }
 }
+/* ═══ GLOW-UP 856 · MODEL VERSIONS AS A LEADERBOARD ═════════════════════════
+   A narrow table capped at 1120px: tiny "7/16 44%" numbers right-aligned in
+   wide columns, a hairline bar under each, the version as plain text and the
+   head-to-head as grey words. On laptop it now runs full width with a version
+   plate, card pips, a big coloured hit rate per column over a full-width bar
+   with a 50% tick, and head-to-head chips (= same sides, ▲ won, ▼ lost). A
+   strip of board hit rates runs oldest to newest above it, and the running
+   version gets a NOW row and an empty column until its first card is graded.
+   Narrow windows and the phone keep the old table. Looks only. */
+.vl-trend, .vl-pend { display: none; }
+@media (min-width: 900px) {
+  html:not(.is-phone-web):not(#_) body .best-picks-section[data-section-id="version-league"] .vl-table { max-width: none; }
+  html:not(.is-phone-web):not(#_) body .best-picks-section[data-section-id="version-league"] .vl-row {
+    grid-template-columns: 104px 64px repeat(3, minmax(130px, 1fr)) minmax(170px, 1.1fr); column-gap: 24px; padding-inline: 18px;
+  }
+  html:not(.is-phone-web):not(#_) body .best-picks-section[data-section-id="version-league"] .vl-row:not(.head) { padding-block: 7px 8px; }
+  html:not(.is-phone-web):not(#_) body .best-picks-section[data-section-id="version-league"] .vl-row > span { text-align: left; min-width: 0; }
+  html:not(.is-phone-web):not(#_) body .best-picks-section[data-section-id="version-league"] .vl-v {
+    display: inline-flex; align-items: center; justify-self: start; gap: 7px; padding: 5px 10px 5px 9px;
+    font: 800 12.5px/1 'Orbitron', sans-serif; letter-spacing: .08em; color: #fff;
+    background: linear-gradient(180deg, rgba(140,180,255,.12), rgba(140,180,255,.04)); box-shadow: inset 0 0 0 1px rgba(140,180,255,.22), inset 2px 0 0 rgba(140,180,255,.55);
+    clip-path: polygon(0 0, calc(100% - 7px) 0, 100% 7px, 100% 100%, 0 100%);
+  }
+  html:not(.is-phone-web):not(#_) body .best-picks-section[data-section-id="version-league"] .vl-row.cur .vl-v {
+    color: #ffe08a; background: linear-gradient(180deg, rgba(248,198,74,.2), rgba(248,198,74,.06)); box-shadow: inset 0 0 0 1px rgba(248,198,74,.5), inset 2px 0 0 var(--gold);
+  }
+  html:not(.is-phone-web):not(#_) body .best-picks-section[data-section-id="version-league"] .vl-v em { margin: 0; padding: 2px 5px; font-size: 7px; color: #1a1406; background: var(--gold); box-shadow: 0 0 10px rgba(248,198,74,.55); border-radius: 0; }
+  html:not(.is-phone-web):not(#_) body .best-picks-section[data-section-id="version-league"] .vl-cards { display: inline-flex; align-items: center; gap: 7px; font: 700 12px/1 'Orbitron', sans-serif; color: #fff; }
+  html:not(.is-phone-web):not(#_) body .best-picks-section[data-section-id="version-league"] .vl-cards[data-rc]::after, html:not(.is-phone-web):not(#_) body .best-picks-section[data-section-id="version-league"] .vl-cards::after {
+    content: ''; display: block; position: static; transform: none; width: calc(var(--n, 1) * 9px - 3px); height: 6px;
+    background: repeating-linear-gradient(90deg, #8fc4ff 0 6px, transparent 6px 9px); box-shadow: 0 0 6px rgba(143,196,255,.35); opacity: .8;
+  }
+  /* stat cells: the rate big and coloured, the record small beside it */
+  html:not(.is-phone-web):not(#_) body .best-picks-section[data-section-id="version-league"] .vl-st {
+    display: flex; align-items: baseline; gap: 9px; padding-bottom: 12px;
+    background: linear-gradient(rgba(220,232,255,.55), rgba(220,232,255,.55)) 50% calc(100% - 4px) / 1px 4px no-repeat;
+  }
+  html:not(.is-phone-web):not(#_) body .best-picks-section[data-section-id="version-league"] .vl-st > i {
+    order: -1; margin: 0; min-width: 3.1em; font: 800 16px/1 'Orbitron', sans-serif; letter-spacing: .02em; color: #ffd27a;
+    text-shadow: 0 0 12px color-mix(in srgb, currentColor 35%, transparent);
+  }
+  html:not(.is-phone-web):not(#_) body .best-picks-section[data-section-id="version-league"] .vl-st[data-rc="hi"] > i { color: #7df0b8; }
+  html:not(.is-phone-web):not(#_) body .best-picks-section[data-section-id="version-league"] .vl-st[data-rc="lo"] > i { color: #ff9db0; }
+  html:not(.is-phone-web):not(#_) body .best-picks-section[data-section-id="version-league"] .vl-st[data-rc-thin] > i { opacity: .62; text-shadow: none; }
+  html:not(.is-phone-web):not(#_) body .best-picks-section[data-section-id="version-league"] .vl-st:not([data-rc="hi"]):not([data-rc="mid"]):not([data-rc="lo"]) > i { font-size: 12px; color: var(--text3); text-shadow: none; }
+  html:not(.is-phone-web):not(#_) body .best-picks-section[data-section-id="version-league"] .vl-st > b { font: 600 10px/1 'JetBrains Mono', monospace; color: rgba(190,205,235,.72); }
+  html:not(.is-phone-web):not(#_) body .best-picks-section[data-section-id="version-league"] .vl-st[data-rc]::before,
+  html:not(.is-phone-web):not(#_) body .best-picks-section[data-section-id="version-league"] .vl-st[data-rc]::after { left: 0; right: 0; width: auto; height: 4px; }
+  html:not(.is-phone-web):not(#_) body .best-picks-section[data-section-id="version-league"] .vl-st[data-rc]::before { background: rgba(140,180,255,.12); }
+  /* head to head chips */
+  html:not(.is-phone-web):not(#_) body .best-picks-section[data-section-id="version-league"] .vl-duel {
+    display: inline-flex; align-items: center; gap: 6px; padding: 4px 9px; font: 600 10px/1 'JetBrains Mono', monospace; white-space: nowrap;
+    color: rgba(190,205,235,.7); background: rgba(140,180,255,.05); box-shadow: inset 0 0 0 1px rgba(140,180,255,.18);
+  }
+  html:not(.is-phone-web):not(#_) body .best-picks-section[data-section-id="version-league"] .vl-duel::before { content: '='; font-weight: 800; color: rgba(143,196,255,.8); }
+  html:not(.is-phone-web):not(#_) body .best-picks-section[data-section-id="version-league"] .vl-duel.pos { color: #7df0b8; background: rgba(0,232,122,.08); box-shadow: inset 0 0 0 1px rgba(0,232,122,.4), 0 0 10px -4px rgba(0,232,122,.6); }
+  html:not(.is-phone-web):not(#_) body .best-picks-section[data-section-id="version-league"] .vl-duel.pos::before { content: '▲'; font-size: 8px; color: var(--green); }
+  html:not(.is-phone-web):not(#_) body .best-picks-section[data-section-id="version-league"] .vl-duel.neg { color: #ff9db0; background: rgba(255,91,120,.08); box-shadow: inset 0 0 0 1px rgba(255,91,120,.4); }
+  html:not(.is-phone-web):not(#_) body .best-picks-section[data-section-id="version-league"] .vl-duel.neg::before { content: '▼'; font-size: 8px; color: var(--red); }
+  html:not(.is-phone-web):not(#_) body .best-picks-section[data-section-id="version-league"] .vl-duel.tie { color: #ffd27a; box-shadow: inset 0 0 0 1px rgba(248,198,74,.35); }
+  html:not(.is-phone-web):not(#_) body .best-picks-section[data-section-id="version-league"] .vl-duel.tie::before { content: '⇄'; color: var(--gold); }
+  html:not(.is-phone-web):not(#_) body .best-picks-section[data-section-id="version-league"] .vl-h2h > i { margin: 0; color: rgba(190,205,235,.35); }
+  /* the running version before its first graded card */
+  html:not(.is-phone-web):not(#_) body .best-picks-section[data-section-id="version-league"] .vl-pend { display: grid; }
+  html:not(.is-phone-web):not(#_) body .best-picks-section[data-section-id="version-league"] .vl-pend-t {
+    grid-column: 2 / -1; display: flex; align-items: center; gap: 10px; font: 500 11px/1.3 'Space Grotesk', system-ui, sans-serif; color: rgba(255,224,138,.8);
+  }
+  html:not(.is-phone-web):not(#_) body .best-picks-section[data-section-id="version-league"] .vl-pend-t::before {
+    content: ''; flex: none; width: 7px; height: 7px; background: var(--gold); box-shadow: 0 0 8px var(--gold); transform: rotate(45deg); animation: vl856-pulse 2.4s ease-in-out infinite;
+  }
+  /* strip: board hit rate per version, oldest to newest */
+  html:not(.is-phone-web):not(#_) body .best-picks-section[data-section-id="version-league"] .vl-trend {
+    display: block; margin: 0 2px 12px; padding: 12px 16px 10px;
+    background: repeating-linear-gradient(0deg, rgba(160,200,255,.018) 0 1px, transparent 1px 4px), rgba(6,10,22,.72);
+    box-shadow: inset 0 0 0 1px rgba(140,180,255,.14), inset 0 2px 0 rgba(248,198,74,.45);
+    clip-path: polygon(0 0, calc(100% - 13px) 0, 100% 13px, 100% 100%, 13px 100%, 0 calc(100% - 13px));
+  }
+  html:not(.is-phone-web):not(#_) body .best-picks-section[data-section-id="version-league"] .vl-tr-head { display: flex; align-items: baseline; flex-wrap: wrap; gap: 6px 16px; margin-bottom: 10px; }
+  html:not(.is-phone-web):not(#_) body .best-picks-section[data-section-id="version-league"] .vl-tr-k { font: 700 8px/1 'Orbitron', sans-serif; letter-spacing: .22em; text-transform: uppercase; color: #ffe08a; }
+  html:not(.is-phone-web):not(#_) body .best-picks-section[data-section-id="version-league"] .vl-tr-note { font: 500 9.5px/1 'JetBrains Mono', monospace; color: rgba(190,205,235,.5); margin-right: auto; }
+  html:not(.is-phone-web):not(#_) body .best-picks-section[data-section-id="version-league"] .vl-tr-tag { font: 700 8px/1 'Orbitron', sans-serif; letter-spacing: .16em; color: rgba(190,205,235,.6); }
+  html:not(.is-phone-web):not(#_) body .best-picks-section[data-section-id="version-league"] .vl-tr-tag b { margin-left: 4px; font-size: 11px; letter-spacing: .06em; color: #fff; }
+  html:not(.is-phone-web):not(#_) body .best-picks-section[data-section-id="version-league"] .vl-tr-tag i { margin-left: 4px; font-style: normal; font-size: 13px; letter-spacing: .02em; color: #ffd27a; }
+  html:not(.is-phone-web):not(#_) body .best-picks-section[data-section-id="version-league"] .vl-tr-tag i.hi { color: #7df0b8; }
+  html:not(.is-phone-web):not(#_) body .best-picks-section[data-section-id="version-league"] .vl-tr-tag i.lo { color: #ff9db0; }
+  html:not(.is-phone-web):not(#_) body .best-picks-section[data-section-id="version-league"] .vl-tr-cols {
+    position: relative; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 4px; height: 132px; padding-left: 30px;
+  }
+  /* 50% line: 20px of version labels, then a 90px plot */
+  html:not(.is-phone-web):not(#_) body .best-picks-section[data-section-id="version-league"] .vl-tr-cols::before {
+    content: ''; position: absolute; left: 26px; right: 0; bottom: 65px; height: 0; border-top: 1px dashed rgba(220,232,255,.32); pointer-events: none; z-index: 1;
+  }
+  html:not(.is-phone-web):not(#_) body .best-picks-section[data-section-id="version-league"] .vl-tr-cols::after {
+    content: '50%'; position: absolute; left: 0; bottom: 61px; font: 600 8px/1 'JetBrains Mono', monospace; color: rgba(220,232,255,.45); pointer-events: none; z-index: 1;
+  }
+  html:not(.is-phone-web):not(#_) body .best-picks-section[data-section-id="version-league"] .vl-tc {
+    --tc: #ffd27a; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; min-width: 0; cursor: help; transition: background 140ms ease;
+  }
+  html:not(.is-phone-web):not(#_) body .best-picks-section[data-section-id="version-league"] .vl-tc:hover { background: linear-gradient(0deg, rgba(86,195,255,.1), transparent 85%); }
+  html:not(.is-phone-web):not(#_) body .best-picks-section[data-section-id="version-league"] .vl-tc.hi { --tc: #3ee89a; }
+  html:not(.is-phone-web):not(#_) body .best-picks-section[data-section-id="version-league"] .vl-tc.lo { --tc: #ff6f8a; }
+  html:not(.is-phone-web):not(#_) body .best-picks-section[data-section-id="version-league"] .vl-tc > b {
+    margin-bottom: 4px; font: 700 9.5px/1 'Orbitron', sans-serif; letter-spacing: .02em; white-space: nowrap; color: color-mix(in srgb, var(--tc) 80%, #fff);
+  }
+  html:not(.is-phone-web):not(#_) body .best-picks-section[data-section-id="version-league"] .vl-tc > i {
+    width: min(70%, 28px); height: calc(var(--p, 0) * .9px); min-height: 2px;
+    background: linear-gradient(180deg, var(--tc), color-mix(in srgb, var(--tc) 45%, transparent)); box-shadow: 0 0 10px -2px var(--tc);
+  }
+  html:not(.is-phone-web):not(#_) body .best-picks-section[data-section-id="version-league"] .vl-tc.thin > i { opacity: .45; box-shadow: none; }
+  html:not(.is-phone-web):not(#_) body .best-picks-section[data-section-id="version-league"] .vl-tc > em {
+    height: 16px; margin-top: 4px; font: 700 8.5px/16px 'Orbitron', sans-serif; font-style: normal; letter-spacing: .06em; color: rgba(190,205,235,.7); white-space: nowrap;
+  }
+  html:not(.is-phone-web):not(#_) body .best-picks-section[data-section-id="version-league"] .vl-tc.cur > em,
+  html:not(.is-phone-web):not(#_) body .best-picks-section[data-section-id="version-league"] .vl-tc.pend > em { color: #ffe08a; }
+  html:not(.is-phone-web):not(#_) body .best-picks-section[data-section-id="version-league"] .vl-tc.pend > b { color: #ffe08a; font-size: 8px; letter-spacing: .16em; }
+  html:not(.is-phone-web):not(#_) body .best-picks-section[data-section-id="version-league"] .vl-tc.pend > i {
+    height: 45px; background: repeating-linear-gradient(180deg, rgba(248,198,74,.22) 0 4px, transparent 4px 8px); box-shadow: inset 0 0 0 1px rgba(248,198,74,.55);
+  }
+}
+@keyframes vl856-pulse { 50% { opacity: .35; } }
+@media (prefers-reduced-motion: reduce) {
+  html:not(.is-phone-web):not(#_) body .best-picks-section[data-section-id="version-league"] .vl-pend-t::before { animation: none; }
+}
 </style>
 </head>
 <body>

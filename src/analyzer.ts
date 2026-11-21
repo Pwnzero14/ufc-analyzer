@@ -33277,18 +33277,39 @@ your own ${c.own.hit}/${c.own.n} · taken ${c.taken.hit}/${c.taken.n} · skipped
       const duel = lg.duels.find(d => d.to === v.v);
       const vs = duel
         ? (duel.differ
-          ? `<span class="vl-duel ${duel.newRight > duel.oldRight ? 'pos' : duel.newRight < duel.oldRight ? 'neg' : ''}" title="On ${duel.cards} card${duel.cards === 1 ? '' : 's'} both v${duel.from} and v${v.v} left a board. They shared ${duel.shared} graded legs and took opposite sides on ${duel.differ}: v${v.v} won ${duel.newRight}, v${duel.from} won ${duel.oldRight}.">${duel.newRight}–${duel.oldRight} vs v${duel.from}</span>`
-          : `<span class="vl-duel" title="v${duel.from} and v${v.v} shared ${duel.shared} graded legs on ${duel.cards} card${duel.cards === 1 ? '' : 's'} and agreed on every side.">same as v${duel.from}</span>`)
+          ? `<span class="vl-duel ${duel.newRight > duel.oldRight ? 'pos' : duel.newRight < duel.oldRight ? 'neg' : 'tie'}" title="On ${duel.cards} card${duel.cards === 1 ? '' : 's'} both v${duel.from} and v${v.v} left a board. They shared ${duel.shared} graded legs and took opposite sides on ${duel.differ}: v${v.v} won ${duel.newRight}, v${duel.from} won ${duel.oldRight}.">${duel.newRight}–${duel.oldRight} vs v${duel.from}</span>`
+          : `<span class="vl-duel same" title="v${duel.from} and v${v.v} shared ${duel.shared} graded legs on ${duel.cards} card${duel.cards === 1 ? '' : 's'} and agreed on every side.">same as v${duel.from}</span>`)
         : '<i>—</i>';
       const cur = v.v === MODEL_VERSION;
-      return `<div class="vl-row${cur ? ' cur' : ''}" title="${esc(`v${v.v} cards: ${v.cards.join(', ')}`)}"><span class="vl-v">v${v.v}${cur ? ' <em>NOW</em>' : ''}</span><span>${v.cards.length}</span><span>${cell(v.all)}</span><span>${cell(v.over)}</span><span>${cell(v.under)}</span><span>${vs}</span></div>`;
+      return `<div class="vl-row${cur ? ' cur' : ''}" title="${esc(`v${v.v} cards: ${v.cards.join(', ')}`)}"><span class="vl-v">v${v.v}${cur ? ' <em>NOW</em>' : ''}</span><span class="vl-cards" style="--n:${Math.min(v.cards.length, 6)}">${v.cards.length}</span><span class="vl-st">${cell(v.all)}</span><span class="vl-st">${cell(v.over)}</span><span class="vl-st">${cell(v.under)}</span><span class="vl-h2h">${vs}</span></div>`;
     }).join('');
+    // GLOW-UP 856 (laptop): the running version gets a row even before its
+    // first graded card, and a strip of board hit rates, oldest to newest.
+    const tone = (p: number): string => p >= 58 ? 'hi' : p < 50 ? 'lo' : 'mid';
+    const graded = lg.versions.some(v => v.v === MODEL_VERSION);
+    const pendRow = graded ? '' : `<div class="vl-row vl-pend cur"><span class="vl-v">v${MODEL_VERSION} <em>NOW</em></span><span class="vl-pend-t">Running now. Its row fills in once its first card is graded.</span></div>`;
+    const asc = [...lg.versions].sort((a, b) => a.v - b.v);
+    // BEST needs 12+ graded legs (a 7/9 card is noise); ties go to the bigger sample.
+    const sized = asc.filter(v => v.all.n >= 12);
+    const best = sized.reduce<typeof asc[number] | null>((m, v) => {
+      if (!m) return v;
+      const d = v.all.hit / v.all.n - m.all.hit / m.all.n;
+      return d > 1e-9 || (Math.abs(d) <= 1e-9 && v.all.n > m.all.n) ? v : m;
+    }, null);
+    const latest = asc[asc.length - 1];
+    const pv = (v: typeof asc[number]): number => Math.round(v.all.hit / Math.max(1, v.all.n) * 100);
+    const tag = (k: string, v: typeof asc[number] | null | undefined): string => v && v.all.n ? `<span class="vl-tr-tag">${k} <b>v${v.v}</b> <i class="${tone(pv(v))}">${pv(v)}%</i></span>` : '';
+    const cols = asc.filter(v => v.all.n).map(v => {
+      const p = pv(v);
+      return `<span class="vl-tc ${tone(p)}${v.all.n < 8 ? ' thin' : ''}${v.v === MODEL_VERSION ? ' cur' : ''}" style="--p:${p}" title="${esc(`v${v.v} board ${v.all.hit}/${v.all.n} (${p}%) on ${v.cards.join(', ')}`)}"><b>${p}%</b><i></i><em>v${v.v}</em></span>`;
+    }).join('') + (graded ? '' : `<span class="vl-tc pend" title="v${MODEL_VERSION} is the model running now. It gets a column after its first graded card."><b>NOW</b><i></i><em>v${MODEL_VERSION}</em></span>`);
+    const trend = `<div class="vl-trend"><div class="vl-tr-head"><span class="vl-tr-k">Board hit rate by version</span><span class="vl-tr-note">oldest to newest · line marks 50%</span>${tag('BEST', best)}${tag('LATEST', latest)}</div><div class="vl-tr-cols">${cols}</div></div>`;
     const flag = lg.flag ? `<div class="vl-flag" title="Checked against the version before it. A head-to-head on the same legs counts first; raw rates come from different cards.">⚠ ${esc(lg.flag.text)}</div>` : '';
     const head = `<div class="vl-row head"><span>version</span><span>cards</span><span>board</span><span>overs</span><span>unders</span><span>head to head</span></div>`;
     const foot = `<div class="vsm-foot">Each version graded on its last BEST PICKS board before each card it saw. Versions on different cards aren't a fair race (cards swing more than versions), so the head-to-head column, same fights and lines with opposite sides, is the one to trust. Most versions ran a single card, so one row is one card's luck. Hover a row for its cards.</div>`;
     const cur = lg.versions.find(v => v.v === MODEL_VERSION);
     const summary = `${lg.versions.length} versions · ${cur ? `v${cur.v} ${cur.all.hit}/${cur.all.n}` : `v${MODEL_VERSION} not graded yet`}`;
-    return { n: lg.versions.length, summary, html: `${flag}<div class="vsb-table vl-table">${head}${vrows}</div>${foot}` };
+    return { n: lg.versions.length, summary, html: `${flag}${trend}<div class="vsb-table vl-table">${head}${pendRow}${vrows}</div>${foot}` };
   })();
 
   // ── GLOW-UP 506 · MISS AUTOPSY ─────────────────────────────────────────────
