@@ -129,11 +129,11 @@ import { DEFAULT_VENUE, resolveVenueFactor } from './analyzer/venue-factors.js';
 import type { VenueFactorEntry } from './analyzer/venue-factors.js';
 import { fetchFighterImageUrl, fetchFighterCountry } from './analyzer/fighter-image.js';
 import { fanIntelBadgeHtml } from './analyzer/fan-intel.js';
-import { ctrlCapSec, ctrlCapShare, ctrlMatchPace, decisionHistory, finishRate, fpxLenFallback, predictFantasy, scenarioStats, scenarioFp, fpNeeds, nonSigFit, FPX_DEC_HIST_HALF_LIFE, FPX_DEC_HIST_K, FPX_CV_MUL } from './analyzer/fantasy-predictor.js';
+import { ctrlCapSec, ctrlCapShare, ctrlMatchPace, ctrlPerMin, decisionHistory, finishRate, fpxLenFallback, heldCtrlSec, nonSigExpected, nonSigProfile, NS_LEAGUE, FPX_NS_MUL, predictFantasy, scenarioStats, scenarioFp, fpNeeds, nonSigFit, type FpxNsp, FPX_DEC_HIST_HALF_LIFE, FPX_DEC_HIST_K, FPX_CV_MUL } from './analyzer/fantasy-predictor.js';
 import { simulateSgp, sgpChance, sgpIdeas, sgpHistoryFit, americanFair, sgpEv, sgpGradeActual, sgpReport, type SgpSims, type SgpLegs, type SgpMethod } from './analyzer/sgp-sim.js';
 import type { FpxLine, FpxLines, FpxPace, FpxScenario, FpxResult, FpxSim, FpxMov, FpxRoundMov, FpxEndHist, FpxNs } from './analyzer/fantasy-predictor.js';
 import { lenFromMinuteBuckets, lenFromLadder, lenFromSurvival, lenFromHistory, expectedMinutes, pDecisionOf, ratesFor, probOverVolume, probAtLeastCount, simulateFP, seedOf, normCdf, simulateFightJoint, simulateScenarios, DEFAULT_TUNE, standingFactor, WIN_PACE, winLossPace } from './analyzer/prob-engine.js';
-import type { LenDist, League, Rate, FighterRates, JointLeg, JointEnd, JointRes, EngineTune, ScenarioKey, ScenarioOut } from './analyzer/prob-engine.js';
+import type { LenDist, League, Rate, FighterRates, JointLeg, JointEnd, JointRes, EngineTune, ScenarioKey, ScenarioOut, NonSigFn } from './analyzer/prob-engine.js';
 import {
   styleMatchupEdge,
   calcOpponentDefenseScore,
@@ -9747,7 +9747,7 @@ function fpxKoShare(db: FighterDB | null | undefined): number {
   const ko = wins.filter(h => /KO|TKO/i.test(String(h.method || ''))).length, sub = wins.filter(h => /SUB/i.test(String(h.method || ''))).length;
   return (ko + 1.4) / (ko + sub + 2);
 }
-type FpxState = { ns?: FpxNs | null; rev?: number; cap?: { sec: number | null; share: number | null }; dh?: FpxEndHist | null; pace: FpxPace; pWin: number; rounds: number; maxMin: number; tR: number[]; ud: number | null; pp: number | null; ssL: number | null; tdL: number | null; ctrlL: number | null };
+type FpxState = { ns?: FpxNs | null; nsp?: FpxNsp | null; oc?: number; rev?: number; cap?: { sec: number | null; share: number | null }; dh?: FpxEndHist | null; pace: FpxPace; pWin: number; rounds: number; maxMin: number; tR: number[]; ud: number | null; pp: number | null; ssL: number | null; tdL: number | null; ctrlL: number | null };
 // Each posted FP line, by book. Underdog, Pick6 and Betr share one scoring;
 // PrizePicks has its own (calcFPForPlatform), so every book is priced at its
 // own line under its own rules.
@@ -9877,7 +9877,7 @@ function fpxModel(f: AnalyzerFighter, opp: AnalyzerFighter | null): FpxModel | n
     // 626: with no DK method prices a finisher owns more of the finishes and a
     // decision fighter's wins go long more often.
     const fin: [number, number] = [finishRate(f.db?.history), finishRate(opp?.db?.history)];
-    const res = predictFantasy({ d: lf?.d ?? m.d, r: m.r, lines, pWin: m.pWin, koShare: m.koShare, oppKoShare: fpxKoShare(opp?.db), fpLines, seed: seedOf(`${f.name}|fpx|${m.d.source}`), tune: { ns: nonSigFit(f.db?.history), revPerMin: fpxRevPace(f.db), ctrlMatch: ctrlMatchPace(m.r.ctrlSecPerMin, opp?.db?.history).pace, ctrlCapSec: cap.sec, ctrlCapShare: cap.share, decHist: dh, fin, decLine: { own: f.db?.history, opp: opp?.db?.history } }, mov, rmov });
+    const res = predictFantasy({ d: lf?.d ?? m.d, r: m.r, lines, pWin: m.pWin, koShare: m.koShare, oppKoShare: fpxKoShare(opp?.db), fpLines, seed: seedOf(`${f.name}|fpx|${m.d.source}`), tune: { ns: nonSigFit(f.db?.history), nsp: nonSigProfile(f.db?.history, opp?.db?.history), oppCtrlPace: fpxOppCtrlPace(f, opp), revPerMin: fpxRevPace(f.db), ctrlMatch: ctrlMatchPace(m.r.ctrlSecPerMin, opp?.db?.history).pace, ctrlCapSec: cap.sec, ctrlCapShare: cap.share, decHist: dh, fin, decLine: { own: f.db?.history, opp: opp?.db?.history } }, mov, rmov });
     const posted = posted0.map((x, i) => ({ ...x, pOver: res.sims[i].pOver, sim: res.sims[i] }));
     res.sims = res.sims.slice(posted0.length);
     v = { m, d: lf?.d ?? m.d, lines, res, posted, cap, dh, len: lf ? { how: lf.how, ft: lf.how === 'ft-line' ? ftLine : null } : null };
@@ -10790,7 +10790,7 @@ function sdSimulate(f: AnalyzerFighter, opp: AnalyzerFighter): SdSim | null {
   const ends: JointEnd[] | undefined = fm && fm.d.maxMin === mA.d.maxMin ? fm.res.scenarios.filter(x => x.p > 0).map(x => ({ winner: x.won ? 0 : 1, method: x.method, round: x.round, p: x.p })) : undefined;
   const d = ends ? fm!.d : mA.d;
   const src = !ends ? 'his record and the moneyline' : fm!.res.rmov ? "DK's round and method prices" : fm!.res.mov ? "DK's method prices" : fm!.len ? (fm!.len.how === 'distance' ? "DK's distance price" : 'the fight-time line') : fm!.d.source === 'history' ? 'past fight times and the moneyline' : "DK's length markets and the moneyline";
-  const outs = simulateScenarios({ d, r: [rA, rB], pWinA: mA.pWin, koShare: [mA.koShare, mB.koShare], hw: [mA.hw, mB.hw], legs: [...legs.map(l => l.leg), ...fb.legs], groups: fb.groups.map(g => g.map(i => i + legs.length)), seed: seedOf(`${fk}|scenario`), n: SD_N, fin: SD_FIN, ends });
+  const outs = simulateScenarios({ d, r: [rA, rB], pWinA: mA.pWin, koShare: [mA.koShare, mB.koShare], hw: [mA.hw, mB.hw], legs: [...legs.map(l => l.leg), ...fb.legs], groups: fb.groups.map(g => g.map(i => i + legs.length)), seed: seedOf(`${fk}|scenario`), n: SD_N, fin: SD_FIN, ends, nonSig: [sdNonSigFn(A, B), sdNonSigFn(B, A)] });
   const all = outs.find(o => o.key === 'all');
   // 700: the same endings by the records alone, to flag where DK's prices part from them.
   let rec: SdSim['rec'] = null;
@@ -11142,7 +11142,8 @@ function buildFantasyPredictorHtml(f: AnalyzerFighter, opp: AnalyzerFighter | nu
   // 619c — what each ending needs to clear the main posted line (the UD/P6/Betr
   // line, else PrizePicks'), and both in the tooltip.
   const nsFit = nonSigFit(f.db?.history);
-  const nsRatio = nsFit ? nsFit.a : res.pace.ss > 0 ? res.pace.nonSig / res.pace.ss : 0;
+  const nsp866 = nonSigProfile(f.db?.history, opp?.db?.history);
+  const nsRatio = nsp866 ? NS_LEAGUE.ss * FPX_NS_MUL * nsp866.own * nsp866.opp : nsFit ? nsFit.a : res.pace.ss > 0 ? res.pace.nonSig / res.pace.ss : 0;
   const needTxt = (s: FpxScenario, sc: 'ud' | 'pp', line: number): string => {
     const e = (sc === 'ud' ? udPost[0] : ppPost[0])?.sim.ends[s.key];
     const n = fpNeeds(s.stats, e?.n ? e.mid : s.fp[sc], line, sc, nsRatio);
@@ -11167,7 +11168,7 @@ function buildFantasyPredictorHtml(f: AnalyzerFighter, opp: AnalyzerFighter | nu
       <span>${Math.round(s.stats.ss)}</span><span>${f1(s.stats.td)}</span><span>${f1(s.stats.ctrlSec / 60)}</span><span>${f1(s.stats.kd)}</span>
       ${fpCell(s.fp.ud, udLine, udPost[0], s.key)}${fpCell(s.fp.pp, ppLine, ppPost[0], s.key)}${needCell(s)}</div>`;
   const tR = Array.from({ length: res.rounds }, (_, k) => res.scenarios.find(s => s.won && s.method === 'KO/TKO' && s.round === k + 1)?.t ?? k * 5 + 2.5);
-  const st: FpxState = { ns: nonSigFit(f.db?.history), rev: fpxRevPace(f.db), cap: fm.cap, dh: fm.dh, pace: res.pace, pWin: res.pWin, rounds: res.rounds, maxMin: m.d.maxMin, tR, ud: udLine, pp: ppLine, ssL: lines.ss?.line ?? null, tdL: lines.td?.line ?? null, ctrlL: lines.ctrl?.line ?? null };
+  const st: FpxState = { ns: nonSigFit(f.db?.history), nsp: nonSigProfile(f.db?.history, opp?.db?.history), oc: fpxOppCtrlPace(f, opp), rev: fpxRevPace(f.db), cap: fm.cap, dh: fm.dh, pace: res.pace, pWin: res.pWin, rounds: res.rounds, maxMin: m.d.maxMin, tR, ud: udLine, pp: ppLine, ssL: lines.ss?.line ?? null, tdL: lines.td?.line ?? null, ctrlL: lines.ctrl?.line ?? null };
   const lineHint = (l: number | null): string => (l != null ? `<i>line ${l}</i>` : '');
   const roundOpts = Array.from({ length: res.rounds }, (_, k) => `<option value="${k + 1}">R${k + 1}</option>`).join('');
   return `<div class="pe-panel fpx-panel" data-fpx="${JSON.stringify(st).replace(/"/g, '&quot;')}">
@@ -11828,9 +11829,29 @@ function fpTargetScorecardHtml(log: FpTargetLogEntry[], rowsForEvent: (key: stri
 /** 666: his strikes (all) for these SS and this much control: SS plus his own
  *  non-sig strikes (so many per SS, so many per control minute; nonSigFit), else
  *  the line pace's non-sig-to-SS ratio. */
-function fpxStrFor(st: FpxState, ss: number, ctrlMin: number): number {
+function fpxStrFor(st: FpxState, ss: number, ctrlMin: number, w?: { t: number; won: boolean; td: number }): number {
+  // 866: with both records, the league model × his factor × what this opponent
+  // gives up, counting the control this opponent should have on him.
+  if (st.nsp && w) return Math.round(ss + nonSigExpected(st.nsp, ss, ctrlMin * 60, heldCtrlSec(st.oc ?? 0, w.t, st.pWin, w.won, ctrlMin * 60), w.t, w.td));
   const nonSig = st.ns ? ss * st.ns.a + ctrlMin * st.ns.b : st.pace.ss > 0 ? ss * (st.pace.nonSig / st.pace.ss) : 0;
   return Math.round(ss + nonSig);
+}
+/** 866: the WHAT IF ending's minutes, result and takedowns, for the STR estimate. */
+function fpxWhatIfCtx(panel: HTMLElement, st: FpxState): { t: number; won: boolean; td: number } {
+  const q = (k: string): HTMLInputElement | null => panel.querySelector<HTMLInputElement>(`[data-fpx-in="${k}"]`);
+  const won = q('res')?.value !== 'L', method = q('method')?.value || 'KO/TKO';
+  const round = method === 'DEC' ? st.rounds : Math.max(1, Number(q('round')?.value) || 1);
+  return { t: method === 'DEC' ? st.maxMin : st.tR[round - 1] ?? round * 5 - 2.5, won, td: Math.max(0, Number(q('td')?.value) || 0) };
+}
+/** 866: the Scenario dial's non-sig strikes for one fighter from both records. */
+function sdNonSigFn(f: AnalyzerFighter, opp: AnalyzerFighter): NonSigFn | null {
+  const p = nonSigProfile(f.db?.history, opp.db?.history);
+  return p ? (ss, c, held, t, td) => nonSigExpected(p, ss, c, held, t, td) : null;
+}
+/** 866: the opponent's control pace on him (seconds a minute): the opponent's own
+ *  control rate against what he has given up. */
+function fpxOppCtrlPace(f: AnalyzerFighter, opp: AnalyzerFighter | null): number {
+  return opp?.db?.history?.length ? ctrlMatchPace(ctrlPerMin(opp.db.history), f.db?.history).pace : 0;
 }
 /** Refill the STR box from SS and CTRL while it's still his estimate (not typed over). */
 function fpxStrEstimate(panel: HTMLElement): void {
@@ -11838,11 +11859,11 @@ function fpxStrEstimate(panel: HTMLElement): void {
   const el = panel.querySelector<HTMLInputElement>('[data-fpx-in="str"]');
   if (!st || !el) return;
   const num = (k: string): number => Math.max(0, Number(panel.querySelector<HTMLInputElement>(`[data-fpx-in="${k}"]`)?.value) || 0);
-  const est = fpxStrFor(st, num('ss'), fpxCtrlRead(panel) / 60);
+  const est = fpxStrFor(st, num('ss'), fpxCtrlRead(panel) / 60, fpxWhatIfCtx(panel, st));
   const hint = panel.querySelector<HTMLElement>('[data-fpx-strhint]');
   if (el.dataset['auto'] === '0') { if (hint) hint.textContent = `typed · his estimate ${est}`; return; }
   el.value = String(est);
-  if (hint) hint.textContent = st.ns ? `est. ${st.ns.a.toFixed(2)}/SS + ${st.ns.b.toFixed(1)}/ctrl min · ${st.ns.n} fights` : 'est. from his pace';
+  if (hint) hint.textContent = st.nsp ? `est. his ×${st.nsp.own.toFixed(2)} · opp gives up ×${st.nsp.opp.toFixed(2)}` : st.ns ? `est. ${st.ns.a.toFixed(2)}/SS + ${st.ns.b.toFixed(1)}/ctrl min · ${st.ns.n} fights` : 'est. from his pace';
 }
 /** 862: the CTRL box reads m:ss ("0:49", ":49", "2:05") or plain minutes ("1.5"); seconds. */
 function fpxCtrlSecs(v: string | null | undefined): number {
@@ -11904,7 +11925,7 @@ function fpxScore(panel: HTMLElement): void {
   // 666: strikes are their own box (all strikes landed, SS included); an empty box
   // reads as his estimate. Sub attempts (PrizePicks only) ride at his pace.
   const strBox = q('str')?.value;
-  const strV = Math.max(ssV, strBox != null && strBox !== '' ? num('str') : fpxStrFor(st, ssV, fpxCtrlRead(panel) / 60));
+  const strV = Math.max(ssV, strBox != null && strBox !== '' ? num('str') : fpxStrFor(st, ssV, fpxCtrlRead(panel) / 60, { t, won, td: num('td') }));
   const nonSig = strV - ssV;
   const revV = num('rev');
   const sub = st.pace.sub * t + (won && method === 'SUB' ? 1 : 0);
@@ -11919,7 +11940,7 @@ function fpxScore(panel: HTMLElement): void {
   // 619c — what this line still needs, at the TD / CTRL / KD typed.
   const need = (sc: 'ud' | 'pp', v: number, line: number | null): string => {
     if (line == null || v > line) return '';
-    const n = fpNeeds(stats, v, line, sc, st.ns ? st.ns.a : st.pace.ss > 0 ? st.pace.nonSig / st.pace.ss : 0);
+    const n = fpNeeds(stats, v, line, sc, st.nsp ? NS_LEAGUE.ss * FPX_NS_MUL * st.nsp.own * st.nsp.opp : st.ns ? st.ns.a : st.pace.ss > 0 ? st.pace.nonSig / st.pace.ss : 0);
     return `<em class="fpx-needs">needs ${Math.ceil(n.ss)} SS or +${n.extraTd} TD</em>`;
   };
   out.innerHTML = `<span>UD·P6 <b>${ud.toFixed(1)}</b>${cmp(ud, st.ud, 'posted')}${need('ud', ud, st.ud)}<em class="fpx-math">${math}</em></span><span>PP <b>${fp.pp.toFixed(1)}</b>${cmp(fp.pp, st.pp, 'PP')}${need('pp', fp.pp, st.pp)}</span>`;
@@ -11939,7 +11960,7 @@ document.addEventListener('input', (e) => {
   // move it while it's still his estimate. Clearing it hands it back to the estimate.
   const k = el.getAttribute('data-fpx-in');
   if (k === 'str') el.dataset['auto'] = el.value === '' ? '1' : '0';
-  if (k === 'ss' || k === 'ctrl' || k === 'str') fpxStrEstimate(panel);
+  if (k === 'ss' || k === 'ctrl' || k === 'str' || k === 'td') fpxStrEstimate(panel);
   fpxScore(panel);
 });
 document.addEventListener('click', (e) => {
@@ -12339,7 +12360,7 @@ async function runEngineBacktest(rows: PropArchiveRecord[]): Promise<BtReport> {
         const mins = own.reduce((a, h) => a + (Number(h.timeSecs) > 0 ? Number(h.timeSecs) / 60 : 0), 0);
         const fls = fpOnDay.get(key) || [{ platform: plat, line }];
         const res = predictFantasy({ d: lf?.d ?? d, r: rates, lines, pWin, koShare: koOf(own), oppKoShare: koOf(opp), fpLines: fls, seed: seedOf(`${key}|fpx`), n: 1500,
-          tune: { ns: nonSigFit(own), revPerMin: mins > 0 ? own.reduce((a, h) => a + (Number((h as { rev?: number | null }).rev) || 0), 0) / mins : 0, ctrlMatch: ctrlMatchPace(rates.ctrlSecPerMin, opp).pace, ctrlCapSec: ctrlCapSec(own, opp), ctrlCapShare: ctrlCapShare(own, opp), decHist: decisionHistory(own, opp, at), fin: [finishRate(own), finishRate(opp)], decLine: { own, opp, now: at } } });
+          tune: { ns: nonSigFit(own), nsp: nonSigProfile(own, opp), oppCtrlPace: ctrlMatchPace(ctrlPerMin(opp), own).pace, revPerMin: mins > 0 ? own.reduce((a, h) => a + (Number((h as { rev?: number | null }).rev) || 0), 0) / mins : 0, ctrlMatch: ctrlMatchPace(rates.ctrlSecPerMin, opp).pace, ctrlCapSec: ctrlCapSec(own, opp), ctrlCapShare: ctrlCapShare(own, opp), decHist: decisionHistory(own, opp, at), fin: [finishRate(own), finishRate(opp)], decLine: { own, opp, now: at } } });
         out = new Map(fls.map((x, i) => [`${x.platform}|${x.line}`, { p: res.sims[i].pOver, med: res.sims[i].median, spread: (res.sims[i].p90 - res.sims[i].p10) / 2.563 }]));
       } catch { out = null; }
       fxMemo.set(key, out);

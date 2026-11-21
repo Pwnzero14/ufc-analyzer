@@ -16,6 +16,11 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: '866', date: '2026-11-21', title: 'Non-significant strikes count the control he is under',
+    text: 'Underdog, Pick6 and Betr pay 0.2 for every strike, significant or not. The predictor used to guess his non-significant strikes from his SS and his own control only, so a fighter pinned on the fence or held down who keeps digging short shots (Horiguchi: 17 SS but 158 total strikes while Almabayev held him 9:43) got almost nothing for it. Now the estimate comes from about 17,600 UFC fighter-fights: his SS, his control, the control his opponent should have on him, the minutes and his takedowns. On top of that, how far his own record runs above that, and how much this opponent gives up (Almabayev\u2019s opponents land 63% more than usual). It feeds the endings table, the most likely win and loss, the UD\u00b7P6 cards, the STR box in WHAT IF (its hint shows both factors) and the Scenario dial\u2019s FP legs. On 772 past UD/Pick6/Betr FP lines: right side 53.0% \u2192 54.1%, Brier .2563 \u2192 .2554, better in both halves of the season. Nights like Horiguchi\u2019s 141 still can\u2019t be called ahead from records: his decision win now shows about 43 non-sig strikes instead of 24. The board\u2019s leans don\u2019t change; FP TARGETS and the fantasy predictor\u2019s Challenger read the new numbers.',
+    where: 'Fight card > a fighter > \ud83e\uddee Fantasy line predictor (WHAT IF) and \ud83c\udfb2 Scenario dial',
+  },
+  {
     id: '865', date: '2026-11-21', title: 'FP allowed counts reversals, fighter histories refresh after the card',
     text: 'FP ALLOWED BY in Stat Head-to-Head (and the opponent rows the archive writes) left out the other fighter\u2019s reversals, 5 points each: Horiguchi showed 71.5 against Almabayev when he scored 76.47. Reversals now count, and fighters saved before this fix load again once. A fight that just ended could also be missing from one fighter\u2019s FP HISTORY while his opponent\u2019s showed it, because a tab opened before the card kept old copies until 6 PM or later. Now a fighter loads again as soon as the card\u2019s Fight night recap is saved (every fight has a result), and the check renews every minute.',
     where: 'Open fight > FP > Stat Head-to-Head',
