@@ -3666,7 +3666,8 @@ cageside-slip button[aria-pressed=true]{border-color:var(--cs-ink);box-shadow:in
    night), the rest sit quiet in chrome blue, and the 📥 count is a corner
    pill instead of wrapping onto two lines. Same buttons, same order. */
 @media (max-width: 700px) {
-  html.is-phone-web body .header-overflow-panel.header-overflow-panel {
+  /* :not([hidden]) so the grid never overrides the closed state (874b) */
+  html.is-phone-web body .header-overflow-panel.header-overflow-panel:not([hidden]) {
     left: auto !important; right: 0 !important;
     width: min(420px, calc(100vw - 24px)); max-width: none; min-width: 0;
     display: grid !important; grid-template-columns: 1fr 1fr; gap: 7px !important;
