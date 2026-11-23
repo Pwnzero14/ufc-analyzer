@@ -6,6 +6,11 @@
 //   open: a selector the window's OPEN button clicks (a More menu item, a tab).
 export const WHATS_NEW = [
     {
+        id: '871', date: '2026-11-23', title: 'Challenger: goes-the-distance model on Underdog full-distance lines',
+        text: 'A new tracking-only Challenger, \u201cGoes-the-distance model\u201d. On Underdog\u2019s full-distance fight-time lines (14.99 in a 3-round fight, 24.99 in a 5-rounder) a model built on the round-by-round data reads both fighters and calls the distance (over) when it gives it 60%+, the finish (under) below that. On 105 such fights since April, with a copy that hadn\u2019t seen them, it was right 67 times against 58 for always picking the distance. It never moves a lean; its record builds card by card.',
+        where: 'Archive > Challengers',
+    },
+    {
         id: '870', date: '2026-11-23', title: 'Challenger: control model sure under on PrizePicks',
         text: 'A new tracking-only Challenger, \u201cControl model sure under (PrizePicks)\u201d. When the control model gives a fighter\u2019s PrizePicks control line under a 25% chance to go over, it calls the under (PrizePicks is the only book that takes a control under). Those lines went under about 8 times in 10 on history and 34 of 45 on the 29 replay cards. It never moves a lean; it earns its own record card by card.',
         where: 'Archive > Challengers',
