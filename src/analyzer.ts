@@ -25289,6 +25289,24 @@ function runPredictionsForPhone(): Promise<void> {
     .finally(() => { _phoneGenRun = null; });
   return _phoneGenRun;
 }
+// 866 · REPAIR ON LAPTOP. Archive's ⟳ Repair from Cache reads the laptop's UFCStats
+// cache, so the phone's button asks the laptop (outbox -> background -> this tab);
+// the result goes to phone_repair_v1, which the next sync carries back.
+const PHONE_REPAIR_KEY = 'phone_repair_v1';
+let _phoneRepairRun: Promise<void> | null = null;
+function runRepairForPhone(): Promise<void> {
+  if (document.documentElement.classList.contains('is-phone-web')) return Promise.resolve();
+  if (_phoneRepairRun) return _phoneRepairRun;
+  const put = (state: PhoneGenStatus['state'], msg: string): Promise<void> => storageSet({ [PHONE_REPAIR_KEY]: { at: Date.now(), state, msg } });
+  _phoneRepairRun = (async () => {
+    await put('running', 'Repairing the archive from the laptop\u2019s UFCStats cache.');
+    const res = await healArchiveFromCache();
+    await put('done', `${res.rowsChanged} rows corrected from ${res.fighters} cached fighters (rows ${res.rowsBefore} \u2192 ${res.rowsAfter}).`);
+    void runtimeSendMessage({ type: 'PUSH_NOW' }).catch(() => null);
+  })().catch(async (e) => { await put('failed', `Stopped: ${e instanceof Error ? e.message : String(e)}`); })
+    .finally(() => { _phoneRepairRun = null; });
+  return _phoneRepairRun;
+}
 /** The phone's button: send the request and say what happened last time. */
 async function askLaptopPredictions(btn: HTMLButtonElement): Promise<void> {
   btn.disabled = true;
@@ -35164,8 +35182,35 @@ your own ${c.own.hit}/${c.own.n} · taken ${c.taken.hit}/${c.taken.n} · skipped
     });
   })();
 
+  // 866: the phone's copy of the button asks the laptop, and says how its last run went.
+  if (document.documentElement.classList.contains('is-phone-web')) {
+    const rb = document.getElementById('archiveRepairBtn');
+    if (rb) {
+      rb.textContent = '⟳ Repair on laptop';
+      void storageGet<Record<string, PhoneGenStatus | undefined>>([PHONE_REPAIR_KEY]).then((raw) => {
+        const st = raw[PHONE_REPAIR_KEY];
+        if (!st?.at || !rb.isConnected) return;
+        const line = document.createElement('div');
+        line.className = 'phone-repair-status';
+        line.style.cssText = 'font-size:11px;color:var(--text3);margin-top:4px;width:100%';
+        line.textContent = `${st.state === 'done' ? '✓' : st.state === 'failed' ? '✕' : '⏳'} Laptop ${new Date(st.at).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}: ${st.msg}`;
+        rb.insertAdjacentElement('afterend', line);
+      }).catch(() => {});
+    }
+  }
   document.getElementById('archiveRepairBtn')?.addEventListener('click', async (e) => {
     const btn = e.currentTarget as HTMLButtonElement;
+    // 866: on the phone the repair runs on the laptop, whose cache it reads.
+    if (document.documentElement.classList.contains('is-phone-web')) {
+      btn.disabled = true;
+      const res = await runtimeSendMessage<{ queued?: boolean }>({ type: 'REPAIR_CACHE' });
+      btn.textContent = res?.queued ? '✓ SENT TO LAPTOP' : '✕ NOT SENT, TRY AGAIN';
+      showToast(res?.queued
+        ? '⟳ Sent. Your laptop runs Repair from Cache on its next sync (about 2 minutes) if Chrome is open there; the result shows here after the sync after it.'
+        : 'Could not send it. Check your connection and try again.', 9000);
+      setTimeout(() => { btn.disabled = false; btn.textContent = '⟳ Repair on laptop'; }, 20_000);
+      return;
+    }
     btn.disabled = true;
     btn.textContent = '⏳ Repairing...';
     try {
@@ -46735,6 +46780,8 @@ if (typeof chrome !== 'undefined' && chrome.runtime?.onMessage) {
       sendResponse({ ok: true });
       return;
     }
+    // 866: the phone asked the laptop to run Repair from Cache.
+    if ((msg as { type?: string }).type === 'REPAIR_FROM_CACHE') { void runRepairForPhone(); sendResponse({ ok: true }); return; }
     if ((msg as { type?: string }).type === 'DK_SGP_PROBE') { refreshDkProbeStatus(); sendResponse({ ok: true }); return; }
     if ((msg as { type?: string }).type === 'DK_SGP_PRICES') { dkSgpLoad(); sendResponse({ ok: true }); return; }
     if (msg.type === 'CARD_WEEK_AUTO') {
@@ -51289,6 +51336,10 @@ function bindCardWeekAuto(): void {
   if (params.get('genpred') === 'phone') {
     history.replaceState(null, '', location.pathname);
     void runPredictionsForPhone();
+  }
+  if (params.get('repair') === 'phone') {
+    history.replaceState(null, '', location.pathname);
+    void runRepairForPhone();
   }
   // 730: the phone's "Card week update · tap to load" reloads straight back into the window.
   if (params.get('open') === 'cardweek') {
