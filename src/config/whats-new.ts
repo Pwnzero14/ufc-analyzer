@@ -16,6 +16,11 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: '870', date: '2026-11-23', title: 'Challenger: control model sure under on PrizePicks',
+    text: 'A new tracking-only Challenger, \u201cControl model sure under (PrizePicks)\u201d. When the control model gives a fighter\u2019s PrizePicks control line under a 25% chance to go over, it calls the under (PrizePicks is the only book that takes a control under). Those lines went under about 8 times in 10 on history and 34 of 45 on the 29 replay cards. It never moves a lean; it earns its own record card by card.',
+    where: 'Archive > Challengers',
+  },
+  {
     id: '869', date: '2026-11-23', title: 'Second Opinion grades the strike model\u2019s SS unders',
     text: 'The Second Opinion panel has a fourth card, v97 Full-fight strikes. It grades the SS unders the strike model adds where the SS lean said nothing (ADDED: hit rate and a dot strip per card), so you can see card by card whether the 28 of 35 from the replay holds on real lines. Its note says holding up, slipping or not holding once 8 have settled. The top line and the panel\u2019s summary add the same record. It starts with the next card. Display only.',
     where: 'Archive > Second Opinion',

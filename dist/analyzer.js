@@ -29136,6 +29136,25 @@ const SHADOW_CHALLENGERS = [
             const l = leanForStat(f, 'ctrl');
             return [{ stat: 'ctrl', ...leg, side: 'under', live: shadowSide(l), conf: l?.conf ?? null }];
         } },
+    // 870 (his pick 11-23): the v91 control model's surest read. On history control lines it
+    // gave the over under 25% went under about 80%; on the 29 replay cards (copy trained
+    // before April) 34 of 45. PrizePicks is the only book that takes a CTRL under, so it
+    // reads PrizePicks lines only, and it only tracks: the model is still never allowed to
+    // add a control lean until this earns a live record.
+    { id: 'sure-ctrl-under', tag: 'CTRL', title: 'Control model sure under (PrizePicks)',
+        what: 'The control model (v91) gives his PrizePicks CTRL line under a 25% chance to go over: called under on CTRL',
+        built: 76, builtNote: 'history: about 80% of those lines went under; on the 29 replay cards since April, with a copy that had not seen them, 34 of 45 (76%)',
+        trackOnly: true,
+        calls: (f, opp) => {
+            const pp = getSourceLineEntries(f, 'ctrl').find(e => e.platform === 'prizepicks' && Number.isFinite(e.value) && e.value > 0);
+            if (!pp || !f.db?.loaded)
+                return [];
+            const s = sensesCtrlRead(f.name, opp?.name ?? null, f.db, pp.value);
+            if (!s || !(s.p < 0.25))
+                return [];
+            const l = leanForStat(f, 'ctrl');
+            return [{ stat: 'ctrl', line: pp.value, book: 'prizepicks', side: 'under', live: shadowSide(l), conf: l?.conf ?? null }];
+        } },
 ];
 /** 679: the fight's KO/TKO chance and the FT line it reads, once per fight: FT is the
  *  same prop on both fighters, so the call sits on the one carrying a 10+ line (the
