@@ -3658,3 +3658,74 @@ cageside-slip button[aria-pressed=true]{border-color:var(--cs-ink);box-shadow:in
 .cs-margin,.cs-margin-view .cs-count,.cs-return{display:none}.cs-margin-view .cs-margin{display:block}.cs-row[data-focused]{box-shadow:inset 2px 0 var(--cs-ink);background:#253342}.cs-row[data-focused] .cs-return{display:block;margin-left:auto;border:0;background:none;color:var(--cs-ink)}
 .cs-axis{font:11px/1.4 Corbel,sans-serif;color:#bfcedc}.cs-market.cs-takedowns h4{border-color:#9ddbe4}
 .cs-market.cs-takedowns .cs-track i{background:#577c89}.cs-market.cs-takedowns .cs-track em{background:#b3e8ef}
+
+/* ── GLOW-UP 874 · the ⋯ More menu as a tile sheet (looks only) ──
+   It was a 220px column of 13 identical rows that ran under the tab bar, so
+   Backups needed a scroll. Now it spans the screen as two-column tiles in the
+   same four groups: Card day tiles carry the gold (the ones used on card
+   night), the rest sit quiet in chrome blue, and the 📥 count is a corner
+   pill instead of wrapping onto two lines. Same buttons, same order. */
+@media (max-width: 700px) {
+  html.is-phone-web body .header-overflow-panel.header-overflow-panel {
+    left: auto !important; right: 0 !important;
+    width: min(420px, calc(100vw - 24px)); max-width: none; min-width: 0;
+    display: grid !important; grid-template-columns: 1fr 1fr; gap: 7px !important;
+    padding: 12px 12px 14px !important; border-radius: 20px !important; clip-path: none !important;
+    border: 0 !important; box-shadow: inset 0 2px 0 var(--gold), inset 0 0 0 1px rgba(140,180,255,.2), 0 18px 40px rgba(0,0,0,.6) !important;
+    max-height: calc(100dvh - 150px); overflow-y: auto; overscroll-behavior: contain;
+    background:
+      radial-gradient(120% 60% at 100% 0%, rgba(248,198,74,.10), transparent 60%),
+      linear-gradient(180deg, rgba(18,24,42,.98), rgba(9,12,24,.99)), #0a0e1b !important;
+  }
+  html.is-phone-web body .header-overflow-panel .overflow-sep {
+    grid-column: 1 / -1; margin: 8px 2px 1px !important; padding: 0 !important;
+    font-size: 9px !important; letter-spacing: .24em !important; color: rgba(248,198,74,.85);
+  }
+  html.is-phone-web body .header-overflow-panel .ovf-col:first-child > .overflow-sep:first-child { margin-top: 0 !important; }
+  html.is-phone-web body .header-overflow-panel .overflow-item {
+    position: relative; min-height: 48px; margin: 0 !important;
+    display: flex !important; flex-direction: row; align-items: center; justify-content: flex-start;
+    gap: 10px !important; padding: 8px 10px !important; border-radius: 14px !important;
+    font-size: 11.5px !important; letter-spacing: .07em !important; line-height: 1.15; text-align: left;
+    color: #dbe5fb !important;
+    background: linear-gradient(160deg, rgba(120,160,255,.075), rgba(120,160,255,.025)) !important;
+    box-shadow: inset 0 0 0 1px rgba(140,180,255,.13), inset 0 1px 0 rgba(255,255,255,.04);
+    transition: transform 120ms ease, box-shadow 120ms ease;
+  }
+  html.is-phone-web body .header-overflow-panel .overflow-item::before { display: none; }
+  html.is-phone-web body .header-overflow-panel .overflow-item > span:first-child {
+    width: 32px; height: 32px; border-radius: 10px; flex: 0 0 auto;
+    display: inline-flex; align-items: center; justify-content: center;
+    font-size: 17px; line-height: 1;
+    background: rgba(86,195,255,.10); box-shadow: inset 0 0 0 1px rgba(86,195,255,.22);
+  }
+  /* Card day: the gold tiles, taller, icon over name */
+  html.is-phone-web body .header-overflow-panel :is(#addBetBtn, #fightNightBtn, #cardWeekBtn, #breakdownsBtn) {
+    min-height: 74px; flex-direction: column; align-items: flex-start; justify-content: space-between;
+    padding: 10px 11px !important; font-size: 12px !important;
+    color: #fff4d6 !important;
+    background: linear-gradient(160deg, rgba(248,198,74,.16), rgba(248,198,74,.04)) !important;
+    box-shadow: inset 0 0 0 1px rgba(248,198,74,.34), inset 0 1px 0 rgba(255,230,160,.18);
+  }
+  html.is-phone-web body .header-overflow-panel :is(#addBetBtn, #fightNightBtn, #cardWeekBtn, #breakdownsBtn) > span:first-child {
+    background: rgba(248,198,74,.16); box-shadow: inset 0 0 0 1px rgba(248,198,74,.4); color: var(--gold);
+  }
+  html.is-phone-web body .header-overflow-panel #addBetBtn > span:first-child { font-size: 20px; font-weight: 700; }
+  /* the 📥 reports count: corner pill on its tile */
+  html.is-phone-web body .header-overflow-panel .overflow-item .inbox-badge {
+    position: absolute; top: 9px; right: 9px; margin: 0; white-space: nowrap;
+    font-size: 11px; padding: 3px 8px; border-radius: 999px; letter-spacing: 0;
+    background: rgba(127,136,255,.22); color: #cfd3ff; box-shadow: inset 0 0 0 1px rgba(160,168,255,.35);
+  }
+  /* a lone tile in a group (Backups on the phone) runs full width */
+  html.is-phone-web body .header-overflow-panel #cardCaptureBtn { grid-column: 1 / -1; }
+  html.is-phone-web body .header-overflow-panel .overflow-item:active { transform: scale(.97); opacity: 1; }
+  html.is-phone-web body .header-overflow-panel .overflow-item:focus { outline: none !important; }
+  html.is-phone-web body .header-overflow-panel .overflow-item:focus-visible {
+    outline: none !important; box-shadow: inset 0 0 0 2px var(--gold), 0 0 14px rgba(248,198,74,.25);
+  }
+}
+@media (max-width: 700px) and (prefers-reduced-motion: reduce) {
+  html.is-phone-web body .header-overflow-panel .overflow-item { transition: none; }
+  html.is-phone-web body .header-overflow-panel .overflow-item:active { transform: none; }
+}
