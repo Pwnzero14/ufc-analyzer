@@ -32,10 +32,13 @@ export declare function sensesCtrlVector(f: Record<string, number>, line: number
 /** The takedown model's input row: the control model's features, the line, line - last-5
  *  takedowns per fight, line - career takedowns per fight (same order as the fit). */
 export declare function sensesTdVector(f: Record<string, number>, line: number): number[];
+/** 868: the full-fight SS model's input row: the control model's features, the line, line -
+ *  last-5 SS per fight, line - career SS per fight (same order as the fit). */
+export declare function sensesSsVector(f: Record<string, number>, line: number): number[];
 export declare function loadSenses(): Promise<boolean>;
 export declare const sensesReady: () => boolean;
 /** Test hook: hand the data and model in (the replay scripts use it). */
-export declare function setSenses(d: SensesData | null, m: TmModel[] | null, c?: TmModel[] | null, t?: TmModel[] | null): void;
+export declare function setSenses(d: SensesData | null, m: TmModel[] | null, c?: TmModel[] | null, t?: TmModel[] | null, ss?: TmModel[] | null): void;
 export declare const sensesAsOf: () => string | null;
 export interface SensesRead {
     /** Chance the round 1 SS line goes over. */
@@ -77,6 +80,19 @@ export interface SensesTdRead {
 /** The model's read of a takedown line, or null when it can't speak: not loaded, no UFC
  *  fight before the card, not in the data, or the data is behind the cache. */
 export declare function sensesTd(name: string, oppName: string | null | undefined, cardMs: number, rounds: number, line: number, cacheFights?: number | null): SensesTdRead | null;
+export interface SensesSsRead {
+    /** Chance the full-fight SS line goes over. */
+    p: number;
+    /** Last 5: his SS per fight and landed per minute, what the opponent gives up per minute. */
+    ssPerFight: number | null;
+    sspm: number | null;
+    oppAbsorbed: number | null;
+    n: number;
+}
+/** 868 · The full-fight SS model's read of an SS line, or null when it can't speak: not
+ *  loaded, fewer than 3 UFC fights before the card, not in the data, or the data is behind
+ *  the cache. */
+export declare function sensesSs(name: string, oppName: string | null | undefined, cardMs: number, rounds: number, line: number, cacheFights?: number | null): SensesSsRead | null;
 export interface FightMap {
     /** Share of the fight: him in control, the opponent in control, neither. They sum to 1. */
     ctrl: number;

@@ -1060,7 +1060,7 @@ export const FP_LEAGUE_MEAN_PP = 50.8;
 //   95 — the v93 role swing also calls the round 1 SS over (pass 827): same spot, a round 1
 //      under or no-lean becomes an over. Rule id v95-r1, with a switch. Numbers in
 //      analyzer.ts inside calcSSR1Lean.
-export const MODEL_VERSION = 96;
+export const MODEL_VERSION = 97;
 
 /** GLOW-UP 649: a promoted source's pull on a lean's confidence (points). */
 export const PROMO_AGREE_CONF = 3;
