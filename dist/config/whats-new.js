@@ -6,6 +6,11 @@
 //   open: a selector the window's OPEN button clicks (a More menu item, a tab).
 export const WHATS_NEW = [
     {
+        id: '868', date: '2026-11-23', title: 'SS strike model calls the sure unders (model v97)',
+        text: 'A new strike model reads every full-fight SS line from the same round-by-round, takedown-attempt and control data as the round 1, takedown and control checks. On its own it\u2019s a weak guide, but where it gives the over under 42% it is sharp, so it only does one thing: when the SS lean says nothing (NO LEAN) and the model is that sure, the lean becomes an SS UNDER with a \u201cStrike model\u201d reason. It never removes or flips a lean. Replayed on 30 cards with a copy that hadn\u2019t seen them: SS leans 101/169 \u2192 129/204, and the unders it added hit 28 of 35 (14 cards better, 1 worse). Also new: a tracking-only Challenger, \u201cBreakdowns against a weak FT lean\u201d, which takes the breakdowns\u2019 side when 2+ of them read the fight\u2019s length against an FT lean under 60 confidence. It never moves a lean. Run Generate Predictions to see the new SS leans.',
+        where: 'Fight card > SS lean; Archive > Challengers',
+    },
+    {
         id: '867', date: '2026-11-21', title: 'Reason Scorecard and SS Stack Scorecard as readouts',
         text: 'On a wide window the Reason Scorecard explainer reads as one column beside its tiles, with a strip under them that splits every tracked reason by verdict: add an edge, wrong way, no extra edge, still collecting. Each reason\u2019s \u201cits way\u201d rate sits on a bar with a white tick at the side alone (green when it beats it, red when it trails), the points gap is a chip, and the folded lists open from full-width bars. The SS Stack Scorecard puts its six tiles across the panel with a white tick at what the replay promised, groups the stacks under their card with that card\u2019s tally, and shows each leg as a gauge with its line at the middle tick (a fill past it went over), plus DK\u2019s distance price on a bar with a gold tick at 60%. The phone keeps its layout. Looks only.',
         where: 'Archive > Reason Scorecard / SS Stack Scorecard (laptop)',

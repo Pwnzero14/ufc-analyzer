@@ -8,7 +8,7 @@ import { CARD_DAY_LOOKBACK_MS, cardDayWindow, moveSince, lineNow, seriesBooks } 
 import { SLIP_SIZE_KEY, SLIP_SIZE_BIG, slipSizeRecord, slipSizeBacksNote, slipSizeLine } from './services/slip-size.js';
 import { TARGET_RULES, targetAt, pickTargets, replayTargets, fmtRec, sideHasNoEdge } from './services/stat-targets.js';
 import { ROUNDS_OVERRIDE_KEY, applyRoundsOverrides, setRoundsOverride } from './services/rounds-override.js';
-import { BD_LINKS_KEY, BD_STATUS_KEY, BD_NOTES_KEY, BD_LEANS_KEY, BD_STAT_LABEL, BD_MAX_TRIES, bdCardOf, bdLinksFor, bdAddLink, bdRemoveLink, bdAskAgain, bdFightFor, bdSignalsFor, bdPickVerdict, bdBacks, bdClock, bdWatchUrl, youtubeId, bdLeansWithLines, bdLeanRecord, bdScoutFor, SC_LEANS_KEY, scoutLeansWithLines, scoutRecord, scoutEffect, scoutConfPair } from './services/breakdowns.js';
+import { BD_LINKS_KEY, BD_STATUS_KEY, BD_NOTES_KEY, BD_LEANS_KEY, BD_STAT_LABEL, BD_MAX_TRIES, bdCardOf, bdLinksFor, bdAddLink, bdRemoveLink, bdAskAgain, bdFightFor, bdSignalsFor, bdPickVerdict, bdBacks, bdClock, BD_LEAN_MIN, bdWatchUrl, youtubeId, bdLeansWithLines, bdLeanRecord, bdScoutFor, SC_LEANS_KEY, scoutLeansWithLines, scoutRecord, scoutEffect, scoutConfPair } from './services/breakdowns.js';
 import { TAPE_KEY, isTapeCard, tapeFighterFor, tapeSummary, tapeMatchup, tapeLeanRead, tapeStandRatio } from './services/tape-index.js';
 import { TD_CONCEDED, tdConcededKey } from './data/td-conceded.js';
 import { LINE_RECORD } from './data/line-record.js';
@@ -35,7 +35,7 @@ import { archiveCardDays, cardDayOf, cardHasStarted, localDay, preCardSnaps } fr
 import { atlasFightsReady, atlasMatch, atlasPair, loadAtlasFights, ATLAS_K } from './services/corr-atlas.js';
 import { loadTmLines, tmFeatures, tmHistory, tmLine, TM_BLEND } from './services/tm-lines.js';
 import ODDS_HISTORY from './data/odds-history.js';
-import { sensesKey, loadSenses, sensesReady, sensesR1, sensesCtrl, sensesTd, sensesFightMap } from './services/senses.js';
+import { sensesKey, loadSenses, sensesReady, sensesR1, sensesCtrl, sensesTd, sensesSs, sensesFightMap } from './services/senses.js';
 import { loadLeanTrust, leanTrustReady, trustSidePct, isTrustStat } from './services/lean-trust.js';
 import { isFullAgree, rankFaPicks, faRecord, FA_MIN_SRCS, FA_LOG_MAX } from './services/full-agree.js';
 import { buildTrustSlips, rankTsLegs, tsRecord, tsBreakEven, TS_SIZES, trustBandCheck, TRUST_BANDS, TRUST_DRIFT_PTS, TRUST_DRIFT_CARDS, TRUST_DRIFT_MIN_N } from './services/trust-slips.js';
@@ -7489,7 +7489,7 @@ function calcLean(name, db, line_p6, line_ud, line_pp, line_betr, moneyline, opp
         fairValuePerBook: fv?.fairValuePerBook,
     };
 }
-function calcSSLean(name, db, line_ss, oppDB, dkLine, availableLines = [], moneyline = null) {
+function calcSSLean(name, db, line_ss, oppDB, dkLine, availableLines = [], moneyline = null, oppName = null) {
     if (!line_ss || !db || !db.loaded)
         return null;
     const history = (db.history || []).filter(h => h.sigStr != null);
@@ -7878,6 +7878,21 @@ function calcSSLean(name, db, line_ss, oppDB, dkLine, availableLines = [], money
             }
         }
     }
+    // MODEL v97 (pass 868): the full-fight SS model's sure under. Where this lean says
+    // nothing and the strike model gives the over under 42%, call the under. It never removes
+    // or flips a lean: on its own the model is weak (AUC 0.536 on posted lines) and its over
+    // side is a coin (60%+ went over 44%), but its low end is sharp (under 40% went under 72%
+    // of 63 fighters, both halves). App replay, 29 cards Apr-Nov 14, copy trained on rebuilt
+    // lines before April, main book line: SS leans 106/174 -> 125/199; the unders it added hit
+    // 19 of 25; 12 cards better, 2 worse; every third up. engine-diag/ss-sure-under-1122.
+    if (lean === 'push') {
+        const s = sensesSsRead(name, oppName, db, line_ss);
+        if (s && s.p < SENSES_SS_SURE_UNDER) {
+            lean = 'under';
+            conf = sensesConf(1 - s.p);
+            reasons.unshift({ icon: 'neg', text: `Strike model: under. It gives the over ${Math.round(s.p * 100)}% at ${line_ss}${sensesSsWhy(s)}. Unders it added hit 19 of 25 on 29 cards it had not seen (model v97)` });
+        }
+    }
     // 824: say so when this is a step-down spot. The lean keeps its side: the spot is proven
     // on rebuilt lines only, and the step-down-ss-over Challenger tracks it on posted ones.
     const stepDown = moneyline != null && Number.isFinite(moneyline) && moneyline <= -135 && history.length >= 3 ? stepDownOpp(oppDB) : null;
@@ -7951,6 +7966,22 @@ function sensesWhy(s) {
         bits.push(`the opponent gives up ${s.oppR1Allowed.toFixed(1)} a minute in round 1`);
     if (s.oppTdAtt != null && s.oppTdAtt >= 3)
         bits.push(`the opponent shoots ${s.oppTdAtt.toFixed(1)} takedowns per 15 minutes`);
+    return bits.length ? ` (last 5: ${bits.join(', ')})` : '';
+}
+// MODEL v97: the full-fight SS model only speaks at its sure-under end.
+const SENSES_SS_SURE_UNDER = 0.42;
+function sensesSsRead(name, oppName, db, line) {
+    if (!sensesReady())
+        return null;
+    const cardMs = upcomingEventTs > Date.now() - 2 * 864e5 ? upcomingEventTs : Date.now();
+    return sensesSs(name, oppName, cardMs, getScheduledRoundsContext(name).rounds ?? 3, line, tmHistory(db.history, cardMs).length);
+}
+function sensesSsWhy(s) {
+    const bits = [];
+    if (s.ssPerFight != null)
+        bits.push(`he lands ${s.ssPerFight.toFixed(1)} a fight`);
+    if (s.oppAbsorbed != null)
+        bits.push(`the opponent gives up ${s.oppAbsorbed.toFixed(1)} a minute`);
     return bits.length ? ` (last 5: ${bits.join(', ')})` : '';
 }
 // MODEL v92: the takedown model's cut. Takedown lines go over about 3 times in 10, so a
@@ -28637,6 +28668,26 @@ const SHADOW_CHALLENGERS = [
             const l = leanForStat(f, 'ft');
             return [{ stat: 'ft', ...r.leg, side: 'under', live: shadowSide(l), conf: l?.conf ?? null }];
         } },
+    // 868 (11-22 lean round, his pick): when 2 or more breakdowns, and 2 of 3 or more of them,
+    // read the fight's length one way and the model's FT lean sits the other way under 60
+    // confidence, take the breakdowns' side. The analysts see finish risk the numbers miss;
+    // against a weak FT lean they went 6 of 7 over 10-31..11-14 and 3 of 4 on 11-01..11-21.
+    // Too few to move a lean, so it only tracks.
+    { id: 'bd-ft-against', tag: 'FT', title: 'Breakdowns against a weak FT lean',
+        what: 'When 2+ breakdowns (2 of 3 or more) read the fight\'s length against an FT lean under 60 confidence, the breakdowns\' side is called',
+        built: 75, builtNote: 'breakdowns against a weak FT lean: 6 of 7 on 10-31..11-14, then 3 of 4 on 11-01..11-21 (thin, so it only tracks)',
+        trackOnly: true,
+        calls: (f) => {
+            const l = leanForStat(f, 'ft');
+            const side = shadowSide(l);
+            if (!side || (l?.conf ?? 0) >= 60)
+                return [];
+            const v = bdPickVerdict(bdDoc(), f.name, 'ft', side);
+            if (!v || v.tone !== 'against' || v.n < BD_LEAN_MIN || v.n * 3 < v.of * 2)
+                return [];
+            const leg = shadowLeanLeg(f, 'ft');
+            return leg ? [{ stat: 'ft', ...leg, side: side === 'over' ? 'under' : 'over', live: side, conf: l?.conf ?? null }] : [];
+        } },
     // 710 (Time Machine, 11-07). Seven reads checked on ~14k rebuilt UFC lines since 2007
     // with BestFightOdds closing moneylines, each against the base rate of the same years.
     // They call their side on every fighter they fit, whatever the board leans, and earn a
@@ -48344,7 +48395,7 @@ async function mergeAndEnrich(p6Fighters, udFighters, betrFighters, ppFighters =
         const ftLinesA = [f.line_p6_ft, f.line_ud_ft, f.line_pp_ft, f.line_betr_ft, f.line_dk_ft].filter((value) => value != null);
         const ctrlLinesA = [f.line_p6_ctrl, f.line_ud_ctrl, f.line_pp_ctrl, f.line_betr_ctrl, f.line_dk_ctrl].filter((value) => value != null);
         const ssR1LinesA = [f.line_pp_ss_r1, f.line_ud_ss_r1, f.line_dk_ss_r1].filter((value) => value != null);
-        const leanSSA = calcSSLean(f.name, dbA, ssLineA, dbB, f.line_dk_ss ?? null, ssLinesA, moneylineA);
+        const leanSSA = calcSSLean(f.name, dbA, ssLineA, dbB, f.line_dk_ss ?? null, ssLinesA, moneylineA, opp?.name ?? null);
         const leanSSR1A = calcSSR1Lean(f.name, dbA, ssR1LinesA, dbB, moneylineA, opp?.name ?? null);
         const leanTDA = bestTdLean(f.name, dbA, dbB, f.line_dk_td ?? null, tdLinesA, moneylineA, tdLineA, opp?.name ?? null);
         const leanFTA = calcFTLean(f.name, dbA, ftLineA, dbB, f.line_dk_ft ?? null, ftLinesA, moneylineA);
@@ -48363,7 +48414,7 @@ async function mergeAndEnrich(p6Fighters, udFighters, betrFighters, ppFighters =
             const ftLinesB = [opp.line_p6_ft, opp.line_ud_ft, opp.line_pp_ft, opp.line_betr_ft, opp.line_dk_ft].filter((value) => value != null);
             const ctrlLinesB = [opp.line_p6_ctrl, opp.line_ud_ctrl, opp.line_pp_ctrl, opp.line_betr_ctrl, opp.line_dk_ctrl].filter((value) => value != null);
             const ssR1LinesB = [opp.line_pp_ss_r1, opp.line_ud_ss_r1, opp.line_dk_ss_r1].filter((value) => value != null);
-            const leanSSB = calcSSLean(opp.name, dbB, ssLineB, dbA, opp.line_dk_ss ?? null, ssLinesB, moneylineB);
+            const leanSSB = calcSSLean(opp.name, dbB, ssLineB, dbA, opp.line_dk_ss ?? null, ssLinesB, moneylineB, f.name);
             const leanSSR1B = calcSSR1Lean(opp.name, dbB, ssR1LinesB, dbA, moneylineB, f.name);
             const leanTDB = bestTdLean(opp.name, dbB, dbA, opp.line_dk_td ?? null, tdLinesB, moneylineB, tdLineB, f.name);
             const leanFTB = calcFTLean(opp.name, dbB, ftLineB, dbA, opp.line_dk_ft ?? null, ftLinesB, moneylineB);

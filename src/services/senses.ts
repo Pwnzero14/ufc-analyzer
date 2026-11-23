@@ -119,24 +119,30 @@ const tdPerFight = (f: Record<string, number>, w: string): number => fin(f[`h_${
 export function sensesTdVector(f: Record<string, number>, line: number): number[] {
   return [...SENSES_CTRL_FEATURES.map(k => fin(f[k])), line, line - tdPerFight(f, 'l5'), line - tdPerFight(f, 'all')];
 }
+/** 868: the full-fight SS model's input row: the control model's features, the line, line -
+ *  last-5 SS per fight, line - career SS per fight (same order as the fit). */
+export function sensesSsVector(f: Record<string, number>, line: number): number[] {
+  return [...SENSES_CTRL_FEATURES.map(k => fin(f[k])), line, line - fin(f.h_l5_ss), line - fin(f.h_all_ss)];
+}
 
 let _data: SensesData | null = null;
 let _model: TmModel[] | null = null;
 let _ctrlModel: TmModel[] | null = null;
 let _tdModel: TmModel[] | null = null;
+let _ssModel: TmModel[] | null = null;
 let _loading: Promise<boolean> | null = null;
 export function loadSenses(): Promise<boolean> {
   if (_data && _model) return Promise.resolve(true);
   if (!_loading) {
-    _loading = Promise.all([import('../data/senses-fights.js'), import('../data/senses-r1-model.js'), import('../data/senses-ctrl-model.js'), import('../data/senses-td-model.js')])
-      .then(([d, m, c, t]: [{ default: SensesData }, { default: TmModel[] }, { default: TmModel[] }, { default: TmModel[] }]) => { _data = d.default; _model = m.default; _ctrlModel = c.default; _tdModel = t.default; return true; })
+    _loading = Promise.all([import('../data/senses-fights.js'), import('../data/senses-r1-model.js'), import('../data/senses-ctrl-model.js'), import('../data/senses-td-model.js'), import('../data/senses-ss-model.js')])
+      .then(([d, m, c, t, ss]: [{ default: SensesData }, { default: TmModel[] }, { default: TmModel[] }, { default: TmModel[] }, { default: TmModel[] }]) => { _data = d.default; _model = m.default; _ctrlModel = c.default; _tdModel = t.default; _ssModel = ss.default; return true; })
       .catch(() => false);
   }
   return _loading;
 }
 export const sensesReady = (): boolean => _data != null && !!_model?.length;
 /** Test hook: hand the data and model in (the replay scripts use it). */
-export function setSenses(d: SensesData | null, m: TmModel[] | null, c: TmModel[] | null = null, t: TmModel[] | null = null): void { _data = d; _model = m; _ctrlModel = c; _tdModel = t; }
+export function setSenses(d: SensesData | null, m: TmModel[] | null, c: TmModel[] | null = null, t: TmModel[] | null = null, ss: TmModel[] | null = null): void { _data = d; _model = m; _ctrlModel = c; _tdModel = t; _ssModel = ss; }
 export const sensesAsOf = (): string | null => _data?.asOf ?? null;
 
 export interface SensesRead {
@@ -212,6 +218,30 @@ export function sensesTd(name: string, oppName: string | null | undefined, cardM
   const p = _tdModel.reduce((a, m) => a + 1 / (1 + Math.exp(-tmEval(m, x))), 0) / _tdModel.length;
   if (!Number.isFinite(p)) return null;
   return { p, tdAtt: f.h_l5_tdap15 ?? null, tdAcc: f.h_l5_tdacc ?? null, oppTdDef: f.o_l5_tddef ?? null, n: f.nH };
+}
+
+export interface SensesSsRead {
+  /** Chance the full-fight SS line goes over. */
+  p: number;
+  /** Last 5: his SS per fight and landed per minute, what the opponent gives up per minute. */
+  ssPerFight: number | null; sspm: number | null; oppAbsorbed: number | null;
+  n: number;
+}
+/** 868 · The full-fight SS model's read of an SS line, or null when it can't speak: not
+ *  loaded, fewer than 3 UFC fights before the card, not in the data, or the data is behind
+ *  the cache. */
+export function sensesSs(name: string, oppName: string | null | undefined, cardMs: number, rounds: number, line: number, cacheFights?: number | null): SensesSsRead | null {
+  if (!_data || !_ssModel?.length || !Number.isFinite(line) || line <= 0) return null;
+  const me = _data.fighters[sensesKey(name)];
+  if (!me) return null;
+  const opp = oppName ? _data.fighters[sensesKey(oppName)] ?? null : null;
+  const f = sensesFeatures(me, opp, cardMs, rounds);
+  if (!(f.nH >= 3)) return null;
+  if (cacheFights != null && cacheFights > f.nH) return null;
+  const x = sensesSsVector(f, line);
+  const p = _ssModel.reduce((a, m) => a + 1 / (1 + Math.exp(-tmEval(m, x))), 0) / _ssModel.length;
+  if (!Number.isFinite(p)) return null;
+  return { p, ssPerFight: f.h_l5_ss ?? null, sspm: f.h_l5_sspm ?? null, oppAbsorbed: f.o_l5_abspm ?? null, n: f.nH };
 }
 
 // 823 · Fight map. Where a fight is likely to happen, from both fighters' last 6 UFC
