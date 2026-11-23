@@ -215,8 +215,9 @@ interface LeanResult {
    *  goes on grading the rule's side and can switch it back on. */
   ruleShadow?: ModelRuleId;
   /** 835 Second Opinion: the senses model's check on this lean (v90 R1 SS, v91 CTRL, v92 TD).
-   *  'agree' = it kept the lean; 'over'/'under' = it removed a lean on that side (lean is push). */
-  sense?: 'agree' | 'over' | 'under';
+   *  'agree' = it kept the lean; 'over'/'under' = it removed a lean on that side (lean is push);
+   *  'added' = the lean is the model's own (869: v97 full-fight SS sure unders). */
+  sense?: 'agree' | 'over' | 'under' | 'added';
   avg?: number; 
   line?: number; 
   type?: string; 
@@ -8354,10 +8355,12 @@ function calcSSLean(
   // of 63 fighters, both halves). App replay, 29 cards Apr-Nov 14, copy trained on rebuilt
   // lines before April, main book line: SS leans 106/174 -> 125/199; the unders it added hit
   // 19 of 25; 12 cards better, 2 worse; every third up. engine-diag/ss-sure-under-1122.
+  let ssSense: LeanResult['sense'];
   if (lean === 'push') {
     const s = sensesSsRead(name, oppName, db, line_ss);
     if (s && s.p < SENSES_SS_SURE_UNDER) {
       lean = 'under';
+      ssSense = 'added';
       conf = sensesConf(1 - s.p);
       reasons.unshift({ icon: 'neg', text: `Strike model: under. It gives the over ${Math.round(s.p * 100)}% at ${line_ss}${sensesSsWhy(s)}. Unders it added hit 19 of 25 on 29 cards it had not seen (model v97)` });
     }
@@ -8395,6 +8398,7 @@ function calcSSLean(
     type: 'ss',
     rule: ssRule,
     ruleShadow: ssShadow,
+    sense: ssSense,
   };
 }
 
@@ -28907,6 +28911,8 @@ function secondOpinionHtml(
   type L = { ek: string; date: string; hit: boolean };
   const kept: Record<string, L[]> = {}, cut: Record<string, L[]> = {};
   for (const [st] of STATS) { kept[st] = []; cut[st] = []; }
+  // 869: the full-fight SS unders the v97 strike model added (sense 'added'), graded on their side.
+  const added: L[] = [];
   const byEvent = new Map<string, Array<Record<string, any>>>();
   for (const s of snapshots) { const ek = keyOf(String(s?.event || '')); if (ek) (byEvent.get(ek) || byEvent.set(ek, []).get(ek)!).push(s); }
   for (const [ek, snaps] of byEvent) {
@@ -28916,6 +28922,14 @@ function secondOpinionHtml(
     for (const s of snaps) for (const p of (s?.picks ?? []) as Array<Record<string, any>>) {
       const fighter = norm(p?.fighter);
       if (!fighter || !p?.leans || typeof p.leans !== 'object') continue;
+      const ssl = (p.leans as Record<string, Record<string, any>>).ss;
+      if (ssl && !seen.has(`${fighter}|ss`)) {
+        seen.add(`${fighter}|ss`);
+        if (ssl.sense === 'added' && (ssl.lean === 'over' || ssl.lean === 'under')) {
+          const hit = gradeLeg(ek, fighter, 'ss', String(ssl.platform || '').toLowerCase(), ssl.lean, finiteLineOrNaN(ssl.line));
+          if (hit != null) added.push({ ek, date, hit });
+        }
+      }
       for (const [st] of STATS) {
         const l = (p.leans as Record<string, Record<string, any>>)[st];
         const k = `${fighter}|${st}`;
@@ -28933,13 +28947,13 @@ function secondOpinionHtml(
     }
   }
   const short = (d: string): string => { const t = Date.parse(`${d}T12:00:00Z`); return Number.isFinite(t) ? new Date(t).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' }).toUpperCase() : '\u2014'; };
-  const strip = (legs: L[]): string => {
+  const strip = (legs: L[], what = 'removed sides'): string => {
     const by = new Map<string, { date: string; legs: L[] }>();
     for (const l of legs) (by.get(l.ek) || by.set(l.ek, { date: l.date, legs: [] }).get(l.ek)!).legs.push(l);
     const cards = [...by.values()].sort((a, b) => a.date.localeCompare(b.date)).slice(-5);
     if (!cards.length) return '<span class="rsb-card-empty">Graded card by card from the next settled card</span>';
     return cards.map(c => { const h = c.legs.filter(l => l.hit).length, q = h / c.legs.length * 100;
-      return `<span class="rsb-card-chip ${q >= 60 ? 'is-on' : q > 45 ? 'is-mid' : 'is-low'}" title="${short(c.date)}: ${h} of ${c.legs.length} removed sides hit"><b>${short(c.date)}</b><span class="rsb-dots">${c.legs.slice(0, 14).map(l => `<i class="${l.hit ? 'is-hit' : 'is-miss'}"></i>`).join('')}</span></span>`; }).join('');
+      return `<span class="rsb-card-chip ${q >= 60 ? 'is-on' : q > 45 ? 'is-mid' : 'is-low'}" title="${short(c.date)}: ${h} of ${c.legs.length} ${what} hit"><b>${short(c.date)}</b><span class="rsb-dots">${c.legs.slice(0, 14).map(l => `<i class="${l.hit ? 'is-hit' : 'is-miss'}"></i>`).join('')}</span></span>`; }).join('');
   };
   let kH = 0, kN = 0, cH = 0, cN = 0;
   const rows = STATS.map(([st, tag, title]) => {
@@ -28953,12 +28967,19 @@ function secondOpinionHtml(
       <div class="rsb-row" title="Leans the model removed, graded on the side the hand lean wanted."><span class="rsb-k">REMOVED</span><span class="rsb-v${c.length ? '' : ' is-wait'}">${c.length ? `<b class="${ch * 2 > c.length ? 'is-gold' : 'is-live'}">${pct(ch, c.length)}</b> <em>${ch}/${c.length}</em>` : '\u2014'}</span><span class="rsb-note">${note}</span></div></div>
       <div class="rsb-strip">${strip(c)}</div></div>`;
   });
+  // 869: the v97 strike model only adds full-fight SS unders, so its card grades those.
+  const aH = added.filter(l => l.hit).length, aN = added.length;
+  const aNote = aN < 8 ? 'Too few added unders to judge yet. The replay had them at 28 of 35 (80%).'
+    : aH / aN >= 0.6 ? 'Holding up: the added unders are hitting.' : aH / aN > 0.5 ? 'Slipping: above a coin, below the 80% replay.' : 'Not holding: the added unders are at a coin or worse.';
+  rows.push(`<div class="mrs-item"><div class="rsb-top"><span class="rsb-ver">v97</span><span class="rsb-title">Full-fight strikes</span><span class="rsb-status">SECOND OPINION</span></div>
+      <div class="rsb-rows"><div class="rsb-row" title="SS unders the strike model added where the hand lean said nothing, graded on the under."><span class="rsb-k">ADDED</span><span class="rsb-v${aN ? '' : ' is-wait'}">${aN ? `<b class="${aH / aN >= 0.6 ? 'is-live' : 'is-gold'}">${pct(aH, aN)}</b> <em>${aH}/${aN}</em>` : '\u2014'}</span><span class="rsb-note">${aNote}</span></div></div>
+      <div class="rsb-strip">${strip(added, 'added unders')}</div></div>`);
   const html = `<div class="rsb mrs">
-      <div class="rsb-intro"><span class="rsb-live"></span><span>The round-by-round models check the round 1 strikes, control and takedown leans and remove the ones they disagree with. Each card here grades both: the leans they kept, and the side they took away (as if the hand lean had stood). Saved from pass 835 on.</span></div>
-      <div class="mrs-sum"><span${kN ? '' : ' class="is-none"'}><b>${pct(kH, kN)}</b> <em>${kH}/${kN} kept leans hit</em></span><span${cN ? '' : ' class="is-none"'}><b>${pct(cH, cN)}</b><em> ${cH}/${cN} removed sides would have hit</em></span></div>
+      <div class="rsb-intro"><span class="rsb-live"></span><span>The round-by-round models check the round 1 strikes, control and takedown leans and remove the ones they disagree with. Each card here grades both: the leans they kept, and the side they took away (as if the hand lean had stood). Saved from pass 835 on. The full-fight strike model (v97) never removes a lean: it adds SS unders where the hand lean says nothing, graded here from pass 869 on.</span></div>
+      <div class="mrs-sum"><span${kN ? '' : ' class="is-none"'}><b>${pct(kH, kN)}</b> <em>${kH}/${kN} kept leans hit</em></span><span${cN ? '' : ' class="is-none"'}><b>${pct(cH, cN)}</b><em> ${cH}/${cN} removed sides would have hit</em></span><span${aN ? '' : ' class="is-none"'}><b>${pct(aH, aN)}</b><em> ${aH}/${aN} added SS unders hit</em></span></div>
       <div class="mrs-grid">${rows.join('')}</div>
     </div>`;
-  const summary = kN || cN ? `kept ${pct(kH, kN)} · removed ${pct(cH, cN)}` : 'grades after the next card';
+  const summary = kN || cN || aN ? `kept ${pct(kH, kN)} · removed ${pct(cH, cN)}${aN ? ` · added ${pct(aH, aN)}` : ''}` : 'grades after the next card';
   return { html, summary: `<span style="font-size:10px;color:var(--text-muted)">${summary}</span>` };
 }
 

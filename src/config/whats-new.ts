@@ -16,6 +16,11 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: '869', date: '2026-11-23', title: 'Second Opinion grades the strike model\u2019s SS unders',
+    text: 'The Second Opinion panel has a fourth card, v97 Full-fight strikes. It grades the SS unders the strike model adds where the SS lean said nothing (ADDED: hit rate and a dot strip per card), so you can see card by card whether the 28 of 35 from the replay holds on real lines. Its note says holding up, slipping or not holding once 8 have settled. The top line and the panel\u2019s summary add the same record. It starts with the next card. Display only.',
+    where: 'Archive > Second Opinion',
+  },
+  {
     id: '868', date: '2026-11-23', title: 'SS strike model calls the sure unders (model v97)',
     text: 'A new strike model reads every full-fight SS line from the same round-by-round, takedown-attempt and control data as the round 1, takedown and control checks. On its own it\u2019s a weak guide, but where it gives the over under 42% it is sharp, so it only does one thing: when the SS lean says nothing (NO LEAN) and the model is that sure, the lean becomes an SS UNDER with a \u201cStrike model\u201d reason. It never removes or flips a lean. Replayed on 30 cards with a copy that hadn\u2019t seen them: SS leans 101/169 \u2192 129/204, and the unders it added hit 28 of 35 (14 cards better, 1 worse). Also new: a tracking-only Challenger, \u201cBreakdowns against a weak FT lean\u201d, which takes the breakdowns\u2019 side when 2+ of them read the fight\u2019s length against an FT lean under 60 confidence. It never moves a lean. Run Generate Predictions to see the new SS leans.',
     where: 'Fight card > SS lean; Archive > Challengers',
