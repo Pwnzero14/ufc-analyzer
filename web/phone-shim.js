@@ -1163,7 +1163,8 @@
   // (596) ⚖ judges' scores for a round spread leg.
   // (658) GRADE_LIVE: the Fight night window's ⚡ GRADE NOW.
   // (721) RUN_PREDICTIONS: the Predictions panel's ⚡ GENERATE ON LAPTOP.
-  const MSG_TYPES = ['RESOLVE_STUCK', 'RUN_CARD_WEEK', 'RELOAD_EXTENSION', 'SET_ROUND_SPREAD', 'GRADE_LIVE', 'RUN_PREDICTIONS'];
+  // (866) REPAIR_CACHE: Archive's ⟳ Repair from Cache, run on the laptop.
+  const MSG_TYPES = ['RESOLVE_STUCK', 'RUN_CARD_WEEK', 'RELOAD_EXTENSION', 'SET_ROUND_SPREAD', 'GRADE_LIVE', 'RUN_PREDICTIONS', 'REPAIR_CACHE'];
   const PENDING_LS = 'ufc_phone_bets_pending';
   const betBase = Object.create(null);
   const snapBets = () => { for (const k of [...BET_KEYS, ...SETTING_KEYS]) betBase[k] = JSON.stringify(store[k] ?? null); };

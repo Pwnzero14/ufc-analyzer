@@ -16,6 +16,11 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: '866', date: '2026-11-23', title: 'Repair from Cache from the phone',
+    text: 'Archive on the phone now has \u27f3 Repair on laptop. It asks your laptop to run Repair from Cache (it reads the laptop\u2019s UFCStats copies), the same way \u26a1 Generate on laptop works: Chrome must be open on the laptop, it starts on the next sync (about 2 minutes), and a line under the button says how the last run went once the result syncs back.',
+    where: 'Phone: Data \u203a Archive',
+  },
+  {
     id: '871', date: '2026-11-23', title: 'Challenger: goes-the-distance model on Underdog full-distance lines',
     text: 'A new tracking-only Challenger, \u201cGoes-the-distance model\u201d. On Underdog\u2019s full-distance fight-time lines (14.99 in a 3-round fight, 24.99 in a 5-rounder) a model built on the round-by-round data reads both fighters and calls the distance (over) when it gives it 60%+, the finish (under) below that. On 105 such fights since April, with a copy that hadn\u2019t seen them, it was right 67 times against 58 for always picking the distance. It never moves a lean; its record builds card by card.',
     where: 'Archive > Challengers',

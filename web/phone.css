@@ -36,7 +36,6 @@ html.is-phone-web #resetBaselinesBtn,
 html.is-phone-web #debugToggleBtn,
 html.is-phone-web #manualEntryBtn,
 html.is-phone-web .qa-fix,
-html.is-phone-web #archiveRepairBtn,
 html.is-phone-web #predictorLearnBtn,
 html.is-phone-web #predictorDeleteBtn { display: none !important; }
 
