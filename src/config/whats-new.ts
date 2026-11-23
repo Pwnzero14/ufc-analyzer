@@ -16,6 +16,12 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: '874', date: '2026-11-23', title: 'Phone More menu as tiles',
+    text: 'On the phone, the \u22ef More menu now spans the screen as two columns of tiles in the same four groups (Card day, Study, Upkeep, Backups), so the whole menu fits without scrolling under the tab bar. The Card day tiles (Add bet, Fight night, Card week, Breakdowns) are taller and gold, the rest sit quieter in blue, and the \ud83d\udce5 reports count is a pill in the Breakdowns tile\u2019s corner instead of wrapping onto two lines. Looks only: same buttons, same order, nothing on the laptop changed.',
+    where: 'Phone \u203a \u22ef More',
+    open: '#headerOverflowBtn',
+  },
+  {
     id: '873', date: '2026-11-23', title: 'Older cards re-graded from their fight pages',
     text: 'Once, after this update, your laptop settles every card that has rows with a book line (April on) again from its UFCStats fight pages. Older settle code missed reversals and, before September 6, mixed up some decisions and finishes (Woodson\u2019s split decision on Aug 29 was scored as a finish, Rebecki\u2019s round-1 KO on Aug 1 as a decision). It takes a few minutes; the line under \u27f3 Repair says how many rows it corrected. Also: the sticky HIT / MISSED bar in the Post-Card Digest no longer lets the rows show through it when you scroll.',
     where: 'Data \u203a Archive',
