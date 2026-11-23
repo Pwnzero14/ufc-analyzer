@@ -16,6 +16,11 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: '874b', date: '2026-11-23', title: 'Phone More menu closes again',
+    text: 'After 874 the phone\u2019s \u22ef More menu stayed open all the time and \u22ef could not close it. Now \u22ef opens and closes it again, and tapping outside closes it.',
+    where: 'Phone \u203a \u22ef More',
+  },
+  {
     id: '874', date: '2026-11-23', title: 'Phone More menu as tiles',
     text: 'On the phone, the \u22ef More menu now spans the screen as two columns of tiles in the same four groups (Card day, Study, Upkeep, Backups), so the whole menu fits without scrolling under the tab bar. The Card day tiles (Add bet, Fight night, Card week, Breakdowns) are taller and gold, the rest sit quieter in blue, and the \ud83d\udce5 reports count is a pill in the Breakdowns tile\u2019s corner instead of wrapping onto two lines. Looks only: same buttons, same order, nothing on the laptop changed.',
     where: 'Phone \u203a \u22ef More',
