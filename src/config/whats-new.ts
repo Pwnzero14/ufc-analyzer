@@ -16,6 +16,11 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: '873', date: '2026-11-23', title: 'Older cards re-graded from their fight pages',
+    text: 'Once, after this update, your laptop settles every card that has rows with a book line (April on) again from its UFCStats fight pages. Older settle code missed reversals and, before September 6, mixed up some decisions and finishes (Woodson\u2019s split decision on Aug 29 was scored as a finish, Rebecki\u2019s round-1 KO on Aug 1 as a decision). It takes a few minutes; the line under \u27f3 Repair says how many rows it corrected. Also: the sticky HIT / MISSED bar in the Post-Card Digest no longer lets the rows show through it when you scroll.',
+    where: 'Data \u203a Archive',
+  },
+  {
     id: '866', date: '2026-11-23', title: 'Repair from Cache from the phone',
     text: 'Archive on the phone now has \u27f3 Repair on laptop. It asks your laptop to run Repair from Cache (it reads the laptop\u2019s UFCStats copies), the same way \u26a1 Generate on laptop works: Chrome must be open on the laptop, it starts on the next sync (about 2 minutes), and a line under the button says how the last run went once the result syncs back.',
     where: 'Phone: Data \u203a Archive',
