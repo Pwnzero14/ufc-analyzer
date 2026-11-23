@@ -38,7 +38,7 @@ export declare function sensesSsVector(f: Record<string, number>, line: number):
 export declare function loadSenses(): Promise<boolean>;
 export declare const sensesReady: () => boolean;
 /** Test hook: hand the data and model in (the replay scripts use it). */
-export declare function setSenses(d: SensesData | null, m: TmModel[] | null, c?: TmModel[] | null, t?: TmModel[] | null, ss?: TmModel[] | null): void;
+export declare function setSenses(d: SensesData | null, m: TmModel[] | null, c?: TmModel[] | null, t?: TmModel[] | null, ss?: TmModel[] | null, ft?: TmModel[] | null): void;
 export declare const sensesAsOf: () => string | null;
 export interface SensesRead {
     /** Chance the round 1 SS line goes over. */
@@ -93,6 +93,11 @@ export interface SensesSsRead {
  *  loaded, fewer than 3 UFC fights before the card, not in the data, or the data is behind
  *  the cache. */
 export declare function sensesSs(name: string, oppName: string | null | undefined, cardMs: number, rounds: number, line: number, cacheFights?: number | null): SensesSsRead | null;
+/** 871 · Goes-the-distance model: the chance the fight passes `line` minutes, from his view
+ *  (the control model's features, the line, and the line as a share of the scheduled
+ *  minutes). Null when it can't speak (not loaded, no UFC fight before the card, not in the
+ *  data, or the data is behind the cache). Read only by a tracking Challenger. */
+export declare function sensesFt(name: string, oppName: string | null | undefined, cardMs: number, rounds: number, line: number, cacheFights?: number | null): number | null;
 export interface FightMap {
     /** Share of the fight: him in control, the opponent in control, neither. They sum to 1. */
     ctrl: number;

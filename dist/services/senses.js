@@ -128,20 +128,21 @@ let _model = null;
 let _ctrlModel = null;
 let _tdModel = null;
 let _ssModel = null;
+let _ftModel = null;
 let _loading = null;
 export function loadSenses() {
     if (_data && _model)
         return Promise.resolve(true);
     if (!_loading) {
-        _loading = Promise.all([import('../data/senses-fights.js'), import('../data/senses-r1-model.js'), import('../data/senses-ctrl-model.js'), import('../data/senses-td-model.js'), import('../data/senses-ss-model.js')])
-            .then(([d, m, c, t, ss]) => { _data = d.default; _model = m.default; _ctrlModel = c.default; _tdModel = t.default; _ssModel = ss.default; return true; })
+        _loading = Promise.all([import('../data/senses-fights.js'), import('../data/senses-r1-model.js'), import('../data/senses-ctrl-model.js'), import('../data/senses-td-model.js'), import('../data/senses-ss-model.js'), import('../data/senses-ft-model.js')])
+            .then(([d, m, c, t, ss, ft]) => { _data = d.default; _model = m.default; _ctrlModel = c.default; _tdModel = t.default; _ssModel = ss.default; _ftModel = ft.default; return true; })
             .catch(() => false);
     }
     return _loading;
 }
 export const sensesReady = () => _data != null && !!_model?.length;
 /** Test hook: hand the data and model in (the replay scripts use it). */
-export function setSenses(d, m, c = null, t = null, ss = null) { _data = d; _model = m; _ctrlModel = c; _tdModel = t; _ssModel = ss; }
+export function setSenses(d, m, c = null, t = null, ss = null, ft = null) { _data = d; _model = m; _ctrlModel = c; _tdModel = t; _ssModel = ss; _ftModel = ft; }
 export const sensesAsOf = () => _data?.asOf ?? null;
 /** The model's read of this round 1 SS line, or null when it can't speak: not loaded, the
  *  fighter isn't in the data or has no UFC fight before the card, or the data is behind
@@ -225,6 +226,27 @@ export function sensesSs(name, oppName, cardMs, rounds, line, cacheFights) {
     if (!Number.isFinite(p))
         return null;
     return { p, ssPerFight: f.h_l5_ss ?? null, sspm: f.h_l5_sspm ?? null, oppAbsorbed: f.o_l5_abspm ?? null, n: f.nH };
+}
+/** 871 · Goes-the-distance model: the chance the fight passes `line` minutes, from his view
+ *  (the control model's features, the line, and the line as a share of the scheduled
+ *  minutes). Null when it can't speak (not loaded, no UFC fight before the card, not in the
+ *  data, or the data is behind the cache). Read only by a tracking Challenger. */
+export function sensesFt(name, oppName, cardMs, rounds, line, cacheFights) {
+    if (!_data || !_ftModel?.length || !Number.isFinite(line) || line <= 0)
+        return null;
+    const me = _data.fighters[sensesKey(name)];
+    if (!me)
+        return null;
+    const opp = oppName ? _data.fighters[sensesKey(oppName)] ?? null : null;
+    const r = rounds === 5 ? 5 : 3;
+    const f = sensesFeatures(me, opp, cardMs, r);
+    if (!(f.nH >= 1))
+        return null;
+    if (cacheFights != null && cacheFights > f.nH)
+        return null;
+    const x = [...SENSES_CTRL_FEATURES.map(k => fin(f[k])), line, line / (r * 5)];
+    const p = _ftModel.reduce((a, m) => a + 1 / (1 + Math.exp(-tmEval(m, x))), 0) / _ftModel.length;
+    return Number.isFinite(p) ? p : null;
 }
 const MAP_WINDOW = 6, MAP_MIN = 3;
 function mapProfile(H) {
