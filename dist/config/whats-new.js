@@ -6,6 +6,11 @@
 //   open: a selector the window's OPEN button clicks (a More menu item, a tab).
 export const WHATS_NEW = [
     {
+        id: '887', date: '2026-11-24', title: 'Phone Calibration section titles on one line',
+        text: 'On the phone, the section cards in Data \u203a Calibration (Overconfidence Diagnosis, Platform Line Bias Tracker and the rest) fit their titles on one line instead of breaking over two, so the closed cards are shorter and more of the list fits on the screen.',
+        where: 'Phone \u203a Data \u203a Calibration',
+    },
+    {
         id: '886', date: '2026-11-24', title: 'Phone Locks: who-agreed row uses the full width',
         text: 'On the phone, each lock in Picks \u203a LOCKS runs its receipt line (the rule record and who agreed, \u2713 Santos \u2717 Cerminara \u2026) under the rank as well, so the names fit on one line instead of the last one dropping onto its own. The event label above the locks also shows more of the card name.',
         where: 'Phone \u203a Picks \u203a Locks',
