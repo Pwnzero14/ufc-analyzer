@@ -6,6 +6,11 @@
 //   open: a selector the window's OPEN button clicks (a More menu item, a tab).
 export const WHATS_NEW = [
     {
+        id: '881', date: '2026-11-24', title: 'Phone windows open as sheets',
+        text: 'On the phone, Add bet, Card week, Breakdowns, Backups, Name fixes, the Betr reader, Rule tester, Dossier and Brain now open as sheets from under the status bar to the bottom edge, like What\u2019s New. The title and Close share the top row and stay put while you scroll, the board no longer shows through at the top, and Save bet / All done stay in reach at the bottom.',
+        where: 'Phone \u203a Add bet, Card week, Breakdowns, Backups, Name fixes, Betr reader, Rule tester, Dossier, Brain',
+    },
+    {
         id: '880', date: '2026-11-24', title: 'Phone What\u2019s New as a sheet; Calibration chip readable',
         text: 'On the phone, this What\u2019s New window now opens as a sheet that runs to the bottom edge. Each entry\u2019s number sits on a small line above its title, so the text uses the full width instead of a narrow strip, and Got it / See all sit in a strip at the bottom. In Data \u203a Calibration, the lit jump chip at the top (Curve) read as an empty box. It shows gold with its label again.',
         where: 'Phone \u203a What\u2019s New, Data \u203a Calibration',
