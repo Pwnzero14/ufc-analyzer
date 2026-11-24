@@ -4414,3 +4414,26 @@ html.is-phone-web .tix-pick-off { opacity: .5; border-style: dashed; }
     display: block !important; -webkit-line-clamp: unset; line-clamp: none; max-height: none !important;
   }
 }
+
+/* ═══ GLOW-UP 891 · fighter details: Matchup Models & Career fits its column (looks only) ═══
+   In a fighter's DETAILS the 🧠 MATCHUP MODELS & CAREER heading broke over
+   three lines with an empty ruler under it, and the closed panels below it
+   (SS / CTRL Matchup Analyzer, UFCStats Career Data, Lean Analysis) set their
+   wide-spaced titles over two or three lines, the top one riding over the
+   panel's edge. Tighter type puts the heading on one or two lines and each
+   title on one or two, inside the panel; the empty rulers are dropped on
+   the phone. */
+@media (max-width: 700px) {
+  html.is-phone-web:not(#_):not(#__) .fighter-row .detail-grid > .detail-section-head.dsh-models {
+    font-size: 11px !important; letter-spacing: .1em !important; line-height: 1.25 !important;
+    padding: 9px 6px 9px 11px !important; min-height: 0 !important; gap: 6px !important;
+    margin-top: 6px !important;
+  }
+  html.is-phone-web:not(#_):not(#__) .fighter-row .detail-grid > .detail-section-head.dsh-models::after { display: none !important; }
+  html.is-phone-web:not(#_):not(#__) .fighter-detail :is(.dsh-models ~ .panel-pair > .detail-panel, .dsh-models ~ .detail-panel) > .detail-panel-title {
+    font-size: 10.5px !important; letter-spacing: .03em !important; line-height: 1.25 !important;
+    padding-top: 10px !important; padding-bottom: 10px !important; padding-right: 30px !important;
+    overflow-wrap: normal !important; word-break: normal !important;
+  }
+  html.is-phone-web:not(#_):not(#__) .fighter-detail :is(.dsh-models ~ .panel-pair > .detail-panel, .dsh-models ~ .detail-panel).pf-closed > .detail-panel-title::after { display: none !important; }
+}

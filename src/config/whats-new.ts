@@ -16,6 +16,11 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: '891', date: '2026-11-24', title: 'Phone fighter details: Matchup Models & Career fits its column',
+    text: 'On the phone, in a fighter\u2019s DETAILS, the \u{1F9E0} MATCHUP MODELS & CAREER heading sits on two lines instead of three with an empty ruler, and the closed panels under it (SS and CTRL Matchup Analyzer, UFCStats Career Data, Lean Analysis) set their titles on two lines inside the panel instead of three running over its top edge.',
+    where: 'Phone \u203a Board \u203a a fighter\u2019s DETAILS',
+  },
+  {
     id: '890', date: '2026-11-24', title: 'Phone fighter details: lean notes in two readable lines',
     text: 'On the phone, the notes under each line in a fighter\u2019s DETAILS (No significant strikes read \u2026, More-only \u2026) were tiny italic paragraphs that made the column very long. Each now shows two lines at a readable size, and a tap on it opens the rest. The leans part of the panel is about 300px shorter per fighter.',
     where: 'Phone \u203a Board \u203a a fighter\u2019s DETAILS',
