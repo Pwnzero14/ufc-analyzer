@@ -6,6 +6,11 @@
 //   open: a selector the window's OPEN button clicks (a More menu item, a tab).
 export const WHATS_NEW = [
     {
+        id: '883', date: '2026-11-24', title: 'Phone Best Picks readouts as one chip row',
+        text: 'On the phone, the readouts under Best Overs and Best Unders (tier count, average, line moves, average gap, +EV / \u2212EV) used to sit against the right edge and break over two ragged lines. They now start at the left as a row of matching chips. The 100% AGREED record also fits on one line, so its last number no longer drops onto a line of its own.',
+        where: 'Phone \u203a Picks',
+    },
+    {
         id: '882', date: '2026-11-24', title: 'Phone Awaiting Settlement banner, tidier',
         text: 'On the phone, the Awaiting Settlement banner in My Bets puts its title, Dismiss and Settle now on one row, and the props-waiting line runs the full width under them instead of wrapping in a narrow column. In Bet Check, the last stat tile (Close) fills its row instead of sitting in half of it.',
         where: 'Phone \u203a My Bets',
