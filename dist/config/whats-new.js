@@ -6,6 +6,11 @@
 //   open: a selector the window's OPEN button clicks (a More menu item, a tab).
 export const WHATS_NEW = [
     {
+        id: '888', date: '2026-11-24', title: 'Phone between cards: a radar plate instead of a blank board',
+        text: 'On the phone, when no fighters are loaded for the next card, the Board shows a radar plate under All / Over / Under: it says the next card\u2019s lines haven\u2019t posted yet, that the board fills in within about 15 minutes of the laptop fetching them, and has buttons to the last card\u2019s recap (My Bets) and Calibration. Before, the Board was blank. Picks and Parlay say BETWEEN CARDS in the same style instead of one grey line.',
+        where: 'Phone \u203a Board, Picks, Parlay (between cards)',
+    },
+    {
         id: '887', date: '2026-11-24', title: 'Phone Calibration section titles on one line',
         text: 'On the phone, the section cards in Data \u203a Calibration (Overconfidence Diagnosis, Platform Line Bias Tracker and the rest) fit their titles on one line instead of breaking over two, so the closed cards are shorter and more of the list fits on the screen.',
         where: 'Phone \u203a Data \u203a Calibration',
