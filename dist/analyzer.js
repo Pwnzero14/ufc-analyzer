@@ -29352,8 +29352,24 @@ function inboxNoteHtml() {
     if (!x || !x.fresh.length)
         return '';
     const esc = (v) => String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
-    const names = x.fresh.slice(0, 12).map(f => f.name.replace(/\.pdf$/i, '')).join(' · ');
-    return `<p class="inbox-note">📥 <b>${x.fresh.length} new FightingStats report${x.fresh.length === 1 ? '' : 's'}</b> in <code>${esc(x.dir)}/</code>. Tell Claude <b>add the scouting</b> to put them in the brain (fighter notes, card note) and turn them into 🔎 scout reads.<small>${esc(names)}${x.fresh.length > 12 ? ' …' : ''}</small></p>`;
+    // 893: one fight per chip. The shared event prefix ("UFC FN Allen vs Duncan")
+    // shows once and " FightingStats Report" is dropped, instead of one wall of text.
+    const raw = x.fresh.slice(0, 6).map(f => f.name.replace(/\.pdf$/i, '').replace(/\s*FightingStats\s+Report\s*$/i, '').trim());
+    let common = [];
+    if (raw.length > 1) {
+        const split = raw.map(r => r.split(/\s+/));
+        for (let i = 0; i < split[0].length; i++) {
+            const w = split[0][i];
+            if (split.every(a => a[i] === w && a.length > i + 2))
+                common.push(w);
+            else
+                break;
+        }
+    }
+    const event = common.join(' ');
+    const fights = raw.map(r => (event ? r.slice(event.length).trim() : r) || r);
+    const more = x.fresh.length > 6 ? `<i class="inbox-more">+${x.fresh.length - 6} more</i>` : '';
+    return `<p class="inbox-note">📥 <b>${x.fresh.length} new FightingStats report${x.fresh.length === 1 ? '' : 's'}</b> in <code>${esc(x.dir)}/</code>. Tell Claude <b>add the scouting</b> to put them in the brain (fighter notes, card note) and turn them into 🔎 scout reads.<small class="inbox-list">${event ? `<b class="inbox-ev">${esc(event)}</b>` : ''}${fights.map(n => `<i>${esc(n)}</i>`).join('')}${more}</small></p>`;
 }
 /** The ⋯ More › 🎙 Breakdowns item shows how many reports are waiting. */
 function paintInboxBadge() {
