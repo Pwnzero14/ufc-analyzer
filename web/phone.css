@@ -4075,3 +4075,58 @@ html.is-phone-web .tix-pick-off { opacity: .5; border-style: dashed; }
     border-color: #ffd56b !important; box-shadow: 0 0 12px rgba(248, 198, 74, .35) !important;
   }
 }
+
+/* ═══ GLOW-UP 881 · the last floating windows open as phone sheets (looks only) ═══
+   Add bet, Card week, Breakdowns, Backups, Name fixes, Betr reader, Rule tester,
+   Dossier and Brain still opened as floating boxes: a strip of board showing at
+   the top, Close on a row of its own above the title, and the whole page
+   scrolling behind them. They now open like What's New: one sheet from under the
+   status bar to the bottom edge, the title and Close share the top row and stay
+   put while the sheet scrolls, and the run/save row stays at the bottom.
+   Tape and Tape index keep their own look. Hidden windows stay hidden: every
+   rule here sits on the box, and the overlay rule only applies while it is open. */
+@media (max-width: 700px) {
+  html.is-phone-web:not(#_) :is(#addBetModal, #cardWeekModal, #breakdownsModal, #backupTidyModal, #nameFixModal, #manualModal, #ruleTestModal, #dossierModal, #brainModal):not(.is-hidden) {
+    overflow: hidden !important; padding: 0 !important; overscroll-behavior: contain;
+  }
+  html.is-phone-web:not(#_) :is(#addBetModal, #cardWeekModal, #breakdownsModal, #backupTidyModal, #nameFixModal, #manualModal, #ruleTestModal, #dossierModal, #brainModal) > .modal-box {
+    position: absolute !important;
+    top: calc(env(safe-area-inset-top, 0px) + 10px) !important; right: 0 !important; bottom: 0 !important; left: 0 !important;
+    width: auto !important; max-width: none !important; height: auto !important; max-height: none !important; min-height: 0 !important;
+    margin: 0 !important; padding: 0 14px !important; transform: none !important; clip-path: none !important;
+    overflow-x: hidden !important; overflow-y: auto !important; overscroll-behavior: contain; -webkit-overflow-scrolling: touch;
+    border-radius: 18px 18px 0 0 !important; border-bottom-width: 0 !important;
+    background: radial-gradient(110% 40% at 100% 0, rgba(255, 138, 61, .09), transparent 60%), linear-gradient(180deg, #0f1728, #080c18 40%) !important;
+  }
+  html.is-phone-web:not(#_) :is(#addBetModal, #cardWeekModal, #breakdownsModal, #backupTidyModal, #nameFixModal, #manualModal, #ruleTestModal, #dossierModal, #brainModal) > .modal-box::before,
+  html.is-phone-web:not(#_) :is(#addBetModal, #cardWeekModal, #breakdownsModal, #backupTidyModal, #nameFixModal, #manualModal, #ruleTestModal, #dossierModal, #brainModal) > .modal-box::after { display: none !important; }
+  /* top row: title on the left, Close on the right, pinned while the sheet scrolls */
+  html.is-phone-web:not(#_) :is(#addBetModal, #cardWeekModal, #breakdownsModal, #backupTidyModal, #nameFixModal, #manualModal, #ruleTestModal, #dossierModal, #brainModal) > .modal-box > .modal-head {
+    position: sticky !important; top: 0 !important; z-index: 5;
+    display: grid !important; grid-template-columns: minmax(0, 1fr) auto; align-items: start; gap: 10px;
+    margin: 0 -14px 12px !important; padding: 16px 14px 12px 16px !important; min-height: 0 !important;
+    background: rgba(13, 20, 36, .97) !important; border-bottom: 1px solid rgba(120, 160, 220, .16) !important;
+    -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
+  }
+  html.is-phone-web:not(#_) :is(#addBetModal, #cardWeekModal, #breakdownsModal, #backupTidyModal, #nameFixModal, #manualModal, #ruleTestModal, #dossierModal, #brainModal) .modal-head > :not(.modal-close-btn) {
+    grid-column: 1; min-width: 0; margin: 0 !important; padding: 0 !important;
+  }
+  html.is-phone-web:not(#_) :is(#addBetModal, #cardWeekModal, #breakdownsModal, #backupTidyModal, #nameFixModal, #manualModal, #ruleTestModal, #dossierModal, #brainModal) .modal-head .modal-title {
+    font-size: 19px !important; line-height: 1.12 !important; margin: 0 !important; padding: 0 !important;
+  }
+  html.is-phone-web:not(#_) :is(#addBetModal, #cardWeekModal, #breakdownsModal, #backupTidyModal, #nameFixModal, #manualModal, #ruleTestModal, #dossierModal, #brainModal) .modal-head .modal-sub { margin-top: 4px !important; }
+  html.is-phone-web:not(#_) :is(#addBetModal, #cardWeekModal, #breakdownsModal, #backupTidyModal, #nameFixModal, #manualModal, #ruleTestModal, #dossierModal, #brainModal) .modal-head > .modal-close-btn {
+    position: relative !important; inset: auto !important; grid-column: 2; grid-row: 1; align-self: start; margin: 0 !important;
+    height: 34px !important; min-height: 34px !important; padding: 0 12px !important; border-radius: 3px 11px !important; font-size: 11px !important; white-space: nowrap;
+  }
+  /* bottom row (run / save / all done) stays in reach */
+  html.is-phone-web:not(#_) :is(#addBetModal, #cardWeekModal, #backupTidyModal, #nameFixModal, #manualModal, #ruleTestModal) > .modal-box > :is(.cw-foot, .ab-foot, .modal-foot):not(:empty) {
+    position: sticky !important; bottom: 0 !important; z-index: 5;
+    margin: 14px -14px 0 !important; padding: 10px 14px calc(10px + env(safe-area-inset-bottom, 0px)) !important;
+    background: rgba(9, 13, 24, .97) !important; border-top: 1px solid rgba(120, 160, 220, .16) !important;
+    -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
+  }
+  html.is-phone-web:not(#_) :is(#addBetModal, #cardWeekModal, #breakdownsModal, #backupTidyModal, #nameFixModal, #manualModal, #ruleTestModal, #dossierModal, #brainModal) > .modal-box > :last-child:not(.cw-foot):not(.ab-foot):not(.modal-foot) {
+    margin-bottom: calc(18px + env(safe-area-inset-bottom, 0px)) !important;
+  }
+}
