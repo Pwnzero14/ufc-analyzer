@@ -4220,3 +4220,24 @@ html.is-phone-web .tix-pick-off { opacity: .5; border-style: dashed; }
   html.is-phone-web:not(#_)[data-phone-view="bestpicks"] body:not(.bp-compact) .best-picks-grid .best-pick-row .bp-slate-toggle { justify-self: start !important; }
   html.is-phone-web:not(#_)[data-phone-view="bestpicks"] body:not(.bp-compact) .best-picks-grid .best-pick-row .bp-copy { justify-self: end !important; }
 }
+
+/* ═══ GLOW-UP 885 · Picks command card: one row shorter, SHOW hints it scrolls (looks only) ═══
+   The command card above Best Picks used four rows, one of them holding only
+   the 🏪 BY BOOK chip. That chip now shares the top row with FOCUS / COMPACT.
+   The SHOW chips (7 of them) scroll sideways but stopped at a hard edge, so
+   CLEAN, FLAGGED and MY SPOTS looked missing. The row now fades at its right
+   edge to show more chips are there. */
+@media (max-width: 700px) {
+  html.is-phone-web:not(#_)[data-phone-view="bestpicks"] .bp-controls {
+    flex-direction: row !important; flex-wrap: wrap !important; align-items: center !important; gap: 10px 8px !important;
+  }
+  html.is-phone-web:not(#_)[data-phone-view="bestpicks"] .bp-controls > .bpc-group { flex: 1 1 100%; order: 2; }
+  html.is-phone-web:not(#_)[data-phone-view="bestpicks"] .bp-controls > .bpc-group.bpc-chrome { flex: 0 0 auto; order: 0; }
+  html.is-phone-web:not(#_)[data-phone-view="bestpicks"] .bp-controls > .bpc-group:has(> .bpc-bybook) { flex: 1 1 auto; order: 1; justify-content: flex-end; }
+  html.is-phone-web:not(#_)[data-phone-view="bestpicks"] .bp-controls > .bpc-group:has(> .bpc-bybook) > .bpc-label { flex: 0 0 auto; }
+  html.is-phone-web:not(#_)[data-phone-view="bestpicks"] .bp-controls > .bpc-group:has(> .bpc-chip):not(:has(> .bpc-bybook)) {
+    order: 3;
+    -webkit-mask-image: linear-gradient(90deg, #000 0, #000 calc(100% - 44px), transparent);
+    mask-image: linear-gradient(90deg, #000 0, #000 calc(100% - 44px), transparent);
+  }
+}

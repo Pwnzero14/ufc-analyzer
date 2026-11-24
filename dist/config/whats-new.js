@@ -6,6 +6,11 @@
 //   open: a selector the window's OPEN button clicks (a More menu item, a tab).
 export const WHATS_NEW = [
     {
+        id: '885', date: '2026-11-24', title: 'Phone Picks command card, one row shorter',
+        text: 'On the phone, the command card above Best Picks drops a row: \U0001F3EA BY BOOK now sits on the top row beside FOCUS and COMPACT instead of on a row of its own. The SHOW chips fade at the right edge, so you can tell CLEAN, FLAGGED and MY SPOTS are a swipe away.',
+        where: 'Phone \u203a Picks',
+    },
+    {
         id: '884', date: '2026-11-24', title: 'Phone Best Picks rows: name gets the full width',
         text: 'On the phone, each Best Picks row lets the name run to the right edge, so \u2605 TOP PICK sits beside the name instead of on a line of its own. The + and \u29C9 buttons move into the empty space beside the line, and the confidence bar runs under the line at full width. Compact view is unchanged.',
         where: 'Phone \u203a Picks',
