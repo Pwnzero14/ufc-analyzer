@@ -17,7 +17,7 @@ export interface WhatsNewEntry {
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
     id: '885', date: '2026-11-24', title: 'Phone Picks command card, one row shorter',
-    text: 'On the phone, the command card above Best Picks drops a row: \U0001F3EA BY BOOK now sits on the top row beside FOCUS and COMPACT instead of on a row of its own. The SHOW chips fade at the right edge, so you can tell CLEAN, FLAGGED and MY SPOTS are a swipe away.',
+    text: 'On the phone, the command card above Best Picks drops a row: \u{1F3EA} BY BOOK now sits on the top row beside FOCUS and COMPACT instead of on a row of its own. The SHOW chips fade at the right edge, so you can tell CLEAN, FLAGGED and MY SPOTS are a swipe away.',
     where: 'Phone \u203a Picks',
   },
   {
