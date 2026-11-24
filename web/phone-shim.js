@@ -390,6 +390,8 @@
       if (pressed) { pressed = false; return; } // the long-press already opened search
       if (b.dataset.view === 'data') { sheet.hidden = !sheet.hidden; return; }
       if (b.dataset.view === 'live') { sheet.hidden = true; document.getElementById('fightNightBtn')?.click(); return; }
+      // 877: Live is a full screen above the tab bar; another tab closes it.
+      document.getElementById('fightNightModal')?.classList.add('is-hidden');
       go(b.dataset.view);
     });
     // Long-press Board: quick search (fighters, screens, sections, actions).
@@ -416,6 +418,9 @@
       if (ev.key === 'Escape' && !sheet.hidden) closeData();
     });
     function sync() {
+      // 877: while Live (the Fight night screen) is open, its tab is the lit one.
+      const fn = document.getElementById('fightNightModal');
+      const live = !!fn && !fn.classList.contains('is-hidden');
       const active = document.querySelector('.view-tabs .tab-btn.active[data-view]')?.dataset.view || 'all';
       // GLOW-UP 535: phone.css scopes per-screen rules with html[data-phone-view]
       // (Best Picks, Archive and Calibration share panel classes).
@@ -432,7 +437,7 @@
       }
       for (const b of bar.querySelectorAll('button')) {
         const v = b.dataset.view;
-        b.classList.toggle('on', v === active || (v === 'all' && BOARD_VIEWS.includes(active)) || (v === 'data' && (active === 'calibration' || active === 'archive')));
+        b.classList.toggle('on', live ? v === 'live' : (v === active || (v === 'all' && BOARD_VIEWS.includes(active)) || (v === 'data' && (active === 'calibration' || active === 'archive'))));
         const t = TABS.find((x) => x.view === v);
         const c = b.querySelector('.ptb-count');
         if (t && t.count && c) { const n = (document.getElementById(t.count)?.textContent || '').trim(); c.textContent = /^\d+$/.test(n) && n !== '0' ? n : ''; }
@@ -440,6 +445,8 @@
     }
     const tabs = document.querySelector('.view-tabs');
     if (tabs) new MutationObserver(sync).observe(tabs, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ['class'] });
+    const fnModal = document.getElementById('fightNightModal');
+    if (fnModal) new MutationObserver(sync).observe(fnModal, { attributes: true, attributeFilter: ['class'] });
     sync();
   }
   // Slate Check is a laptop-side readiness panel; on the phone it stays folded
