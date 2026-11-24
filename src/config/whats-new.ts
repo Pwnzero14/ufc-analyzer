@@ -16,6 +16,11 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: '878', date: '2026-11-24', title: 'Phone fighter cards: full names, hit-rate tiles',
+    text: 'On the phone board, long surnames no longer get cut off (\u201cPROCHAZ\u2026\u201d now reads PROCHAZKA). The flag badge is a little smaller and the name sizes itself to the card. The archive hit-rate line under each fighter (FT 0% \u00b7 SS 33% \u00b7 \u2026) is now a HIT RATE grid of small tiles, two to a row and coloured the same way, instead of a ragged wrapped sentence.',
+    where: 'Phone \u203a Board \u203a fighter cards',
+  },
+  {
     id: '877', date: '2026-11-24', title: 'Live is a full phone screen',
     text: 'On the phone, the Live tab (\ud83d\udcfa Fight night) used to open as a floating window over a dimmed page, with the tab bar hidden. Now it fills the screen down to the tab bar, and Live lights up while it\u2019s open. Tap another tab to leave it. The title and Close share one row, the night scrolls in one piece, and Refresh / Grade now sit beside the status line in a slim strip at the bottom.',
     where: 'Phone \u203a Live',

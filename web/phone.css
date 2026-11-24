@@ -3947,3 +3947,43 @@ html.is-phone-web .tix-pick-off { opacity: .5; border-style: dashed; }
     border-radius: 3px 11px !important; font-size: 11px !important; white-space: nowrap;
   }
 }
+
+/* ═══ GLOW-UP 878 · fighter cards on the phone board (looks only) ═══
+   Long surnames were cut ("PROCHAZ…"): the avatar column and letter spacing
+   left the name 105px, so the word broke and the two-line clamp hid the rest.
+   Now the avatar is a little smaller, the name gets the room and sizes to the
+   card, and it may take three lines. The archive hit-rate line (a run of
+   "FT 0% · SS 33% · …" that wrapped into seven ragged lines) becomes a grid of
+   small coloured tiles. */
+@media (max-width: 700px) {
+  html.is-phone-web:not(#_) #cardContainer > .fight-pair > .fighter-row > .fighter-main > .fighter-info {
+    grid-template-columns: 26px minmax(0, 1fr) !important; gap: 6px !important; padding: 9px 6px 8px !important;
+  }
+  html.is-phone-web:not(#_) #cardContainer > .fight-pair .fighter-info :is(.fighter-avatar-wrap, .fighter-avatar) { width: 26px !important; height: 26px !important; }
+  html.is-phone-web:not(#_) #cardContainer > .fight-pair .fighter-main > .fighter-info .fighter-name {
+    font-size: clamp(12px, 3.55vw, 16px) !important; letter-spacing: 0 !important;
+    overflow-wrap: normal !important; word-break: normal !important; hyphens: none;
+    -webkit-line-clamp: 3 !important; line-clamp: 3; overflow: visible !important;
+  }
+
+  /* hit-rate tiles */
+  html.is-phone-web:not(#_) #cardContainer > .fight-pair .fighter-main .archive-accuracy-badge {
+    display: flex !important; flex-wrap: wrap !important; gap: 0 !important;
+    margin: 0 !important; padding: 22px 4px 4px !important; position: relative;
+    font-size: 0 !important; line-height: 0 !important; text-align: left !important; white-space: normal !important;
+    border: 1px solid rgba(120, 160, 220, .2) !important; border-radius: 3px 11px !important;
+    background: linear-gradient(180deg, rgba(120, 160, 220, .07), rgba(120, 160, 220, .015)) !important;
+  }
+  html.is-phone-web:not(#_) #cardContainer > .fight-pair .fighter-main .archive-accuracy-badge::before {
+    content: 'HIT RATE · ARCHIVE'; position: absolute; top: 7px; left: 8px;
+    font: 700 9px/1 'JetBrains Mono', monospace; letter-spacing: .14em; color: #8fa0c2;
+  }
+  html.is-phone-web:not(#_) #cardContainer > .fight-pair .fighter-main .archive-accuracy-badge > span {
+    display: block; flex: 0 0 calc(50% - 4px); margin: 2px; min-width: 0;
+    padding: 4px 6px; border-radius: 2px 7px;
+    font: 700 10px/1.1 'JetBrains Mono', monospace !important; letter-spacing: .02em;
+    background: color-mix(in srgb, currentColor 10%, transparent);
+    box-shadow: inset 2px 0 currentColor;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+}
