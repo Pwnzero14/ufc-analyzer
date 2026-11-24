@@ -6,6 +6,11 @@
 //   open: a selector the window's OPEN button clicks (a More menu item, a tab).
 export const WHATS_NEW = [
     {
+        id: '886', date: '2026-11-24', title: 'Phone Locks: who-agreed row uses the full width',
+        text: 'On the phone, each lock in Picks \u203a LOCKS runs its receipt line (the rule record and who agreed, \u2713 Santos \u2717 Cerminara \u2026) under the rank as well, so the names fit on one line instead of the last one dropping onto its own. The event label above the locks also shows more of the card name.',
+        where: 'Phone \u203a Picks \u203a Locks',
+    },
+    {
         id: '885', date: '2026-11-24', title: 'Phone Picks command card, one row shorter',
         text: 'On the phone, the command card above Best Picks drops a row: \u{1F3EA} BY BOOK now sits on the top row beside FOCUS and COMPACT instead of on a row of its own. The SHOW chips fade at the right edge, so you can tell CLEAN, FLAGGED and MY SPOTS are a swipe away.',
         where: 'Phone \u203a Picks',
