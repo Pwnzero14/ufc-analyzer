@@ -461,6 +461,11 @@
     if (fnModal) new MutationObserver(sync).observe(fnModal, { attributes: true, attributeFilter: ['class'] });
     sync();
   }
+  // 890: a fighter's lean notes show two lines; a tap opens the rest.
+  document.addEventListener('click', (ev) => {
+    const n = ev.target.closest && ev.target.closest('.fighter-detail .lean-panel > .ctrl-noplay, .fighter-detail .lean-panel > .ctrl-overonly-note');
+    if (n) n.classList.toggle('is-open');
+  });
   // Slate Check is a laptop-side readiness panel; on the phone it stays folded
   // until its SLATE chip is tapped.
   document.addEventListener('click', (ev) => {

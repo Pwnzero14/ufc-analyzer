@@ -16,6 +16,11 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: '890', date: '2026-11-24', title: 'Phone fighter details: lean notes in two readable lines',
+    text: 'On the phone, the notes under each line in a fighter\u2019s DETAILS (No significant strikes read \u2026, More-only \u2026) were tiny italic paragraphs that made the column very long. Each now shows two lines at a readable size, and a tap on it opens the rest. The leans part of the panel is about 300px shorter per fighter.',
+    where: 'Phone \u203a Board \u203a a fighter\u2019s DETAILS',
+  },
+  {
     id: '889', date: '2026-11-24', title: 'Phone: top-bar notices stay off the title; hit rates always show their number',
     text: 'On the phone, a long notice in the top bar (Reopened on the Board, New data synced, Couldn\u2019t load data) gets its own row under UFC ANALYZER instead of being drawn over it. Closing or switching away from the site no longer counts as a crash, so Reopened on the Board only shows after a real one. On the Fight Board cards, each HIT RATE tile keeps its number on the right with shorter labels (FP PP, R1 SS, BODY, LEG instead of Fantasy_\u2026), and the verdict chip and NO HISTORY share one row.',
     where: 'Phone \u203a top bar, Board fighter cards',
