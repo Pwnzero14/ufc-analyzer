@@ -16564,7 +16564,8 @@ function renderBestPicks(container: HTMLElement, renderSeq = 0): Promise<void> {
   return (async () => {
   const mySeq = renderSeq;
   if (!allFighters.length) {
-    container.innerHTML = '<div class="inline-empty-msg">No fighter data loaded yet</div>';
+    // GLOW-UP 888: say it's the gap between cards, and when it fills.
+    container.innerHTML = '<div class="inline-empty-msg ies bc-ies"><b>BETWEEN CARDS</b><span>No fighters are loaded for the next card yet. Best Picks fill in once the laptop fetches the lines.</span></div>';
     renderModelHealthWidget();
     return;
   }
@@ -21244,7 +21245,7 @@ function suggestParlays(
 
 function renderParlayLab(container: HTMLElement): void {
   if (!allFighters.length) {
-    container.innerHTML = '<div class="inline-empty-msg">No fighter data loaded yet</div>';
+    container.innerHTML = '<div class="inline-empty-msg ies bc-ies"><b>BETWEEN CARDS</b><span>No fighters are loaded for the next card yet. Ranked legs show up here once the laptop fetches the lines.</span></div>';
     return;
   }
   const visibleFighters = applySourceVisibilityFilter(allFighters);

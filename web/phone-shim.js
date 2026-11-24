@@ -428,6 +428,8 @@
       // layout; data-phone-screen names the screen itself.
       document.documentElement.dataset.phoneScreen = active;
       document.documentElement.dataset.phoneView = active === 'mybets' ? 'archive' : active;
+      // 888: no fighters loaded at all (between cards) lights the Board's plate.
+      document.documentElement.classList.toggle('phone-no-card', (document.getElementById('tabCountAll')?.textContent || '').trim() === '0');
       for (const b of seg.querySelectorAll('button')) {
         const v = b.dataset.view;
         b.classList.toggle('on', v === active);
@@ -456,6 +458,37 @@
   }, true);
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', buildTabBar, { once: true });
   else buildTabBar();
+
+  // ── GLOW-UP 888 · Between cards ──
+  // The laptop's no-lines welcome box (#emptyState) is hidden on the phone (it
+  // is all about fetching), which left the Board blank between cards. This
+  // phone plate sits below All / Over / Under and shows on the Board whenever
+  // no fighters are loaded (html.phone-no-card, set in sync above; phone.css
+  // 888), with two jumps to what still works between cards.
+  function buildBetweenCards() {
+    const es = document.getElementById('emptyState');
+    if (!es || document.getElementById('phoneBetweenCards')) return;
+    const el = document.createElement('section');
+    el.id = 'phoneBetweenCards';
+    el.className = 'pbc';
+    el.setAttribute('aria-label', 'Between cards');
+    el.innerHTML = '<div class="pbc-radar" aria-hidden="true"><i></i><b></b></div>'
+      + '<div class="pbc-kicker"><i></i>BETWEEN CARDS \u00b7 STANDING BY</div>'
+      + '<h2>Waiting on the next card</h2>'
+      + '<p>No lines are loaded yet. The laptop fetches them once the books post, and the board fills in here within about 15 minutes.</p>'
+      + '<div class="pbc-go"><button type="button" data-pbc-go="mybets">\u{1F39F} Last card recap</button><button type="button" data-pbc-go="calibration">\u{1F4C8} Calibration</button></div>';
+    const cc = document.getElementById('cardContainer');
+    if (cc && cc.parentElement === es.parentElement) cc.parentElement.insertBefore(el, cc);
+    else es.insertAdjacentElement('afterend', el);
+    el.addEventListener('click', (ev) => {
+      const b = ev.target.closest && ev.target.closest('[data-pbc-go]'); if (!b) return;
+      const v = b.getAttribute('data-pbc-go');
+      const btn = v === 'mybets' ? document.querySelector('#phoneTabBar button[data-view="mybets"]') : document.querySelector(`.view-tabs .tab-btn[data-view="${v}"]`);
+      if (btn) { btn.click(); window.scrollTo(0, 0); }
+    });
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', buildBetweenCards, { once: true });
+  else buildBetweenCards();
 
   // ── GLOW-UP 535 ──
   // The page's one-time "press ? for keyboard shortcuts" tip means nothing on a phone.
