@@ -4130,3 +4130,30 @@ html.is-phone-web .tix-pick-off { opacity: .5; border-style: dashed; }
     margin-bottom: calc(18px + env(safe-area-inset-bottom, 0px)) !important;
   }
 }
+
+/* ═══ GLOW-UP 882 · My Bets top: Awaiting Settlement banner + Bet Check tiles (looks only) ═══
+   The Awaiting Settlement banner squeezed four things into one row on the phone:
+   the title, an 89px column of text wrapped over three lines, Dismiss, and a
+   two-line Settle now button. Now the title and both buttons share the top row
+   and the text runs the full width under them.
+   Bet Check: the last stat tile (CLOSE) sat alone in half a row; it now fills it. */
+@media (max-width: 700px) {
+  html.is-phone-web:not(#_) .pending-settle-banner {
+    padding: 12px 12px 8px 14px !important; border-radius: 3px 12px !important;
+    background: linear-gradient(115deg, rgba(240, 180, 40, .11), rgba(240, 180, 40, .03) 60%) !important;
+  }
+  html.is-phone-web:not(#_) .pending-settle-banner > div:first-child {
+    display: grid !important; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 6px 8px !important; margin-bottom: 8px !important;
+  }
+  html.is-phone-web:not(#_) .pending-settle-banner > div:first-child > span:nth-of-type(1) { grid-column: 1; grid-row: 1; min-width: 0; font-size: 12px !important; line-height: 1.2; }
+  html.is-phone-web:not(#_) .pending-settle-banner > div:first-child > span:nth-of-type(2) { grid-column: 1 / -1; grid-row: 2; font-size: 12px !important; line-height: 1.35; }
+  html.is-phone-web:not(#_) .pending-settle-banner :is(#pendingDismissBtn, #pendingSettleBtn) {
+    grid-row: 1; margin: 0 !important; height: 34px; min-height: 34px; padding: 0 12px !important;
+    border-radius: 3px 10px !important; white-space: nowrap; font-size: 11px !important; line-height: 1 !important;
+  }
+  html.is-phone-web:not(#_) .pending-settle-banner #pendingDismissBtn { grid-column: 2; }
+  html.is-phone-web:not(#_) .pending-settle-banner #pendingSettleBtn { grid-column: 3; box-shadow: 0 0 14px rgba(240, 180, 40, .3); }
+  html.is-phone-web:not(#_) .pending-settle-banner > div:not(:first-child) { padding: 7px 0 !important; }
+
+  html.is-phone-web:not(#_) .dg-head > .dg-stat:not(:has(~ .dg-stat)) { flex-grow: 1 !important; }
+}
