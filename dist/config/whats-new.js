@@ -6,6 +6,11 @@
 //   open: a selector the window's OPEN button clicks (a More menu item, a tab).
 export const WHATS_NEW = [
     {
+        id: '877', date: '2026-11-24', title: 'Live is a full phone screen',
+        text: 'On the phone, the Live tab (\ud83d\udcfa Fight night) used to open as a floating window over a dimmed page, with the tab bar hidden. Now it fills the screen down to the tab bar, and Live lights up while it\u2019s open. Tap another tab to leave it. The title and Close share one row, the night scrolls in one piece, and Refresh / Grade now sit beside the status line in a slim strip at the bottom.',
+        where: 'Phone \u203a Live',
+    },
+    {
         id: '876', date: '2026-11-24', title: 'Phone top bar as one deck',
         text: 'On the phone, the bars above the fights (name, due light, recap chip, More, book pills, search, sort, status chips, All/Over/Under) now share one look: the same cut-corner shape and one height per row, with no box inside a box. \u201c1 DUE\u201d stays on one line, the sync time shows in full next to the name instead of being cut off, and the book pills and status chips fade at the edge where they scroll.',
         where: 'Phone \u203a top of every tab',
