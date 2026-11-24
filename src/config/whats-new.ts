@@ -16,6 +16,11 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: '882', date: '2026-11-24', title: 'Phone Awaiting Settlement banner, tidier',
+    text: 'On the phone, the Awaiting Settlement banner in My Bets puts its title, Dismiss and Settle now on one row, and the props-waiting line runs the full width under them instead of wrapping in a narrow column. In Bet Check, the last stat tile (Close) fills its row instead of sitting in half of it.',
+    where: 'Phone \u203a My Bets',
+  },
+  {
     id: '881', date: '2026-11-24', title: 'Phone windows open as sheets',
     text: 'On the phone, Add bet, Card week, Breakdowns, Backups, Name fixes, the Betr reader, Rule tester, Dossier and Brain now open as sheets from under the status bar to the bottom edge, like What\u2019s New. The title and Close share the top row and stay put while you scroll, the board no longer shows through at the top, and Save bet / All done stay in reach at the bottom.',
     where: 'Phone \u203a Add bet, Card week, Breakdowns, Backups, Name fixes, Betr reader, Rule tester, Dossier, Brain',
