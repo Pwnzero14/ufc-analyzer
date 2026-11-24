@@ -6,6 +6,11 @@
 //   open: a selector the window's OPEN button clicks (a More menu item, a tab).
 export const WHATS_NEW = [
     {
+        id: '892', date: '2026-11-24', title: 'Phone Calibration Curve: numbers no longer run together',
+        text: 'On the phone, the hit-rate numbers under the Calibration Curve bars read as one string (58%57%66%69%\u2026) and the range labels touched. Smaller numbers and labels leave a clear gap under each bar.',
+        where: 'Phone \u203a Data \u203a Calibration \u203a Calibration Curve',
+    },
+    {
         id: '891', date: '2026-11-24', title: 'Phone fighter details: Matchup Models & Career fits its column',
         text: 'On the phone, in a fighter\u2019s DETAILS, the \u{1F9E0} MATCHUP MODELS & CAREER heading sits on two lines instead of three with an empty ruler, and the closed panels under it (SS and CTRL Matchup Analyzer, UFCStats Career Data, Lean Analysis) set their titles on two lines inside the panel instead of three running over its top edge.',
         where: 'Phone \u203a Board \u203a a fighter\u2019s DETAILS',
