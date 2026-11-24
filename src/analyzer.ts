@@ -53952,6 +53952,14 @@ function paintTapeIndex(): void {
   const ev = document.getElementById('tixEvent') as HTMLSelectElement | null;
   if (ev) ev.innerHTML = `<option value="">${tpEsc(_tape.title || 'This card')}</option>`;
   document.querySelectorAll<HTMLElement>('[data-tix-mode]').forEach(b => b.classList.toggle('tix-on', b.dataset['tixMode'] === _tix.mode));
+  // 875: on the phone, "All fighters" lists the bouts and a tap opens one
+  // fighter's table. Every table at once (~13k cells under clipped, sticky
+  // boxes) ran iPhone Safari out of memory ("A problem repeatedly occurred").
+  if (fnIsPhone() && !_tix.fighter) {
+    const pick = (n: string): string => byName.has(n) ? `<button type="button" class="tix-pick" data-tix-pick="${tpEsc(n)}">${tpEsc(n)} <small>${byName.get(n)!.rows.length} bouts</small></button>` : `<span class="tix-pick tix-pick-off">${tpEsc(n)}</span>`;
+    body.innerHTML = `<p class="tix-pick-note">Tap a fighter to open their tape.</p>` + _tape.bouts.map(b => `<div class="tix-bout tix-bout-pick"><div class="tix-bh"><small>${tpEsc(b.weightClass || '')}</small></div><div class="tix-picks">${pick(b.f1)}<i>vs</i>${pick(b.f2)}</div></div>`).join('');
+    return;
+  }
   const html = _tape.bouts.map(b => {
     const fs = [b.f1, b.f2].filter(n => !_tix.fighter || n === _tix.fighter).map(n => byName.get(n)).filter((f): f is TapeFighter => !!f);
     if (!fs.length) return '';
@@ -53981,6 +53989,15 @@ function bindTapeIndex(): void {
   document.getElementById('tixClose')?.addEventListener('click', close);
   modal.addEventListener('click', (e) => {
     if (e.target === modal) { close(); return; }
+    const pk = (e.target as HTMLElement).closest<HTMLElement>('[data-tix-pick]');
+    if (pk) {
+      _tix.fighter = pk.dataset['tixPick'] || '';
+      const sel = document.getElementById('tixFighter') as HTMLSelectElement | null;
+      if (sel) sel.value = _tix.fighter;
+      paintTapeIndex();
+      document.getElementById('tixBody')?.scrollIntoView({ block: 'start' });
+      return;
+    }
     const m = (e.target as HTMLElement).closest<HTMLElement>('[data-tix-mode]');
     if (m) { _tix.mode = m.dataset['tixMode'] === 'grp' ? 'grp' : 'str'; _tix.sort = ''; paintTapeIndex(); return; }
     const th = (e.target as HTMLElement).closest<HTMLElement>('[data-tix-sort]');

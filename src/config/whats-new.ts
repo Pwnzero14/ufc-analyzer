@@ -16,6 +16,12 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: '875', date: '2026-11-24', title: 'Tape index opens on the phone again',
+    text: 'On the phone, \ud83c\udf9e Tape index crashed the page ("A problem repeatedly occurred") because it drew every fighter\u2019s full table at once. Now it opens on a list of the card\u2019s bouts; tap a fighter to open their tape, and pick All fighters in the Fighter box to go back to the list. The laptop still shows every table.',
+    where: 'Phone \u203a \u22ef More \u203a \ud83c\udf9e Tape index',
+    open: '#tapeIndexBtn',
+  },
+  {
     id: '874b', date: '2026-11-23', title: 'Phone More menu closes again',
     text: 'After 874 the phone\u2019s \u22ef More menu stayed open all the time and \u22ef could not close it. Now \u22ef opens and closes it again, and tapping outside closes it.',
     where: 'Phone \u203a \u22ef More',
