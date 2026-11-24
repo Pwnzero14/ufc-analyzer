@@ -16,6 +16,11 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: '884', date: '2026-11-24', title: 'Phone Best Picks rows: name gets the full width',
+    text: 'On the phone, each Best Picks row lets the name run to the right edge, so \u2605 TOP PICK sits beside the name instead of on a line of its own. The + and \u29C9 buttons move into the empty space beside the line, and the confidence bar runs under the line at full width. Compact view is unchanged.',
+    where: 'Phone \u203a Picks',
+  },
+  {
     id: '883', date: '2026-11-24', title: 'Phone Best Picks readouts as one chip row',
     text: 'On the phone, the readouts under Best Overs and Best Unders (tier count, average, line moves, average gap, +EV / \u2212EV) used to sit against the right edge and break over two ragged lines. They now start at the left as a row of matching chips. The 100% AGREED record also fits on one line, so its last number no longer drops onto a line of its own.',
     where: 'Phone \u203a Picks',

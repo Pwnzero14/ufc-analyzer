@@ -4181,3 +4181,42 @@ html.is-phone-web .tix-pick-off { opacity: .5; border-style: dashed; }
   html.is-phone-web:not(#_) .fa-strip .lk-head .ts-rec { letter-spacing: 0 !important; padding-inline: 10px !important; }
   html.is-phone-web:not(#_) .fa-strip .lk-head .ts-rec b { font-size: 12px !important; }
 }
+
+/* ═══ GLOW-UP 884 · Best Picks rows: the name gets the full width (looks only) ═══
+   Each pick row kept #1 and the portrait in two columns of their own, centred in
+   a tall first row, and the + / ⧉ buttons took the name's top-right corner, so
+   the name, ★ TOP PICK, opponent and best-of chip stacked in a narrow strip. The
+   line block underneath left an empty 140px column holding only the thin
+   confidence bar. Now the name block runs to the right edge, and the two buttons move into that empty space
+   beside the line, with the confidence bar under it. Compact view keeps its own layout. */
+@media (max-width: 700px) {
+  html.is-phone-web:not(#_)[data-phone-view="bestpicks"] body:not(.bp-compact) .best-picks-grid .best-pick-row {
+    grid-template-columns: 26px 40px minmax(0, 1fr) 84px !important;
+    grid-template-areas:
+      "rank avatar name name"
+      "line line line acts"
+      "meta meta meta meta"
+      "reason reason reason reason"
+      "factors factors factors factors" !important;
+    column-gap: 10px !important;
+  }
+  html.is-phone-web:not(#_)[data-phone-view="bestpicks"] body:not(.bp-compact) .best-picks-grid .best-pick-row > .best-pick-rank {
+    grid-area: rank !important; align-self: start !important; margin: 7px 0 0 !important;
+  }
+  html.is-phone-web:not(#_)[data-phone-view="bestpicks"] body:not(.bp-compact) .best-picks-grid .best-pick-row > .bp-avatar {
+    grid-area: avatar !important; align-self: start !important; margin: 0 !important;
+  }
+  html.is-phone-web:not(#_)[data-phone-view="bestpicks"] body:not(.bp-compact) .best-picks-grid .best-pick-row .best-pick-name { align-self: start !important; }
+  html.is-phone-web:not(#_)[data-phone-view="bestpicks"] body:not(.bp-compact) .best-picks-grid .best-pick-row .best-pick-name::before { content: none !important; display: none !important; }
+  html.is-phone-web:not(#_)[data-phone-view="bestpicks"] body:not(.bp-compact) .best-picks-grid .best-pick-row > .best-pick-line-wrap {
+    grid-template-columns: minmax(0, 1fr) !important; row-gap: 8px !important; align-items: center;
+  }
+  html.is-phone-web:not(#_)[data-phone-view="bestpicks"] body:not(.bp-compact) .best-picks-grid .best-pick-row > .best-pick-line-wrap > .best-pick-conf { grid-row: 2; grid-column: 1; justify-self: stretch !important; width: auto !important; max-width: none !important; margin: 0 !important; }
+  html.is-phone-web:not(#_)[data-phone-view="bestpicks"] body:not(.bp-compact) .best-picks-grid .best-pick-row > .best-pick-line-wrap > .bp-hero-stats { grid-row: 1; grid-column: 1; margin-bottom: 4px !important; }
+  html.is-phone-web:not(#_)[data-phone-view="bestpicks"] body:not(.bp-compact) .best-picks-grid .best-pick-row :is(.bp-slate-toggle, .bp-copy) {
+    position: relative !important; inset: auto !important; grid-area: acts !important; align-self: center !important;
+    width: 38px !important; height: 44px !important; margin: 0 !important;
+  }
+  html.is-phone-web:not(#_)[data-phone-view="bestpicks"] body:not(.bp-compact) .best-picks-grid .best-pick-row .bp-slate-toggle { justify-self: start !important; }
+  html.is-phone-web:not(#_)[data-phone-view="bestpicks"] body:not(.bp-compact) .best-picks-grid .best-pick-row .bp-copy { justify-self: end !important; }
+}
