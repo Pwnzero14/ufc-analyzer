@@ -4241,3 +4241,15 @@ html.is-phone-web .tix-pick-off { opacity: .5; border-style: dashed; }
     mask-image: linear-gradient(90deg, #000 0, #000 calc(100% - 44px), transparent);
   }
 }
+
+/* ═══ GLOW-UP 886 · Picks top strips: Locks receipt row full width, more of the event name (looks only) ═══
+   The LOCKS event label cut the card name off after "NAVAJ…" because of its wide
+   letter spacing; it now shows more of the name. Each lock's receipt line (the
+   rule record and who agreed: ✓ Santos ✗ Cerminara …) sat in the narrow column
+   right of the rank, so the fourth name dropped onto a line of its own. It now
+   runs under the rank too, using the card's full width. */
+@media (max-width: 700px) {
+  html.is-phone-web:not(#_) .lk-strip .lk-head .lk-ev { letter-spacing: .04em !important; }
+  html.is-phone-web:not(#_) .lk-strip .lk-grid > .lk-row { grid-template-areas: "r w res" "r p c" "x x x" !important; }
+  html.is-phone-web:not(#_) .lk-strip .lk-grid > .lk-row > .lk-rcpt { grid-area: x !important; min-width: 0; }
+}
