@@ -3730,3 +3730,18 @@ cageside-slip button[aria-pressed=true]{border-color:var(--cs-ink);box-shadow:in
   html.is-phone-web body .header-overflow-panel .overflow-item { transition: none; }
   html.is-phone-web body .header-overflow-panel .overflow-item:active { transform: none; }
 }
+
+/* ── 875: Tape index on the phone lists the bouts; a tap opens one fighter ── */
+html.is-phone-web .tix-pick-note { margin: 4px 2px 10px; font-size: 12.5px; color: #b9a774; }
+html.is-phone-web .tix-bout-pick { padding: 10px 12px 12px !important; }
+html.is-phone-web .tix-picks { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 8px; margin-top: 6px; }
+html.is-phone-web .tix-picks > i { font-style: normal; font-size: 11px; color: #e5b94c; letter-spacing: .1em; }
+html.is-phone-web .tix-pick {
+  display: flex; flex-direction: column; align-items: flex-start; gap: 2px; min-height: 52px; padding: 8px 10px;
+  border: 1px solid rgba(229,185,76,.35); border-radius: 10px; background: rgba(229,185,76,.07);
+  color: #f3ecd8; font: 600 13.5px/1.2 'Oswald', 'Space Grotesk', sans-serif; text-transform: uppercase; text-align: left;
+  -webkit-tap-highlight-color: transparent;
+}
+html.is-phone-web .tix-pick small { font: 500 10.5px 'Sora', sans-serif; text-transform: none; color: #b9a774; }
+html.is-phone-web .tix-pick:active { opacity: .7; }
+html.is-phone-web .tix-pick-off { opacity: .5; border-style: dashed; }
