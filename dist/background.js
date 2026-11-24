@@ -1973,6 +1973,73 @@ async function repairSharedSurnameCards() {
         console.warn('[UFC Settle] 674 surname repair failed:', e);
     }
 }
+// ── 867 · cards graded by older settle code ──────────────────────────────
+// Before 865 the settle missed reversals, and before 09-06 it misread decisions
+// and finishes (Woodson's split decision scored as a round-3 finish, Rebecki's
+// round-1 KO as a decision). Repair from Cache can't reach those rows: it only
+// rescores fights in a fighter's cached history, and for most of them the cache
+// was saved before the fight or never. Once, after the update: every card that
+// has rows with a book line is settled again from its fight pages (the forced
+// GRADE, every row follows the page). The result goes to phone_repair_v1, which
+// the line under Archive's repair button shows on both screens.
+const LINED_REPAIR_KEY = 'lined_cards_repair_867';
+async function repairLinedCards() {
+    try {
+        if ((await chrome.storage.local.get([LINED_REPAIR_KEY]))[LINED_REPAIR_KEY])
+            return;
+        const read = async () => {
+            const raw = await chrome.storage.local.get(['prop_archive_v1']);
+            return Array.isArray(raw.prop_archive_v1) ? raw.prop_archive_v1 : [];
+        };
+        const rowKey = (r) => [r.fighter, r.event, r.propType, r.platform, r.line, r.date].map(v => String(v ?? '')).join('|');
+        const before = await read();
+        const was = new Map();
+        const events = new Set();
+        for (const r of before) {
+            if (!r || !Number.isFinite(Number(r.result)))
+                continue;
+            was.set(rowKey(r), Number(r.result));
+            if (r.platform && r.event)
+                events.add(String(r.event));
+        }
+        if (!events.size) {
+            await chrome.storage.local.set({ [LINED_REPAIR_KEY]: { at: Date.now(), events: [] } });
+            return;
+        }
+        const put = (state, msg) => chrome.storage.local.set({ phone_repair_v1: { at: Date.now(), state, msg } });
+        await put('running', `Re-grading ${events.size} cards with book lines from their UFCStats fight pages...`);
+        const failed = [];
+        for (const ev of events) {
+            console.log(`[UFC Settle] 867: settling "${ev}" again from its fight pages`);
+            let res = null;
+            for (let tries = 0; tries < 4; tries++) {
+                res = await fetchAndSettleFromUFCStats({ forceEventName: ev, includeZeroResults: true, recentOnly: true });
+                if (!res.busy)
+                    break;
+                await new Promise(r => setTimeout(r, 30000)); // a settle is running: wait for it
+            }
+            if (!res || res.busy || res.errors.some(e => /event page error|no match/i.test(e)))
+                failed.push(ev);
+        }
+        const after = await read();
+        let changed = 0, fp = 0;
+        for (const r of after) {
+            const old = was.get(rowKey(r));
+            if (old == null || !Number.isFinite(Number(r.result)) || Math.abs(old - Number(r.result)) <= 1e-6)
+                continue;
+            changed++;
+            if (String(r.propType || '').toLowerCase() === 'fantasy')
+                fp++;
+        }
+        await chrome.storage.local.set({ [LINED_REPAIR_KEY]: { at: Date.now(), events: [...events], changed, fp, failed } });
+        await chrome.storage.local.remove('bd_regraded_at_v1'); // the re-grade window re-reads the archive
+        await put(failed.length > events.size / 2 ? 'failed' : 'done', `Re-graded ${events.size - failed.length} of ${events.size} cards with book lines: ${changed} rows corrected (${fp} fantasy).${failed.length ? ` ${failed.length} card(s) could not be read.` : ''}`);
+        void requestPhonePush('lined cards repair');
+    }
+    catch (e) {
+        console.warn('[UFC Settle] 867 lined-cards repair failed:', e);
+    }
+}
 function stuckRowId(r) {
     return [r.fighter, r.event, r.propType, r.platform, r.line, r.date].map(v => String(v ?? '')).join('|');
 }
@@ -6977,6 +7044,10 @@ onPhoneMessage(async (msg) => {
         await runPredictionsForPhone();
         return;
     }
+    if (msg.type === 'REPAIR_CACHE') {
+        await repairCacheForPhone();
+        return;
+    }
     // 658: ⚡ GRADE NOW in the phone's Fight night window.
     if (msg.type === 'GRADE_LIVE') {
         await ensureLiveWatch('phone');
@@ -7078,6 +7149,23 @@ async function runPredictionsForPhone() {
     }
     await chrome.tabs.create({ url: `${url}?genpred=phone`, active: false });
     console.log('[Predictions] opened an analyzer tab to run the phone\'s Generate Predictions');
+}
+// 866: Archive's ⟳ Repair from Cache asked for from the phone. Like 721, it runs in
+// the page: handed to an open analyzer tab, or one opened in the background.
+async function repairCacheForPhone() {
+    await chrome.storage.local.set({ phone_repair_v1: { at: Date.now(), state: 'queued', msg: 'The laptop got the request and is opening the analyzer.' } });
+    const url = chrome.runtime.getURL('analyzer.html');
+    const tabs = (await chrome.tabs.query({})).filter(t => t.id != null && !t.discarded && !!t.url && t.url.startsWith(url));
+    for (const tab of tabs) {
+        try {
+            await chrome.tabs.sendMessage(tab.id, { type: 'REPAIR_FROM_CACHE' });
+            console.log('[Repair] phone run handed to the open analyzer tab');
+            return;
+        }
+        catch { /* not listening; try the next */ }
+    }
+    await chrome.tabs.create({ url: `${url}?repair=phone`, active: false });
+    console.log('[Repair] opened an analyzer tab to run the phone\'s Repair from Cache');
 }
 // Created once; re-creating it on every service-worker start would keep pushing
 // the first run back.
@@ -8829,11 +8917,11 @@ async function dkSgpHourly() {
     await dkSgpCatalog(false);
     await dkSgpPriceSets(w.sets, 'hourly');
 }
-chrome.runtime.onStartup.addListener(() => { void recordLoadedUpdateStamp(); void recheckRecentCard('startup').then(() => repairSharedSurnameCards()); void roundSpreadScorecards().catch(() => { }); void syncRoundTotalsArchive(); void syncFightOddsArchive(); });
+chrome.runtime.onStartup.addListener(() => { void recordLoadedUpdateStamp(); void recheckRecentCard('startup').then(() => repairSharedSurnameCards()).then(() => repairLinedCards()); void roundSpreadScorecards().catch(() => { }); void syncRoundTotalsArchive(); void syncFightOddsArchive(); });
 chrome.runtime.onInstalled.addListener(() => {
     chrome.alarms.create(DK_SGP_PROBE_SOON_ALARM, { delayInMinutes: 2 }); // 799
     void roundSpreadScorecards().catch(() => { });
-    void recheckRecentCard('update').then(() => repairSharedSurnameCards()); // 667c, then 674
+    void recheckRecentCard('update').then(() => repairSharedSurnameCards()).then(() => repairLinedCards()); // 667c, then 674, then 867
     void syncRoundTotalsArchive();
     void syncFightOddsArchive(); // 686
     void (async () => {

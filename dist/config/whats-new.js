@@ -6,6 +6,38 @@
 //   open: a selector the window's OPEN button clicks (a More menu item, a tab).
 export const WHATS_NEW = [
     {
+        id: '876', date: '2026-11-24', title: 'Phone top bar as one deck',
+        text: 'On the phone, the bars above the fights (name, due light, recap chip, More, book pills, search, sort, status chips, All/Over/Under) now share one look: the same cut-corner shape and one height per row, with no box inside a box. \u201c1 DUE\u201d stays on one line, the sync time shows in full next to the name instead of being cut off, and the book pills and status chips fade at the edge where they scroll.',
+        where: 'Phone \u203a top of every tab',
+    },
+    {
+        id: '875', date: '2026-11-24', title: 'Tape index opens on the phone again',
+        text: 'On the phone, \ud83c\udf9e Tape index crashed the page ("A problem repeatedly occurred") because it drew every fighter\u2019s full table at once. Now it opens on a list of the card\u2019s bouts; tap a fighter to open their tape, and pick All fighters in the Fighter box to go back to the list. The laptop still shows every table.',
+        where: 'Phone \u203a \u22ef More \u203a \ud83c\udf9e Tape index',
+        open: '#tapeIndexBtn',
+    },
+    {
+        id: '874b', date: '2026-11-23', title: 'Phone More menu closes again',
+        text: 'After 874 the phone\u2019s \u22ef More menu stayed open all the time and \u22ef could not close it. Now \u22ef opens and closes it again, and tapping outside closes it.',
+        where: 'Phone \u203a \u22ef More',
+    },
+    {
+        id: '874', date: '2026-11-23', title: 'Phone More menu as tiles',
+        text: 'On the phone, the \u22ef More menu now spans the screen as two columns of tiles in the same four groups (Card day, Study, Upkeep, Backups), so the whole menu fits without scrolling under the tab bar. The Card day tiles (Add bet, Fight night, Card week, Breakdowns) are taller and gold, the rest sit quieter in blue, and the \ud83d\udce5 reports count is a pill in the Breakdowns tile\u2019s corner instead of wrapping onto two lines. Looks only: same buttons, same order, nothing on the laptop changed.',
+        where: 'Phone \u203a \u22ef More',
+        open: '#headerOverflowBtn',
+    },
+    {
+        id: '873', date: '2026-11-23', title: 'Older cards re-graded from their fight pages',
+        text: 'Once, after this update, your laptop settles every card that has rows with a book line (April on) again from its UFCStats fight pages. Older settle code missed reversals and, before September 6, mixed up some decisions and finishes (Woodson\u2019s split decision on Aug 29 was scored as a finish, Rebecki\u2019s round-1 KO on Aug 1 as a decision). It takes a few minutes; the line under \u27f3 Repair says how many rows it corrected. Also: the sticky HIT / MISSED bar in the Post-Card Digest no longer lets the rows show through it when you scroll.',
+        where: 'Data \u203a Archive',
+    },
+    {
+        id: '866', date: '2026-11-23', title: 'Repair from Cache from the phone',
+        text: 'Archive on the phone now has \u27f3 Repair on laptop. It asks your laptop to run Repair from Cache (it reads the laptop\u2019s UFCStats copies), the same way \u26a1 Generate on laptop works: Chrome must be open on the laptop, it starts on the next sync (about 2 minutes), and a line under the button says how the last run went once the result syncs back.',
+        where: 'Phone: Data \u203a Archive',
+    },
+    {
         id: '871', date: '2026-11-23', title: 'Challenger: goes-the-distance model on Underdog full-distance lines',
         text: 'A new tracking-only Challenger, \u201cGoes-the-distance model\u201d. On Underdog\u2019s full-distance fight-time lines (14.99 in a 3-round fight, 24.99 in a 5-rounder) a model built on the round-by-round data reads both fighters and calls the distance (over) when it gives it 60%+, the finish (under) below that. On 105 such fights since April, with a copy that hadn\u2019t seen them, it was right 67 times against 58 for always picking the distance. It never moves a lean; its record builds card by card.',
         where: 'Archive > Challengers',

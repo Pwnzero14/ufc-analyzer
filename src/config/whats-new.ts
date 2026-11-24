@@ -16,6 +16,11 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: '876', date: '2026-11-24', title: 'Phone top bar as one deck',
+    text: 'On the phone, the bars above the fights (name, due light, recap chip, More, book pills, search, sort, status chips, All/Over/Under) now share one look: the same cut-corner shape and one height per row, with no box inside a box. \u201c1 DUE\u201d stays on one line, the sync time shows in full next to the name instead of being cut off, and the book pills and status chips fade at the edge where they scroll.',
+    where: 'Phone \u203a top of every tab',
+  },
+  {
     id: '875', date: '2026-11-24', title: 'Tape index opens on the phone again',
     text: 'On the phone, \ud83c\udf9e Tape index crashed the page ("A problem repeatedly occurred") because it drew every fighter\u2019s full table at once. Now it opens on a list of the card\u2019s bouts; tap a fighter to open their tape, and pick All fighters in the Fighter box to go back to the list. The laptop still shows every table.',
     where: 'Phone \u203a \u22ef More \u203a \ud83c\udf9e Tape index',
