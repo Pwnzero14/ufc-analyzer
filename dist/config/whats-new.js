@@ -6,6 +6,11 @@
 //   open: a selector the window's OPEN button clicks (a More menu item, a tab).
 export const WHATS_NEW = [
     {
+        id: '889', date: '2026-11-24', title: 'Phone: top-bar notices stay off the title; hit rates always show their number',
+        text: 'On the phone, a long notice in the top bar (Reopened on the Board, New data synced, Couldn\u2019t load data) gets its own row under UFC ANALYZER instead of being drawn over it. Closing or switching away from the site no longer counts as a crash, so Reopened on the Board only shows after a real one. On the Fight Board cards, each HIT RATE tile keeps its number on the right with shorter labels (FP PP, R1 SS, BODY, LEG instead of Fantasy_\u2026), and the verdict chip and NO HISTORY share one row.',
+        where: 'Phone \u203a top bar, Board fighter cards',
+    },
+    {
         id: '888', date: '2026-11-24', title: 'Phone between cards: a radar plate instead of a blank board',
         text: 'On the phone, when no fighters are loaded for the next card, the Board shows a radar plate under All / Over / Under: it says the next card\u2019s lines haven\u2019t posted yet, that the board fills in within about 15 minutes of the laptop fetching them, and has buttons to the last card\u2019s recap (My Bets) and Calibration. Before, the Board was blank. Picks and Parlay say BETWEEN CARDS in the same style instead of one grey line.',
         where: 'Phone \u203a Board, Picks, Parlay (between cards)',

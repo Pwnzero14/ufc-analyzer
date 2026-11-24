@@ -4350,3 +4350,34 @@ html.is-phone-web .tix-pick-off { opacity: .5; border-style: dashed; }
   }
   html.is-phone-web:not(#_) #cardContainer > .ies.bc-ies > span { max-width: 32ch; font-size: 13px; }
 }
+
+/* ═══ GLOW-UP 889 · top-bar notice off the title + Fight Board card fit (looks only) ═══
+   Long hit-rate labels (Fantasy_PP, ss body, ss leg) cut off before their
+   number ("Fantasy_…"). Each tile now puts the number on the right and only
+   the label shortens. The verdict chip (⚔ SS 1▲) and ⌀ NO HISTORY sit side
+   by side instead of on two rows. */
+@media (max-width: 700px) {
+  html.is-phone-web:not(#_) #cardContainer > .fight-pair .fighter-main .archive-accuracy-badge > span {
+    display: flex !important; align-items: baseline; gap: 3px; text-overflow: clip;
+    padding: 4px 5px !important; letter-spacing: 0 !important;
+  }
+  html.is-phone-web:not(#_) #cardContainer > .fight-pair .fighter-main .archive-accuracy-badge > span > .aab-k {
+    flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; opacity: .82;
+  }
+  html.is-phone-web:not(#_) #cardContainer > .fight-pair .fighter-main .archive-accuracy-badge > span > .aab-v {
+    flex: 0 0 auto; margin-left: auto; font-weight: 800; letter-spacing: 0;
+  }
+  /* Long sync messages (Reopened on the Board…, New data synced…) get a full
+     row under the title instead of running over UFC ANALYZER. */
+  html.is-phone-web:not(#_):not(#__) .header #phoneSyncPill.is-long {
+    grid-column: 1 / -1 !important; grid-row: 3 !important; justify-self: stretch !important;
+    height: 30px !important; min-height: 30px !important; max-width: 100% !important;
+    overflow: hidden !important; text-overflow: ellipsis !important; white-space: nowrap !important;
+    text-align: left; padding: 0 12px !important; line-height: 28px !important; font-size: 12px !important;
+  }
+  html.is-phone-web:not(#_) .fight-pair .lean-cell > .verdict-chip,
+  html.is-phone-web:not(#_) .fight-pair .lean-cell > .nodata-badge {
+    flex: 1 1 0 !important; min-width: 0; min-height: 26px;
+    padding: 3px 4px !important; font-size: 9.5px !important; letter-spacing: .02em !important; white-space: nowrap !important;
+  }
+}
