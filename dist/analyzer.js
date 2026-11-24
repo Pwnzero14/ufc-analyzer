@@ -39671,6 +39671,38 @@ async function renderCalibrationPanel(container) {
         <text x="${p.x.toFixed(1)}" y="${labelY.toFixed(1)}" fill="${col}" font-size="8" font-weight="700" text-anchor="middle" font-family="'JetBrains Mono',monospace" class="calib-trend-score-label">${p.brierScore}</text>
       </g>`;
         }).join('');
+        // 894: the phone gets its own narrow drawing. The wide one shrinks to ~45px tall on a
+        // phone with 2px labels, and its 0-100 scale draws an 78-86 run as a flat line. This one
+        // is 340 wide, zooms the scale to the scores' own range (labelled on the left), and
+        // names the first and latest card under the line. Desktop never shows it.
+        const phoneTrendSvg = (() => {
+            const lineCol = trendColorHex === '#7d91be' ? '#7fb2ff' : trendColorHex;
+            const W = 340, H = 168, L = 26, R = 14, T = 20, B = 26;
+            const scores = trendPoints.map(p => p.brierScore);
+            let lo = Math.floor((Math.min(...scores) - 3) / 5) * 5, hi = Math.ceil((Math.max(...scores) + 3) / 5) * 5;
+            lo = Math.max(0, lo);
+            hi = Math.min(100, Math.max(hi, lo + 10));
+            const px = (i) => L + (i / Math.max(1, trendPoints.length - 1)) * (W - L - R);
+            const py = (v) => T + (1 - (v - lo) / (hi - lo)) * (H - T - B);
+            const pts = trendPoints.map((p, i) => ({ ...p, x: px(i), y: py(p.brierScore) }));
+            const d = smoothPath(pts);
+            const area = `${d} L${pts[pts.length - 1].x.toFixed(1)},${H - B} L${pts[0].x.toFixed(1)},${H - B} Z`;
+            const mid = Math.round((lo + hi) / 2);
+            const grid = [hi, mid, lo].map(v => `<line x1="${L}" y1="${py(v).toFixed(1)}" x2="${W - R}" y2="${py(v).toFixed(1)}" stroke="rgba(125,145,190,${v === lo ? 0.22 : 0.12})" stroke-dasharray="${v === lo ? '0' : '2,4'}"/><text x="${L - 6}" y="${(py(v) + 3).toFixed(1)}" fill="rgba(160,175,210,0.6)" font-size="9" text-anchor="end" font-family="'JetBrains Mono',monospace">${v}</text>`).join('');
+            const many = pts.length > 9;
+            const dots = pts.map((p, i) => {
+                const col = p.brierScore >= 85 ? '#20df8f' : p.brierScore >= 70 ? '#f0c040' : '#ff3a60';
+                const last = i === pts.length - 1;
+                const show = !many || last || i === 0 || i % 2 === (pts.length - 1) % 2;
+                const ly = p.y - 8 < T - 6 ? p.y + 15 : p.y - 8;
+                return `<circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="${last ? 4.5 : 3}" fill="${col}" stroke="#0a0e18" stroke-width="1.5"${last ? ' class="ctp-last"' : ''}><title>${p.label} · Score ${p.brierScore} · Hit ${p.rate}% · n=${p.n}</title></circle>${show ? `<text x="${p.x.toFixed(1)}" y="${ly.toFixed(1)}" fill="${col}" font-size="${last ? 11 : 9}" font-weight="700" text-anchor="middle" font-family="'JetBrains Mono',monospace">${p.brierScore}</text>` : ''}`;
+            }).join('');
+            const short = (s) => { const t = s.replace(/^UFC\s*\d+:\s*/i, ''); return t.length > 18 ? t.slice(0, 17) + '…' : t; };
+            const axis = `<text x="${L}" y="${H - 8}" fill="rgba(160,175,210,0.55)" font-size="9" font-family="'Space Grotesk',sans-serif">${short(pts[0].label)}</text><text x="${W - R}" y="${H - 8}" fill="rgba(220,228,245,0.85)" font-size="9" font-weight="600" text-anchor="end" font-family="'Space Grotesk',sans-serif">${short(pts[pts.length - 1].label)} ▸</text>`;
+            return `<svg class="calib-trend-svg-phone" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid meet" aria-label="Calibration score by card, ${lo} to ${hi}">
+        <defs><linearGradient id="ctpGrad" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="${lineCol}" stop-opacity="0.28"/><stop offset="100%" stop-color="${lineCol}" stop-opacity="0"/></linearGradient></defs>
+        ${grid}<path d="${area}" fill="url(#ctpGrad)"/><path d="${d}" fill="none" stroke="${lineCol}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" opacity="0.95"/>${dots}${axis}</svg>`;
+        })();
         // Current score callout (last point)
         const currentScore = lastPt.brierScore;
         const currentColor = currentScore >= 85 ? 'var(--green)' : currentScore >= 70 ? 'var(--amber)' : 'var(--red)';
@@ -39711,6 +39743,7 @@ async function renderCalibrationPanel(container) {
           <path d="${pathD}" fill="none" stroke="url(#calibTrendStroke)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" filter="url(#calibLineGlow)"/>
           ${dotsHtml}
         </svg>
+        ${phoneTrendSvg}
       </div>
       <div class="calib-event-timeline">
         ${eventCalibArr.slice(-8).map((e, i) => {
