@@ -4253,3 +4253,19 @@ html.is-phone-web .tix-pick-off { opacity: .5; border-style: dashed; }
   html.is-phone-web:not(#_) .lk-strip .lk-grid > .lk-row { grid-template-areas: "r w res" "r p c" "x x x" !important; }
   html.is-phone-web:not(#_) .lk-strip .lk-grid > .lk-row > .lk-rcpt { grid-area: x !important; min-width: 0; }
 }
+
+/* ═══ GLOW-UP 887 · Calibration section cards: titles on one line (looks only) ═══
+   Most Calibration section titles (OVERCONFIDENCE DIAGNOSIS, PLATFORM LINE BIAS
+   TRACKER, …) broke over two lines at 15px with wide letter spacing, so each
+   closed card stood ~97px tall and the list ran past two screens. Slightly
+   smaller, tighter titles fit on one line and the cards close up. */
+@media (max-width: 700px) {
+  html.is-phone-web:not(#_)[data-phone-view="calibration"] #cardContainer .best-picks-header > .best-picks-title {
+    font-size: 13.5px !important; letter-spacing: .025em !important; line-height: 1.2 !important;
+  }
+  html.is-phone-web:not(#_)[data-phone-view="calibration"] #cardContainer .best-picks-section > .best-picks-header {
+    row-gap: 6px !important; padding-top: 12px !important; padding-bottom: 10px !important;
+  }
+  html.is-phone-web:not(#_)[data-phone-view="calibration"] #cardContainer .best-picks-section > .best-picks-header::before { top: 14px !important; }
+  html.is-phone-web:not(#_)[data-phone-view="calibration"] #cardContainer .best-picks-section { margin-bottom: 10px !important; }
+}
