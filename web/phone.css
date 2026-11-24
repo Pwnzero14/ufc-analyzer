@@ -3745,3 +3745,131 @@ html.is-phone-web .tix-pick {
 html.is-phone-web .tix-pick small { font: 500 10.5px 'Sora', sans-serif; text-transform: none; color: #b9a774; }
 html.is-phone-web .tix-pick:active { opacity: .7; }
 html.is-phone-web .tix-pick-off { opacity: .5; border-style: dashed; }
+
+/* ═══ GLOW-UP 876 · the phone top deck (looks only) ═══
+   Header, book pills, search, sort row, status chips and the board chips read as
+   one glass deck: one corner shape (3px/11px cut, like the fight spine), one height
+   per row, no box inside a box. Fixes: "1 DUE" wrapping to two lines, the sync pill
+   cut to "just n…", the ⋯ circle taller than its row, book pills cut hard at the edge. */
+@media (max-width: 700px) {
+  html.is-phone-web:not(#_):not(#__) .header {
+    display: grid !important; grid-template-columns: auto minmax(0, auto) minmax(0, 1fr) auto; align-items: center;
+    row-gap: 6px !important; column-gap: 8px !important;
+    margin: 0 !important; border-radius: 0 0 18px 18px !important;
+    padding: calc(8px + env(safe-area-inset-top, 0px)) 14px 8px !important;
+    background: radial-gradient(120% 140% at 0 0, rgba(248, 198, 74, .09), transparent 55%),
+      linear-gradient(180deg, #0e1526, #090e1b) !important;
+    border-bottom: 1px solid rgba(120, 160, 220, .16) !important;
+    box-shadow: inset 0 -1px rgba(248, 198, 74, .14), 0 10px 26px rgba(0, 0, 0, .55) !important;
+  }
+  html.is-phone-web:not(#_):not(#__) .header .logo { grid-column: 1 / 4; grid-row: 1; min-width: 0; }
+  html.is-phone-web:not(#_):not(#__) .header .logo-text {
+    font: 800 14px/1 'Orbitron', 'Space Grotesk', sans-serif !important; letter-spacing: .16em !important;
+    color: #ffd56b !important; -webkit-text-fill-color: #ffd56b !important; opacity: 1 !important; background: none !important;
+    text-shadow: 0 0 10px rgba(248, 198, 74, .45), 0 0 1px #ffe7a8 !important;
+  }
+  html.is-phone-web:not(#_):not(#__) .header-right { display: contents !important; }
+  /* the sync pill sits beside the name as a small live tag */
+  html.is-phone-web:not(#_):not(#__) #phoneSyncPill {
+    grid-column: 4; grid-row: 1; justify-self: end;
+    height: 24px !important; min-height: 24px !important; max-width: none !important; padding: 0 10px !important;
+    border-radius: 3px 10px !important; border: 1px solid rgba(94, 229, 224, .35) !important;
+    background: rgba(94, 229, 224, .07) !important; color: #9feeea !important;
+    font: 600 11px/22px 'Space Grotesk', sans-serif !important; letter-spacing: .02em;
+    overflow: visible !important; text-overflow: clip !important;
+  }
+  html.is-phone-web:not(#_):not(#__) #phoneSyncPill.is-action { border-color: rgba(248, 198, 74, .5) !important; background: rgba(248, 198, 74, .08) !important; color: #f8d27a !important; }
+  /* row two: due light, recap chip, ⋯ — one height, one shape */
+  html.is-phone-web:not(#_):not(#__) .header .due-wrap,
+  html.is-phone-web:not(#_):not(#__) #gradeChip,
+  html.is-phone-web:not(#_):not(#__) .header .header-overflow { grid-row: 2; }
+  html.is-phone-web:not(#_):not(#__) .header .due-wrap { grid-column: 1; justify-self: start; display: flex; gap: 6px; }
+  html.is-phone-web:not(#_):not(#__) .header :is(#dueLight, #gradeChip, #headerOverflowBtn) {
+    height: 32px !important; min-height: 32px !important; border-radius: 3px 11px !important;
+    font: 700 10.5px/1 'JetBrains Mono', monospace !important; letter-spacing: .08em !important;
+    white-space: nowrap !important; align-items: center !important; gap: 7px !important;
+    box-shadow: inset 0 1px rgba(255, 255, 255, .06) !important;
+  }
+  html.is-phone-web:not(#_):not(#__) .header #dueLight .dl-t { white-space: nowrap !important; line-height: 1 !important; }
+  html.is-phone-web:not(#_):not(#__) .header #dueLight { padding: 0 11px !important; }
+  html.is-phone-web:not(#_):not(#__) #gradeChip {
+    grid-column: 2; justify-self: start; min-width: 0;
+    padding: 0 11px !important; border-color: rgba(120, 160, 220, .28) !important;
+    background: linear-gradient(180deg, rgba(120, 160, 220, .09), rgba(120, 160, 220, .02)) !important; color: #b9c7e4 !important;
+  }
+  html.is-phone-web:not(#_):not(#__) .header .header-overflow { grid-column: 4; justify-self: end; }
+  html.is-phone-web:not(#_):not(#__) .header #headerOverflowBtn {
+    width: auto !important; padding: 0 12px !important; justify-content: center !important;
+    border: 1px solid rgba(120, 160, 220, .28) !important; background: rgba(120, 160, 220, .06) !important;
+  }
+
+  /* book pills + search: one panel, no frame inside a frame */
+  html.is-phone-web:not(#_):not(#__) .filter-bar-top {
+    margin: 4px 12px 0 !important; padding: 6px 0 !important; gap: 6px !important;
+    border: 0 !important; border-radius: 0 !important; background: none !important; box-shadow: none !important;
+  }
+  html.is-phone-web:not(#_):not(#__) .filter-bar-top::before, html.is-phone-web:not(#_):not(#__) .filter-bar-top::after { display: none !important; }
+  html.is-phone-web:not(#_):not(#__) .filter-bar-top .platform-pills-row {
+    margin: 0 -12px !important; padding: 0 12px !important; gap: 6px !important;
+    -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 32px), transparent);
+            mask-image: linear-gradient(90deg, #000 calc(100% - 32px), transparent);
+  }
+  html.is-phone-web:not(#_):not(#__) .filter-bar-top .platform-pill { height: 30px !important; min-height: 30px !important; border-radius: 3px 11px !important; }
+  html.is-phone-web:not(#_):not(#__) .filter-bar-top .filter-bar-center { padding: 0 !important; margin: 0 !important; border: 0 !important; background: none !important; box-shadow: none !important; }
+  html.is-phone-web:not(#_):not(#__) .filter-bar-top #fighterSearch {
+    height: 38px !important; min-height: 38px !important; border-radius: 3px 13px !important;
+    border: 1px solid rgba(120, 160, 220, .24) !important;
+    background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Ccircle cx='7' cy='7' r='5' fill='none' stroke='%239feeea' stroke-width='1.6'/%3E%3Cpath d='M11 11l3.5 3.5' stroke='%239feeea' stroke-width='1.6' stroke-linecap='round'/%3E%3C/svg%3E") no-repeat 13px 50% / 15px 15px,
+      linear-gradient(180deg, #111a2e, #0b1222) !important;
+    box-shadow: inset 0 1px rgba(255, 255, 255, .05), inset 0 -1px rgba(94, 229, 224, .25) !important;
+    font-size: 16px !important; padding-left: 38px !important;
+  }
+  html.is-phone-web:not(#_):not(#__) .filter-bar-top #fighterSearch::placeholder { color: #7d8db0; }
+  html.is-phone-web:not(#_):not(#__) .filter-bar-top #fighterSearch:focus { border-color: rgba(94, 229, 224, .6) !important; box-shadow: 0 0 0 3px rgba(94, 229, 224, .14) !important; outline: none; }
+
+  /* sort row: three equal-height controls, no outer box */
+  html.is-phone-web:not(#_):not(#__) .filter-bar-bottom {
+    margin: 2px 12px 0 !important; padding: 0 !important; gap: 6px !important;
+    border: 0 !important; border-radius: 0 !important; background: none !important; box-shadow: none !important;
+  }
+  html.is-phone-web:not(#_):not(#__) .filter-bar-bottom :is(#sortTrendTrigger, #densityTrigger, #qaMiniVerdict) {
+    height: 38px !important; min-height: 38px !important; border-radius: 3px 11px !important;
+    background-image: none !important;
+  }
+  html.is-phone-web:not(#_):not(#__) .filter-bar-bottom #qaMiniVerdict.qa-mini-err { background-color: rgba(255, 58, 96, .12) !important; }
+  html.is-phone-web:not(#_):not(#__) .filter-bar-bottom :is(#densityTrigger, #qaMiniVerdict)::before,
+  html.is-phone-web:not(#_):not(#__) .filter-bar-bottom::before, html.is-phone-web:not(#_):not(#__) .filter-bar-bottom::after,
+  html.is-phone-web:not(#_):not(#__) #statusStrip::before, html.is-phone-web:not(#_):not(#__) #statusStrip::after { display: none !important; }
+  html.is-phone-web:not(#_):not(#__) .filter-bar-bottom #sortTrendTrigger { background: linear-gradient(180deg, #111a2e, #0b1222) !important; border-color: rgba(120, 160, 220, .24) !important; }
+  html.is-phone-web:not(#_):not(#__) .filter-bar-bottom #densityTrigger { width: 44px !important; border-color: rgba(120, 160, 220, .24) !important; background: rgba(120, 160, 220, .06) !important; }
+  html.is-phone-web:not(#_):not(#__) .filter-bar-bottom #qaMiniVerdict { white-space: nowrap !important; letter-spacing: .06em; }
+
+  /* status chips: a single rail that scrolls, the edge fades instead of cutting */
+  html.is-phone-web:not(#_):not(#__) #statusDock { margin: 6px 0 0 !important; }
+  html.is-phone-web:not(#_):not(#__) #statusStrip {
+    padding: 0 12px !important; gap: 6px !important; border: 0 !important; border-radius: 0 !important;
+    background: none !important; box-shadow: none !important;
+    -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 32px), transparent);
+            mask-image: linear-gradient(90deg, #000 calc(100% - 32px), transparent);
+  }
+  html.is-phone-web:not(#_):not(#__) #statusStrip .ss-chip {
+    height: 40px !important; min-height: 40px !important; padding: 0 12px !important; justify-content: center !important;
+    border-radius: 3px 11px !important; border: 1px solid rgba(86, 195, 255, .2) !important;
+    background: linear-gradient(180deg, rgba(86, 195, 255, .08), rgba(86, 195, 255, .015)) !important;
+  }
+  html.is-phone-web:not(#_):not(#__) #statusStrip .ss-chip .ss-k { font-size: 9.5px !important; letter-spacing: .14em !important; opacity: .85; }
+  html.is-phone-web:not(#_):not(#__) #statusStrip .ss-chip .ss-v { font-size: 13px !important; font-weight: 650 !important; white-space: nowrap !important; }
+
+  /* All / Over / Under: a segmented switch with a lit slot */
+  html.is-phone-web:not(#_):not(#__) #phoneBoardSeg {
+    margin: 8px 12px 6px !important; padding: 3px !important; gap: 3px !important;
+    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+    border-radius: 3px 14px !important; border: 1px solid rgba(120, 160, 220, .2) !important;
+    background: #080d19 !important; box-shadow: inset 0 2px 6px rgba(0, 0, 0, .5) !important;
+  }
+  html.is-phone-web:not(#_):not(#__) #phoneBoardSeg button { height: 34px !important; min-height: 34px !important; border-radius: 2px 10px !important; font-weight: 700 !important; }
+  html.is-phone-web:not(#_):not(#__) #phoneBoardSeg button.on {
+    background: linear-gradient(180deg, rgba(248, 198, 74, .22), rgba(248, 198, 74, .07)) !important;
+    box-shadow: inset 0 0 0 1px rgba(248, 198, 74, .55), inset 0 1px rgba(255, 236, 180, .35), 0 0 14px rgba(248, 198, 74, .18) !important;
+  }
+}
