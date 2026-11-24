@@ -43360,8 +43360,11 @@ function buildFighterRow(f: AnalyzerFighter, oppEntry: AnalyzerFighter|null, fig
             if (d.total < 2) continue;
             const pct = Math.round(d.hits / d.total * 100);
             const col = pct >= 65 ? 'var(--green)' : pct >= 45 ? 'var(--amber)' : 'var(--red)';
-            const label = pt === 'FightTime' ? 'FT' : pt === 'Fantasy' ? 'FP' : pt;
-            parts.push(`<span style="color:${col}">${label} ${pct}%</span>`);
+            // 889: short, readable labels (Fantasy_PP was cut to "Fantasy_…" on
+            // the phone) and label + value split so the number always shows.
+            const AAB_LABEL: Record<string, string> = { FightTime: 'FT', Fantasy: 'FP', Fantasy_PP: 'FP PP', Control: 'CTRL', ctrl: 'ctrl', SS_R1: 'R1 SS', ss_body: 'BODY', 'ss body': 'BODY', ss_leg: 'LEG', 'ss leg': 'LEG' };
+            const label = AAB_LABEL[pt] || pt.replace(/_/g, ' ').toUpperCase();
+            parts.push(`<span style="color:${col}" title="${pt}: ${d.hits}/${d.total}"><span class="aab-k">${label}</span> <span class="aab-v">${pct}%</span></span>`);
           }
           if (!parts.length) return '';
           const totalEvents = Math.max(...Object.values(stats).map(d => d.total));

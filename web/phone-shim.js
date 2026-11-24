@@ -38,6 +38,13 @@
     guardTimer = setTimeout(() => { try { localStorage.removeItem(GUARD_LS); } catch { /* private mode */ } }, 20000);
   };
   armGuard();
+  // 889: leaving the page (app switch, lock, closing the home-screen site) is
+  // not a crash. Only a page that dies while on screen keeps the flag, so a
+  // quick close and reopen no longer says the last screen crashed.
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden') { clearTimeout(guardTimer); try { localStorage.removeItem(GUARD_LS); } catch { /* private mode */ } }
+  });
+  addEventListener('pagehide', () => { clearTimeout(guardTimer); try { localStorage.removeItem(GUARD_LS); } catch { /* private mode */ } });
   addEventListener('click', (ev) => {
     const t = ev.target;
     if (t && t.closest && t.closest('#phoneTabBar button, #phoneDataSheet button, #phoneBoardSeg button, .tab-btn, #fightNightBtn')) armGuard();
@@ -176,6 +183,9 @@
     pillEl.textContent = text;
     pillEl.title = text; // 693: the full message when the chip ends in '…'
     pillEl.classList.toggle('is-action', !!onTap);
+    // 889: a message longer than the 📱 time tag gets its own row under the
+    // title (phone.css 889) instead of running over UFC ANALYZER.
+    pillEl.classList.toggle('is-long', text.length > 16);
     pillEl.onclick = onTap || null;
   }
 
@@ -216,7 +226,7 @@
     }
     if (manifest) {
       await overlayOutbox();
-      if (crashedLast) pill('Reopened on the Board (the last screen crashed) · tap to sync', syncNow);
+      if (crashedLast) pill('⚠ Reopened on the Board · tap to sync', syncNow);
       else pill(`📱 ${ago(manifest.exportedAt).replace('synced ', '')}`, syncNow);
     }
     readyResolve();
