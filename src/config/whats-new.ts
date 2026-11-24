@@ -16,6 +16,11 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: '879', date: '2026-11-24', title: 'Phone Parlay Lab title block, shorter',
+    text: 'On the phone, the Parlay Lab title block is shorter. The title shares its row with the legs-selected count, and the slip readout sits beside the subtitle instead of on a row of its own, so the ranked legs start about 30px higher.',
+    where: 'Phone \u203a Parlay',
+  },
+  {
     id: '878', date: '2026-11-24', title: 'Phone fighter cards: full names, hit-rate tiles',
     text: 'On the phone board, long surnames no longer get cut off (\u201cPROCHAZ\u2026\u201d now reads PROCHAZKA). The flag badge is a little smaller and the name sizes itself to the card. The archive hit-rate line under each fighter (FT 0% \u00b7 SS 33% \u00b7 \u2026) is now a HIT RATE grid of small tiles, two to a row and coloured the same way, instead of a ragged wrapped sentence.',
     where: 'Phone \u203a Board \u203a fighter cards',
