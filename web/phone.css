@@ -4017,3 +4017,61 @@ html.is-phone-web .tix-pick-off { opacity: .5; border-style: dashed; }
   html.is-phone-web:not(#_):not(#__) .parlay-lab .plh-readout > span::before,
   html.is-phone-web:not(#_):not(#__) .parlay-lab .plh-readout > span::after { display: none !important; }
 }
+
+/* ═══ GLOW-UP 880 · What's New as a phone sheet + Calibration jump chips (looks only) ═══
+   What's New opened as a floating window with each entry's pass number in a
+   46px column of its own, so the text ran in a 253px strip. Now it is a sheet
+   from under the status bar to the bottom edge, the pass number sits on a small
+   line above its title, and the text runs the full width.
+   Calibration: the active jump chip ("Curve") had dark text on no fill, so it
+   read as an empty box. It gets its gold fill back. */
+@media (max-width: 700px) {
+  html.is-phone-web:not(#_) #whatsNewModal:not(.is-hidden) { overflow: hidden !important; padding: 0 !important; }
+  html.is-phone-web:not(#_) #whatsNewModal > .whatsnew-modal-box {
+    position: absolute !important;
+    top: calc(env(safe-area-inset-top, 0px) + 10px) !important; right: 0 !important; bottom: 0 !important; left: 0 !important;
+    width: auto !important; max-width: none !important; height: auto !important; max-height: none !important; min-height: 0 !important;
+    margin: 0 !important; padding: 0 !important; transform: none !important; clip-path: none !important;
+    display: flex !important; flex-direction: column !important;
+    border-radius: 18px 18px 0 0 !important; border-bottom-width: 0 !important;
+    background: radial-gradient(110% 50% at 100% 0, rgba(255, 138, 61, .09), transparent 60%), linear-gradient(180deg, #0f1728, #080c18 45%) !important;
+  }
+  html.is-phone-web:not(#_) #whatsNewModal > .whatsnew-modal-box::before,
+  html.is-phone-web:not(#_) #whatsNewModal > .whatsnew-modal-box::after { display: none !important; }
+  html.is-phone-web:not(#_) #whatsNewModal .modal-head {
+    flex: 0 0 auto; margin: 0 !important; display: grid !important; grid-template-columns: minmax(0, 1fr) auto; align-items: start; gap: 10px;
+    padding: 16px 14px 12px 16px !important; border-bottom: 1px solid rgba(120, 160, 220, .16) !important;
+  }
+  html.is-phone-web:not(#_) #whatsNewModal .modal-head > div:first-child { grid-column: 1; grid-row: 1; min-width: 0; padding: 0 !important; margin: 0 !important; }
+  html.is-phone-web:not(#_) #whatsNewModal .modal-title { font-size: 19px !important; line-height: 1.1 !important; margin: 0 !important; }
+  html.is-phone-web:not(#_) #whatsNewModal .modal-sub { margin-top: 4px !important; font-size: 10.5px !important; }
+  html.is-phone-web:not(#_) #whatsNewModal #whatsNewClose {
+    position: relative !important; inset: auto !important; grid-column: 2; grid-row: 1; margin: 0 !important;
+    height: 34px !important; padding: 0 12px !important; border-radius: 3px 11px !important; font-size: 11px !important; white-space: nowrap;
+  }
+  html.is-phone-web:not(#_) #whatsNewModal .wn-list {
+    flex: 1 1 auto !important; min-height: 0 !important; max-height: none !important; overflow-y: auto !important; overscroll-behavior: contain;
+    margin: 0 !important; padding: 12px 12px 16px !important; gap: 8px !important;
+  }
+  html.is-phone-web:not(#_) #whatsNewModal .wn-row {
+    grid-template-columns: auto minmax(0, 1fr) auto !important; align-items: center !important; gap: 6px 8px !important;
+    padding: 10px 12px 12px 14px !important; border-radius: 3px 12px !important;
+  }
+  html.is-phone-web:not(#_) #whatsNewModal .wn-row > .wn-pass { grid-column: 1; grid-row: 1; align-self: center !important; margin: 0 !important; font-size: 10px !important; }
+  html.is-phone-web:not(#_) #whatsNewModal .wn-row > .wn-txt { grid-column: 1 / -1; grid-row: 2; min-width: 0; }
+  html.is-phone-web:not(#_) #whatsNewModal .wn-row > .wn-txt > b { font-size: 14px !important; line-height: 1.25 !important; }
+  html.is-phone-web:not(#_) #whatsNewModal .wn-row > .wn-txt > span { font-size: 13.5px !important; line-height: 1.45 !important; margin-top: 4px; }
+  html.is-phone-web:not(#_) #whatsNewModal .wn-row > :last-child:not(.wn-txt):not(.wn-pass) { grid-column: 3; grid-row: 1; justify-self: end; }
+  html.is-phone-web:not(#_) #whatsNewModal .cw-foot {
+    flex: 0 0 auto; margin: 0 !important; display: flex !important; justify-content: flex-end; gap: 8px !important;
+    padding: 10px 14px calc(10px + env(safe-area-inset-bottom, 0px)) !important;
+    border-top: 1px solid rgba(120, 160, 220, .16) !important; background: rgba(9, 13, 24, .96) !important;
+  }
+  html.is-phone-web:not(#_) #whatsNewModal .cw-foot :is(.cw-archive, .cw-run) { height: 42px !important; padding: 0 16px !important; border-radius: 3px 11px !important; font-size: 12px !important; }
+
+  /* Calibration (and any screen using the jump strip): the lit chip is readable again */
+  html.is-phone-web:not(#_) .dsn-chip.active {
+    background: linear-gradient(180deg, #ffd56b, #f0b73d) !important; color: #0a1020 !important; -webkit-text-fill-color: #0a1020 !important;
+    border-color: #ffd56b !important; box-shadow: 0 0 12px rgba(248, 198, 74, .35) !important;
+  }
+}

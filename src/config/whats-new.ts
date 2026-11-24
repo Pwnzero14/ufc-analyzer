@@ -16,6 +16,11 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: '880', date: '2026-11-24', title: 'Phone What\u2019s New as a sheet; Calibration chip readable',
+    text: 'On the phone, this What\u2019s New window now opens as a sheet that runs to the bottom edge. Each entry\u2019s number sits on a small line above its title, so the text uses the full width instead of a narrow strip, and Got it / See all sit in a strip at the bottom. In Data \u203a Calibration, the lit jump chip at the top (Curve) read as an empty box. It shows gold with its label again.',
+    where: 'Phone \u203a What\u2019s New, Data \u203a Calibration',
+  },
+  {
     id: '879', date: '2026-11-24', title: 'Phone Parlay Lab title block, shorter',
     text: 'On the phone, the Parlay Lab title block is shorter. The title shares its row with the legs-selected count, and the slip readout sits beside the subtitle instead of on a row of its own, so the ranked legs start about 30px higher.',
     where: 'Phone \u203a Parlay',
