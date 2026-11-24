@@ -4375,6 +4375,9 @@ html.is-phone-web .tix-pick-off { opacity: .5; border-style: dashed; }
     overflow: hidden !important; text-overflow: ellipsis !important; white-space: nowrap !important;
     text-align: left; padding: 0 12px !important; line-height: 28px !important; font-size: 12px !important;
   }
+  /* 889b: the hit-rate box always takes its own full row (a one-tile box
+     could squeeze in beside the two chips above). */
+  html.is-phone-web:not(#_) .fight-pair .lean-cell > .archive-accuracy-badge { flex: 1 1 100% !important; justify-content: flex-start !important; }
   html.is-phone-web:not(#_) .fight-pair .lean-cell > .verdict-chip,
   html.is-phone-web:not(#_) .fight-pair .lean-cell > .nodata-badge {
     flex: 1 1 0 !important; min-width: 0; min-height: 26px;
