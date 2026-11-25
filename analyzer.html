@@ -60158,6 +60158,16 @@ html:not(#_) body .dke-list > .dke-head, html:not(#_) body .dke-list .dke-gap { 
 }
 
 /* ════════════════════════════════════════════════════════════════════════════
+   GLOW-UP 916 · CALMER TOP BARS
+   The tab bar's SLATE n% pill hides while the status strip's SLATE chip is on
+   screen (analyzer.ts sets body.slate-chip-onscreen), and the sticky column
+   header (FIGHTER · LINES · … · LEAN) hides on a view that is only an empty
+   message, where it had no columns under it. Looks only.
+   ════════════════════════════════════════════════════════════════════════════ */
+html:not(#_):not(#__) body.slate-chip-onscreen #qaMiniVerdict { display: none !important; }
+html:not(#_):not(#__) body.cc-empty .fighter-header-row { display: none !important; }
+
+/* ════════════════════════════════════════════════════════════════════════════
    GLOW-UP 917 · TYPE FLOOR
    Every font size under 10px (there were about 1,450 of them, down to 7px) is
    now 10px, in this file, phone.css and the inline styles analyzer.ts writes.

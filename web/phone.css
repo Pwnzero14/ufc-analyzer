@@ -1385,11 +1385,6 @@ html.is-phone-web #emptyState { display: none !important; }
   html.is-phone-web[data-phone-view="parlaylab"] .parlay-slip-empty {
     font-size: 12px !important; line-height: 1.5; padding: 22px 16px !important; border-radius: 12px !important;
   }
-  /* the empty slip's "click legs on the left" is wrong on a phone: legs are above */
-  html.is-phone-web[data-phone-view="parlaylab"] .parlay-builder .parlay-slip > .parlay-slip-empty:only-child { font-size: 0 !important; }
-  html.is-phone-web[data-phone-view="parlaylab"] .parlay-builder .parlay-slip > .parlay-slip-empty:only-child::before {
-    content: 'Tap legs above to build your parlay'; font-size: 12px;
-  }
 
   /* Slip legs: two lines like the pool — ✕ · face + name · ⧉, then
      side · stat · line · book · YOU. A wrapping row (not a fixed grid) so the
@@ -4903,4 +4898,21 @@ html.is-phone-web .tix-pick-off { opacity: .5; border-style: dashed; }
   html.is-phone-web:not(#_) #cardContainer > .ies.bc-ies[data-pbc]::before { display: none; }
   html.is-phone-web:not(#_) #cardContainer > .ies.bc-ies[data-pbc] > b { font-size: 10.5px; letter-spacing: .16em; }
   html.is-phone-web:not(#_) #cardContainer > .ies.bc-ies[data-pbc] > span { max-width: 35ch; font-size: 13.5px; line-height: 1.55; }
+}
+
+/* ── GLOW-UP 916 · a shorter phone header ────────────────────────────────────
+   The SLATE n% pill repeated the strip's SLATE chip one row down, so it hides
+   while that chip shows. Before lines post, Sort & Trend is hidden too, which
+   left the ⚙ alone on a 44px row: it now sits at the right end of the search
+   row (analyzer.ts marks the bar .gear-only). */
+html.is-phone-web:not(#_):not(#__) body.slate-chip-shown #qaMiniVerdict { display: none !important; }
+html.is-phone-web:not(#_):not(#__) .filter-bar-top:has(~ .filter-bar-bottom.gear-only) { padding-right: 56px !important; }
+html.is-phone-web:not(#_):not(#__) .filter-bar.filter-bar-bottom.gear-only {
+  height: 0 !important; min-height: 0 !important; padding: 0 !important; margin: 0 !important;
+  border: 0 !important; background: none !important; box-shadow: none !important; overflow: visible !important;
+}
+html.is-phone-web:not(#_):not(#__) .filter-bar.filter-bar-bottom.gear-only::before,
+html.is-phone-web:not(#_):not(#__) .filter-bar.filter-bar-bottom.gear-only::after { display: none !important; }
+html.is-phone-web:not(#_):not(#__) .filter-bar.filter-bar-bottom.gear-only > .density-control {
+  position: absolute !important; right: 0; bottom: 100%; margin-bottom: 3px;
 }

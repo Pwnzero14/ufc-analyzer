@@ -638,6 +638,7 @@ function publishChromeHeight(): void {
 // runs before the next frame, like the :has() it replaces.
 const CARD_KID_CLASSES: Array<[string, string]> = [
   ['data-subnav', 'cc-subnav'], ['parlay-lab', 'cc-parlaylab'], ['best-picks-grid', 'cc-bpgrid'], ['calib-hero', 'cc-calib'],
+  ['inline-empty-msg', 'cc-empty'], // 916: an empty view has no columns for the header row to name
 ];
 let _cardKidObserver: MutationObserver | null = null;
 function syncCardKidClasses(): void {
@@ -22288,7 +22289,9 @@ function renderParlayLab(container: HTMLElement): void {
   };
 
   const slipRows = (() => {
-    if (!selectedPairs.length) return '<div class="parlay-slip-empty">Click legs on the left to build your parlay</div>';
+    // GLOW-UP 915 — the pool sits above the slip on most widths, so the empty
+    // slip names the list instead of a side.
+    if (!selectedPairs.length) return '<div class="parlay-slip-empty">Pick legs from Ranked Legs to build your parlay</div>';
     // Preserve selection order; group only where a fight actually repeats.
     const order: string[] = [];
     const groups = new Map<string, typeof selectedPairs>();
@@ -22984,6 +22987,10 @@ function renderParlayLab(container: HTMLElement): void {
   // the slip (legs · combined · EV), same analyzeSlipLegs numbers as the deck, so
   // the verdict is visible before scrolling to the right column. Unboxed text on
   // a thin lit rule; says nothing until the slip has two legs.
+  // GLOW-UP 915 — before the books post there are no legs of any kind, so the
+  // pool and the slip were two empty dashed boxes above the one tool that works
+  // (DK SGP Finder). Show one line in the pool and skip the empty slip.
+  const plPrepEmpty = preLinesMode && !availableLegs.length && !offBoardLegs.length && !selectedLegs.length;
   const hdrA = selectedLegs.length >= 2 ? analyzeSlipLegs(selectedLegs) : null;
   const hdrReadout = `<div class="plh-readout" aria-hidden="${hdrA ? 'false' : 'true'}">${hdrA && hdrA.best
     ? `<span><i>LEGS</i><b>${hdrA.n}</b></span><span><i>HIT</i><b>~${hdrA.combined}%</b></span><span class="${hdrA.best.ev >= 0 ? 'pos' : 'neg'}"><i>EV</i><b>${hdrA.best.ev >= 0 ? '+' : ''}${hdrA.best.ev}%</b></span>`
@@ -23010,18 +23017,20 @@ function renderParlayLab(container: HTMLElement): void {
           ? '<div class="parlay-slip-empty">No ranked legs match the current filter — <button class="plq-reset">reset</button></div>'
           // The ranked pool being empty is no longer the end of the view: the
           // off-board section below can still have every side of every prop.
-          : `<div class="parlay-slip-empty">No leans calculated yet${offBoardLegs.length ? ' — the off-board props below are still parlayable' : ''}</div>`)}
+          : plPrepEmpty
+            ? '<div class="parlay-slip-empty pl-prep-note">Legs show up here once the books post lines. The DK SGP Finder below works from fight history in the meantime.</div>'
+            : `<div class="parlay-slip-empty">No leans calculated yet${offBoardLegs.length ? ' — the off-board props below are still parlayable' : ''}</div>`)}
         ${offBoardHtml}
       </div>
       <div>
-        <div class="parlay-builder">
+        ${plPrepEmpty ? '' : `<div class="parlay-builder">
           <div class="parlay-builder-title">YOUR PARLAY${selectedLegs.length ? ` <span class="parlay-count-pill">${selectedLegs.length}</span>` : ''}${copySlipBtn}${placeParlayBtn}</div>
           <div class="parlay-slip">${slipRows}</div>
           ${exposurePreviewHtml()}
           ${slipSizeNoteHtml(selectedLegs.length)}
           ${slipSummaryHtml}
           ${healthHtml}
-        </div>
+        </div>`}
         ${suggestHtml}
         ${synergyHtml}
         ${sameFightFinderHtml}
@@ -55887,6 +55896,27 @@ function paintStatusStrip(): void {
   }
   const dock = document.getElementById('statusDock');
   if (dock && dock.hidden === any) dock.hidden = !any;
+  // GLOW-UP 916 — the phone never pins the tab bar, so its SLATE pill only
+  // repeats the strip's chip; phone.css hides it while that chip is shown.
+  const slateShown = !!strip.querySelector<HTMLElement>('.ss-chip[data-pane="slate"]:not([hidden])') && !(dock?.hidden);
+  if (document.body.classList.contains('slate-chip-shown') !== slateShown) document.body.classList.toggle('slate-chip-shown', slateShown);
+  syncToolbarGearOnly();
+}
+
+/** GLOW-UP 916 — marks the control bar when the ⚙ is all it still shows (no lines,
+ *  so Sort & Trend is hidden, and the SLATE pill is hidden as a repeat), so the
+ *  phone can tuck the ⚙ into the search row instead of giving it a row. */
+function syncToolbarGearOnly(): void {
+  const bar = document.querySelector<HTMLElement>('.filter-bar.filter-bar-bottom');
+  if (!bar) return;
+  const sort = bar.querySelector<HTMLElement>('.sort-trend-control');
+  const sortHidden = !sort || sort.style.display === 'none';
+  // The phone site keeps the view tabs in this bar above 700px (no bottom nav
+  // there), so the bar only collapses when the tabs are hidden too.
+  const tabs = bar.querySelector<HTMLElement>('.view-tabs');
+  const tabsHidden = !tabs || getComputedStyle(tabs).display === 'none';
+  const on = sortHidden && tabsHidden && document.body.classList.contains('slate-chip-shown');
+  if (bar.classList.contains('gear-only') !== on) bar.classList.toggle('gear-only', on);
 }
 
 function queueStatusPaint(): void {
@@ -55962,6 +55992,20 @@ function initStatusDock(): void {
     if (_statusOpen && !(e.target as HTMLElement).closest?.('#statusDock, #dueLight, #duePop, #qaMiniVerdict')) openStatusPane(null);
   }, true);
   document.querySelectorAll<HTMLElement>('.tab-btn[data-view]').forEach(b => b.addEventListener('click', () => openStatusPane(null)));
+  // GLOW-UP 916 — the tab bar's SLATE n% pill repeats the strip's SLATE chip
+  // right under it. Keep the pill for when the strip has scrolled away (the tab
+  // bar pins), and hide it while the strip's chip is on screen. A hidden chip
+  // has no box, so it never counts as on screen.
+  const sortCtrl = document.querySelector<HTMLElement>('.filter-bar.filter-bar-bottom .sort-trend-control');
+  if (sortCtrl) new MutationObserver(syncToolbarGearOnly).observe(sortCtrl, { attributes: true, attributeFilter: ['style'] });
+  window.addEventListener('resize', syncToolbarGearOnly, { passive: true });
+  const slateChip = dock.querySelector<HTMLElement>('.ss-chip[data-pane="slate"]');
+  if (slateChip && 'IntersectionObserver' in window) {
+    new IntersectionObserver((entries) => {
+      const on = entries.some(en => en.isIntersecting);
+      document.body.classList.toggle('slate-chip-onscreen', on);
+    }, { rootMargin: '-60px 0px 0px 0px' }).observe(slateChip);
+  }
   queueStatusPaint();
 }
 
