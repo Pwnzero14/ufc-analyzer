@@ -60228,6 +60228,39 @@ html:not(#_):not(#__) .fvl-strip > .fvl-rule { left: 0; right: 0; }
   html:not(.is-phone-web):not(#_):not(#__) body .fight-pair:not(:has(> .fighter-row.expanded)) > .fighter-row > .fighter-main > .row-expand-slot { grid-column: 3; grid-row: 1; }
   html:not(.is-phone-web):not(#_):not(#__) body .fight-pair:not(:has(> .fighter-row.expanded)) > .fighter-row > .fighter-main > .platform-lines { grid-row: 4; }
 }
+
+/* ═══ GLOW-UP 926 — Best Picks before lines post ═══════════════════════════
+   The empty plate names the card, shows the day each book's lines usually
+   first show up (from the line archive), the auto-fetch schedule and a
+   Fetch lines now button (laptop). */
+html:not(#_):not(#__) body .ies.bp-prelines { max-width: 620px; gap: 10px; }
+.bp-prelines .bpp-sub { margin-top: 6px; font: 700 10px/1 'JetBrains Mono', monospace; letter-spacing: .16em; text-transform: uppercase; color: var(--text3); }
+.bp-prelines .bpp-books { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+.bp-prelines .bpp-book {
+  --bk: 140,180,255;
+  display: grid; gap: 3px; min-width: 96px; padding: 8px 12px 9px; border-radius: 3px 11px;
+  background: linear-gradient(180deg, rgba(var(--bk), .1), rgba(var(--bk), .03)); box-shadow: inset 0 0 0 1px rgba(var(--bk), .35), inset 0 2px 0 rgba(var(--bk), .6);
+  text-align: left;
+}
+.bp-prelines .bpp-book.plat-p6 { --bk: 77,176,255; }
+.bp-prelines .bpp-book.plat-ud { --bk: 157,136,255; }
+.bp-prelines .bpp-book.plat-pp { --bk: 255,120,190; }
+.bp-prelines .bpp-book.plat-betr { --bk: 94,229,160; }
+.bp-prelines .bpp-book.plat-dk { --bk: 120,220,90; }
+.bp-prelines .bpp-book b { font: 700 10px/1 'JetBrains Mono', monospace; letter-spacing: .12em; text-transform: uppercase; color: rgb(var(--bk)); }
+.bp-prelines .bpp-book span { font: 600 14px/1.2 'Space Grotesk', sans-serif; color: var(--text); }
+.bp-prelines .bpp-book i { font: 500 10px/1 'JetBrains Mono', monospace; font-style: normal; color: var(--text3); }
+.bp-prelines .bpp-book.late span { color: var(--gold); }
+.bp-prelines .bpp-foot { margin-top: 6px; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 10px 14px; }
+.bp-prelines .bpp-sched, .bp-prelines .bpp-note { font: 500 11.5px/1.4 'JetBrains Mono', monospace; color: var(--text2); }
+.bp-prelines .bpp-sched[hidden] { display: none; }
+.bp-prelines .bpp-fetch {
+  padding: 8px 14px; border-radius: 3px 11px; cursor: pointer; border: 1px solid rgba(248,198,74,.6);
+  background: linear-gradient(180deg, rgba(248,198,74,.18), rgba(248,198,74,.06)); color: var(--gold);
+  font: 700 11px/1 'JetBrains Mono', monospace; letter-spacing: .12em; text-transform: uppercase;
+}
+.bp-prelines .bpp-fetch:hover { background: linear-gradient(180deg, rgba(248,198,74,.28), rgba(248,198,74,.1)); }
+.bp-prelines .bpp-fetch:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
 </style>
 </head>
 <body>
