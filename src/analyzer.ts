@@ -32223,7 +32223,7 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
     .filter(d => d.unresolved > 0 || d.total > 0) // hide empty shell events
     .map(d =>
       `<div class="event-row" style="opacity:0.6">
-        <div class="event-pct" style="font-size:9px;color:var(--text-muted)">SOON</div>
+        <div class="event-pct" style="font-size:10px;color:var(--text-muted)">SOON</div>
         <div style="flex:1"><div class="best-pick-name" style="font-size:12px">${d.display}</div><div class="evr-chips"><span class="evr-chip pending">${d.unresolved} LINES ARCHIVED · AWAITING RESULTS</span></div></div>
         ${deleteBtn(d.display)}
       </div>`
@@ -32374,7 +32374,7 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
     const lowN = d.total < 5;
     // Don't color-grade until 5+ samples — small samples produce misleading red/green signals
     const color = lowN ? 'var(--text-muted)' : pct >= 65 ? 'var(--green)' : pct >= 45 ? 'var(--amber)' : 'var(--red)';
-    const nTag = lowN ? ` <span style="opacity:0.5;font-size:9px">(n=${d.total})</span>` : '';
+    const nTag = lowN ? ` <span style="opacity:0.5;font-size:10px">(n=${d.total})</span>` : '';
     // Direction split: the aggregate hides the actionable read ("trust FP
     // overs, fade FP unders"). Same 5-sample rule before color-grading.
     const splitRow = (arrow: string, dirLabel: string, h: number, t: number): string => {
@@ -32422,7 +32422,7 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
     const clvColor = lowN ? 'var(--text-muted)' : avgClv > 0.1 ? 'var(--green)' : avgClv < -0.1 ? 'var(--red)' : 'var(--amber)';
     const beatColor = lowN ? 'var(--text-muted)' : beatPct >= 55 ? 'var(--green)' : beatPct >= 45 ? 'var(--amber)' : 'var(--red)';
     const hitStr = d.resolvedCount > 0 ? ` · <span style="opacity:0.8">${Math.round((d.hitCount / d.resolvedCount) * 100)}% hit</span>` : '';
-    const nTag = lowN ? ` <span style="opacity:0.5;font-size:9px">(n=${d.picks})</span>` : ` <span style="opacity:0.5;font-size:9px">(n=${d.picks})</span>`;
+    const nTag = lowN ? ` <span style="opacity:0.5;font-size:10px">(n=${d.picks})</span>` : ` <span style="opacity:0.5;font-size:10px">(n=${d.picks})</span>`;
     // CLV validation split: hit rate when the entry beat the close vs when it
     // didn't. A real gap means line movement is confirming the picks; no gap
     // means CLV is noise for this stat. Same 5-sample color floor as elsewhere.
@@ -32470,7 +32470,7 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
           clvSplit('OTHER', d.nonPosHit, d.nonPosResolved, 'Picks where the close was flat or moved against you — hit rate')
         }${gapVerdict}</span>`
       : '';
-    return `<span class="archive-stat-badge" style="--asb-tone:${clvColor}"><span class="asb-label">${label}</span><span class="asb-val"><span class="asb-big" style="color:${clvColor};font-weight:700">${avgClv > 0 ? '+' : ''}${avgClv.toFixed(2)}</span> <span class="asb-sub" style="opacity:0.7;font-size:9px"><span class="asb-dot">· </span><span style="color:${beatColor}">${beatPct}% beat</span>${hitStr}${nTag}</span></span>${splits}</span>`;
+    return `<span class="archive-stat-badge" style="--asb-tone:${clvColor}"><span class="asb-label">${label}</span><span class="asb-val"><span class="asb-big" style="color:${clvColor};font-weight:700">${avgClv > 0 ? '+' : ''}${avgClv.toFixed(2)}</span> <span class="asb-sub" style="opacity:0.7;font-size:10px"><span class="asb-dot">· </span><span style="color:${beatColor}">${beatPct}% beat</span>${hitStr}${nTag}</span></span>${splits}</span>`;
   };
   const entryClvHtml = `
     <div class="archive-stat-summary">
@@ -32593,11 +32593,11 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
       const col = isPos ? 'var(--green)' : 'var(--red)';
       const platLabel = PLAT_LABELS[plat] || plat.toUpperCase();
       return `<div class="bcs-bar" title="${platLabel} · avg edge ${avgEdge > 0 ? '+' : ''}${avgEdge} · n=${total} · bar is scaled within ${label} only (full width = ±${statScale.toFixed(1)}), because ${label} is not measured in the same unit as the stats above and below it" style="display:flex;align-items:center;gap:4px">
-        <span style="font-size:9px;color:var(--text-muted);min-width:26px;text-align:right">${platLabel}</span>
+        <span style="font-size:10px;color:var(--text-muted);min-width:26px;text-align:right">${platLabel}</span>
         <div class="bcs-track" style="width:100px;background:var(--surface2);border-radius:2px;height:8px;overflow:hidden">
           <div style="height:100%;width:${pctBar}%;background:${col};border-radius:2px;opacity:0.85"></div>
         </div>
-        <span style="font-size:9px;color:${col};min-width:30px">${avgEdge > 0 ? '+' : ''}${avgEdge}</span>
+        <span style="font-size:10px;color:${col};min-width:30px">${avgEdge > 0 ? '+' : ''}${avgEdge}</span>
       </div>`;
     }).join('');
     return `<div class="bcs-row" style="display:flex;align-items:flex-start;gap:6px;margin-bottom:6px">
@@ -32608,7 +32608,7 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
 
   const biasChartHtml = biasByStatHtml
     ? `<div class="bcs-wrap" style="margin:8px 0 10px 0;padding:8px 10px;background:var(--surface2);border-radius:6px">
-        <div class="bcs-title" style="font-size:9px;color:var(--text-muted);margin-bottom:6px;text-transform:uppercase;letter-spacing:0.08em">Avg Edge by Stat (+ = result beats line)</div>
+        <div class="bcs-title" style="font-size:10px;color:var(--text-muted);margin-bottom:6px;text-transform:uppercase;letter-spacing:0.08em">Avg Edge by Stat (+ = result beats line)</div>
         <div class="bcs-grid">${biasByStatHtml}</div>
        </div>`
     : '';
@@ -33241,20 +33241,20 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
   const gradingDashboardHtml = gradingTotalPicks > 0 ? `
     <div class="grd-pair"><div class="grd-col grd-lean">
     <div style="margin-bottom:10px">
-      <span style="font-family:'JetBrains Mono',monospace;font-size:9px;color:var(--text3);text-transform:uppercase;letter-spacing:0.1em" title="The LEAN ENGINE's picks (ai_lean_snapshots_v1) — what this panel and the Calibration Curve have always measured. It is NOT what Best Picks served; that is the block below.">Lean engine · by confidence grade — ${gradingTotalPicks} graded picks${leanRate != null ? ` · <b style="color:${leanRate >= 53 ? 'var(--green)' : 'var(--red)'}">${leanRate}%</b>` : ''}</span>
+      <span style="font-family:'JetBrains Mono',monospace;font-size:10px;color:var(--text3);text-transform:uppercase;letter-spacing:0.1em" title="The LEAN ENGINE's picks (ai_lean_snapshots_v1) — what this panel and the Calibration Curve have always measured. It is NOT what Best Picks served; that is the block below.">Lean engine · by confidence grade — ${gradingTotalPicks} graded picks${leanRate != null ? ` · <b style="color:${leanRate >= 53 ? 'var(--green)' : 'var(--red)'}">${leanRate}%</b>` : ''}</span>
     </div>
     ${gradeBreakdownHtml ? `<div style="margin-bottom:14px">${gradeBreakdownHtml}</div>` : ''}
     </div>
     ${boardBreakdownHtml ? `<div class="grd-col grd-board" style="margin-bottom:14px">
       <div style="margin-bottom:6px">
-        <span style="font-family:'JetBrains Mono',monospace;font-size:9px;color:var(--text3);text-transform:uppercase;letter-spacing:0.1em" title="What BEST PICKS actually served (best_picks_snapshots_v1), graded by the identical rule as the block above. These are two different populations — Best Picks runs its own lean engine — and until GLOW-UP 446 nothing in the app graded this one, so the healthy curve above was describing picks you were not betting.">Best Picks board · same grader — ${boardTotal} graded picks${boardRate != null ? ` · <b style="color:${boardRate >= 53 ? 'var(--green)' : 'var(--red)'}">${boardRate}%</b>` : ''}</span>
-        ${!boardMono ? `<span style="font-family:'JetBrains Mono',monospace;font-size:8.5px;color:var(--amber);margin-left:8px;border:1px solid rgba(240,180,40,0.3);border-radius:3px;padding:1px 5px" title="The board's grades do not descend A→D: a higher grade is not landing more often than a lower one. Confidence is carrying no information about whether the pick hits. The lean engine's curve above IS monotonic, so the recalibration that works there is not reaching here.">⚠ NOT MONOTONIC</span>` : ''}
+        <span style="font-family:'JetBrains Mono',monospace;font-size:10px;color:var(--text3);text-transform:uppercase;letter-spacing:0.1em" title="What BEST PICKS actually served (best_picks_snapshots_v1), graded by the identical rule as the block above. These are two different populations — Best Picks runs its own lean engine — and until GLOW-UP 446 nothing in the app graded this one, so the healthy curve above was describing picks you were not betting.">Best Picks board · same grader — ${boardTotal} graded picks${boardRate != null ? ` · <b style="color:${boardRate >= 53 ? 'var(--green)' : 'var(--red)'}">${boardRate}%</b>` : ''}</span>
+        ${!boardMono ? `<span style="font-family:'JetBrains Mono',monospace;font-size:10px;color:var(--amber);margin-left:8px;border:1px solid rgba(240,180,40,0.3);border-radius:3px;padding:1px 5px" title="The board's grades do not descend A→D: a higher grade is not landing more often than a lower one. Confidence is carrying no information about whether the pick hits. The lean engine's curve above IS monotonic, so the recalibration that works there is not reaching here.">⚠ NOT MONOTONIC</span>` : ''}
       </div>
       ${boardBreakdownHtml}
     </div>` : ''}
     </div>
     ${platStatHtml ? `<div class="ps-wrap" style="margin-bottom:14px;padding:10px 12px;background:var(--bg3);border:1px solid var(--border);border-radius:6px">
-      <div style="font-family:'JetBrains Mono',monospace;font-size:9px;color:var(--text3);text-transform:uppercase;letter-spacing:0.1em;margin-bottom:8px">Platform x Stat Hit Rates</div>
+      <div style="font-family:'JetBrains Mono',monospace;font-size:10px;color:var(--text3);text-transform:uppercase;letter-spacing:0.1em;margin-bottom:8px">Platform x Stat Hit Rates</div>
       ${platStatHtml}
     </div>` : ''}
     ${bestCombos.length || worstCombos.length ? `<div style="display:flex;gap:12px;flex-wrap:wrap">
@@ -36813,20 +36813,20 @@ async function renderCalibrationPanel(container: HTMLElement): Promise<void> {
     const actualColor = actualRate >= predicted - 3 ? 'var(--green)' : actualRate >= predicted - 12 ? 'var(--amber)' : 'var(--red)';
     const lowN = b.total < CALIB_THIN_N;
     return `<div class="calib-col" style="display:flex;flex-direction:column;align-items:center;gap:2px;flex:1;min-width:42px">
-      <div class="calib-col-diff" style="font-size:9px;color:${diffColor};font-weight:700${lowN ? ';opacity:0.5' : ''}">${diffSign}${diff}%</div>
+      <div class="calib-col-diff" style="font-size:10px;color:${diffColor};font-weight:700${lowN ? ';opacity:0.5' : ''}">${diffSign}${diff}%</div>
       <div class="calib-col-plot bp-flex-end" style="position:relative;width:100%;height:${maxBarH}px;display:flex;align-items:flex-end;justify-content:center">
         <i class="calib-be" style="bottom:${Math.round((pickemGoalpost(_pickemProfile).pct / 100) * maxBarH)}px" title="${pickemGoalpost(_pickemProfile).pct}% breakeven (a leg of your usual slip, ${pickemGoalpost(_pickemProfile).label}): buckets whose bar clears this line profit"></i>
         <div class="calib-pred" style="position:absolute;bottom:0;width:60%;height:${predictedH}px;background:rgba(125,145,190,0.12);border:1px dashed rgba(125,145,190,0.3);border-radius:3px" title="Predicted: ${predicted}%"></div>
         <div class="calib-act" style="--act-c:${actualColor};position:relative;width:50%;height:${actualH}px;background:${actualColor};opacity:${lowN ? 0.45 : 0.85};border-radius:4px 4px 2px 2px;box-shadow:0 0 10px ${actualColor};z-index:1" title="Actual: ${actualRate}% (${b.hits}/${b.total})"></div>
       </div>
       <div style="font-size:10px;font-weight:700;color:var(--text)">${actualRate}%</div>
-      <div style="font-size:9px;color:var(--text-muted)">${b.rangeLabel}</div>
-      <div style="font-size:8px;color:var(--text-muted);opacity:0.6">n=${b.total}</div>
+      <div style="font-size:10px;color:var(--text-muted)">${b.rangeLabel}</div>
+      <div style="font-size:10px;color:var(--text-muted);opacity:0.6">n=${b.total}</div>
     </div>`;
   }).filter(Boolean).join('');
 
   const curveHtml = activeBuckets.length >= 2
-    ? `<div class="calib-legend" style="font-size:9px;color:var(--text-muted);margin-bottom:8px">Dashed = predicted confidence · Solid = actual hit rate · Green = well-calibrated · <span class="calib-be-key">┄ ${pickemGoalpost(_pickemProfile).pct}% breakeven</span></div>
+    ? `<div class="calib-legend" style="font-size:10px;color:var(--text-muted);margin-bottom:8px">Dashed = predicted confidence · Solid = actual hit rate · Green = well-calibrated · <span class="calib-be-key">┄ ${pickemGoalpost(_pickemProfile).pct}% breakeven</span></div>
        <div class="bp-flex-end" style="display:flex;gap:3px;align-items:flex-end;padding:6px 0 0 0">${curveBarHtml}</div>`
     : `<div class="archive-empty-state"><div class="archive-empty-icon">📊</div><div class="archive-empty-text">Need picks across at least 2 confidence ranges for a meaningful curve.</div></div>`;
 
@@ -36855,7 +36855,7 @@ async function renderCalibrationPanel(container: HTMLElement): Promise<void> {
   }).filter(Boolean).join('');
 
   const curveBody = curveHtml + (statMiniHtml ? `<div class="cps" style="margin-top:10px;padding-top:8px;border-top:1px solid rgba(125,145,190,0.1)">
-    <div style="font-size:9px;color:var(--text-muted);text-transform:uppercase;letter-spacing:0.08em;margin-bottom:4px">Per-Stat Calibration</div>
+    <div style="font-size:10px;color:var(--text-muted);text-transform:uppercase;letter-spacing:0.08em;margin-bottom:4px">Per-Stat Calibration</div>
     ${statMiniHtml}
   </div>` : '');
 
@@ -37192,7 +37192,7 @@ async function renderCalibrationPanel(container: HTMLElement): Promise<void> {
     return `<tr>
       <td>${b.rangeLabel}</td>
       <td style="text-align:center">${b.midpoint}%</td>
-      <td style="text-align:center"><span class="calib-recal-arrow">→</span><span class="calib-recal-adjusted" style="color:${deltaColor}">${applied}%</span><br><span style="font-size:9px;color:var(--text-muted)" title="Raw empirical hit rate before shrinkage toward the confidence prior">raw ${rawRate}%</span></td>
+      <td style="text-align:center"><span class="calib-recal-arrow">→</span><span class="calib-recal-adjusted" style="color:${deltaColor}">${applied}%</span><br><span style="font-size:10px;color:var(--text-muted)" title="Raw empirical hit rate before shrinkage toward the confidence prior">raw ${rawRate}%</span></td>
       <td style="text-align:center"><span class="calib-recal-delta" style="color:${deltaColor}">${delta > 0 ? '+' : ''}${delta}</span></td>
       <td style="text-align:center">${origGrade}${gradeChanged ? ` <span class="calib-recal-arrow">→</span> <span style="color:${deltaColor};font-weight:700">${newGrade}</span>` : ''}</td>
       <td style="text-align:center;color:var(--text-muted)">${b.total}</td>
@@ -37211,7 +37211,7 @@ async function renderCalibrationPanel(container: HTMLElement): Promise<void> {
       const delta = applied - b.midpoint;
       const col = delta > 0 ? 'var(--green)' : delta < -5 ? 'var(--red)' : 'var(--amber)';
       // 895: classes so the phone can lay these out as a tidy tile grid (desktop look unchanged)
-      return `<span class="prs-chip" style="--prs-c:${col};font-size:10px;padding:2px 6px;border-radius:4px;background:var(--surface2)" title="Raw empirical hit rate: ${rawRate}% (${b.hits}/${b.total}); shrunk toward the ${b.midpoint}% prior"><span class="prs-r">${b.rangeLabel}<span class="prs-colon">:</span></span> <span class="prs-v" style="color:${col};font-weight:600">${applied}%</span> <span class="prs-d" style="color:${col};font-size:9px">(${delta > 0 ? '+' : ''}${delta})</span></span>`;
+      return `<span class="prs-chip" style="--prs-c:${col};font-size:10px;padding:2px 6px;border-radius:4px;background:var(--surface2)" title="Raw empirical hit rate: ${rawRate}% (${b.hits}/${b.total}); shrunk toward the ${b.midpoint}% prior"><span class="prs-r">${b.rangeLabel}<span class="prs-colon">:</span></span> <span class="prs-v" style="color:${col};font-weight:600">${applied}%</span> <span class="prs-d" style="color:${col};font-size:10px">(${delta > 0 ? '+' : ''}${delta})</span></span>`;
     }).join(' ');
     return `<div class="calib-recal-after prs-row" style="margin-top:8px"><span class="prs-k" style="font-size:10px;font-weight:700;color:var(--text);margin-right:6px">${label}<span class="prs-colon">:</span></span>${rows}</div>`;
   }).filter(Boolean).join('');
@@ -37346,7 +37346,7 @@ async function renderCalibrationPanel(container: HTMLElement): Promise<void> {
   // Edge Finder — best platform recommendations
   const edgeFinderHtml = bestPicks.length > 0
     ? `<div class="bias-edge-finder">
-        <div style="font-size:9px;color:var(--text-muted);text-transform:uppercase;letter-spacing:0.08em;margin-bottom:8px">Edge Finder — Best Platform by Stat + Direction</div>
+        <div style="font-size:10px;color:var(--text-muted);text-transform:uppercase;letter-spacing:0.08em;margin-bottom:8px">Edge Finder — Best Platform by Stat + Direction</div>
         <div class="bias-edge-grid">${bestPicks.map(bp => {
           const label = PLAT_LABEL_MAP[bp.platform] || bp.platform.toUpperCase();
           const color = PLAT_COLORS[bp.platform] || 'var(--text)';
@@ -37388,7 +37388,7 @@ async function renderCalibrationPanel(container: HTMLElement): Promise<void> {
       return `<tr><td class="bias-heat-label">${STAT_SHORT[st]}</td>${cells}</tr>`;
     }).join('');
     return `<div style="margin-top:12px">
-      <div style="font-size:9px;color:var(--text-muted);text-transform:uppercase;letter-spacing:0.08em;margin-bottom:6px">Avg Edge Heatmap (green = soft for over · red = soft for under)</div>
+      <div style="font-size:10px;color:var(--text-muted);text-transform:uppercase;letter-spacing:0.08em;margin-bottom:6px">Avg Edge Heatmap (green = soft for over · red = soft for under)</div>
       <table class="bias-heatmap"><thead><tr><th></th>${headerCells}</tr></thead><tbody>${rows}</tbody></table>
     </div>`;
   })();
@@ -40230,8 +40230,8 @@ function buildModelRivalryPanel(lean: LeanResult): string {
     return `<div class="mr-card is-${model.lean === 'over' ? 'over' : model.lean === 'under' ? 'under' : 'push'}" style="display:flex;justify-content:space-between;gap:10px;padding:8px 10px;border-radius:10px;border:1px solid ${border};background:${bg}">
       <div style="min-width:0">
         <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
-          <span style="font-size:10px;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;color:${tone}">${model.label}</span>${(() => { const r = _fpBrainRec?.records?.[model.model]; const n = r ? r.hit + r.miss : 0; const w = fpBrainW(model.model); return `<span style="font-size:9px;color:var(--text3);letter-spacing:0.04em" title="${n ? `This brain's FP calls on past cards: ${r!.hit}–${r!.miss}. ` : 'No graded calls yet. '}${n >= BRAIN_MIN_N ? `Its vote counts ×${w}.` : `Its vote counts the same as the others until it has ${BRAIN_MIN_N} graded calls.`}">${n ? `${r!.hit}–${r!.miss}` : 'no record'} · ×${w}</span>`; })()}
-          ${model.model === lean.rivalryStrongDissent ? `<span style="font-size:9px;padding:2px 6px;border-radius:999px;background:rgba(255,184,77,0.12);border:1px solid rgba(255,184,77,0.35);color:#ffbe6b;letter-spacing:0.08em;text-transform:uppercase">Dissent</span>` : ''}
+          <span style="font-size:10px;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;color:${tone}">${model.label}</span>${(() => { const r = _fpBrainRec?.records?.[model.model]; const n = r ? r.hit + r.miss : 0; const w = fpBrainW(model.model); return `<span style="font-size:10px;color:var(--text3);letter-spacing:0.04em" title="${n ? `This brain's FP calls on past cards: ${r!.hit}–${r!.miss}. ` : 'No graded calls yet. '}${n >= BRAIN_MIN_N ? `Its vote counts ×${w}.` : `Its vote counts the same as the others until it has ${BRAIN_MIN_N} graded calls.`}">${n ? `${r!.hit}–${r!.miss}` : 'no record'} · ×${w}</span>`; })()}
+          ${model.model === lean.rivalryStrongDissent ? `<span style="font-size:10px;padding:2px 6px;border-radius:999px;background:rgba(255,184,77,0.12);border:1px solid rgba(255,184,77,0.35);color:#ffbe6b;letter-spacing:0.08em;text-transform:uppercase">Dissent</span>` : ''}
         </div>
         <div style="font-size:10px;color:var(--text2);margin-top:4px">${model.note}</div>
       </div>
@@ -40290,7 +40290,7 @@ function buildFairValuePanel(lean: LeanResult): string {
     .map(m => {
       const tone = m.lean === 'over' ? 'var(--green)' : m.lean === 'under' ? 'var(--red)' : 'var(--text2)';
       return `<div style="text-align:center;min-width:58px">
-        <div style="font-size:9px;text-transform:uppercase;letter-spacing:0.08em;color:var(--text2);margin-bottom:3px">${m.label}</div>
+        <div style="font-size:10px;text-transform:uppercase;letter-spacing:0.08em;color:var(--text2);margin-bottom:3px">${m.label}</div>
         <div style="font-size:13px;font-weight:700;color:${tone}">${m.projected!.toFixed(1)}</div>
       </div>`;
     }).join('');
@@ -40315,7 +40315,7 @@ function buildFairValuePanel(lean: LeanResult): string {
         ? 'rgba(240,192,64,0.30)'
         : 'rgba(125,145,190,0.18)';
     const bestTag = perBook.length > 1 && b === perBook[0] && bAbs >= 2
-      ? `<span style="font-size:8px;padding:1px 5px;border-radius:999px;background:rgba(72,199,142,0.12);border:1px solid rgba(72,199,142,0.35);color:var(--green);letter-spacing:0.08em;text-transform:uppercase;margin-left:6px">Best</span>`
+      ? `<span style="font-size:10px;padding:1px 5px;border-radius:999px;background:rgba(72,199,142,0.12);border:1px solid rgba(72,199,142,0.35);color:var(--green);letter-spacing:0.08em;text-transform:uppercase;margin-left:6px">Best</span>`
       : '';
     return `<div class="fv-book ${bAbs >= 2 ? (bEdge > 0 ? 'is-over' : 'is-under') : 'is-flat'}" style="display:flex;justify-content:space-between;align-items:center;padding:6px 10px;border-radius:8px;border:1px solid ${bBorder};background:${bBg}">
       <div style="display:flex;align-items:center;gap:6px">
@@ -40325,7 +40325,7 @@ function buildFairValuePanel(lean: LeanResult): string {
       </div>
       <div style="text-align:right">
         <span style="font-size:12px;font-weight:700;color:${bColor}">${bEdge > 0 ? '+' : ''}${bEdge.toFixed(1)}</span>
-        <span style="font-size:9px;color:var(--text2);margin-left:4px">pts</span>
+        <span style="font-size:10px;color:var(--text2);margin-left:4px">pts</span>
       </div>
     </div>`;
   }).join('');
@@ -40340,7 +40340,7 @@ function buildFairValuePanel(lean: LeanResult): string {
       <div class="${sigToneClass(edgeColor)}" style="padding:3px 10px;border-radius:999px;background:${edgeBg};border:1px solid ${edgeColor}40">
         <span style="font-size:11px;font-weight:700;color:${edgeColor}">${edge > 0 ? '+' : ''}${edge.toFixed(1)} ${edgeDir}</span>
       </div>
-      <span style="font-size:9px;color:var(--text2);text-transform:uppercase;letter-spacing:0.06em">${tierLabel}</span>
+      <span style="font-size:10px;color:var(--text2);text-transform:uppercase;letter-spacing:0.06em">${tierLabel}</span>
     </div>
     <div style="font-size:10px;color:var(--text2);margin-bottom:10px">Confidence-weighted projection from 4 rivalry models vs the book${perBook.length > 1 ? 's' : ''} line.</div>
     ${modelCells ? `<div class="fv-models" style="display:flex;justify-content:space-around;padding:8px 6px;border-radius:10px;background:rgba(125,145,190,0.06);border:1px solid rgba(125,145,190,0.15);margin-bottom:10px">${modelCells}</div>` : ''}
@@ -40359,13 +40359,13 @@ function buildPayoutEVPanel(
   const evColor = ev >= 10 ? 'var(--green)' : ev >= 3 ? 'var(--amber)' : ev > 0 ? 'var(--text2)' : 'var(--red)';
   const evBg = ev >= 10 ? 'rgba(72,199,142,0.10)' : ev >= 3 ? 'rgba(240,192,64,0.10)' : ev > 0 ? 'rgba(125,145,190,0.08)' : 'rgba(255,100,100,0.10)';
   const vigLabel = evDetail.vig != null
-    ? `<span style="font-size:9px;color:${evDetail.vig > 5 ? 'var(--red)' : evDetail.vig > 3 ? 'var(--amber)' : 'var(--green)'};margin-left:6px">${evDetail.vig}% vig</span>`
+    ? `<span style="font-size:10px;color:${evDetail.vig > 5 ? 'var(--red)' : evDetail.vig > 3 ? 'var(--amber)' : 'var(--green)'};margin-left:6px">${evDetail.vig}% vig</span>`
     : '';
   // GLOW-UP 605 — Live: a sportsbook's posted odds · Slip: a pick'em book's payouts
   // for your usual slip there · Est: an assumed price.
   const sourceLabel = evDetail.priceKind === 'assumed'
-    ? '<span style="font-size:8px;padding:1px 5px;border-radius:999px;background:rgba(125,145,190,0.10);border:1px solid rgba(125,145,190,0.25);color:var(--text2);letter-spacing:0.06em;text-transform:uppercase;margin-left:6px">Est</span>'
-    : `<span style="font-size:8px;padding:1px 5px;border-radius:999px;background:rgba(72,199,142,0.10);border:1px solid rgba(72,199,142,0.25);color:var(--green);letter-spacing:0.06em;text-transform:uppercase;margin-left:6px">${evDetail.priceKind === 'slip' ? 'Slip' : 'Live'}</span>`;
+    ? '<span style="font-size:10px;padding:1px 5px;border-radius:999px;background:rgba(125,145,190,0.10);border:1px solid rgba(125,145,190,0.25);color:var(--text2);letter-spacing:0.06em;text-transform:uppercase;margin-left:6px">Est</span>'
+    : `<span style="font-size:10px;padding:1px 5px;border-radius:999px;background:rgba(72,199,142,0.10);border:1px solid rgba(72,199,142,0.25);color:var(--green);letter-spacing:0.06em;text-transform:uppercase;margin-left:6px">${evDetail.priceKind === 'slip' ? 'Slip' : 'Live'}</span>`;
 
   const profitLabel = `${evDetail.priceShort} · needs ${(evDetail.breakEven * 100).toFixed(1)}%`;
 
@@ -40375,9 +40375,9 @@ function buildPayoutEVPanel(
     const bBg = b.ev >= 10 ? 'rgba(72,199,142,0.08)' : b.ev >= 3 ? 'rgba(240,192,64,0.08)' : b.ev > 0 ? 'rgba(125,145,190,0.06)' : 'rgba(255,100,100,0.08)';
     const bBorder = b.ev >= 10 ? 'rgba(72,199,142,0.30)' : b.ev >= 3 ? 'rgba(240,192,64,0.30)' : 'rgba(125,145,190,0.18)';
     const oddsStr = Math.abs(b.odds) >= 100 ? (b.odds > 0 ? `+${b.odds}` : `${b.odds}`) : `${b.odds.toFixed(2)}x`;
-    const vigStr = b.vig != null ? `<span style="font-size:9px;color:${b.vig > 5 ? 'var(--red)' : b.vig > 3 ? 'var(--amber)' : 'var(--green)'};margin-left:4px">${b.vig}%</span>` : '';
+    const vigStr = b.vig != null ? `<span style="font-size:10px;color:${b.vig > 5 ? 'var(--red)' : b.vig > 3 ? 'var(--amber)' : 'var(--green)'};margin-left:4px">${b.vig}%</span>` : '';
     const bestTag = b.isBest && perBookEv.length > 1
-      ? `<span style="font-size:8px;padding:1px 5px;border-radius:999px;background:rgba(72,199,142,0.12);border:1px solid rgba(72,199,142,0.35);color:var(--green);letter-spacing:0.08em;text-transform:uppercase;margin-left:6px">Best</span>`
+      ? `<span style="font-size:10px;padding:1px 5px;border-radius:999px;background:rgba(72,199,142,0.12);border:1px solid rgba(72,199,142,0.35);color:var(--green);letter-spacing:0.08em;text-transform:uppercase;margin-left:6px">Best</span>`
       : '';
     return `<div class="fv-book ${b.ev >= 10 ? 'is-good' : b.ev > 0 ? 'is-flat' : 'is-bad'}" style="display:flex;justify-content:space-between;align-items:center;padding:6px 10px;border-radius:8px;border:1px solid ${bBorder};background:${bBg}">
       <div style="display:flex;align-items:center;gap:6px">
@@ -40387,7 +40387,7 @@ function buildPayoutEVPanel(
       </div>
       <div style="text-align:right">
         <span style="font-size:12px;font-weight:700;color:${bColor}">${b.ev > 0 ? '+' : ''}${b.ev}%</span>
-        <span style="font-size:9px;color:var(--text2);margin-left:4px">EV</span>
+        <span style="font-size:10px;color:var(--text2);margin-left:4px">EV</span>
       </div>
     </div>`;
   }).join('');
@@ -40399,7 +40399,7 @@ function buildPayoutEVPanel(
         <span style="font-size:14px;font-weight:800;color:${evColor}">${ev > 0 ? '+' : ''}${ev}%</span>
       </div>
       ${sourceLabel}${vigLabel}
-      <span style="font-size:9px;color:var(--text2)">${profitLabel}</span>
+      <span style="font-size:10px;color:var(--text2)">${profitLabel}</span>
     </div>
     <div style="font-size:10px;color:var(--text2);margin-bottom:8px">${evDetail.priceNote} Win prob ${Math.round(evDetail.prob * 100)}% × ${(1 + evDetail.profit).toFixed(3)} return − 1.</div>
     ${bookRows ? `<div style="display:grid;gap:6px;margin-top:6px">${bookRows}</div>` : ''}
@@ -40813,28 +40813,28 @@ function buildSimilarOpponentPanel(
     const overCount = withFP.filter(m => m.betrFP! > fpLine).length;
     const pct = Math.round(overCount / withFP.length * 100);
     const color = pct >= 60 ? '#1bdc88' : pct <= 40 ? '#ff6c88' : 'var(--text2)';
-    fpOverHtml = `<div style="font-size:9.5px;color:${color};margin-top:2px">vs similar: ${overCount}/${withFP.length} (${pct}%) went OVER ${fpLine} FP</div>`;
+    fpOverHtml = `<div style="font-size:10px;color:${color};margin-top:2px">vs similar: ${overCount}/${withFP.length} (${pct}%) went OVER ${fpLine} FP</div>`;
   }
   let ssOverHtml = '';
   if (ssLine != null && withSS.length >= 2) {
     const overCount = withSS.filter(m => (m.fightResult.sigStr || 0) > ssLine).length;
     const pct = Math.round(overCount / withSS.length * 100);
     const color = pct >= 60 ? '#1bdc88' : pct <= 40 ? '#ff6c88' : 'var(--text2)';
-    ssOverHtml = `<div style="font-size:9.5px;color:${color};margin-top:2px">vs similar: ${overCount}/${withSS.length} (${pct}%) went OVER ${ssLine} SS</div>`;
+    ssOverHtml = `<div style="font-size:10px;color:${color};margin-top:2px">vs similar: ${overCount}/${withSS.length} (${pct}%) went OVER ${ssLine} SS</div>`;
   }
   let ssR1OverHtml = '';
   if (ssR1Line != null && withR1SS.length >= 2) {
     const overCount = withR1SS.filter(m => (m.fightResult.sigStrR1 || 0) > ssR1Line).length;
     const pct = Math.round(overCount / withR1SS.length * 100);
     const color = pct >= 60 ? '#1bdc88' : pct <= 40 ? '#ff6c88' : 'var(--text2)';
-    ssR1OverHtml = `<div style="font-size:9.5px;color:${color};margin-top:2px">vs similar: ${overCount}/${withR1SS.length} (${pct}%) went OVER ${ssR1Line} R1 SS</div>`;
+    ssR1OverHtml = `<div style="font-size:10px;color:${color};margin-top:2px">vs similar: ${overCount}/${withR1SS.length} (${pct}%) went OVER ${ssR1Line} R1 SS</div>`;
   }
   let tdOverHtml = '';
   if (tdLine != null && withTD.length >= 2) {
     const overCount = withTD.filter(m => (m.fightResult.td || 0) > tdLine).length;
     const pct = Math.round(overCount / withTD.length * 100);
     const color = pct >= 60 ? '#1bdc88' : pct <= 40 ? '#ff6c88' : 'var(--text2)';
-    tdOverHtml = `<div style="font-size:9.5px;color:${color};margin-top:2px">vs similar: ${overCount}/${withTD.length} (${pct}%) went OVER ${tdLine} TD</div>`;
+    tdOverHtml = `<div style="font-size:10px;color:${color};margin-top:2px">vs similar: ${overCount}/${withTD.length} (${pct}%) went OVER ${tdLine} TD</div>`;
   }
   let ctrlOverHtml = '';
   // ctrlLine is in minutes (decimal, e.g. 5.5 = 5:30); fightResult.ctrlSecs is in seconds.
@@ -40847,7 +40847,7 @@ function buildSimilarOpponentPanel(
     const mm = Math.floor(lineSecs / 60);
     const ss = Math.round(lineSecs % 60);
     const ctrlLabel = `${mm}:${String(ss).padStart(2, '0')}`;
-    ctrlOverHtml = `<div style="font-size:9.5px;color:${color};margin-top:2px">vs similar: ${overCount}/${withCtrl.length} (${pct}%) went OVER ${ctrlLabel} Ctrl</div>`;
+    ctrlOverHtml = `<div style="font-size:10px;color:${color};margin-top:2px">vs similar: ${overCount}/${withCtrl.length} (${pct}%) went OVER ${ctrlLabel} Ctrl</div>`;
   }
 
   // Build fight rows
@@ -40875,8 +40875,8 @@ function buildSimilarOpponentPanel(
     let fpBadge = '';
     if (fpLine != null && m.betrFP != null) {
       fpBadge = m.betrFP > fpLine
-        ? `<span style="color:#1bdc88;font-size:8px;margin-left:3px">▲</span>`
-        : `<span style="color:#ff6c88;font-size:8px;margin-left:3px">▼</span>`;
+        ? `<span style="color:#1bdc88;font-size:10px;margin-left:3px">▲</span>`
+        : `<span style="color:#ff6c88;font-size:10px;margin-left:3px">▼</span>`;
     }
 
     return `<div class="sim-opp-fight-row ${m.fightResult.result === 'win' ? 'sim-opp-w' : 'sim-opp-l'}">
@@ -40910,7 +40910,7 @@ function buildSimilarOpponentPanel(
 
   return `<div class="detail-panel soh-panel">
     <div class="detail-panel-title">Similar Opponent History</div>
-    <div style="font-size:9.5px;color:var(--text3);margin-bottom:6px">
+    <div style="font-size:10px;color:var(--text3);margin-bottom:6px">
       Current opponent profile: <span style="color:var(--text2)">${archLabel} · ${currentOppProfile.style} · ${currentOppProfile.slpm.toFixed(1)} SLpM · ${currentOppProfile.tdAvgPerFight.toFixed(1)} TD/fight · ${currentOppProfile.tdDef}% TD def</span>
     </div>
     ${avgRow}
@@ -40964,7 +40964,7 @@ function buildOpponentQualityPanel(db: FighterDB, fpLine: number | null, ssLine:
     if (!r) return '';
     const color = r.pct >= 60 ? '#48c78e' : r.pct <= 40 ? '#ff6464' : 'var(--text2)';
     return `<div class="style-hit-row">
-      <span class="style-hit-label" style="width:80px;font-size:9px">${label}</span>
+      <span class="style-hit-label" style="width:80px;font-size:10px">${label}</span>
       <div class="style-hit-bar-wrap"><div class="style-hit-bar ${r.pct>=55?'over-bar':'under-bar'}" data-fill-width="${r.pct}%" style="width:0%"></div></div>
       <span class="style-hit-pct" style="color:${color}">${r.pct}%</span>
       <span class="style-hit-count">${r.over}/${r.total}</span>
@@ -40978,7 +40978,7 @@ function buildOpponentQualityPanel(db: FighterDB, fpLine: number | null, ssLine:
   return `<div class="detail-panel oac-panel">
     <div class="detail-panel-title">Opponent Activity Context</div>
     ${flagHtml ? `<div class="lean-reason" style="margin-bottom:8px">${flagHtml}</div>` : ''}
-    <div style="font-size:9px;color:var(--text4);margin-bottom:4px">${withOppData.length} fights with opponent stat data</div>
+    <div style="font-size:10px;color:var(--text4);margin-bottom:4px">${withOppData.length} fights with opponent stat data</div>
     ${activeRows}${passiveRows}
   </div>`;
 }
@@ -41730,12 +41730,12 @@ function buildFighterRow(f: AnalyzerFighter, oppEntry: AnalyzerFighter|null, fig
         const note = clvBoost.delta > 0
           ? `Market validates ${lean.lean?.toUpperCase()}: line drifted ${driftStr} from open (${clvBoost.openLine}→${clvBoost.line}) on ${clvBoost.platform}.`
           : `Market disagrees with ${lean.lean?.toUpperCase()}: line drifted ${driftStr} from open (${clvBoost.openLine}→${clvBoost.line}) on ${clvBoost.platform}.`;
-        return ` <span style="color:${color};font-size:9px;font-weight:700" title="${note}">${arrow}${signed}</span>`;
+        return ` <span style="color:${color};font-size:10px;font-weight:700" title="${note}">${arrow}${signed}</span>`;
       })()
     : '';
   const confInlineLabel = confPct > 0
     ? recalConf != null && recalConf !== confPct
-      ? `<span class="lean-conf-inline" title="Original: ${rawConfPct}% ${lean.confidenceGrade || ''} · Recalibrated from historical accuracy${clvBoost ? ` · AI×CLV ${clvBoost.delta > 0 ? '+' : ''}${clvBoost.delta}` : ''}">${displayConf}%${gradeChipHtml} <span style="font-size:9px;opacity:0.6">↻</span>${clvTag}</span>`
+      ? `<span class="lean-conf-inline" title="Original: ${rawConfPct}% ${lean.confidenceGrade || ''} · Recalibrated from historical accuracy${clvBoost ? ` · AI×CLV ${clvBoost.delta > 0 ? '+' : ''}${clvBoost.delta}` : ''}">${displayConf}%${gradeChipHtml} <span style="font-size:10px;opacity:0.6">↻</span>${clvTag}</span>`
       : `<span class="lean-conf-inline" title="Confidence${lean.confidenceGrade ? ' ' + lean.confidenceGrade : ''}: ${rawConfPct}%${clvBoost ? ` · AI×CLV ${clvBoost.delta > 0 ? '+' : ''}${clvBoost.delta}` : ''}">${confPct}%${gradeChipHtml}${clvTag}</span>`
     : '';
   const activeLine = activePlatformLine(f);
@@ -42541,9 +42541,9 @@ function buildFighterRow(f: AnalyzerFighter, oppEntry: AnalyzerFighter|null, fig
   const archetypeFullName = formatCareerArchetypeLabel(archetypeProfile.careerLabel);
   const archetypeDesc = describeCareerArchetype(archetypeProfile.careerLabel);
   const archetypeTitle = `${archetypeFullName} — ${archetypeDesc}${archetypeProfile.matchupAlert !== 'none' ? ` · Matchup alert: ${formatMatchupAlertLabel(archetypeProfile.matchupAlert)}` : ''}`;
-  const archetypeBadgeHtml = `<span class="style-matchup-chip style-chip-default" title="${archetypeTitle.replace(/"/g, '&quot;')}" style="margin-left:6px;font-size:9px;padding:1px 6px">${shortCareerArchetypeLabel(archetypeProfile.careerLabel)}</span>`;
+  const archetypeBadgeHtml = `<span class="style-matchup-chip style-chip-default" title="${archetypeTitle.replace(/"/g, '&quot;')}" style="margin-left:6px;font-size:10px;padding:1px 6px">${shortCareerArchetypeLabel(archetypeProfile.careerLabel)}</span>`;
   const archetypeAlertHtml = archetypeProfile.matchupAlert !== 'none'
-    ? `<span class="style-matchup-chip" title="${formatMatchupAlertLabel(archetypeProfile.matchupAlert)}" style="margin-left:4px;font-size:9px;padding:1px 6px;background:rgba(255,100,100,0.12);border-color:rgba(255,100,100,0.32);color:#ff8f8f">${formatMatchupAlertLabel(archetypeProfile.matchupAlert)}</span>`
+    ? `<span class="style-matchup-chip" title="${formatMatchupAlertLabel(archetypeProfile.matchupAlert)}" style="margin-left:4px;font-size:10px;padding:1px 6px;background:rgba(255,100,100,0.12);border-color:rgba(255,100,100,0.32);color:#ff8f8f">${formatMatchupAlertLabel(archetypeProfile.matchupAlert)}</span>`
     : '';
   const avgFPPercentileLabel = peerPercentiles.avgFPPercentile >= 75 ? '🔴' : peerPercentiles.avgFPPercentile >= 50 ? '🟡' : '🟢';
   
@@ -43418,7 +43418,7 @@ function buildFighterRow(f: AnalyzerFighter, oppEntry: AnalyzerFighter|null, fig
           const totalEvents = Math.max(...Object.values(stats).map(d => d.total));
           return `<div class="archive-accuracy-badge" title="Archive hit rate for ${f.name} across ${totalEvents} settled event(s)">📊 ${parts.join(' · ')}</div>`;
         })()}
-        ${leanEvDetail != null ? `<div class="ev-label ${leanEvDetail.ev > 0 ? 'ev-pos' : leanEvDetail.ev < 0 ? 'ev-neg' : ''}" title="EV from ${Math.round(leanEvDetail.prob * 100)}% win prob${leanEvDetail.recalibrated ? ' (recalibrated from realized accuracy ↻)' : ''}. ${leanEvDetail.priceNote}${leanEvDetail.vig != null ? ` Vig ${leanEvDetail.vig}%.` : ''}">${leanEvDetail.isAssumedVig ? '~' : ''}EV: ${leanEvDetail.ev > 0 ? '+' : ''}${leanEvDetail.ev}%${leanEvDetail.recalibrated ? ' <span style="font-size:8px;opacity:0.6">↻</span>' : ''}${!leanEvDetail.isAssumedVig && leanEvDetail.vig != null ? ` <span style="color:${leanEvDetail.vig > 5 ? 'var(--red)' : leanEvDetail.vig > 3 ? 'var(--amber)' : 'var(--green)'};font-size:8px">(${leanEvDetail.vig}%)</span>` : ''}</div>` : ''}
+        ${leanEvDetail != null ? `<div class="ev-label ${leanEvDetail.ev > 0 ? 'ev-pos' : leanEvDetail.ev < 0 ? 'ev-neg' : ''}" title="EV from ${Math.round(leanEvDetail.prob * 100)}% win prob${leanEvDetail.recalibrated ? ' (recalibrated from realized accuracy ↻)' : ''}. ${leanEvDetail.priceNote}${leanEvDetail.vig != null ? ` Vig ${leanEvDetail.vig}%.` : ''}">${leanEvDetail.isAssumedVig ? '~' : ''}EV: ${leanEvDetail.ev > 0 ? '+' : ''}${leanEvDetail.ev}%${leanEvDetail.recalibrated ? ' <span style="font-size:10px;opacity:0.6">↻</span>' : ''}${!leanEvDetail.isAssumedVig && leanEvDetail.vig != null ? ` <span style="color:${leanEvDetail.vig > 5 ? 'var(--red)' : leanEvDetail.vig > 3 ? 'var(--amber)' : 'var(--green)'};font-size:10px">(${leanEvDetail.vig}%)</span>` : ''}</div>` : ''}
         ${weightedAvg != null ? `<div class="weighted-avg-label">W.Avg: ${weightedAvg.toFixed(1)}</div>` : ''}
         ${(() => {
           const fvEdge = lean.fairValueEdge;
@@ -43427,7 +43427,7 @@ function buildFighterRow(f: AnalyzerFighter, oppEntry: AnalyzerFighter|null, fig
           const absE = Math.abs(fvEdge);
           const col = absE >= 4 ? (fvEdge > 0 ? '#48c78e' : '#ff6464') : '#f0c040';
           const bg = absE >= 4 ? (fvEdge > 0 ? 'rgba(72,199,142,0.12)' : 'rgba(255,100,100,0.12)') : 'rgba(240,192,64,0.12)';
-          return `<div class="fair-value-chip" style="font-size:9px;padding:2px 7px;border-radius:6px;background:${bg};border:1px solid ${col}40;color:${col};letter-spacing:0.04em" title="Fair value ${fvVal.toFixed(1)} — edge ${fvEdge > 0 ? '+' : ''}${fvEdge.toFixed(1)} pts vs active line">FV ${fvEdge > 0 ? '+' : ''}${fvEdge.toFixed(1)}</div>`;
+          return `<div class="fair-value-chip" style="font-size:10px;padding:2px 7px;border-radius:6px;background:${bg};border:1px solid ${col}40;color:${col};letter-spacing:0.04em" title="Fair value ${fvVal.toFixed(1)} — edge ${fvEdge > 0 ? '+' : ''}${fvEdge.toFixed(1)} pts vs active line">FV ${fvEdge > 0 ? '+' : ''}${fvEdge.toFixed(1)}</div>`;
         })()}
       </div>
       <div class="row-expand-slot"><span class="expand-arrow">▼</span></div>

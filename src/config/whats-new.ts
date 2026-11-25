@@ -16,6 +16,11 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: '917', date: '2026-11-25', title: 'Easier to read: no text under 10px',
+    text: 'About 1,450 bits of text were set smaller than 10px, some at 7px: card labels like OPPONENT and STAND/MIN, chip counts, the digest labels and table notes. All of them are now 10px, on the laptop and the phone. On the fighter card the SS prediction\'s spread now sits under the number instead of being cut off.',
+    where: 'Everywhere, most visible on the fighter cards and My Bets',
+  },
+  {
     id: '914', date: '2026-11-25', title: 'Past cards\' fighters refresh on their own',
     text: 'The analyzer only fetched a fighter\'s UFCStats page when he was on the current board, so after a card his saved copy stayed as it was before the fight until he fought again. The Dossier, Repair from Cache and the weekly fighter profiles all read that old copy, and catching up meant pasting refetchFighters in the console. Now, three minutes after the board loads on the laptop, it finds fighters from the last 60 days of settled cards whose copy is missing that fight and fetches them one at a time, up to 25 per load (never on a card day). A fighter UFCStats has nothing new for waits three days before the next try.',
     where: 'Runs on its own (laptop only)',
