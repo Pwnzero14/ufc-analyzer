@@ -4779,3 +4779,36 @@ html.is-phone-web .tix-pick-off { opacity: .5; border-style: dashed; }
   }
   html.is-phone-web:not(#_):not(#__) #cardContainer .dg .dg-killers > .dg-kchip > small.would { opacity: 1; }
 }
+
+/* ═══ GLOW-UP 904 · Post-card digest LAST CARD tile + leg row tokens (looks only) ═══
+   The LAST CARD strip above "Legs, one by one" ran its label, card name,
+   killer note and four numbers together as loose wrapped text. It is now a
+   small panel: label, card name, the killer note, then four tiles (killed
+   and wasted, legs, slips, money). In the leg rows, "⇄ both" showed as a
+   bare floating arrow and the "1 sole" token was 7px; both are now readable
+   chips. */
+@media (max-width: 700px) {
+  html.is-phone-web:not(#_):not(#__) #cardContainer .dg .dg-prev {
+    display: grid !important; grid-template-columns: 1fr 1fr; gap: 6px !important; padding: 10px 11px 11px !important;
+    border-radius: 3px 12px 3px 12px !important; border: 1px solid rgba(125,145,190,.16);
+    box-shadow: inset 3px 0 0 rgba(240,192,64,.7) !important;
+    background: linear-gradient(135deg, rgba(240,192,64,.06), rgba(16,24,46,.5) 55%) !important;
+  }
+  html.is-phone-web:not(#_):not(#__) #cardContainer .dg .dg-prev > .dg-sub { grid-column: 1 / -1; font-size: 9.5px !important; letter-spacing: .18em !important; margin: 0 !important; }
+  html.is-phone-web:not(#_):not(#__) #cardContainer .dg .dg-prev > em { grid-column: 1 / -1; font-size: 13px !important; margin-top: -2px; color: #e8eefc !important; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  html.is-phone-web:not(#_):not(#__) #cardContainer .dg .dg-prev > .dg-prev-k { grid-column: 1 / -1; font-size: 9.5px !important; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  html.is-phone-web:not(#_):not(#__) #cardContainer .dg .dg-prev > span:not(.dg-sub):not(.dg-prev-k) {
+    display: flex !important; align-items: baseline; flex-wrap: wrap; gap: 3px 5px; min-width: 0; margin: 0 !important;
+    padding: 6px 8px; border-radius: 3px 8px 3px 8px; font-size: 10px !important; line-height: 1.3;
+    background: rgba(125,145,190,.07); border: 1px solid rgba(125,145,190,.14);
+  }
+  html.is-phone-web:not(#_):not(#__) #cardContainer .dg .dg-prev > span:not(.dg-sub):not(.dg-prev-k) > b { font: 700 13px/1.1 'JetBrains Mono', monospace !important; }
+  html.is-phone-web:not(#_):not(#__) #cardContainer .dg .dg-prev > span:not(.dg-sub):not(.dg-prev-k) > u { margin-left: auto !important; font-size: 8.5px !important; }
+  /* leg rows: ⇄ both as a chip, sole token readable */
+  html.is-phone-web:not(#_):not(#__) #cardContainer .dg .dg-col > .dg-leg > .dg-both {
+    max-width: none !important; width: 24px !important; min-width: 24px !important; flex: 0 0 24px !important; height: 20px; justify-content: center !important; overflow: visible !important; padding: 0 !important; font-size: 0 !important; color: transparent !important;
+    border-radius: 3px 6px 3px 6px; border: 1px solid rgba(170,140,255,.4); background: rgba(170,140,255,.1); display: inline-flex !important; align-items: center;
+  }
+  html.is-phone-web:not(#_):not(#__) #cardContainer .dg .dg-col > .dg-leg > .dg-both::before { content: '\21C4'; font: 700 11px/1 system-ui, sans-serif; color: #c7b6ff; }
+  html.is-phone-web:not(#_):not(#__) #cardContainer .dg .dg-col > .dg-leg .dg-killer u { font-size: 8.5px !important; padding: 1px 5px !important; line-height: 1.2 !important; }
+}
