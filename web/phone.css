@@ -4953,3 +4953,24 @@ html.is-phone-web:not(.pcr-open):not(#_):not(#__) #statusDock:not(:has(> #status
 @media (prefers-reduced-motion: reduce) { html.is-phone-web #phoneCtlRow .pcr-car { transition: none; } }
 /* before lines post the ⚙ sits at the end of the search row (916); the status row keeps the full width above it */
 html.is-phone-web:not(#_):not(#__) .filter-bar-top:has(~ .filter-bar-bottom.gear-only) > #phoneCtlRow { width: calc(100% + 56px); }
+
+/* ═══ GLOW-UP 922 — phone tap targets ═══════════════════════════════════
+   85 tappable things on the Board and ~1,200 on Bets were under 24px tall
+   (Apple asks for 44, the web floor is 24). The board's chips grow to a
+   28px pill with the label centred; the small icon buttons on Bets (✕
+   remove, ＋ why, ⚖ judges) keep their look but get an invisible 36px-tall hit
+   area, so rows don't grow. */
+html.is-phone-web:not(#_):not(#__) .fighter-row :is(.ds-chip, .sos-chip, .brain-chip) {
+  min-height: 28px !important; box-sizing: border-box; display: inline-flex !important; align-items: center !important;
+  padding-top: 0 !important; padding-bottom: 0 !important;
+}
+/* the TAPE chip wraps its stats onto two lines, so it only gets the height floor */
+html.is-phone-web:not(#_):not(#__) .fighter-row .tape-chip { min-height: 28px !important; }
+html.is-phone-web:not(#_):not(#__) .fight-spine-rounds.is-settable { min-height: 28px; display: inline-flex; align-items: center; box-sizing: border-box; }
+html.is-phone-web:not(#_):not(#__) :is(.why-btn, .plc-remove, .oc-judges) { position: relative; }
+html.is-phone-web:not(#_):not(#__) :is(.why-btn, .plc-remove, .oc-judges)::after {
+  content: ''; position: absolute; left: 50%; top: 50%; width: max(100%, 36px); height: max(100%, 36px); transform: translate(-50%, -50%);
+}
+/* ＋ and ✕ sit 4px apart in a ledger row: grow only their height, so a tap meant for one never lands on the other */
+html.is-phone-web:not(#_):not(#__) :is(.why-btn, .plc-remove)::after { width: 100%; }
+html.is-phone-web:not(#_):not(#__) .lgr-search { min-height: 36px; }
