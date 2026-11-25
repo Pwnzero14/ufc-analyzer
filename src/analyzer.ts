@@ -38863,7 +38863,7 @@ function buildFormVsLineHtml(f: AnalyzerFighter): string {
   }
   if (!rows.length) return '';
   return `<div class="fvl-panel" data-fvl>
-    <div class="fvl-head"><span class="fvl-title">Form vs line</span><span class="fvl-sub">last ${FVL_N} fights, oldest → newest · the dashed rule is today's line · hover a bar for the fight</span></div>
+    <div class="fvl-head"><span class="fvl-title">Form vs line</span><span class="fvl-sub">last ${FVL_N} fights, oldest → newest · the dashed rule is today's line · ${document.documentElement.classList.contains('is-phone-web') ? 'tap' : 'hover'} a bar for the fight</span></div>
     ${rows.join('')}
   </div>`;
 }
