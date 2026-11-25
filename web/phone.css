@@ -4693,3 +4693,25 @@ html.is-phone-web .tix-pick-off { opacity: .5; border-style: dashed; }
   html.is-phone-web:not(#_):not(#__) #cardContainer .dg .dg-cards > .dg-next-card > :is(em, i) { display: block !important; font: 500 9.5px/1.4 'JetBrains Mono', monospace !important; letter-spacing: .02em !important; }
   html.is-phone-web:not(#_):not(#__) #cardContainer .dg .dg-cards > .dg-next-card > em { color: #7fb2ff !important; letter-spacing: .14em !important; margin-bottom: 2px; }
 }
+
+/* ═══ GLOW-UP 901 · Post-card digest THE READ lines tidy (looks only) ═══
+   In THE READ (HURT / WORKED / CONTEXT), the count beside each heading was
+   set in the display face, so HURT's 7 read like a "⌝" bracket, and the
+   money badges (▲ $… won / ▼ $… missed) dropped onto their own line with a
+   stray indent whenever a line ran long. Now the count is a small numbered
+   chip, and each badge sits at the right end of its line, wrapping cleanly
+   under the text only when there's no room. */
+@media (max-width: 700px) {
+  html.is-phone-web:not(#_):not(#__) #cardContainer .dg .dg-read > .dg-read-grp > i > b {
+    font: 700 10px/1 'JetBrains Mono', monospace !important; letter-spacing: 0 !important;
+    padding: 3px 6px !important; margin-left: 8px !important; border-radius: 3px 6px 3px 6px;
+    background: rgba(125,145,190,.12); border: 1px solid rgba(125,145,190,.22); align-self: center;
+  }
+  html.is-phone-web:not(#_):not(#__) #cardContainer .dg .dg-read > .dg-read-grp > span {
+    line-height: 1.45 !important; padding-top: 6px !important; padding-bottom: 6px !important;
+  }
+  html.is-phone-web:not(#_):not(#__) #cardContainer .dg .dg-read > .dg-read-grp > span > small.dg-swing {
+    float: right; margin: 2px 0 2px 8px !important; vertical-align: baseline; white-space: nowrap;
+  }
+  html.is-phone-web:not(#_):not(#__) #cardContainer .dg .dg-read > .dg-read-grp > span::after { content: ''; display: table; clear: both; }
+}
