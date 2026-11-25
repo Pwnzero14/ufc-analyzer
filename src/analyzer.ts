@@ -55903,7 +55903,11 @@ function syncToolbarGearOnly(): void {
   if (!bar) return;
   const sort = bar.querySelector<HTMLElement>('.sort-trend-control');
   const sortHidden = !sort || sort.style.display === 'none';
-  const on = sortHidden && document.body.classList.contains('slate-chip-shown');
+  // The phone site keeps the view tabs in this bar above 700px (no bottom nav
+  // there), so the bar only collapses when the tabs are hidden too.
+  const tabs = bar.querySelector<HTMLElement>('.view-tabs');
+  const tabsHidden = !tabs || getComputedStyle(tabs).display === 'none';
+  const on = sortHidden && tabsHidden && document.body.classList.contains('slate-chip-shown');
   if (bar.classList.contains('gear-only') !== on) bar.classList.toggle('gear-only', on);
 }
 
@@ -55986,6 +55990,7 @@ function initStatusDock(): void {
   // has no box, so it never counts as on screen.
   const sortCtrl = document.querySelector<HTMLElement>('.filter-bar.filter-bar-bottom .sort-trend-control');
   if (sortCtrl) new MutationObserver(syncToolbarGearOnly).observe(sortCtrl, { attributes: true, attributeFilter: ['style'] });
+  window.addEventListener('resize', syncToolbarGearOnly, { passive: true });
   const slateChip = dock.querySelector<HTMLElement>('.ss-chip[data-pane="slate"]');
   if (slateChip && 'IntersectionObserver' in window) {
     new IntersectionObserver((entries) => {
