@@ -16,6 +16,11 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: '922', date: '2026-11-25', title: 'Phone: bigger tap targets',
+    text: 'On the phone, 85 tappable chips on the Board were under 24px tall: DOSSIER, PROFILE, SOS, TAPE and the 5R rounds chip. They are now 28px pills with the label centred, so they are easier to hit with a thumb. On Bets, the small ✕ remove, ＋ why and ⚖ judges buttons keep their look but now catch a tap 36px tall, so ledger rows stay the same height. The ＋ and ✕ next to each other only grew taller, so a tap meant for one never lands on the other.',
+    where: 'Phone: fight cards on the Board, ledger rows on Bets',
+  },
+  {
     id: '921', date: '2026-11-25', title: 'Phone: content starts higher, controls fold into one row',
     text: 'On the phone, the book pills, Sort & Trend, the settings gear and the status chips (Prop Radar, Slate, Learning) took four rows above the content. They now fold behind one row under the header that sums them up, like "P6 28 · UD 28 · Card Order · Slate 36%", and turns gold while the slate has a blocker. Tap it to open the controls; tap again, or scroll down into the content, and they tuck away without moving what you are reading. The first fight on the Board now starts about 80px higher, and Picks and Parlay start about 80px higher too. The phone remembers whether you left the row open.',
     where: 'Phone, under the header on every screen',
