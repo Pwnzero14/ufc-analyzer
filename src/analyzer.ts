@@ -4,6 +4,7 @@ import type { LineWatchSettings, LineMovementEvent, WatchPlatform, WatchedStatTy
 import { FANTASY_SCORING, PRIZEPICKS_SCORING, NAME_ALIASES, USER_NAME_ALIASES_KEY, applyUserNameAliases, MODEL_VERSION, FP_CONFIDENCE_CEILING, PICKEM_PAYOUTS, SAME_FIGHT_TAX, SS_PROJECTION_BIAS, SS_MARKET_ANCHOR_WEIGHT, FP_SHRINK_K, FP_LEAGUE_MEAN_SHARED, FP_LEAGUE_MEAN_PP, foldLetters, SCOUT_AGREE_CONF, SCOUT_AGAINST_CONF, PROMO_AGREE_CONF, PROMO_AGAINST_CONF, PROMO_MIN_N, PROMO_MIN_RATE, FT_SS_BLOCKED_BOOKS } from './config/index.js';
 import { PropArchiveService, PropLinePredictorService, normalizePropType } from './services/index.js';
 import { ufcstatsFetchText } from './services/ufcstats-fetch.js';
+import { feedHealthRows } from './services/feed-health.js';
 import { exportCapture } from './services/card-night-capture.js';
 import { WHATS_NEW, WHATS_NEW_FIRST_BASE } from './config/whats-new.js';
 import type { WhatsNewEntry } from './config/whats-new.js';
@@ -14972,6 +14973,13 @@ async function renderQAPanel(): Promise<void> {
       ackKey: `missing:${label}`,
     });
   }
+  // GLOW-UP 918 — the side flags behind the lines (Pick6 Less, UD Higher/Lower,
+  // PP KD Less). A scrape can bring every line in and still lose these, and then
+  // unders are let through or dropped blind (2026-07-24: Pick6 FP, all 26 unread).
+  // No fix button: another fetch cannot repair a broken read.
+  for (const r of feedHealthRows(linesPayload)) {
+    issues.push({ level: r.level, text: r.text, chip: r.chip, fighters: r.fighters, ackKey: r.ackKey });
+  }
   if (betrManualShort) {
     issues.push({
       level: 'err',
@@ -15102,6 +15110,10 @@ async function renderQAPanel(): Promise<void> {
   const betrBlocker   = activeIssues.find(i => i.ackKey === 'betr-short');
   const missingWarns  = activeIssues.filter(i => i.ackKey?.startsWith('missing:'));
   const agingWarn     = activeIssues.find(i => i.level === 'warn' && i.action === 'fetch');
+  // 918: a lost side flag is not a fetch problem, so it gets its own directive
+  // instead of falling through to "Slate ready" under a NOT READY verdict.
+  const feedIssue     = activeIssues.find(i => i.ackKey?.startsWith('feed:') && i.level === 'err')
+                     || activeIssues.find(i => i.ackKey?.startsWith('feed:'));
   const nextRow = (text: string, btn = ''): string =>
     `<div class="qa-next"><span class="qa-next-label">NEXT</span><span class="qa-next-text">${text}</span>${btn}</div>`;
   const nextHtml = staleBlocker
@@ -15110,6 +15122,8 @@ async function renderQAPanel(): Promise<void> {
     // posted — which no amount of fetching fixes. Missing coverage has its own
     // branch below ("wait for props to post"), which is the honest instruction.
     ? nextRow('Run AUTO-FETCH — book data is stale', `<button class="qa-fix" data-fix="fetch">⚡ FETCH</button>`)
+    : feedIssue && feedIssue.level === 'err'
+    ? nextRow(`Check the scraper — <b>${feedIssue.chip}</b>. Another fetch will not fix it: compare with the book's own page, or ACK if you know why`)
     : betrBlocker
     ? nextRow(`Enter the ${totalFighters - manualRowCount} missing Betr row${totalFighters - manualRowCount === 1 ? '' : 's'} — or ACK if they can't be entered yet`, `<button class="qa-fix" data-fix="betr">✎ BETR</button>`)
     : missingWarns.length
@@ -15119,6 +15133,8 @@ async function renderQAPanel(): Promise<void> {
     // stat capability by heart. Absent stats are named because they are what
     // actually blocks; the gap COUNT stays for the ACK ALL affordance it belongs to.
     ? nextRow(`Wait for props to post${absent.length ? ` — still absent: <b>${absent.join(', ')}</b>` : ''} — or acknowledge the ${missingWarns.length} known gap${missingWarns.length === 1 ? '' : 's'} to clear the slate`, `<button class="qa-ack-all" title="Acknowledge all known coverage gaps for this event">✓ ACK ALL</button>`)
+    : feedIssue
+    ? nextRow(`Check <b>${feedIssue.chip}</b> against the book's own page before entering those unders, or ACK if you know why`)
     : agingWarn
     ? nextRow(fightDay ? 'Fight day — refresh lines before entering' : 'Lines aging — refresh when convenient', `<button class="qa-fix" data-fix="fetch">⚡ FETCH</button>`)
     : `<div class="qa-next qa-next-ok"><span class="qa-next-label">NEXT</span><span class="qa-next-text">Slate ready — build your entries from Best Picks</span></div>`;
