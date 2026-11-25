@@ -4881,3 +4881,13 @@ html.is-phone-web .tix-pick-off { opacity: .5; border-style: dashed; }
   html.is-phone-web:not(#_):not(#__) #cardContainer .dg .dg-head > .dg-stat:has(> i.dg-split) > i.dg-split > s.miss { border: 1px solid rgba(240,90,100,.4); background: rgba(240,90,100,.08); }
   html.is-phone-web:not(#_):not(#__) #cardContainer .dg .dg-head > .dg-stat:has(> i.dg-split) > i.dg-split > s.hit { border: 1px solid rgba(70,214,140,.4); background: rgba(70,214,140,.08); }
 }
+
+/* ═══ GLOW-UP 908 · Board fighter pairs: verdict chips sit under the lines (looks only) ═══
+   Side by side, a fighter with no archive history had its verdict chips
+   (e.g. "SS 1▼ · NO HISTORY") pushed to the bottom of the card, under an
+   empty gap the height of the other fighter's HIT RATE table, so they read
+   as part of DETAILS. They now sit right under the lines on both cards, at
+   the same height, and only DETAILS stays pinned to the bottom. */
+@media (max-width: 700px) {
+  html.is-phone-web:not(#_):not(#__) #cardContainer .fight-pair > .fighter-row > .fighter-main > .lean-cell { align-self: start !important; }
+}
