@@ -16,6 +16,11 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: '895', date: '2026-11-25', title: 'Phone Recalibration: each stat\'s ranges as even tiles',
+    text: 'Under the Recalibration Engine table, FP, SS, TD and FT listed their confidence ranges as a ragged wrap of pills (50\u201354%: 56% (+4) \u2026). On the phone each stat is now a labelled row of even tiles, four across: the range on top, the recalibrated rate big, the shift under it, with a thin edge in the shift\'s colour.',
+    where: '\u{1F4C8} Data \u203a Calibration \u203a Recalibration Engine',
+  },
+  {
     id: '894', date: '2026-11-24', title: 'Phone Calibration Trend: a line you can read',
     text: 'On the phone the Calibration Trend line was a thin flat strip with tiny numbers, because the desktop drawing was squeezed into the screen and drawn on a 0 to 100 scale. The phone now gets its own taller drawing: the scale fits the scores (labelled on the left), each score is readable, the latest card glows, and the first and latest cards are named under the line. Desktop is unchanged.',
     where: '\u{1F4C8} Data \u203a Calibration \u203a Calibration Trend',

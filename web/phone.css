@@ -4460,3 +4460,38 @@ html.is-phone-web .tix-pick-off { opacity: .5; border-style: dashed; }
   html.is-phone-web:not(#_) #cardContainer .calib-trend-chart > .calib-trend-svg-phone { display: block !important; width: 100%; height: auto; overflow: visible; }
   html.is-phone-web:not(#_) #cardContainer .calib-trend-svg-phone .ctp-last { filter: drop-shadow(0 0 5px currentColor); }
 }
+
+/* ═══ GLOW-UP 895 · Recalibration per-stat ranges as a tile grid (looks only) ═══
+   Under the Recalibration Engine table, FP / SS / TD / FT each listed their
+   ranges as a ragged wrap of "50–54%: 56% (+4)" pills, two or three to a
+   line at odd widths. On the phone each stat is now a labelled row of
+   even tiles, four across: the range small on top, the rate big, the shift
+   under it, with a thin accent in the shift's colour. */
+@media (max-width: 700px) {
+  html.is-phone-web:not(#_):not(#__) #cardContainer .calib-recal-after.prs-row {
+    display: grid !important; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 5px !important;
+    padding: 9px 9px 10px !important; margin-top: 8px !important;
+  }
+  html.is-phone-web:not(#_):not(#__) #cardContainer .calib-recal-after.prs-row > .prs-k {
+    grid-column: 1 / -1; margin: 0 0 1px 2px !important;
+    font: 700 10px/1.2 'JetBrains Mono', monospace !important; letter-spacing: .14em !important;
+    color: rgba(0,212,255,.8) !important;
+  }
+  html.is-phone-web:not(#_):not(#__) #cardContainer .calib-recal-after .prs-colon { display: none; }
+  html.is-phone-web:not(#_):not(#__) #cardContainer .calib-recal-after.prs-row > .prs-chip {
+    display: flex !important; flex-direction: column; align-items: flex-start; gap: 1px;
+    min-width: 0; padding: 5px 6px 5px 8px !important; border-radius: 3px 8px 3px 8px !important;
+    border: 1px solid rgba(125,145,190,.10) !important; border-left: 2px solid var(--prs-c) !important;
+    background: linear-gradient(160deg, rgba(20,28,52,.75), rgba(10,16,32,.6)) !important;
+    font-size: 0 !important; transform: none !important;
+  }
+  html.is-phone-web:not(#_):not(#__) #cardContainer .calib-recal-after .prs-r {
+    font: 500 8.5px/1.2 'JetBrains Mono', monospace !important; letter-spacing: 0 !important; color: rgba(170,185,215,.75) !important; white-space: nowrap; display: block !important;
+  }
+  html.is-phone-web:not(#_):not(#__) #cardContainer .calib-recal-after .prs-v {
+    font: 700 15px/1.1 'Space Grotesk', sans-serif !important; letter-spacing: -.01em; font-variant-numeric: tabular-nums;
+  }
+  html.is-phone-web:not(#_):not(#__) #cardContainer .calib-recal-after .prs-d {
+    font: 600 9.5px/1.1 'JetBrains Mono', monospace !important; opacity: .85;
+  }
+}
