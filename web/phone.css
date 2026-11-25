@@ -4859,3 +4859,25 @@ html.is-phone-web .tix-pick-off { opacity: .5; border-style: dashed; }
   html.is-phone-web:not(#_):not(#__) #cardContainer .dg .dg-read > .dg-read-grp > span:has(> .dg-bkm ~ .dg-bkm ~ .dg-bkm) > .dg-bkm:has(> b.neg) { border-left: 2px solid rgba(240,90,100,.7); }
   html.is-phone-web:not(#_):not(#__) #cardContainer .dg .dg-read > .dg-read-grp > span:has(> .dg-bkm ~ .dg-bkm ~ .dg-bkm) > .dg-bkm > b { font-size: 10.5px !important; white-space: nowrap; }
 }
+
+/* ═══ GLOW-UP 907 · Post-card digest CLOSE tile as a slim strip (looks only) ═══
+   The last head tile (CLOSE: legs that lost or won by the hook) sat alone
+   on a full-width row as tall as the money tile, mostly empty. It is now
+   a slim strip: the count and label on the left, the missed and hit
+   split as two chips on the right. */
+@media (max-width: 700px) {
+  html.is-phone-web:not(#_):not(#__) #cardContainer .dg .dg-head > .dg-stat:has(> i.dg-split) {
+    flex-direction: row !important; flex-wrap: nowrap !important; align-items: center !important; gap: 10px !important;
+    min-height: 0 !important; padding-top: 9px !important; padding-bottom: 9px !important;
+  }
+  html.is-phone-web:not(#_):not(#__) #cardContainer .dg .dg-head > .dg-stat:has(> i.dg-split) > b { margin: 0 !important; }
+  html.is-phone-web:not(#_):not(#__) #cardContainer .dg .dg-head > .dg-stat:has(> i.dg-split) > i.dg-split {
+    display: flex !important; gap: 6px; margin: 0 0 0 auto !important; font-size: 10px !important;
+  }
+  html.is-phone-web:not(#_):not(#__) #cardContainer .dg .dg-head > .dg-stat:has(> i.dg-split) > i.dg-split > s {
+    display: inline-flex; align-items: center; height: 22px; padding: 0 9px; border-radius: 3px 7px 3px 7px;
+    font: 700 11px/1 'JetBrains Mono', monospace !important;
+  }
+  html.is-phone-web:not(#_):not(#__) #cardContainer .dg .dg-head > .dg-stat:has(> i.dg-split) > i.dg-split > s.miss { border: 1px solid rgba(240,90,100,.4); background: rgba(240,90,100,.08); }
+  html.is-phone-web:not(#_):not(#__) #cardContainer .dg .dg-head > .dg-stat:has(> i.dg-split) > i.dg-split > s.hit { border: 1px solid rgba(70,214,140,.4); background: rgba(70,214,140,.08); }
+}
