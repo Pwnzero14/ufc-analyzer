@@ -17,7 +17,7 @@ export interface WhatsNewEntry {
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
     id: '913', date: '2026-11-25', title: 'Old cards keep their board and leans',
-    text: 'The analyzer saves the Best Picks board and the leans once a day, and only kept the newest 60 board saves and 80 lean saves. A card week fills that fast, so the board only went back four cards, and anything that grades the board (Grading, Calibration, the board calibration strip) only saw those four. The newest saves are still kept as before, and now every older card also keeps its closing save, the one that stood at the first bell. Board grades build up over the season from here instead of resetting every month. Cards already dropped before this update can\'t come back.',
+    text: 'The analyzer saves the Best Picks board and the leans once a day, and only kept the newest 60 board saves and 80 lean saves. With five or six saves per card week, the board only went back about 11 cards (to mid-September), and anything that grades the board (Grading, Calibration, the board calibration strip) only saw those. The newest saves are still kept as before, and now every older card also keeps its closing save, the one that stood at the first bell. Board grades now build up over the season instead of rolling off after about 11 weeks. Cards already dropped before this update can\'t come back.',
     where: 'Archive \u203a Grading / Calibration',
   },
   {

@@ -6,6 +6,11 @@
 //   open: a selector the window's OPEN button clicks (a More menu item, a tab).
 export const WHATS_NEW = [
     {
+        id: '913', date: '2026-11-25', title: 'Old cards keep their board and leans',
+        text: 'The analyzer saves the Best Picks board and the leans once a day, and only kept the newest 60 board saves and 80 lean saves. A card week fills that fast, so the board only went back four cards, and anything that grades the board (Grading, Calibration, the board calibration strip) only saw those four. The newest saves are still kept as before, and now every older card also keeps its closing save, the one that stood at the first bell. Board grades build up over the season from here instead of resetting every month. Cards already dropped before this update can\'t come back.',
+        where: 'Archive \u203a Grading / Calibration',
+    },
+    {
         id: '912', date: '2026-11-25', title: 'Extension popup: Open page buttons and the auto-fetch schedule',
         text: 'Each book with no lines yet now has an Open page button. It opens that book\'s UFC page in a new tab, and the lines are captured as the page loads. The capture panel now says when lines fetch on their own: "Auto-fetch every 4 hours, next at 8:35 PM" in fight week, "Auto-fetch turns on a week out, from Sat Nov 28" before that, and "Auto-fetch is running now" while one runs. The card line also shows how many fights the card has, and the popup fits without scrolling until you open a book.',
         where: 'Chrome toolbar \u203a UFC Lines popup',
