@@ -16,6 +16,11 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: '920', date: '2026-11-25', title: 'Laptop fight cards fit at 1100 to 1340px',
+    text: 'On a laptop window between about 1100 and 1340px wide, a closed fight card squeezed four columns side by side: the name was cut to "ADESANY…", the PRED FP and SS numbers were clipped and the lean ran past the card edge. At that width the card now uses two columns: the stat boxes sit under the name, and the lean gets its own column on the right. Names show in full and nothing is clipped. The card is a little taller. Wider windows and open fights are unchanged.',
+    where: 'Board fight cards on a narrow laptop window',
+  },
+  {
     id: '919', date: '2026-11-25', title: 'Fit fixes: settings button, FP table, Form vs line',
     text: 'Once lines post, the settings button (the gear) no longer sits alone on its own row under the tabs on a laptop narrower than about 1640px. It now sits at the right end of the Sort & Trend row, which saves a row (two at 1200px). The FP ending table in an open fight no longer scrolls sideways at 1200px. In Form vs line, the dashed line and the newest bar\'s outline stay inside the strip instead of running 4px past it, and the phone says "tap a bar" instead of "hover".',
     where: 'Top of the board · an open fight\'s FP table and Form vs line',
