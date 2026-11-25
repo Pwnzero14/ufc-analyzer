@@ -16,6 +16,11 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: '921', date: '2026-11-25', title: 'Phone: content starts higher, controls fold into one row',
+    text: 'On the phone, the book pills, Sort & Trend, the settings gear and the status chips (Prop Radar, Slate, Learning) took four rows above the content. They now fold behind one row under the header that sums them up, like "P6 28 · UD 28 · Card Order · Slate 36%", and turns gold while the slate has a blocker. Tap it to open the controls; tap again, or scroll down into the content, and they tuck away without moving what you are reading. The first fight on the Board now starts about 80px higher, and Picks and Parlay start about 80px higher too. The phone remembers whether you left the row open.',
+    where: 'Phone, under the header on every screen',
+  },
+  {
     id: '918', date: '2026-11-25', title: 'Slate Check catches a scrape that lost the under buttons',
     text: 'A scrape can bring in every line and still lose what tells the analyzer whether an under can be placed: the Less button on Pick6, the Higher and Lower prices on Underdog, the Less side on PrizePicks KD. Slate Check now checks those too. If a flag came back empty for every fighter on a line (like Pick6 FP on all 26 fighters on 2026-07-24), it shows a blocker such as "P6 FP Less unread". If a share of fighters are missing it, it shows a warning with their names. It also warns if Pick6 FP shows a Less button on every fighter, or on none, since underdogs normally get More only. Each row can be acknowledged like the other Slate Check rows. Nothing here changes a lean.',
     where: 'Slate Check (status strip)',
