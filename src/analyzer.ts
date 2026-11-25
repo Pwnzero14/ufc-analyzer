@@ -15110,6 +15110,10 @@ async function renderQAPanel(): Promise<void> {
   const betrBlocker   = activeIssues.find(i => i.ackKey === 'betr-short');
   const missingWarns  = activeIssues.filter(i => i.ackKey?.startsWith('missing:'));
   const agingWarn     = activeIssues.find(i => i.level === 'warn' && i.action === 'fetch');
+  // 918: a lost side flag is not a fetch problem, so it gets its own directive
+  // instead of falling through to "Slate ready" under a NOT READY verdict.
+  const feedIssue     = activeIssues.find(i => i.ackKey?.startsWith('feed:') && i.level === 'err')
+                     || activeIssues.find(i => i.ackKey?.startsWith('feed:'));
   const nextRow = (text: string, btn = ''): string =>
     `<div class="qa-next"><span class="qa-next-label">NEXT</span><span class="qa-next-text">${text}</span>${btn}</div>`;
   const nextHtml = staleBlocker
@@ -15118,6 +15122,8 @@ async function renderQAPanel(): Promise<void> {
     // posted — which no amount of fetching fixes. Missing coverage has its own
     // branch below ("wait for props to post"), which is the honest instruction.
     ? nextRow('Run AUTO-FETCH — book data is stale', `<button class="qa-fix" data-fix="fetch">⚡ FETCH</button>`)
+    : feedIssue && feedIssue.level === 'err'
+    ? nextRow(`Check the scraper — <b>${feedIssue.chip}</b>. Another fetch will not fix it: compare with the book's own page, or ACK if you know why`)
     : betrBlocker
     ? nextRow(`Enter the ${totalFighters - manualRowCount} missing Betr row${totalFighters - manualRowCount === 1 ? '' : 's'} — or ACK if they can't be entered yet`, `<button class="qa-fix" data-fix="betr">✎ BETR</button>`)
     : missingWarns.length
@@ -15127,6 +15133,8 @@ async function renderQAPanel(): Promise<void> {
     // stat capability by heart. Absent stats are named because they are what
     // actually blocks; the gap COUNT stays for the ACK ALL affordance it belongs to.
     ? nextRow(`Wait for props to post${absent.length ? ` — still absent: <b>${absent.join(', ')}</b>` : ''} — or acknowledge the ${missingWarns.length} known gap${missingWarns.length === 1 ? '' : 's'} to clear the slate`, `<button class="qa-ack-all" title="Acknowledge all known coverage gaps for this event">✓ ACK ALL</button>`)
+    : feedIssue
+    ? nextRow(`Check <b>${feedIssue.chip}</b> against the book's own page before entering those unders, or ACK if you know why`)
     : agingWarn
     ? nextRow(fightDay ? 'Fight day — refresh lines before entering' : 'Lines aging — refresh when convenient', `<button class="qa-fix" data-fix="fetch">⚡ FETCH</button>`)
     : `<div class="qa-next qa-next-ok"><span class="qa-next-label">NEXT</span><span class="qa-next-text">Slate ready — build your entries from Best Picks</span></div>`;
