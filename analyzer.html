@@ -60182,6 +60182,29 @@ html:not(#_):not(#__) body .stat-card-ss .stat-row:has(> .stat-row-val) { align-
 html:not(#_):not(#__) body .stat-card-ss .stat-row-val { flex-wrap: wrap !important; row-gap: 2px; overflow: visible !important; }
 html:not(#_):not(#__) body .stat-card-ss .stat-row-val .stat-trend-chip { display: none !important; }
 
+/* ════════════════════════════════════════════════════════════════════════════
+   GLOW-UP 919 · FIT FIXES
+   1 · Control bar: once lines post, Sort & Trend + the view tabs + ⚙ don't fit
+       one row below ~1640px, and the ⚙ wrapped onto a row of its own (three rows
+       at 1200). It now joins Sort & Trend's row on the right, the tabs below.
+   2 · FP scenario table: in a detail panel under ~460px (laptop at 1200) the
+       columns' minimums added up to 436px and the table scrolled. Tighter
+       minimums fit it.
+   3 · Form vs line: the dashed line ran 4px past each side of the strip and the
+       newest bar's outline was cut at the right edge. Both now stay inside.
+   ════════════════════════════════════════════════════════════════════════════ */
+@media (max-width: 1640px) {
+  html:not(.is-phone-web):not(#_) .filter-bar.filter-bar-bottom:has(> .sort-trend-control:not([style*="none"])) > :is(#qaMiniVerdict, .density-control) { order: 1; }
+  html:not(.is-phone-web):not(#_) .filter-bar.filter-bar-bottom:has(> .sort-trend-control:not([style*="none"])) > #qaMiniVerdict { margin-left: auto; }
+  html:not(.is-phone-web):not(#_) .filter-bar.filter-bar-bottom:has(> .sort-trend-control:not([style*="none"])) > .density-control { margin-left: auto; }
+  html:not(.is-phone-web):not(#_) .filter-bar.filter-bar-bottom:has(> .sort-trend-control:not([style*="none"])) > #qaMiniVerdict:not([hidden]) + .density-control { margin-left: 0; }
+  html:not(.is-phone-web):not(#_) .filter-bar.filter-bar-bottom:has(> .sort-trend-control:not([style*="none"])) > .view-tabs { order: 2; }
+}
+@container (max-width: 460px) {
+  html:not(.is-phone-web):not(#_) .fpx-row { grid-template-columns: minmax(80px, 1.4fr) 34px repeat(4, minmax(24px, .5fr)) repeat(2, minmax(36px, .7fr)) minmax(64px, 1.2fr); column-gap: 4px; }
+}
+html:not(#_):not(#__) .fvl-strip { padding-left: 3px; padding-right: 3px; }
+html:not(#_):not(#__) .fvl-strip > .fvl-rule { left: 0; right: 0; }
 /* ═══ GLOW-UP 920 — laptop fighter cards at 1101-1340px ═══════════════════
    At this width four columns (name | stat boxes | lean | caret) left the name
    ~92px ("ADESANY…"), clipped the PRED/SS numbers and pushed the lean past the
