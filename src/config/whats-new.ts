@@ -16,6 +16,11 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: '925', date: '2026-11-25', title: 'Digest buttons say what they do',
+    text: 'The post-card digest\'s toolbar used short codes: SZN, % and SLIM. They now read SEASON, % OF LINE and SLIM ROWS, so you don\'t have to hover to learn them. The keyboard shortcuts (s, p, l) are unchanged.',
+    where: 'My Bets: the post-card digest toolbar',
+  },
+  {
     id: '923', date: '2026-11-25', title: 'Cancel fight moves into a menu, with Undo',
     text: 'A red "× Cancel fight" button sat next to every fight label on the board, one slip away from hiding two fighters. Each label now has a quiet ⋯ button instead; Cancel fight is inside it, with a line saying what it does. After you cancel, the toast has an Undo button for six seconds, and the cancelled fights list still has Restore as before. The phone, which can\'t cancel fights, shows no ⋯.',
     where: 'Board: the ⋯ next to each fight label (laptop)',
