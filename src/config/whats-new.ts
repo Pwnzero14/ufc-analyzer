@@ -16,6 +16,11 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: '899', date: '2026-11-25', title: 'Phone post-card digest: folded sections match',
+    text: 'Folded, the digest\'s KILLERS, SLIPS and FACETS each looked different on the phone: two sat in a box with a second panel inside, SLIPS pushed its "open" onto a line of its own under an empty band, and FACETS was a bare bar. All three are now the same slim strip with a gold edge, the title, the one-line summary and an "open \u25b8" chip on the right. Opened sections look as before.',
+    where: 'Archive \u203a Post-card digest',
+  },
+  {
     id: '898', date: '2026-11-25', title: 'Phone Archive cards: one-line titles, full summaries',
     text: 'On the phone most closed Archive cards (BASE RATE BENCHMARK, MATCHUP READS SCORECARD, \u2026) broke their titles over two lines, and the summary pill under each was cut off after one line (MODEL 59% \u00b7 ALWAYS-UN\u2026). Titles now fit on one line, the summary shows over up to two lines, and the group tag is smaller so the summary gets the room. The cards close up too.',
     where: 'Archive',
