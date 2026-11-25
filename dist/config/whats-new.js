@@ -6,6 +6,11 @@
 //   open: a selector the window's OPEN button clicks (a More menu item, a tab).
 export const WHATS_NEW = [
     {
+        id: '907', date: '2026-11-25', title: 'Phone post-card digest: CLOSE tile as a slim strip',
+        text: 'The CLOSE tile at the bottom of the digest head (legs that were decided by the hook) used to take a full-width row as tall as the money tile, and most of it was empty. It is now a slim strip with the count and label on the left and the missed and hit split as two chips on the right.',
+        where: 'Archive / My Bets \u203a Post-card digest',
+    },
+    {
         id: '906', date: '2026-11-25', title: 'Phone post-card digest: money by book as chips',
         text: 'In THE READ \u203a CONTEXT, money by book used to be one sentence running over four lines, with the book names and dots blurring together. It is now a small label followed by a chip for each book: a green edge means the book was up on the card, a red edge means it was down.',
         where: 'Archive / My Bets \u203a Post-card digest \u203a The read \u203a Context',
