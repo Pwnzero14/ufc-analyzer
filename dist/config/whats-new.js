@@ -6,6 +6,11 @@
 //   open: a selector the window's OPEN button clicks (a More menu item, a tab).
 export const WHATS_NEW = [
     {
+        id: '896', date: '2026-11-25', title: 'Phone post-card digest: tidy head and one tool row',
+        text: 'On the phone the POST-CARD DIGEST title broke over two lines beside a wrapped event name, and its tool buttons left \u21ba and \u2713 read stranded on a second row. Now NEW and the title sit on one line, the event and date on the next, and every tool shares one even row with \u2713 read set apart in gold. The WITH / AGAINST tile also loses its stray dot.',
+        where: 'Archive \u203a Post-card digest',
+    },
+    {
         id: '895', date: '2026-11-25', title: 'Phone Recalibration: each stat\'s ranges as even tiles',
         text: 'Under the Recalibration Engine table, FP, SS, TD and FT listed their confidence ranges as a ragged wrap of pills (50\u201354%: 56% (+4) \u2026). On the phone each stat is now a labelled row of even tiles, four across: the range on top, the recalibrated rate big, the shift under it, with a thin edge in the shift\'s colour.',
         where: '\u{1F4C8} Data \u203a Calibration \u203a Recalibration Engine',
