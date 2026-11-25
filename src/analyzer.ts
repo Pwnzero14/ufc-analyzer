@@ -56,6 +56,7 @@ import { buildVsModel, vmSnapshotLean, vmRate, VM_MIN_AGAINST } from './services
 import { LOCK_COUNT, pickLocks, lockRank, lockConfBand, lockKindKey, lockCutoffMs, snapUnderBlocked, buildLockReceipts } from './services/locks.js';
 import { archiveCardDays, cardDayOf, cardHasStarted, localDay, preCardSnaps } from './services/snap-cutoff.js';
 import { keepSnapshots } from './services/snap-keep.js';
+import { staleRoster } from './services/stale-roster.js';
 import { atlasFightsReady, atlasMatch, atlasPair, loadAtlasFights, ATLAS_K, type AtlasStat } from './services/corr-atlas.js';
 import { loadTmLines, tmFeatures, tmHistory, tmLine, TM_BLEND, type TmStat } from './services/tm-lines.js';
 import ODDS_HISTORY from './data/odds-history.js';
@@ -45931,6 +45932,7 @@ async function mergeAndEnrich(p6Fighters: RawLineFighter[], udFighters: RawLineF
     allFighters.map((f) => ({ name: f.name, opponent: f.opponent || null })), null, 2));
 
   void initRecalibrationMap();
+  scheduleStaleRosterRefresh(); // 914
   void initPlatformBiasCache();
   void loadBayesianPriors();
   void loadPlacedHistory();
@@ -47559,6 +47561,74 @@ async function refetchFighters(names: string[]): Promise<void> {
   console.log('missing fight — check the name spelling against UFCStats before repairing.');
 }
 (window as unknown as { refetchFighters: typeof refetchFighters }).refetchFighters = refetchFighters;
+
+// ── 914 · PAST CARDS' FIGHTERS REFRESH THEMSELVES ─────────────────────────
+// The automatic version of refetchFighters (services/stale-roster.ts says why). Laptop
+// only, once per page load, three minutes after the board loads so it never competes
+// with Generate Predictions or the first render, and never on a card day. At most 25
+// fighters a load, one at a time, two seconds apart. Each attempt is logged in
+// past_refresh_log_v1 so a fighter UFCStats has nothing new for waits three days.
+const PAST_REFRESH_KEY = 'past_refresh_log_v1';
+let _pastRefreshStarted = false;
+function ufcstatsCacheKeyFor(raw: string): string {
+  let name = normalizeName(String(raw || '').trim()) || String(raw || '').trim();
+  const aliased = UFCSTATS_NAME_ALIASES[name.toLowerCase()];
+  if (aliased) name = aliased;
+  return name ? `ufcstats_v51_${name.toLowerCase().replace(/\s+/g, '_')}` : '';
+}
+function scheduleStaleRosterRefresh(): void {
+  if (_pastRefreshStarted || document.documentElement.classList.contains('is-phone-web')) return;
+  _pastRefreshStarted = true;
+  setTimeout(() => { void refreshStaleRoster().catch((e) => debugLog(`914 past refresh stopped: ${(e as Error).message}`)); }, 3 * 60_000);
+}
+async function refreshStaleRoster(): Promise<void> {
+  // Never while a card is on: its own fetches and settling come first.
+  const cardDay = upcomingCardDay();
+  if (cardDay && cardDay === localDay(Date.now())) return;
+  const raw = await storageGet<Record<string, unknown>>([STORAGE_PROP_ARCHIVE_KEY, PAST_REFRESH_KEY]);
+  const archive = Array.isArray(raw[STORAGE_PROP_ARCHIVE_KEY]) ? raw[STORAGE_PROP_ARCHIVE_KEY] as Array<Record<string, unknown>> : [];
+  const tried = (raw[PAST_REFRESH_KEY] && typeof raw[PAST_REFRESH_KEY] === 'object' ? raw[PAST_REFRESH_KEY] : {}) as Record<string, number>;
+  const cutoff = new Date(Date.now() - 60 * 86_400_000).toISOString().slice(0, 10);
+  const keys = [...new Set(archive
+    .filter((r) => r && r['result'] != null && String(r['date'] || '').slice(0, 10) >= cutoff)
+    .map((r) => ufcstatsCacheKeyFor(String(r['fighter'] || '')))
+    .filter(Boolean))];
+  if (!keys.length) return;
+  const cache = await storageGet<Record<string, UFCStatsData | undefined>>(keys);
+  const newestCached = new Map<string, string>();
+  for (const k of keys) {
+    const hist = cache[k]?.fightHistory;
+    if (!Array.isArray(hist) || !hist.length) continue;
+    let best = '';
+    for (const f of hist as Array<{ date?: string }>) {
+      const d = localDay(Date.parse(String(f?.date || '')));
+      if (d && d > best) best = d;
+    }
+    if (best) newestCached.set(k, best);
+  }
+  const todo = staleRoster({ archive, newestCached, tried, keyOf: ufcstatsCacheKeyFor, now: Date.now() });
+  if (!todo.length) return;
+  debugLog(`914 past refresh: ${todo.length} fighters behind a settled card (${todo.slice(0, 5).map((t) => t.name).join(', ')}…)`);
+  let gained = 0;
+  for (const t of todo) {
+    const before = (await storageGet<Record<string, any>>([t.key]))[t.key];
+    // Mark stale rather than delete, so a failed fetch keeps the old copy.
+    if (before) await storageSet({ [t.key]: { ...before, fetchedAt: 0 } });
+    let ok = false;
+    try { ok = !!(await fetchFromUFCStats(t.name)); } catch { ok = false; }
+    const after = (await storageGet<Record<string, any>>([t.key]))[t.key];
+    const n0 = Array.isArray(before?.fightHistory) ? before.fightHistory.length : 0;
+    const n1 = Array.isArray(after?.fightHistory) ? after.fightHistory.length : 0;
+    if (ok && n1 > n0) gained++;
+    // A failed fetch can leave fetchedAt at 0; put the old stamp back so the next
+    // board read doesn't take it for a fresh miss.
+    if (!ok && before && after && !after.fetchedAt) await storageSet({ [t.key]: { ...after, fetchedAt: before.fetchedAt } });
+    tried[t.key] = Date.now();
+    await storageSet({ [PAST_REFRESH_KEY]: tried });
+    await new Promise((r) => setTimeout(r, 2000));
+  }
+  debugLog(`914 past refresh: ${gained} of ${todo.length} picked up a newer fight`);
+}
 
 async function archivePerformanceForRosterFighter(
   name: string,
