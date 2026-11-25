@@ -505,6 +505,32 @@
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', buildBetweenCards, { once: true });
   else buildBetweenCards();
 
+  // ── GLOW-UP 909 · Picks / Parlay between cards match the Board plate ──
+  // Picks and Parlay Lab render their own small "BETWEEN CARDS" plate
+  // (.bc-ies, analyzer.ts) with no way forward. On the phone each one gets
+  // the Board plate's sweeping radar and the same two jumps (Last card recap,
+  // Calibration). Looks and navigation only.
+  function dressBetweenCards(root) {
+    (root || document).querySelectorAll('#cardContainer > .bc-ies:not([data-pbc])').forEach((el) => {
+      el.setAttribute('data-pbc', '1');
+      el.insertAdjacentHTML('afterbegin', '<div class="pbc-radar" aria-hidden="true"><i></i><b></b></div>');
+      el.insertAdjacentHTML('beforeend', '<div class="pbc-go"><button type="button" data-pbc-go="mybets">\u{1F39F} Last card recap</button><button type="button" data-pbc-go="calibration">\u{1F4C8} Calibration</button></div>');
+    });
+  }
+  document.addEventListener('click', (ev) => {
+    const b = ev.target.closest && ev.target.closest('.bc-ies [data-pbc-go]'); if (!b) return;
+    const v = b.getAttribute('data-pbc-go');
+    const btn = v === 'mybets' ? document.querySelector('#phoneTabBar button[data-view="mybets"]') : document.querySelector(`.view-tabs .tab-btn[data-view="${v}"]`);
+    if (btn) { btn.click(); window.scrollTo(0, 0); }
+  });
+  function watchBetweenCards() {
+    const cc = document.getElementById('cardContainer'); if (!cc) return;
+    dressBetweenCards();
+    new MutationObserver(() => dressBetweenCards()).observe(cc, { childList: true });
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', watchBetweenCards, { once: true });
+  else watchBetweenCards();
+
   // ── GLOW-UP 535 ──
   // The page's one-time "press ? for keyboard shortcuts" tip means nothing on a phone.
   try { localStorage.setItem('kbd_hint_v1', '1'); } catch { /* private mode */ }

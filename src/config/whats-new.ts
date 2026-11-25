@@ -16,6 +16,11 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: '909', date: '2026-11-25', title: 'Phone Picks and Parlay between cards match the Board',
+    text: 'Between cards, the Board showed a full plate with a sweeping radar and two buttons, but Picks and Parlay only had a small still radar and nothing to tap. They now match the Board: the same moving radar, plus Last card recap and Calibration buttons so you can jump straight to them.',
+    where: 'Picks / Parlay (between cards)',
+  },
+  {
     id: '908', date: '2026-11-25', title: 'Phone board: verdict chips line up across a fight',
     text: 'When one fighter in a pair had an archive HIT RATE table and the other didn\'t, the second fighter\'s verdict chips (like "SS 1\u25bc \u00b7 NO HISTORY") dropped to the bottom of the card under an empty gap, right on top of DETAILS. Both fighters\' chips now sit just under their lines at the same height, and only DETAILS stays at the bottom.',
     where: 'Board \u203a fighter cards',
