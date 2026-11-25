@@ -171,7 +171,7 @@ html.is-phone-web #emptyState { display: none !important; }
   html.is-phone-web #phoneTabBar .ptb-count {
     position: absolute; top: 2px; left: calc(50% + 8px); min-width: 17px; padding: 2px 4px;
     border-radius: 9px; background: #1b2439; border: 1px solid #32405f;
-    font: 700 9.5px/1 'JetBrains Mono', monospace; font-style: normal; color: #f4f7ff;
+    font: 700 10px/1 'JetBrains Mono', monospace; font-style: normal; color: #f4f7ff;
   }
   html.is-phone-web #phoneDataSheet {
     position: fixed; inset: 0; z-index: 8999; display: flex; align-items: flex-end;
@@ -299,9 +299,9 @@ html.is-phone-web #emptyState { display: none !important; }
   html.is-phone-web #modelHealthWidget > .mh-tile { min-width: 0 !important; width: auto !important; padding: 8px 8px 9px !important; margin: 0 !important; }
   html.is-phone-web #modelHealthWidget .mh-value { font-size: 20px !important; line-height: 1.1 !important; width: auto !important; }
   html.is-phone-web #modelHealthWidget .mh-tile * { white-space: normal; }
-  html.is-phone-web #modelHealthWidget .mh-tile [class*="label"] { font-size: 8.5px !important; letter-spacing: .08em !important; }
+  html.is-phone-web #modelHealthWidget .mh-tile [class*="label"] { font-size: 10px !important; letter-spacing: .08em !important; }
   html.is-phone-web #modelHealthWidget .mh-tile [class*="sub"],
-  html.is-phone-web #modelHealthWidget .mh-tile [class*="note"] { font-size: 9px !important; line-height: 1.25 !important; overflow-wrap: anywhere; }
+  html.is-phone-web #modelHealthWidget .mh-tile [class*="note"] { font-size: 10px !important; line-height: 1.25 !important; overflow-wrap: anywhere; }
   html.is-phone-web #qaMiniVerdict { padding: 6px 10px !important; height: auto !important; min-height: 34px !important; }
 }
 
@@ -502,7 +502,7 @@ html.is-phone-web #emptyState { display: none !important; }
   }
   html.is-phone-web .platform-pill .pill-count { font-size: 11.5px !important; }
   html.is-phone-web .platform-pill .pill-age { font-size: 10px !important; padding: 2px 7px !important; }
-  html.is-phone-web .platform-pill .pill-active-badge { font-size: 9px !important; padding: 2px 6px !important; }
+  html.is-phone-web .platform-pill .pill-active-badge { font-size: 10px !important; padding: 2px 6px !important; }
 
   /* Search = iOS search field: full width, 40px, 16px text (no zoom on focus) */
   html.is-phone-web .filter-bar-center { padding: 0 !important; }
@@ -569,7 +569,7 @@ html.is-phone-web #emptyState { display: none !important; }
   html.is-phone-web #modelHealthWidget { gap: 8px !important; padding: 8px !important; border-radius: 16px !important; }
   html.is-phone-web #modelHealthWidget > .mh-tile { border-radius: 12px !important; padding: 10px 9px 11px !important; }
   html.is-phone-web #modelHealthWidget .mh-value { font-size: 24px !important; }
-  html.is-phone-web #modelHealthWidget .mh-tile [class*="label"] { font-size: 9.5px !important; letter-spacing: .06em !important; line-height: 1.25 !important; }
+  html.is-phone-web #modelHealthWidget .mh-tile [class*="label"] { font-size: 10px !important; letter-spacing: .06em !important; line-height: 1.25 !important; }
   html.is-phone-web #modelHealthWidget .mh-tile [class*="sub"],
   html.is-phone-web #modelHealthWidget .mh-tile [class*="note"] { font-size: 10.5px !important; line-height: 1.3 !important; }
 
@@ -578,7 +578,7 @@ html.is-phone-web #emptyState { display: none !important; }
      labels keep their size so they still fit their column) */
   html.is-phone-web #qaPanel .qa-tlock,
   html.is-phone-web #qaPanel .qa-verdict { font-size: 10px !important; }
-  html.is-phone-web #qaPanel .qa-next-label { font-size: 9.5px !important; }
+  html.is-phone-web #qaPanel .qa-next-label { font-size: 10px !important; }
   html.is-phone-web #qaPanel .qa-next-text { font-size: 11.5px !important; }
   html.is-phone-web #qaPanel .qa-cov, html.is-phone-web #qaPanel .qa-cov b, html.is-phone-web #qaPanel .qa-cov i,
   html.is-phone-web #qaPanel .qa-cov-age, html.is-phone-web #qaPanel .qa-cov-n,
@@ -587,9 +587,9 @@ html.is-phone-web #emptyState { display: none !important; }
   html.is-phone-web #qaPanel .qa-bookgap, html.is-phone-web #qaPanel .qa-bookgap b,
   html.is-phone-web #qaPanel .qa-missing-chip { font-size: 10px !important; }
   html.is-phone-web #qaPanel .qa-cov-delta,
-  html.is-phone-web #qaPanel .qa-stat em { font-size: 9px !important; }
+  html.is-phone-web #qaPanel .qa-stat em { font-size: 10px !important; }
   html.is-phone-web #qaPanel .qa-issue-text { font-size: 12px !important; line-height: 1.4 !important; }
-  html.is-phone-web #qaPanel .qa-ack { font-size: 9.5px !important; min-height: 28px; padding: 0 10px !important; }
+  html.is-phone-web #qaPanel .qa-ack { font-size: 10px !important; min-height: 28px; padding: 0 10px !important; }
 
   /* Bottom tab bar: slightly larger icons, readable badges */
   html.is-phone-web #phoneTabBar { padding: 6px 6px calc(6px + env(safe-area-inset-bottom)); }
@@ -727,7 +727,7 @@ html.is-phone-web #emptyState { display: none !important; }
   html.is-phone-web .fight-pair { gap: 8px !important; margin-bottom: 8px !important; }
   html.is-phone-web .fight-spine { border-radius: 14px !important; padding: 6px 8px !important; row-gap: 6px !important; }
   html.is-phone-web .fight-spine-ft-label,
-  html.is-phone-web .fight-spine-ft-plat { font-size: 8.5px !important; }
+  html.is-phone-web .fight-spine-ft-plat { font-size: 10px !important; }
   html.is-phone-web .fight-spine-ft { border-radius: 8px !important; }
   html.is-phone-web .fight-spine-corr { border-radius: 8px !important; }
 
@@ -771,23 +771,23 @@ html.is-phone-web #emptyState { display: none !important; }
   html.is-phone-web .line-cell .line-platform { font-size: 10px !important; }
   html.is-phone-web .line-cell .mov-rec,
   html.is-phone-web .line-cell .best-shop-badge,
-  html.is-phone-web .line-cell .ud-priced i { font-size: 9.5px !important; }
+  html.is-phone-web .line-cell .ud-priced i { font-size: 10px !important; }
   html.is-phone-web .line-cell .mov-mult { font-size: 10px !important; }
-  html.is-phone-web .fighter-info .sharp-move-book { font-size: 9.5px !important; }
-  html.is-phone-web .stats-mini .opp-allows-badge { font-size: 9.5px !important; }
+  html.is-phone-web .fighter-info .sharp-move-book { font-size: 10px !important; }
+  html.is-phone-web .stats-mini .opp-allows-badge { font-size: 10px !important; }
 
   /* projection cards: two equal tiles, rounder, labels readable */
   html.is-phone-web .fighter-main > .stats-mini { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) !important; gap: 8px !important; }
   html.is-phone-web .fighter-main > .stats-mini > .stat-card { border-radius: 14px !important; padding: 8px 8px 7px !important; }
   html.is-phone-web .stats-mini .stat-card-label,
   html.is-phone-web .stats-mini .stat-row-label { font-size: 10px !important; }
-  html.is-phone-web .stats-mini .round-norm-tag { font-size: 9.5px !important; }
+  html.is-phone-web .stats-mini .round-norm-tag { font-size: 10px !important; }
   html.is-phone-web .stats-mini .stat-prov-step,
   html.is-phone-web .stats-mini .stat-prov-arrow,
   html.is-phone-web .stats-mini .stat-card-foot { font-size: 10px !important; }
   html.is-phone-web .stats-mini .stat-trend-chip,
   html.is-phone-web .stats-mini .ss-spread-inline,
-  html.is-phone-web .stats-mini .stat-delta-td { font-size: 9.5px !important; }
+  html.is-phone-web .stats-mini .stat-delta-td { font-size: 10px !important; }
   /* SS value + spread + L3 chip wrap under each other instead of being cut off */
   html.is-phone-web .stats-mini .stat-row-val { flex-wrap: wrap !important; justify-content: flex-end !important; row-gap: 3px; white-space: normal !important; overflow: visible !important; min-width: 0; }
   html.is-phone-web .stats-mini .stat-row { gap: 6px; }
@@ -854,7 +854,7 @@ html.is-phone-web #emptyState { display: none !important; }
   /* Probability engine: the wide table swipes inside its panel instead of being cut off */
   html.is-phone-web .pe-panel .pe-table { overflow-x: auto; -webkit-overflow-scrolling: touch; scrollbar-width: none; }
   html.is-phone-web .pe-panel .pe-row { width: max-content !important; min-width: 100% !important; }
-  html.is-phone-web .pe-panel .pe-row.head > span { font-size: 9.5px !important; }
+  html.is-phone-web .pe-panel .pe-row.head > span { font-size: 10px !important; }
 }
 
 
@@ -1065,7 +1065,7 @@ html.is-phone-web #emptyState { display: none !important; }
   html.is-phone-web[data-phone-view="bestpicks"] .bp-slate-tray .bps-group-head i { font-size: 10.5px !important; }
   html.is-phone-web[data-phone-view="bestpicks"] .bp-slate-tray .bps-copy-group { margin-left: auto !important; }
   html.is-phone-web[data-phone-view="bestpicks"] .bp-slate-tray :is(.bps-copy-group, .bps-place) {
-    display: inline-flex; align-items: center; min-height: 30px; padding: 0 10px !important; border-radius: 8px !important; font-size: 9.5px !important;
+    display: inline-flex; align-items: center; min-height: 30px; padding: 0 10px !important; border-radius: 8px !important; font-size: 10px !important;
   }
   html.is-phone-web[data-phone-view="bestpicks"] .bp-slate-tray .bps-remove { min-width: 30px; min-height: 30px; font-size: 13px !important; }
   html.is-phone-web[data-phone-view="bestpicks"] .bp-slate-tray .bps-entry { flex-wrap: wrap; row-gap: 6px; padding: 9px 2px !important; font-size: 12.5px !important; }
@@ -1302,7 +1302,7 @@ html.is-phone-web #emptyState { display: none !important; }
   /* EV: bigger, and labelled (the laptop's column header is hidden here) */
   html.is-phone-web[data-phone-view="parlaylab"] .parlay-leg-row .parlay-leg-ev { font-size: 12px !important; font-weight: 800 !important; }
   html.is-phone-web[data-phone-view="parlaylab"] .parlay-leg-row .parlay-leg-ev:not(.plr-empty)::before {
-    content: 'EV'; margin-right: 4px; font-size: 9.5px; font-weight: 700; letter-spacing: .06em; opacity: .55;
+    content: 'EV'; margin-right: 4px; font-size: 10px; font-weight: 700; letter-spacing: .06em; opacity: .55;
   }
   /* confidence tile: the number the list is sorted by, made the biggest figure */
   html.is-phone-web[data-phone-view="parlaylab"] .parlay-leg-row .parlay-leg-conf {
@@ -1517,7 +1517,7 @@ html.is-phone-web #emptyState { display: none !important; }
   html.is-phone-web[data-phone-view="parlaylab"] .synergy-pairs-subtitle { font-size: 11px !important; line-height: 1.5 !important; margin-bottom: 12px !important; padding-left: 4px !important; }
   html.is-phone-web[data-phone-view="parlaylab"] .synergy-pair-card { padding: 14px !important; border-radius: 16px !important; margin-bottom: 10px !important; }
   html.is-phone-web[data-phone-view="parlaylab"] .synergy-pair-legs { row-gap: 6px !important; }
-  html.is-phone-web[data-phone-view="parlaylab"] .synergy-pair-scope { font-size: 9px !important; letter-spacing: .05em !important; padding: 2px 5px !important; border-radius: 6px !important; }
+  html.is-phone-web[data-phone-view="parlaylab"] .synergy-pair-scope { font-size: 10px !important; letter-spacing: .05em !important; padding: 2px 5px !important; border-radius: 6px !important; }
   html.is-phone-web[data-phone-view="parlaylab"] .synergy-pair-leg .parlay-leg-stat { font-size: 10px !important; }
   html.is-phone-web[data-phone-view="parlaylab"] .synergy-pair-reason { font-size: 11px !important; line-height: 1.5 !important; margin-top: 8px !important; }
   html.is-phone-web[data-phone-view="parlaylab"] .synergy-pair-meta { margin-top: 8px !important; gap: 8px !important; flex-wrap: wrap; }
@@ -1574,7 +1574,7 @@ html.is-phone-web #emptyState { display: none !important; }
     font-size: 10px !important; line-height: 1.35 !important; white-space: normal !important;
   }
   html.is-phone-web[data-phone-view="archive"] #cardContainer .best-picks-header > .a464-tag {
-    grid-column: 2 / 4; grid-row: 2; justify-self: end; margin: 0 !important; font-size: 9.5px !important; white-space: nowrap;
+    grid-column: 2 / 4; grid-row: 2; justify-self: end; margin: 0 !important; font-size: 10px !important; white-space: nowrap;
   }
 
   /* 3 · section bodies: the same 12px inner margin everywhere */
@@ -1593,7 +1593,7 @@ html.is-phone-web #emptyState { display: none !important; }
   }
   html.is-phone-web[data-phone-view="archive"] .dsn-rail::-webkit-scrollbar { display: none; }
   html.is-phone-web[data-phone-view="archive"] .dsn-chip { min-height: 32px; padding: 0 13px !important; font-size: 11.5px !important; }
-  html.is-phone-web[data-phone-view="archive"] .dsn-group-label { font-size: 9.5px !important; }
+  html.is-phone-web[data-phone-view="archive"] .dsn-group-label { font-size: 10px !important; }
   html.is-phone-web[data-phone-view="archive"] .dsn-action { min-height: 32px; padding: 0 9px !important; font-size: 10px !important; border-radius: 8px !important; }
 
   /* 5 · hit-rate cards (FP / SS / TD): rank chip | name + reason | events, tags under */
@@ -1664,8 +1664,8 @@ html.is-phone-web #emptyState { display: none !important; }
   html.is-phone-web[data-phone-view="archive"] .sbk-row { grid-template-columns: minmax(0, 1fr) 42px 30px 34px 46px 40px !important; column-gap: 4px !important; align-items: center !important; }
   /* long bucket names wrap (BEST / LEAK tag under the name) instead of being cut */
   html.is-phone-web[data-phone-view="archive"] .sbk-row > .sbk-l { white-space: normal !important; text-overflow: clip !important; line-height: 1.3; }
-  html.is-phone-web[data-phone-view="archive"] .sbk-row > .sbk-l > .sbk-tag { white-space: nowrap; display: inline-block !important; font-size: 8.5px !important; }
-  html.is-phone-web[data-phone-view="archive"] .sbk-cols { font-size: 9px !important; }
+  html.is-phone-web[data-phone-view="archive"] .sbk-row > .sbk-l > .sbk-tag { white-space: nowrap; display: inline-block !important; font-size: 10px !important; }
+  html.is-phone-web[data-phone-view="archive"] .sbk-cols { font-size: 10px !important; }
 
   /* 13 · Predictor vs Posted Lines, per-book rows: book name on top, its
      SS · TD · FP cells in three even columns, the line-grid note under them.
@@ -1677,7 +1677,7 @@ html.is-phone-web #emptyState { display: none !important; }
   }
   html.is-phone-web[data-phone-view="archive"] .plbt-brow > .plbt-bname { grid-column: 1 / -1; width: auto !important; min-width: 0 !important; font-size: 11.5px !important; }
   html.is-phone-web[data-phone-view="archive"] .plbt-brow > .plbt-bcell { width: auto !important; min-width: 0 !important; font-size: 10.5px !important; white-space: nowrap; }
-  html.is-phone-web[data-phone-view="archive"] .plbt-brow > .plbt-grid { grid-column: 1 / -1; justify-self: start; width: auto !important; margin: 0 !important; font-size: 9.5px !important; }
+  html.is-phone-web[data-phone-view="archive"] .plbt-brow > .plbt-grid { grid-column: 1 / -1; justify-self: start; width: auto !important; margin: 0 !important; font-size: 10px !important; }
 
   /* 14 · Engine Backtest blurb reads as one paragraph, button under it */
   html.is-phone-web[data-phone-view="archive"] .bt-intro { display: block !important; margin: 0 0 10px !important; line-height: 1.55; }
@@ -1707,7 +1707,7 @@ html.is-phone-web #emptyState { display: none !important; }
      line, poking 3px past the card's left edge) */
   html.is-phone-web[data-phone-view="archive"] [data-section-id="placed-ledger"] .plg-ev-head > .lstrip { flex-grow: 1 !important; min-width: 52%; }
   html.is-phone-web[data-phone-view="archive"] .plg-ev-conc,
-  html.is-phone-web[data-phone-view="archive"] .plg-ev-record { font-size: 9px !important; }
+  html.is-phone-web[data-phone-view="archive"] .plg-ev-record { font-size: 10px !important; }
 
   /* 18 · readable small print: the tiniest labels and chips move up to 9–11px */
   html.is-phone-web[data-phone-view="archive"] .movement-summary-fighter { font-size: 11.5px !important; }
@@ -1715,24 +1715,24 @@ html.is-phone-web #emptyState { display: none !important; }
   html.is-phone-web[data-phone-view="archive"] .mvs-stat { font-size: 10px !important; }
   html.is-phone-web[data-phone-view="archive"] .mvs-age,
   html.is-phone-web[data-phone-view="archive"] .mvs-lead,
-  html.is-phone-web[data-phone-view="archive"] .mvp-chip { font-size: 9px !important; }
+  html.is-phone-web[data-phone-view="archive"] .mvp-chip { font-size: 10px !important; }
   html.is-phone-web[data-phone-view="archive"] .mp-name { font-size: 12px !important; }
   html.is-phone-web[data-phone-view="archive"] .mp-dir,
   html.is-phone-web[data-phone-view="archive"] .mp-stat,
-  html.is-phone-web[data-phone-view="archive"] .mp-middle { font-size: 9.5px !important; }
+  html.is-phone-web[data-phone-view="archive"] .mp-middle { font-size: 10px !important; }
   html.is-phone-web[data-phone-view="archive"] .apl-title { font-size: 10px !important; }
-  html.is-phone-web[data-phone-view="archive"] .apl-k { font-size: 9.5px !important; }
+  html.is-phone-web[data-phone-view="archive"] .apl-k { font-size: 10px !important; }
   html.is-phone-web[data-phone-view="archive"] .apl-s { font-size: 10.5px !important; }
   html.is-phone-web[data-phone-view="archive"] .dg-sub,
-  html.is-phone-web[data-phone-view="archive"] .dg-ksum { font-size: 9.5px !important; }
+  html.is-phone-web[data-phone-view="archive"] .dg-ksum { font-size: 10px !important; }
   html.is-phone-web[data-phone-view="archive"] .dg-read-grp { font-size: 10px !important; }
   html.is-phone-web[data-phone-view="archive"] .dg-slip,
-  html.is-phone-web[data-phone-view="archive"] .dg-kchip { font-size: 9.5px !important; }
+  html.is-phone-web[data-phone-view="archive"] .dg-kchip { font-size: 10px !important; }
   html.is-phone-web[data-phone-view="archive"] .dg-slip > *,
-  html.is-phone-web[data-phone-view="archive"] .dg-kchip > * { font-size: 9px !important; }
-  html.is-phone-web[data-phone-view="archive"] .evr-pct-k { font-size: 9px !important; }
-  html.is-phone-web[data-phone-view="archive"] .vsb-row.head { font-size: 9px !important; }
-  html.is-phone-web[data-phone-view="archive"] .plg-colhead { font-size: 9px !important; }
+  html.is-phone-web[data-phone-view="archive"] .dg-kchip > * { font-size: 10px !important; }
+  html.is-phone-web[data-phone-view="archive"] .evr-pct-k { font-size: 10px !important; }
+  html.is-phone-web[data-phone-view="archive"] .vsb-row.head { font-size: 10px !important; }
+  html.is-phone-web[data-phone-view="archive"] .plg-colhead { font-size: 10px !important; }
   html.is-phone-web[data-phone-view="archive"] .bps-dir,
   html.is-phone-web[data-phone-view="archive"] .bps-stat,
   html.is-phone-web[data-phone-view="archive"] .bps-actual,
@@ -1742,7 +1742,7 @@ html.is-phone-web #emptyState { display: none !important; }
   html.is-phone-web[data-phone-view="archive"] .plp-title,
   html.is-phone-web[data-phone-view="archive"] .plp-mini,
   html.is-phone-web[data-phone-view="archive"] .plp-lead,
-  html.is-phone-web[data-phone-view="archive"] .plp-shared { font-size: 9.5px !important; }
+  html.is-phone-web[data-phone-view="archive"] .plp-shared { font-size: 10px !important; }
   html.is-phone-web[data-phone-view="archive"] .pred-factor,
   html.is-phone-web[data-phone-view="archive"] .plp-book,
   html.is-phone-web[data-phone-view="archive"] .plp-expo,
@@ -1753,7 +1753,7 @@ html.is-phone-web #emptyState { display: none !important; }
   html.is-phone-web[data-phone-view="archive"] .plg-ev-legs,
   html.is-phone-web[data-phone-view="archive"] .mp-move,
   html.is-phone-web[data-phone-view="archive"] .asb-split,
-  html.is-phone-web[data-phone-view="archive"] .best-pick-platform { font-size: 9.5px !important; }
+  html.is-phone-web[data-phone-view="archive"] .best-pick-platform { font-size: 10px !important; }
   html.is-phone-web[data-phone-view="archive"] .pcell-lab,
   html.is-phone-web[data-phone-view="archive"] .bps-proj,
   html.is-phone-web[data-phone-view="archive"] .lgr-jump-btn > i,
@@ -1761,9 +1761,9 @@ html.is-phone-web #emptyState { display: none !important; }
   html.is-phone-web[data-phone-view="archive"] .dg-leg .dg-when,
   html.is-phone-web[data-phone-view="archive"] .dg-leg .dg-both,
   html.is-phone-web[data-phone-view="archive"] .dg-leg .dg-opp,
-  html.is-phone-web[data-phone-view="archive"] .dg-leg .dg-act > em { font-size: 9px !important; }
+  html.is-phone-web[data-phone-view="archive"] .dg-leg .dg-act > em { font-size: 10px !important; }
   /* the book chip under each prediction sits in a fixed-width cell: 8.5px with no tracking keeps "P6 104.5 +18.2" whole */
-  html.is-phone-web[data-phone-view="archive"] .pred-book { font-size: 8.5px !important; letter-spacing: 0 !important; }
+  html.is-phone-web[data-phone-view="archive"] .pred-book { font-size: 10px !important; letter-spacing: 0 !important; }
   html.is-phone-web[data-phone-view="archive"] .movement-summary-title { font-size: 13px !important; letter-spacing: .1em !important; }
 
   /* 19 · Miss Autopsy causes: every column fits (misses, share and lost $
@@ -1773,9 +1773,9 @@ html.is-phone-web #emptyState { display: none !important; }
     row-gap: 4px !important; padding: 8px 10px !important; width: auto !important; align-items: center !important;
   }
   html.is-phone-web[data-phone-view="archive"] .mau-row > * { width: auto !important; min-width: 0 !important; }
-  html.is-phone-web[data-phone-view="archive"] .mau-row > .mau-ex { grid-column: 1 / -1; white-space: normal !important; overflow: visible !important; font-size: 9.5px !important; }
+  html.is-phone-web[data-phone-view="archive"] .mau-row > .mau-ex { grid-column: 1 / -1; white-space: normal !important; overflow: visible !important; font-size: 10px !important; }
   html.is-phone-web[data-phone-view="archive"] .mau-row.head > span:nth-child(6) { display: none !important; }
-  html.is-phone-web[data-phone-view="archive"] .mau-row.head { font-size: 9px !important; }
+  html.is-phone-web[data-phone-view="archive"] .mau-row.head { font-size: 10px !important; }
   html.is-phone-web[data-phone-view="archive"] .mau-row > .mau-n,
   html.is-phone-web[data-phone-view="archive"] .mau-row > .mau-pct,
   html.is-phone-web[data-phone-view="archive"] .mau-row > .mau-m,
@@ -1834,12 +1834,12 @@ html.is-phone-web #emptyState { display: none !important; }
   html.is-phone-web[data-phone-view="archive"] .best-picks-section[data-section-id$="-ledger"] .lgr::after {
     width: fit-content !important; max-width: calc(100% - 16px) !important; margin: 12px auto 4px !important;
     padding: 3px 12px !important; border-radius: 12px !important;
-    white-space: normal !important; font-size: 9px !important; line-height: 1.6 !important;
+    white-space: normal !important; font-size: 10px !important; line-height: 1.6 !important;
   }
   html.is-phone-web[data-phone-view="archive"] .best-picks-section[data-section-id$="-ledger"] .plg-ev-inner::after,
   html.is-phone-web[data-phone-view="archive"] .best-picks-section[data-section-id$="-ledger"] .plg-ev-body::after {
     width: auto !important; max-width: calc(100vw - 64px) !important; margin-left: 0 !important;
-    text-align: left !important; white-space: normal !important; font-size: 9px !important; line-height: 1.5 !important;
+    text-align: left !important; white-space: normal !important; font-size: 10px !important; line-height: 1.5 !important;
   }
 }
 
@@ -1893,7 +1893,7 @@ html.is-phone-web #emptyState { display: none !important; }
   }
   html.is-phone-web[data-phone-view="calibration"] .calib-summary-title { font-size: 21px !important; line-height: 1.2 !important; }
   html.is-phone-web[data-phone-view="calibration"] .calib-summary-text { font-size: 13px !important; line-height: 1.6 !important; }
-  html.is-phone-web[data-phone-view="calibration"] .calib-score-label { font-size: 9px !important; }
+  html.is-phone-web[data-phone-view="calibration"] .calib-score-label { font-size: 10px !important; }
 
   /* 4 · section cards: title left across the card with the chevron at the
      right; the summary pill under it with the section number beside it */
@@ -1941,8 +1941,8 @@ html.is-phone-web #emptyState { display: none !important; }
   html.is-phone-web[data-phone-view="calibration"] [data-section-id="cal-curve"] .section-body > div:nth-child(2) { gap: 2px !important; }
   html.is-phone-web[data-phone-view="calibration"] [data-section-id="cal-curve"] .calib-col { min-width: 0 !important; flex: 1 1 0 !important; }
   html.is-phone-web[data-phone-view="calibration"] [data-section-id="cal-curve"] .calib-col > div:nth-child(3) { font-size: 11px !important; }
-  html.is-phone-web[data-phone-view="calibration"] [data-section-id="cal-curve"] .calib-col > div:nth-child(4) { font-size: 9px !important; letter-spacing: -.02em; white-space: nowrap; }
-  html.is-phone-web[data-phone-view="calibration"] [data-section-id="cal-curve"] .calib-col > div:nth-child(5) { font-size: 9px !important; }
+  html.is-phone-web[data-phone-view="calibration"] [data-section-id="cal-curve"] .calib-col > div:nth-child(4) { font-size: 10px !important; letter-spacing: -.02em; white-space: nowrap; }
+  html.is-phone-web[data-phone-view="calibration"] [data-section-id="cal-curve"] .calib-col > div:nth-child(5) { font-size: 10px !important; }
   html.is-phone-web[data-phone-view="calibration"] [data-section-id="cal-curve"] .calib-col-diff { font-size: 10px !important; }
 
   /* 7 · per-stat calibration: roomier rows, bigger labels and counts */
@@ -1973,9 +1973,9 @@ html.is-phone-web #emptyState { display: none !important; }
   /* 9 · recalibration table fits the card: one line per bucket, all six columns */
   html.is-phone-web[data-phone-view="calibration"] [data-section-id="cal-recal"] .section-body > div:first-child { font-size: 11.5px !important; line-height: 1.55 !important; }
   html.is-phone-web[data-phone-view="calibration"] .calib-recal-table { width: 100% !important; min-width: 0 !important; }
-  html.is-phone-web[data-phone-view="calibration"] .calib-recal-table th { padding: 8px 3px !important; font-size: 9.5px !important; letter-spacing: .02em !important; white-space: nowrap; }
+  html.is-phone-web[data-phone-view="calibration"] .calib-recal-table th { padding: 8px 3px !important; font-size: 10px !important; letter-spacing: .02em !important; white-space: nowrap; }
   html.is-phone-web[data-phone-view="calibration"] .calib-recal-table td { padding: 8px 3px !important; white-space: nowrap; }
-  html.is-phone-web[data-phone-view="calibration"] .calib-recal-table td > span[title] { font-size: 9.5px !important; }
+  html.is-phone-web[data-phone-view="calibration"] .calib-recal-table td > span[title] { font-size: 10px !important; }
   /* RANGE and N keep 8px off the table's edges (3px left them touching) */
   html.is-phone-web[data-phone-view="calibration"] .calib-recal-table th:first-child,
   html.is-phone-web[data-phone-view="calibration"] .calib-recal-table td:first-child { padding-left: 8px !important; }
@@ -2020,7 +2020,7 @@ html.is-phone-web #emptyState { display: none !important; }
   html.is-phone-web[data-phone-view="calibration"] .bias-heatmap th,
   html.is-phone-web[data-phone-view="calibration"] .bias-heatmap td { padding: 7px 2px !important; }
   html.is-phone-web[data-phone-view="calibration"] .bias-heatmap th { font-size: 10px !important; letter-spacing: .04em !important; }
-  html.is-phone-web[data-phone-view="calibration"] .bias-heat-n { display: block !important; margin: 2px 0 0 !important; font-size: 9.5px !important; }
+  html.is-phone-web[data-phone-view="calibration"] .bias-heat-n { display: block !important; margin: 2px 0 0 !important; font-size: 10px !important; }
 
   /* 13 · Line Movers / My Positions / learning strip (they sit above the
      calibration cards too): same treatment as the Archive screen, so both
@@ -2034,12 +2034,12 @@ html.is-phone-web #emptyState { display: none !important; }
   html.is-phone-web[data-phone-view="calibration"] .mvs-stat { font-size: 10px !important; }
   html.is-phone-web[data-phone-view="calibration"] .mvs-age,
   html.is-phone-web[data-phone-view="calibration"] .mvs-lead,
-  html.is-phone-web[data-phone-view="calibration"] .mvp-chip { font-size: 9px !important; }
+  html.is-phone-web[data-phone-view="calibration"] .mvp-chip { font-size: 10px !important; }
   html.is-phone-web[data-phone-view="calibration"] .mp-name { font-size: 12px !important; }
   html.is-phone-web[data-phone-view="calibration"] .mp-dir,
   html.is-phone-web[data-phone-view="calibration"] .mp-stat,
   html.is-phone-web[data-phone-view="calibration"] .mp-middle,
-  html.is-phone-web[data-phone-view="calibration"] .mp-move { font-size: 9.5px !important; }
+  html.is-phone-web[data-phone-view="calibration"] .mp-move { font-size: 10px !important; }
   html.is-phone-web[data-phone-view="calibration"] .mp-slate-btn,
   html.is-phone-web[data-phone-view="calibration"] .mp-payoff-btn,
   html.is-phone-web[data-phone-view="calibration"] .mvs-slate-btn { min-width: 28px; min-height: 28px; }
@@ -2150,7 +2150,7 @@ html.is-phone-web #emptyState { display: none !important; }
   html.is-phone-web #reportModal .rc-fchip { font-size: 10.5px !important; }
   /* factor chips stay beside the rail and wrap inside it, so % + delta always keep their own line (stops "58%" jumping after the chips) */
   html.is-phone-web #reportModal .rc-fighter-row > .rc-factors { max-width: calc(100% - 78px) !important; flex-wrap: wrap !important; row-gap: 6px !important; }
-  html.is-phone-web #reportModal .rc-bk > i { font-size: 9.5px !important; }
+  html.is-phone-web #reportModal .rc-bk > i { font-size: 10px !important; }
   html.is-phone-web #reportModal .rc-meta > * { font-size: 10px !important; }
 
   /* Line Shop: the three headline numbers as a row of tiles */
@@ -2159,7 +2159,7 @@ html.is-phone-web #emptyState { display: none !important; }
     flex-direction: column !important; align-items: flex-start !important; justify-content: flex-start !important; gap: 4px !important;
     padding: 10px 10px 11px !important; border-radius: 14px !important; height: auto !important; min-height: 0 !important;
   }
-  html.is-phone-web #lineShopModal .ls-hero-label { font-size: 9.5px !important; letter-spacing: .1em !important; white-space: nowrap; }
+  html.is-phone-web #lineShopModal .ls-hero-label { font-size: 10px !important; letter-spacing: .1em !important; white-space: nowrap; }
   html.is-phone-web #lineShopModal .ls-hero-val { font-size: 21px !important; line-height: 1.1 !important; white-space: nowrap; }
   html.is-phone-web #lineShopModal .ls-hero-val em { font-size: 11px !important; }
   html.is-phone-web #lineShopModal .ls-hero-sub { font-size: 10.5px !important; line-height: 1.3 !important; margin: 0 !important; white-space: normal !important; }
@@ -2179,19 +2179,19 @@ html.is-phone-web #emptyState { display: none !important; }
   html.is-phone-web #lineShopModal .ls-legend-inline em { font-size: 10.5px !important; }
   /* Line Shop table: book numbers and the fighter sub-line a size up */
   html.is-phone-web #lineShopModal .lineshop-table .ls-cell-val { font-size: 11px !important; }
-  html.is-phone-web #lineShopModal .lineshop-table .ls-plat-tag { font-size: 7.5px !important; }
+  html.is-phone-web #lineShopModal .lineshop-table .ls-plat-tag { font-size: 10px !important; }
   html.is-phone-web #lineShopModal .lineshop-table .ls-take-mini { font-size: 10px !important; }
-  html.is-phone-web #lineShopModal .lineshop-table .ls-vs { font-size: 9.5px !important; }
-  html.is-phone-web #lineShopModal .lineshop-table .ls-lean-chip { font-size: 9px !important; }
-  html.is-phone-web #lineShopModal .lineshop-table .ls-meta-line::before { font-size: 9px !important; white-space: nowrap !important; }
-  html.is-phone-web #lineShopModal .lineshop-table .ls-th-sub { font-size: 8.5px !important; }
-  html.is-phone-web #lineShopModal .lineshop-table thead th:first-child { font-size: 9.5px !important; }
+  html.is-phone-web #lineShopModal .lineshop-table .ls-vs { font-size: 10px !important; }
+  html.is-phone-web #lineShopModal .lineshop-table .ls-lean-chip { font-size: 10px !important; }
+  html.is-phone-web #lineShopModal .lineshop-table .ls-meta-line::before { font-size: 10px !important; white-space: nowrap !important; }
+  html.is-phone-web #lineShopModal .lineshop-table .ls-th-sub { font-size: 10px !important; }
+  html.is-phone-web #lineShopModal .lineshop-table thead th:first-child { font-size: 10px !important; }
 
   /* Head-to-Head: taller stat rows, bigger numbers, readable labels */
   html.is-phone-web #h2hModal .h2h-table tbody tr:not(.h2h-bar-row) > td:not(.h2h-section-head) { padding-top: 7px !important; padding-bottom: 7px !important; }
   html.is-phone-web #h2hModal .h2h-table tbody tr:not(.h2h-bar-row) > td:not(.h2h-section-head):not(.h2h-label) { font-size: 14px !important; }
   html.is-phone-web #h2hModal .h2h-table tbody tr:has(+ .h2h-bar-row) > td { padding-bottom: 3px !important; }
-  html.is-phone-web #h2hModal .h2h-table td.h2h-label { font-size: 9.5px !important; letter-spacing: .08em !important; }
+  html.is-phone-web #h2hModal .h2h-table td.h2h-label { font-size: 10px !important; letter-spacing: .08em !important; }
   html.is-phone-web #h2hModal .h2h-table td.h2h-section-head { padding-top: 14px !important; padding-bottom: 6px !important; }
   /* tally pill re-centred on the label after the uneven 14/6 padding */
   html.is-phone-web #h2hModal .h2h-sec-edge { top: calc(50% + 4px) !important; }
@@ -2200,9 +2200,9 @@ html.is-phone-web #emptyState { display: none !important; }
   html.is-phone-web #h2hModal .h2h-lean.none::before { font-size: 10px !important; }
   /* section titles: shorter ornament lines so the "3–3" edge pill sits clear of them */
   html.is-phone-web #h2hModal .h2h-sec-label { padding: 0 40px !important; box-sizing: border-box; }
-  html.is-phone-web #h2hModal .h2h-prob-label { font-size: 9px !important; }
+  html.is-phone-web #h2hModal .h2h-prob-label { font-size: 10px !important; }
   html.is-phone-web #h2hModal .h2h-fighter-record { font-size: 10px !important; }
-  html.is-phone-web #h2hModal .spine-cmn-key { font-size: 9.5px !important; }
+  html.is-phone-web #h2hModal .spine-cmn-key { font-size: 10px !important; }
   html.is-phone-web #h2hModal .h2h-common { border-radius: 14px !important; }
 }
 @keyframes p535-sheet-up { from { transform: translateY(100%); } to { transform: none; } }
@@ -2965,16 +2965,16 @@ html.is-phone-web .pr-legend { font-size: 11px; }
 html.is-phone-web .status-dock[data-open]:not([data-open=""]) { z-index: 8990; }
 html.is-phone-web .pr-row { grid-template-columns: minmax(84px, 1.25fr) repeat(var(--pr-cols, 7), minmax(0, 1fr)); gap: 3px; }
 html.is-phone-web .pr-colhead { top: -8px; }
-html.is-phone-web .pr-ch { font-size: 9px; letter-spacing: .06em; }
+html.is-phone-web .pr-ch { font-size: 10px; letter-spacing: .06em; }
 html.is-phone-web .pr-ch-name { padding-left: 6px; }
 html.is-phone-web .pr-first { display: none; }
 html.is-phone-web .pr-name { min-height: 38px; line-height: 38px; padding: 0 6px; font-size: 12.5px; }
 html.is-phone-web .pr-cell { min-height: 38px; padding: 2px 0; }
 html.is-phone-web .pr-cell small { display: none; }
 html.is-phone-web .pr-cell b { font-size: 11.5px; }
-html.is-phone-web .pr-cell b i { margin-right: 1px; font-size: 9px; }
+html.is-phone-web .pr-cell b i { margin-right: 1px; font-size: 10px; }
 html.is-phone-web .pr-cell.pr-tr b i { margin: 0 0 0 1px; }
-html.is-phone-web .pr-cell.pr-tr b em { font-size: 8.5px; }
+html.is-phone-web .pr-cell.pr-tr b em { font-size: 10px; }
 html.is-phone-web .pr-mode-b { padding: 4px 10px; font-size: 10px; }
 html.is-phone-web :is(.fighter-main, .best-pick-row, .parlay-leg-row) { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
 html.is-phone-web .quick-view {
@@ -2984,11 +2984,11 @@ html.is-phone-web .quick-view {
 /* one line per prop: R1 for R1 SS and no book tag, so five fights fit even as clock times */
 html.is-phone-web .quick-view { padding: 10px; }
 html.is-phone-web .qv-cap, html.is-phone-web .qv-row { grid-template-columns: 34px 42px 34px minmax(0, 1fr) 26px; gap: 4px; }
-html.is-phone-web .qv-cap { padding: 0 6px 4px; font-size: 8px; letter-spacing: .06em; }
+html.is-phone-web .qv-cap { padding: 0 6px 4px; font-size: 10px; letter-spacing: .06em; }
 html.is-phone-web .qv-row { min-height: 40px; padding: 4px 6px; }
 html.is-phone-web :is(.qv-k, .qv-line) i { display: none; }
 html.is-phone-web .qv-l5 { gap: 2px; }
-html.is-phone-web .qv-l5 em { max-width: none; padding: 2px 1px; font-size: 9.5px; letter-spacing: -.02em; }
+html.is-phone-web .qv-l5 em { max-width: none; padding: 2px 1px; font-size: 10px; letter-spacing: -.02em; }
 html.is-phone-web .qv-x { width: 36px; height: 36px; }
 html.is-phone-web .qv-open { min-height: 40px; }
 html.is-phone-web .platform-pill .pill-more { width: 28px; height: 26px; margin-right: -8px; font-size: 14px; }
@@ -3019,13 +3019,13 @@ html.is-phone-web .cmp-sub { font-size: 10.5px; }
 html.is-phone-web .cmp-unpin { width: 32px; height: 32px; }
 html.is-phone-web .cmp-capside, html.is-phone-web .cmp-side { grid-template-columns: 38px 31px minmax(0, 1fr) 24px; gap: 3px; padding: 0 5px; }
 html.is-phone-web .cmp-capside.cmp-a, html.is-phone-web .cmp-side.cmp-a { grid-template-columns: 24px minmax(0, 1fr) 31px 38px; }
-html.is-phone-web .cmp-capside { padding: 0 6px; font-size: 7.5px; letter-spacing: .04em; }
-html.is-phone-web .cmp-cap .cmp-stat { font-size: 7.5px; letter-spacing: .04em; }
-html.is-phone-web .cmp-stat { font-size: 9.5px; letter-spacing: .04em; }
+html.is-phone-web .cmp-capside { padding: 0 6px; font-size: 10px; letter-spacing: .04em; }
+html.is-phone-web .cmp-cap .cmp-stat { font-size: 10px; letter-spacing: .04em; }
+html.is-phone-web .cmp-stat { font-size: 10px; letter-spacing: .04em; }
 html.is-phone-web .cmp-side { min-height: 42px; }
 html.is-phone-web :is(.cmp-line, .cmp-avg) i { display: none; }
 html.is-phone-web .cmp-line, html.is-phone-web .cmp-dir, html.is-phone-web .cmp-avg { font-size: 11.5px; letter-spacing: -.02em; }
-html.is-phone-web .cmp-dir i { font-size: 9px; margin-right: 1px; }
+html.is-phone-web .cmp-dir i { font-size: 10px; margin-right: 1px; }
 html.is-phone-web .cmp-avg.over { color: var(--green); }
 html.is-phone-web .cmp-avg.under { color: var(--red); }
 html.is-phone-web .cmp-hits { font-size: 10px; letter-spacing: -.02em; }
@@ -3142,12 +3142,12 @@ html.is-phone-web { --text3: #8391b3; }
 }
 
 /* 670b — Scenario dial on the phone: chips wrap two-up, the table drops the bar. */
-html.is-phone-web .sd-chip { padding: 5px 8px; font-size: 9.5px; }
+html.is-phone-web .sd-chip { padding: 5px 8px; font-size: 10px; }
 html.is-phone-web .sd-row { grid-template-columns: 58px 1fr 40px 34px 40px 30px; column-gap: 6px; padding: 5px 6px; font-size: 10px; }
 html.is-phone-web .sd-row .sd-bar, html.is-phone-web .sd-row.head span:nth-child(5) { display: none; }
 html.is-phone-web .sd-side { display: none; }
 html.is-phone-web .sd-row.head span:last-child { display: none; }
-html.is-phone-web .sd-story { font-size: 9.5px; }
+html.is-phone-web .sd-story { font-size: 10px; }
 
 /* ── PASS 683 · ⏱ CARD DAY (audit X5) ──
    One panel at the top of the Board through card week: locks, moves since
@@ -3405,12 +3405,12 @@ html.is-phone-web .data-subnav .dsn-action { width: 32px !important; min-height:
 html.is-phone-web .data-subnav.dsn-tabbed .dsn-tabs { padding-bottom: 6px; }
 html.is-phone-web .dsn-tab { min-height: 34px !important; }
 /* B · Recalibration table on one screen: raw rate under the number, no arrow, tight cells, smaller delta tag */
-html.is-phone-web #cardContainer.cc-calib .calib-recal-table th { padding: 8px 4px !important; font-size: 8px !important; letter-spacing: .1em !important; }
+html.is-phone-web #cardContainer.cc-calib .calib-recal-table th { padding: 8px 4px !important; font-size: 10px !important; letter-spacing: .1em !important; }
 html.is-phone-web #cardContainer.cc-calib .calib-recal-table td { padding: 6px 4px !important; font-size: 11px !important; }
 html.is-phone-web #cardContainer.cc-calib .calib-recal-table th:first-child, html.is-phone-web #cardContainer.cc-calib .calib-recal-table td:first-child { padding-left: 8px !important; font-size: 10.5px !important; }
 html.is-phone-web #cardContainer.cc-calib .calib-recal-table th:last-child, html.is-phone-web #cardContainer.cc-calib .calib-recal-table td:last-child { padding-right: 8px !important; }
 html.is-phone-web #cardContainer.cc-calib .calib-recal-table td br { display: block !important; }
-html.is-phone-web #cardContainer.cc-calib .calib-recal-table td br + span { margin-left: 0 !important; display: block; font-size: 8.5px !important; line-height: 1.3; letter-spacing: .02em; }
+html.is-phone-web #cardContainer.cc-calib .calib-recal-table td br + span { margin-left: 0 !important; display: block; font-size: 10px !important; line-height: 1.3; letter-spacing: .02em; }
 html.is-phone-web #cardContainer.cc-calib .calib-recal-arrow { display: none !important; }
 html.is-phone-web #cardContainer.cc-calib .calib-recal-adjusted { font-size: 12px !important; }
 html.is-phone-web #cardContainer.cc-calib .calib-recal-delta { min-width: 34px !important; padding: 2px 5px !important; font-size: 10.5px !important; }
@@ -3675,7 +3675,7 @@ cageside-slip button[aria-pressed=true]{border-color:var(--cs-ink);box-shadow:in
   }
   html.is-phone-web body .header-overflow-panel .overflow-sep {
     grid-column: 1 / -1; margin: 8px 2px 1px !important; padding: 0 !important;
-    font-size: 9px !important; letter-spacing: .24em !important; color: rgba(248,198,74,.85);
+    font-size: 10px !important; letter-spacing: .24em !important; color: rgba(248,198,74,.85);
   }
   html.is-phone-web body .header-overflow-panel .ovf-col:first-child > .overflow-sep:first-child { margin-top: 0 !important; }
   html.is-phone-web body .header-overflow-panel .overflow-item {
@@ -3852,7 +3852,7 @@ html.is-phone-web .tix-pick-off { opacity: .5; border-style: dashed; }
     border-radius: 3px 11px !important; border: 1px solid rgba(86, 195, 255, .2) !important;
     background: linear-gradient(180deg, rgba(86, 195, 255, .08), rgba(86, 195, 255, .015)) !important;
   }
-  html.is-phone-web:not(#_):not(#__) #statusStrip .ss-chip .ss-k { font-size: 9.5px !important; letter-spacing: .14em !important; opacity: .85; }
+  html.is-phone-web:not(#_):not(#__) #statusStrip .ss-chip .ss-k { font-size: 10px !important; letter-spacing: .14em !important; opacity: .85; }
   html.is-phone-web:not(#_):not(#__) #statusStrip .ss-chip .ss-v { font-size: 13px !important; font-weight: 650 !important; white-space: nowrap !important; }
 
   /* All / Over / Under: a segmented switch with a lit slot */
@@ -3971,7 +3971,7 @@ html.is-phone-web .tix-pick-off { opacity: .5; border-style: dashed; }
   }
   html.is-phone-web:not(#_) #cardContainer > .fight-pair .fighter-main .archive-accuracy-badge::before {
     content: 'HIT RATE · ARCHIVE'; position: absolute; top: 7px; left: 8px;
-    font: 700 9px/1 'JetBrains Mono', monospace; letter-spacing: .14em; color: #8fa0c2;
+    font: 700 10px/1 'JetBrains Mono', monospace; letter-spacing: .14em; color: #8fa0c2;
   }
   html.is-phone-web:not(#_) #cardContainer > .fight-pair .fighter-main .archive-accuracy-badge > span {
     display: block; flex: 0 0 calc(50% - 4px); margin: 2px; min-width: 0;
@@ -4376,7 +4376,7 @@ html.is-phone-web .tix-pick-off { opacity: .5; border-style: dashed; }
   html.is-phone-web:not(#_) .fight-pair .lean-cell > .verdict-chip,
   html.is-phone-web:not(#_) .fight-pair .lean-cell > .nodata-badge {
     flex: 1 1 0 !important; min-width: 0; min-height: 26px;
-    padding: 3px 4px !important; font-size: 9.5px !important; letter-spacing: .02em !important; white-space: nowrap !important;
+    padding: 3px 4px !important; font-size: 10px !important; letter-spacing: .02em !important; white-space: nowrap !important;
   }
 }
 
@@ -4438,10 +4438,10 @@ html.is-phone-web .tix-pick-off { opacity: .5; border-style: dashed; }
    read "58%57%66%69%63%…" with no gaps, and the range and edge labels
    touched too. Smaller numbers and labels leave a gap between columns. */
 @media (max-width: 700px) {
-  html.is-phone-web:not(#_) #cardContainer .calib-col > .calib-col-diff { font-size: 9.5px !important; letter-spacing: 0 !important; }
+  html.is-phone-web:not(#_) #cardContainer .calib-col > .calib-col-diff { font-size: 10px !important; letter-spacing: 0 !important; }
   html.is-phone-web:not(#_) #cardContainer .calib-col > div:nth-child(3) { font-size: 11.5px !important; letter-spacing: -.02em !important; margin-top: 4px; }
-  html.is-phone-web:not(#_) #cardContainer .calib-col > div:nth-child(4) { font-size: 8.5px !important; letter-spacing: -.03em !important; opacity: .85; }
-  html.is-phone-web:not(#_) #cardContainer .calib-col > div:nth-child(5) { font-size: 8.5px !important; letter-spacing: 0 !important; }
+  html.is-phone-web:not(#_) #cardContainer .calib-col > div:nth-child(4) { font-size: 10px !important; letter-spacing: -.03em !important; opacity: .85; }
+  html.is-phone-web:not(#_) #cardContainer .calib-col > div:nth-child(5) { font-size: 10px !important; letter-spacing: 0 !important; }
 }
 
 /* ═══ GLOW-UP 894 · Calibration Trend line you can read (looks only) ═══
@@ -4481,13 +4481,13 @@ html.is-phone-web .tix-pick-off { opacity: .5; border-style: dashed; }
     font-size: 0 !important; transform: none !important;
   }
   html.is-phone-web:not(#_):not(#__) #cardContainer .calib-recal-after .prs-r {
-    font: 500 8.5px/1.2 'JetBrains Mono', monospace !important; letter-spacing: 0 !important; color: rgba(170,185,215,.75) !important; white-space: nowrap; display: block !important;
+    font: 500 10px/1.2 'JetBrains Mono', monospace !important; letter-spacing: 0 !important; color: rgba(170,185,215,.75) !important; white-space: nowrap; display: block !important;
   }
   html.is-phone-web:not(#_):not(#__) #cardContainer .calib-recal-after .prs-v {
     font: 700 15px/1.1 'Space Grotesk', sans-serif !important; letter-spacing: -.01em; font-variant-numeric: tabular-nums;
   }
   html.is-phone-web:not(#_):not(#__) #cardContainer .calib-recal-after .prs-d {
-    font: 600 9.5px/1.1 'JetBrains Mono', monospace !important; opacity: .85;
+    font: 600 10px/1.1 'JetBrains Mono', monospace !important; opacity: .85;
   }
 }
 
@@ -4514,7 +4514,7 @@ html.is-phone-web .tix-pick-off { opacity: .5; border-style: dashed; }
   }
   html.is-phone-web:not(#_):not(#__) #cardContainer .dg .dg-head > .dg-tools > button:not(.dg-help) {
     flex: 1 1 auto !important; min-width: 0 !important; height: 28px !important; min-height: 28px !important;
-    padding: 0 5px !important; margin: 0 !important; font-size: 9.5px !important; letter-spacing: .06em !important;
+    padding: 0 5px !important; margin: 0 !important; font-size: 10px !important; letter-spacing: .06em !important;
     white-space: nowrap !important; border-radius: 3px 8px 3px 8px !important;
   }
   html.is-phone-web:not(#_):not(#__) #cardContainer .dg .dg-head > .dg-tools > .dg-ack {
@@ -4549,7 +4549,7 @@ html.is-phone-web .tix-pick-off { opacity: .5; border-style: dashed; }
     order: 2; flex: 0 0 auto !important; width: auto !important; min-width: 0 !important; margin: 0 !important;
     height: 20px !important; min-height: 20px !important; display: inline-flex !important; align-items: center !important; gap: 4px;
     padding: 0 7px !important; border-radius: 3px 7px 3px 7px !important; line-height: 1 !important;
-    font-size: 9.5px !important; white-space: nowrap !important;
+    font-size: 10px !important; white-space: nowrap !important;
   }
   html.is-phone-web:not(#_):not(#__) #cardContainer .dg .dg-col > .dg-leg > .dg-act {
     background: rgba(125,145,190,.08) !important; border: 1px solid rgba(125,145,190,.14) !important;
@@ -4591,9 +4591,9 @@ html.is-phone-web .tix-pick-off { opacity: .5; border-style: dashed; }
     font-size: 10px !important; line-height: 1.35 !important; padding: 0 !important; background: none !important; border: 0 !important;
   }
   html.is-phone-web:not(#_):not(#__)[data-phone-view="archive"] #cardContainer .best-picks-header > .a464-tag {
-    font-size: 8px !important; letter-spacing: .1em !important; gap: 5px !important; align-self: center;
+    font-size: 10px !important; letter-spacing: .1em !important; gap: 5px !important; align-self: center;
   }
-  html.is-phone-web:not(#_):not(#__)[data-phone-view="archive"] #cardContainer .best-picks-header > .a464-tag > b { font-size: 9.5px !important; padding: 2px 5px !important; }
+  html.is-phone-web:not(#_):not(#__)[data-phone-view="archive"] #cardContainer .best-picks-header > .a464-tag > b { font-size: 10px !important; padding: 2px 5px !important; }
 }
 
 /* ═══ GLOW-UP 899 · Post-card digest folded sections as one kind of strip (looks only) ═══
@@ -4637,7 +4637,7 @@ html.is-phone-web .tix-pick-off { opacity: .5; border-style: dashed; }
   html.is-phone-web:not(#_):not(#__) #cardContainer .dg[data-foldfacets] .dg-body > .dg-facets > .dg-fold-btn::after {
     content: 'open \25B8' !important; position: static !important; margin-left: auto !important; flex: 0 0 auto;
     padding: 3px 8px !important; border-radius: 3px 7px 3px 7px; border: 1px solid rgba(240,192,64,.35);
-    font: 600 9px/1.2 'JetBrains Mono', monospace !important; letter-spacing: .08em !important; color: #f5d27a !important;
+    font: 600 10px/1.2 'JetBrains Mono', monospace !important; letter-spacing: .08em !important; color: #f5d27a !important;
     background: rgba(240,192,64,.06); opacity: 1 !important; transform: none !important;
   }
   html.is-phone-web:not(#_):not(#__) #cardContainer .dg[data-foldkillers] .dg-body > .dg-killers:not(.dg-szn-killers) > .dg-ksum {
@@ -4679,13 +4679,13 @@ html.is-phone-web .tix-pick-off { opacity: .5; border-style: dashed; }
     display: inline !important; font: 700 14px/1.6 'Space Grotesk', sans-serif !important; letter-spacing: 0 !important; margin: 0 4px 0 0 !important;
   }
   html.is-phone-web:not(#_):not(#__) #cardContainer .dg .dg-cards > :is(.dg-card, .dg-season) > :is(em, s, u, i, small) {
-    display: inline !important; font: 500 9.5px/1.4 'JetBrains Mono', monospace !important; letter-spacing: 0 !important; margin: 0 4px 0 0 !important; text-decoration: none !important;
+    display: inline !important; font: 500 10px/1.4 'JetBrains Mono', monospace !important; letter-spacing: 0 !important; margin: 0 4px 0 0 !important; text-decoration: none !important;
   }
   html.is-phone-web:not(#_):not(#__) #cardContainer .dg .dg-cards > .dg-card > u::before { content: '\A'; white-space: pre; }
   html.is-phone-web:not(#_):not(#__) #cardContainer .dg .dg-cards > .dg-card > i { opacity: .7; }
   html.is-phone-web:not(#_):not(#__) #cardContainer .dg .dg-cards > .dg-season > .dg-spark { display: flex !important; margin: 4px 0 2px !important; height: 10px; align-items: flex-end; gap: 1px; }
   html.is-phone-web:not(#_):not(#__) #cardContainer .dg .dg-cards > .dg-season > .dg-spark::before { content: none !important; }
-  html.is-phone-web:not(#_):not(#__) #cardContainer .dg .dg-cards > .dg-next-card > :is(em, i) { display: block !important; font: 500 9.5px/1.4 'JetBrains Mono', monospace !important; letter-spacing: .02em !important; }
+  html.is-phone-web:not(#_):not(#__) #cardContainer .dg .dg-cards > .dg-next-card > :is(em, i) { display: block !important; font: 500 10px/1.4 'JetBrains Mono', monospace !important; letter-spacing: .02em !important; }
   html.is-phone-web:not(#_):not(#__) #cardContainer .dg .dg-cards > .dg-next-card > em { color: #7fb2ff !important; letter-spacing: .14em !important; margin-bottom: 2px; }
 }
 
@@ -4738,7 +4738,7 @@ html.is-phone-web .tix-pick-off { opacity: .5; border-style: dashed; }
   html.is-phone-web:not(#_):not(#__) #cardContainer .dg:not([data-foldfacets]) .dg-body > .dg-facets > .dg-fold-btn::after {
     content: 'close \25B4' !important; position: static !important; margin-left: auto !important; flex: 0 0 auto;
     padding: 3px 8px !important; border-radius: 3px 7px 3px 7px; border: 1px solid rgba(125,145,190,.3);
-    font: 600 9px/1.2 'JetBrains Mono', monospace !important; letter-spacing: .08em !important; color: #a9b8d8 !important;
+    font: 600 10px/1.2 'JetBrains Mono', monospace !important; letter-spacing: .08em !important; color: #a9b8d8 !important;
     background: rgba(125,145,190,.08); opacity: 1 !important; transform: none !important;
   }
   /* slip rows: edge by outcome, busted leg left, payout right */
@@ -4770,7 +4770,7 @@ html.is-phone-web .tix-pick-off { opacity: .5; border-style: dashed; }
     content: '' !important; order: 1; flex: 0 0 100% !important; height: 0; margin: 0; padding: 0; border: 0; position: static !important;
   }
   html.is-phone-web:not(#_):not(#__) #cardContainer .dg .dg-killers > .dg-kchip > small:not(.dg-szn-tok) {
-    order: 2; font: 500 9.5px/1.2 'JetBrains Mono', monospace !important; letter-spacing: .02em; white-space: nowrap; opacity: .9;
+    order: 2; font: 500 10px/1.2 'JetBrains Mono', monospace !important; letter-spacing: .02em; white-space: nowrap; opacity: .9;
   }
   html.is-phone-web:not(#_):not(#__) #cardContainer .dg .dg-killers > .dg-kchip > small.would { opacity: 1; }
 }
@@ -4789,23 +4789,23 @@ html.is-phone-web .tix-pick-off { opacity: .5; border-style: dashed; }
     box-shadow: inset 3px 0 0 rgba(240,192,64,.7) !important;
     background: linear-gradient(135deg, rgba(240,192,64,.06), rgba(16,24,46,.5) 55%) !important;
   }
-  html.is-phone-web:not(#_):not(#__) #cardContainer .dg .dg-prev > .dg-sub { grid-column: 1 / -1; font-size: 9.5px !important; letter-spacing: .18em !important; margin: 0 !important; }
+  html.is-phone-web:not(#_):not(#__) #cardContainer .dg .dg-prev > .dg-sub { grid-column: 1 / -1; font-size: 10px !important; letter-spacing: .18em !important; margin: 0 !important; }
   html.is-phone-web:not(#_):not(#__) #cardContainer .dg .dg-prev > em { grid-column: 1 / -1; font-size: 13px !important; margin-top: -2px; color: #e8eefc !important; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  html.is-phone-web:not(#_):not(#__) #cardContainer .dg .dg-prev > .dg-prev-k { grid-column: 1 / -1; font-size: 9.5px !important; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  html.is-phone-web:not(#_):not(#__) #cardContainer .dg .dg-prev > .dg-prev-k { grid-column: 1 / -1; font-size: 10px !important; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   html.is-phone-web:not(#_):not(#__) #cardContainer .dg .dg-prev > span:not(.dg-sub):not(.dg-prev-k) {
     display: flex !important; align-items: baseline; flex-wrap: wrap; gap: 3px 5px; min-width: 0; margin: 0 !important;
     padding: 6px 8px; border-radius: 3px 8px 3px 8px; font-size: 10px !important; line-height: 1.3;
     background: rgba(125,145,190,.07); border: 1px solid rgba(125,145,190,.14);
   }
   html.is-phone-web:not(#_):not(#__) #cardContainer .dg .dg-prev > span:not(.dg-sub):not(.dg-prev-k) > b { font: 700 13px/1.1 'JetBrains Mono', monospace !important; }
-  html.is-phone-web:not(#_):not(#__) #cardContainer .dg .dg-prev > span:not(.dg-sub):not(.dg-prev-k) > u { margin-left: auto !important; font-size: 8.5px !important; }
+  html.is-phone-web:not(#_):not(#__) #cardContainer .dg .dg-prev > span:not(.dg-sub):not(.dg-prev-k) > u { margin-left: auto !important; font-size: 10px !important; }
   /* leg rows: ⇄ both as a chip, sole token readable */
   html.is-phone-web:not(#_):not(#__) #cardContainer .dg .dg-col > .dg-leg > .dg-both {
     max-width: none !important; width: 24px !important; min-width: 24px !important; flex: 0 0 24px !important; height: 20px; justify-content: center !important; overflow: visible !important; padding: 0 !important; font-size: 0 !important; color: transparent !important;
     border-radius: 3px 6px 3px 6px; border: 1px solid rgba(170,140,255,.4); background: rgba(170,140,255,.1); display: inline-flex !important; align-items: center;
   }
   html.is-phone-web:not(#_):not(#__) #cardContainer .dg .dg-col > .dg-leg > .dg-both::before { content: '\21C4'; font: 700 11px/1 system-ui, sans-serif; color: #c7b6ff; }
-  html.is-phone-web:not(#_):not(#__) #cardContainer .dg .dg-col > .dg-leg .dg-killer u { font-size: 8.5px !important; padding: 1px 5px !important; line-height: 1.2 !important; }
+  html.is-phone-web:not(#_):not(#__) #cardContainer .dg .dg-col > .dg-leg .dg-killer u { font-size: 10px !important; padding: 1px 5px !important; line-height: 1.2 !important; }
 }
 
 /* ═══ GLOW-UP 905 · Post-card digest column foot as stat chips + bigger sort buttons (looks only) ═══
@@ -4822,14 +4822,14 @@ html.is-phone-web .tix-pick-off { opacity: .5; border-style: dashed; }
   html.is-phone-web:not(#_):not(#__) #cardContainer .dg .dg-col > .dg-col-foot > span {
     display: inline-grid !important; grid-template-columns: auto auto; grid-template-rows: auto auto; align-items: baseline; column-gap: 5px; row-gap: 1px;
     margin: 0 !important; padding: 4px 8px 4px; border-radius: 3px 7px 3px 7px; border: 1px solid rgba(125,145,190,.16); background: rgba(125,145,190,.06);
-    font-size: 9.5px !important; letter-spacing: .04em; line-height: 1.15;
+    font-size: 10px !important; letter-spacing: .04em; line-height: 1.15;
   }
-  html.is-phone-web:not(#_):not(#__) #cardContainer .dg .dg-col > .dg-col-foot > span > em { grid-column: 1; grid-row: 1; font-size: 9px !important; font-weight: 700; letter-spacing: .06em; white-space: nowrap; }
+  html.is-phone-web:not(#_):not(#__) #cardContainer .dg .dg-col > .dg-col-foot > span > em { grid-column: 1; grid-row: 1; font-size: 10px !important; font-weight: 700; letter-spacing: .06em; white-space: nowrap; }
   html.is-phone-web:not(#_):not(#__) #cardContainer .dg .dg-col > .dg-col-foot > span > b { grid-column: 2; grid-row: 1; font: 700 12px/1 'JetBrains Mono', monospace !important; justify-self: end; }
-  html.is-phone-web:not(#_):not(#__) #cardContainer .dg .dg-col > .dg-col-foot > span > small { grid-column: 1 / -1; grid-row: 2; font: 500 8.5px/1.1 'JetBrains Mono', monospace !important; opacity: .9; }
+  html.is-phone-web:not(#_):not(#__) #cardContainer .dg .dg-col > .dg-col-foot > span > small { grid-column: 1 / -1; grid-row: 2; font: 500 10px/1.1 'JetBrains Mono', monospace !important; opacity: .9; }
   html.is-phone-web:not(#_):not(#__) #cardContainer .dg .dg-col > .dg-sub .dg-sort { gap: 3px !important; }
   html.is-phone-web:not(#_):not(#__) #cardContainer .dg .dg-col > .dg-sub .dg-sort > button {
-    min-height: 24px !important; padding: 0 6px !important; font-size: 8.5px !important; letter-spacing: .04em !important; border-radius: 3px 6px 3px 6px !important;
+    min-height: 24px !important; padding: 0 6px !important; font-size: 10px !important; letter-spacing: .04em !important; border-radius: 3px 6px 3px 6px !important;
   }
 }
 
@@ -4843,7 +4843,7 @@ html.is-phone-web .tix-pick-off { opacity: .5; border-style: dashed; }
     display: flex !important; flex-wrap: wrap; gap: 5px; font-size: 0 !important; line-height: 1 !important; padding-top: 8px !important; padding-bottom: 9px !important;
   }
   html.is-phone-web:not(#_):not(#__) #cardContainer .dg .dg-read > .dg-read-grp > span:has(> .dg-bkm ~ .dg-bkm ~ .dg-bkm)::before {
-    content: 'MONEY BY BOOK'; flex: 0 0 100%; margin-bottom: 2px; font: 600 9px/1.2 'JetBrains Mono', monospace; letter-spacing: .14em; color: #8fa0c4;
+    content: 'MONEY BY BOOK'; flex: 0 0 100%; margin-bottom: 2px; font: 600 10px/1.2 'JetBrains Mono', monospace; letter-spacing: .14em; color: #8fa0c4;
   }
   html.is-phone-web:not(#_):not(#__) #cardContainer .dg .dg-read > .dg-read-grp > span:has(> .dg-bkm ~ .dg-bkm ~ .dg-bkm)::after { display: none !important; }
   html.is-phone-web:not(#_):not(#__) #cardContainer .dg .dg-read > .dg-read-grp > span:has(> .dg-bkm ~ .dg-bkm ~ .dg-bkm) > .dg-bkm {

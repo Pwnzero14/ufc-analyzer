@@ -16,6 +16,11 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: '917', date: '2026-11-25', title: 'Easier to read: no text under 10px',
+    text: 'About 1,450 bits of text were set smaller than 10px, some at 7px: card labels like OPPONENT and STAND/MIN, chip counts, the digest labels and table notes. All of them are now 10px, on the laptop and the phone. On the fighter card the SS prediction\'s spread now sits under the number instead of being cut off.',
+    where: 'Everywhere, most visible on the fighter cards and My Bets',
+  },
+  {
     id: '916', date: '2026-11-25', title: 'Calmer top bars: no repeated SLATE pill, shorter phone header',
     text: 'The SLATE pill in the tab bar said the same thing as the SLATE chip one row below it. It now hides while that chip is on screen and comes back in the pinned tab bar once you scroll past it. The column header (FIGHTER, LINES, LEAN) no longer shows over an empty view like Best Picks before lines post. On the phone, before lines post, the settings button sits at the end of the search row instead of on a row of its own, so the card starts about 50px higher.',
     where: 'Top of the board, laptop and phone',
