@@ -32,7 +32,6 @@ import { WEIGH_INS_KEY, weighInFor, weighInText, sameCard as wiSameCard } from '
 import { buildVsModel, vmSnapshotLean, vmRate, VM_MIN_AGAINST } from './services/vs-model.js';
 import { LOCK_COUNT, pickLocks, lockRank, lockConfBand, lockKindKey, lockCutoffMs, snapUnderBlocked, buildLockReceipts } from './services/locks.js';
 import { archiveCardDays, cardDayOf, cardHasStarted, localDay, preCardSnaps } from './services/snap-cutoff.js';
-import { keepSnapshots } from './services/snap-keep.js';
 import { atlasFightsReady, atlasMatch, atlasPair, loadAtlasFights, ATLAS_K } from './services/corr-atlas.js';
 import { loadTmLines, tmFeatures, tmHistory, tmLine, TM_BLEND } from './services/tm-lines.js';
 import ODDS_HISTORY from './data/odds-history.js';
@@ -20649,8 +20648,7 @@ async function persistBestPicksSnapshot(overs, unders, candidates = []) {
             picks,
             candidates,
         };
-        // 913: the newest 60 saves as before, plus each older card's closing board (snap-keep.ts).
-        const merged = keepSnapshots([snapshot, ...current.filter((x) => String(x?.key || '') !== key)], 60);
+        const merged = [snapshot, ...current.filter((x) => String(x?.key || '') !== key)].slice(0, 60);
         await storageSet({ [STORAGE_BEST_PICKS_SNAPSHOT_KEY]: merged });
     }
     catch (e) {
@@ -20850,8 +20848,7 @@ async function persistAiLeanSnapshot(fighters) {
             signature,
             picks,
         };
-        // 913: the newest 80 saves as before, plus each older card's closing leans (snap-keep.ts).
-        const merged = keepSnapshots([snapshot, ...current.filter((entry) => String(entry?.key || '') !== key)], 80);
+        const merged = [snapshot, ...current.filter((entry) => String(entry?.key || '') !== key)].slice(0, 80);
         await storageSet({ [STORAGE_AI_LEAN_SNAPSHOT_KEY]: merged });
     }
     catch (e) {
