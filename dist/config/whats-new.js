@@ -6,6 +6,11 @@
 //   open: a selector the window's OPEN button clicks (a More menu item, a tab).
 export const WHATS_NEW = [
     {
+        id: '901', date: '2026-11-25', title: 'Phone post-card digest: THE READ lines tidy',
+        text: 'In THE READ (HURT, WORKED, CONTEXT) the count beside each heading was set in the display face, so HURT\'s 7 looked like a bracket, and the \u25b2 won / \u25bc missed badges dropped onto their own line with a stray indent. On the phone the count is now a small numbered chip and each badge sits at the right end of its line.',
+        where: 'Archive / My Bets \u203a Post-card digest \u203a The read',
+    },
+    {
         id: '900', date: '2026-11-25', title: 'Phone post-card digest: the card rail as tiles',
         text: 'The digest\'s row of settled cards held one long pill per card (name, record, slips, money and date on one line), wider than the screen, so you saw a cut-off sliver on the left and one card running off the right. On the phone each card is now a small tile: the event on top, the record and slips under it, then money and date. Two and a bit show at once, they snap as you swipe, the open card glows gold, and wins and losses get a green or red edge.',
         where: 'Archive \u203a Post-card digest',
