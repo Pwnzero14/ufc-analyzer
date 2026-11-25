@@ -16,6 +16,11 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: '924', date: '2026-11-25', title: 'Quick search opens with Ctrl+K, and finds more',
+    text: 'The quick search box (press K) now also opens with Ctrl+K, or \u2318K on a Mac, even while you are typing in the search box, and the same keys close it. A Jump to button beside the search box shows the shortcut and opens it with a click. Rule tester, Tape index, Auto-fetch lines, Refresh and Slate Check are now in it. Matching is smarter: "rule" finds Rule tester, and initials work too, so "rt" finds Rule tester and "fn" finds Fight night. The last five things you opened come back at the top when the box is empty.',
+    where: 'Ctrl+K anywhere \u00b7 Jump to, beside the search box', open: '#cmdPaletteHint',
+  },
+  {
     id: '921', date: '2026-11-25', title: 'Phone: content starts higher, controls fold into one row',
     text: 'On the phone, the book pills, Sort & Trend, the settings gear and the status chips (Prop Radar, Slate, Learning) took four rows above the content. They now fold behind one row under the header that sums them up, like "P6 28 · UD 28 · Card Order · Slate 36%", and turns gold while the slate has a blocker. Tap it to open the controls; tap again, or scroll down into the content, and they tuck away without moving what you are reading. The first fight on the Board now starts about 80px higher, and Picks and Parlay start about 80px higher too. The phone remembers whether you left the row open.',
     where: 'Phone, under the header on every screen',
