@@ -4,6 +4,7 @@ import type { LineWatchSettings, LineMovementEvent, WatchPlatform, WatchedStatTy
 import { FANTASY_SCORING, PRIZEPICKS_SCORING, NAME_ALIASES, USER_NAME_ALIASES_KEY, applyUserNameAliases, MODEL_VERSION, FP_CONFIDENCE_CEILING, PICKEM_PAYOUTS, SAME_FIGHT_TAX, SS_PROJECTION_BIAS, SS_MARKET_ANCHOR_WEIGHT, FP_SHRINK_K, FP_LEAGUE_MEAN_SHARED, FP_LEAGUE_MEAN_PP, foldLetters, SCOUT_AGREE_CONF, SCOUT_AGAINST_CONF, PROMO_AGREE_CONF, PROMO_AGAINST_CONF, PROMO_MIN_N, PROMO_MIN_RATE, FT_SS_BLOCKED_BOOKS } from './config/index.js';
 import { PropArchiveService, PropLinePredictorService, normalizePropType } from './services/index.js';
 import { ufcstatsFetchText } from './services/ufcstats-fetch.js';
+import { feedHealthRows } from './services/feed-health.js';
 import { exportCapture } from './services/card-night-capture.js';
 import { WHATS_NEW, WHATS_NEW_FIRST_BASE } from './config/whats-new.js';
 import type { WhatsNewEntry } from './config/whats-new.js';
@@ -14971,6 +14972,13 @@ async function renderQAPanel(): Promise<void> {
       fighters: names,
       ackKey: `missing:${label}`,
     });
+  }
+  // GLOW-UP 918 — the side flags behind the lines (Pick6 Less, UD Higher/Lower,
+  // PP KD Less). A scrape can bring every line in and still lose these, and then
+  // unders are let through or dropped blind (2026-07-24: Pick6 FP, all 26 unread).
+  // No fix button: another fetch cannot repair a broken read.
+  for (const r of feedHealthRows(linesPayload)) {
+    issues.push({ level: r.level, text: r.text, chip: r.chip, fighters: r.fighters, ackKey: r.ackKey });
   }
   if (betrManualShort) {
     issues.push({
