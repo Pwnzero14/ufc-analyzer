@@ -16,6 +16,11 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: '898', date: '2026-11-25', title: 'Phone Archive cards: one-line titles, full summaries',
+    text: 'On the phone most closed Archive cards (BASE RATE BENCHMARK, MATCHUP READS SCORECARD, \u2026) broke their titles over two lines, and the summary pill under each was cut off after one line (MODEL 59% \u00b7 ALWAYS-UN\u2026). Titles now fit on one line, the summary shows over up to two lines, and the group tag is smaller so the summary gets the room. The cards close up too.',
+    where: 'Archive',
+  },
+  {
     id: '897', date: '2026-11-25', title: 'Phone post-card digest: each leg on two tidy lines',
     text: 'In the digest\'s LEGS, ONE BY ONE, each leg\'s pieces wrapped wherever they fell over two or three ragged lines: the book chip floated mid-row, the timing chip stretched across half the row, and killed or money tokens dropped below. On the phone each leg now reads as the name with its bet on the right, then one row of even chips (actual, book, clv, money, killed) with the timing chip at the end.',
     where: 'Archive \u203a Post-card digest \u203a Legs, one by one',

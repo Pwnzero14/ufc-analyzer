@@ -4570,3 +4570,33 @@ html.is-phone-web .tix-pick-off { opacity: .5; border-style: dashed; }
   html.is-phone-web:not(#_):not(#__) #cardContainer .dg .dg-col > .dg-leg > :is(.dg-both, .dg-dup, .dg-rides) { order: 7; padding: 0 4px !important; }
   html.is-phone-web:not(#_):not(#__) #cardContainer .dg .dg-col > .dg-leg > .dg-both { max-width: 20px; overflow: hidden !important; justify-content: center; }
 }
+
+/* ═══ GLOW-UP 898 · Archive section cards: one-line titles, readable summaries (looks only) ═══
+   The Archive's 17 closed section cards set their titles at 15px with wide
+   spacing, so most (BASE RATE BENCHMARK, MATCHUP READS SCORECARD, …) broke
+   over two lines, and the summary pill under each was cut to one line with
+   an ellipsis ("MODEL 59% · ALWAYS-UN…"). Titles now fit on one line, the
+   summary shows in full over up to two lines, and the group tag shrinks so
+   the summary gets the room. */
+@media (max-width: 700px) {
+  html.is-phone-web:not(#_)[data-phone-view="archive"] #cardContainer .best-picks-section > .best-picks-header > .best-picks-title {
+    font-size: 13px !important; letter-spacing: .01em !important; line-height: 1.2 !important;
+  }
+  html.is-phone-web:not(#_)[data-phone-view="archive"] #cardContainer .best-picks-section > .best-picks-header {
+    row-gap: 7px !important; padding-top: 12px !important; padding-bottom: 11px !important;
+  }
+  html.is-phone-web:not(#_)[data-phone-view="archive"] #cardContainer .best-picks-section > .best-picks-header::before { top: 14px !important; }
+  html.is-phone-web:not(#_)[data-phone-view="archive"] #cardContainer .best-picks-section { margin-bottom: 10px !important; }
+  html.is-phone-web:not(#_):not(#__)[data-phone-view="archive"] #cardContainer .best-picks-header > .best-picks-count {
+    overflow: hidden !important; text-overflow: clip !important; letter-spacing: .03em !important; padding: 4px 10px !important;
+  }
+  html.is-phone-web:not(#_):not(#__)[data-phone-view="archive"] #cardContainer .best-picks-header > .best-picks-count > span {
+    display: -webkit-box !important; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2;
+    white-space: normal !important; overflow: hidden !important; text-overflow: ellipsis;
+    font-size: 10px !important; line-height: 1.35 !important; padding: 0 !important; background: none !important; border: 0 !important;
+  }
+  html.is-phone-web:not(#_):not(#__)[data-phone-view="archive"] #cardContainer .best-picks-header > .a464-tag {
+    font-size: 8px !important; letter-spacing: .1em !important; gap: 5px !important; align-self: center;
+  }
+  html.is-phone-web:not(#_):not(#__)[data-phone-view="archive"] #cardContainer .best-picks-header > .a464-tag > b { font-size: 9.5px !important; padding: 2px 5px !important; }
+}
