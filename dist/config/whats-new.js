@@ -6,6 +6,11 @@
 //   open: a selector the window's OPEN button clicks (a More menu item, a tab).
 export const WHATS_NEW = [
     {
+        id: '900', date: '2026-11-25', title: 'Phone post-card digest: the card rail as tiles',
+        text: 'The digest\'s row of settled cards held one long pill per card (name, record, slips, money and date on one line), wider than the screen, so you saw a cut-off sliver on the left and one card running off the right. On the phone each card is now a small tile: the event on top, the record and slips under it, then money and date. Two and a bit show at once, they snap as you swipe, the open card glows gold, and wins and losses get a green or red edge.',
+        where: 'Archive \u203a Post-card digest',
+    },
+    {
         id: '899', date: '2026-11-25', title: 'Phone post-card digest: folded sections match',
         text: 'Folded, the digest\'s KILLERS, SLIPS and FACETS each looked different on the phone: two sat in a box with a second panel inside, SLIPS pushed its "open" onto a line of its own under an empty band, and FACETS was a bare bar. All three are now the same slim strip with a gold edge, the title, the one-line summary and an "open \u25b8" chip on the right. Opened sections look as before.',
         where: 'Archive \u203a Post-card digest',
