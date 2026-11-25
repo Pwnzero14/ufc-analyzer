@@ -1552,8 +1552,45 @@ async function cancelFight(f1: string, f2: string): Promise<void> {
   if (n2) cancelledFighterNames.add(n2);
   cancelledFightPairs.push({ f1, f2 });
   await saveCancelledFighters();
-  showToast(`Fight cancelled: ${f1} vs ${f2} — hidden from lines`);
+  showToast(`Fight cancelled: ${f1} vs ${f2}, hidden from lines`, 6000, { label: 'Undo', run: () => { void restoreCancelledFight(f1, f2); } });
   requestDataReload();
+}
+
+/** GLOW-UP 923 — "× Cancel fight" sat in red beside every fight label, one slip
+ *  from hiding two fighters. It now lives in a ⋯ menu on the label, and the toast
+ *  that confirms it carries an Undo for six seconds. */
+let _fightMenuClose: (() => void) | null = null;
+function openFightMenu(anchor: HTMLButtonElement, f1: string, f2: string): void {
+  const wasOpen = anchor.getAttribute('aria-expanded') === 'true';
+  _fightMenuClose?.();
+  if (wasOpen) return;
+  const menu = document.createElement('div');
+  menu.className = 'fight-menu';
+  menu.setAttribute('role', 'menu');
+  menu.innerHTML = `<button type="button" role="menuitem" class="fight-menu-item fm-cancel"><span class="fm-label">× Cancel fight</span><span class="fm-hint">Hides both fighters (a withdrawal). You can undo it.</span></button>`;
+  document.body.appendChild(menu);
+  const r = anchor.getBoundingClientRect();
+  const w = menu.offsetWidth;
+  menu.style.left = `${Math.max(8, Math.min(window.innerWidth - w - 8, r.left + r.width / 2 - w / 2))}px`;
+  menu.style.top = `${r.bottom + 6}px`;
+  anchor.setAttribute('aria-expanded', 'true');
+  const close = (): void => {
+    menu.remove();
+    anchor.setAttribute('aria-expanded', 'false');
+    document.removeEventListener('pointerdown', onDown, true);
+    document.removeEventListener('keydown', onKey, true);
+    window.removeEventListener('scroll', close, true);
+    _fightMenuClose = null;
+  };
+  const onDown = (e: Event): void => { if (!menu.contains(e.target as Node) && e.target !== anchor) close(); };
+  const onKey = (e: KeyboardEvent): void => { if (e.key === 'Escape') { close(); anchor.focus(); } };
+  document.addEventListener('pointerdown', onDown, true);
+  document.addEventListener('keydown', onKey, true);
+  window.addEventListener('scroll', close, { capture: true, passive: true });
+  _fightMenuClose = close;
+  const item = menu.querySelector<HTMLButtonElement>('.fm-cancel');
+  item?.addEventListener('click', () => { close(); void cancelFight(f1, f2); });
+  item?.focus();
 }
 
 async function restoreCancelledFight(f1: string, f2: string): Promise<void> {
@@ -39545,9 +39582,9 @@ function resolveOpponentEntry(fighter: AnalyzerFighter, explicitOpp: string | nu
       const header = document.createElement('div');
       header.className = `fight-group-header fgh-${badgeCls}`;
       const f2Name = b?.name || '';
-      header.innerHTML = `<button class="fgh-step" data-step="-1" type="button" title="Previous fight (←)">‹ PREV</button><div class="fight-group-line"></div><span class="fight-badge ${badgeCls}">${badgeText}</span><span class="fgh-pos"></span><button class="fight-cancel-btn" title="Mark fight as cancelled — hides both fighters from the slate (use for withdrawals)">× Cancel fight</button><div class="fight-group-line"></div><button class="fgh-step" data-step="1" type="button" title="Next fight (→)">NEXT ›</button>`;
-      const cancelBtn = header.querySelector('.fight-cancel-btn') as HTMLButtonElement;
-      cancelBtn?.addEventListener('click', () => { void cancelFight(a.name, f2Name); });
+      header.innerHTML = `<button class="fgh-step" data-step="-1" type="button" title="Previous fight (←)">‹ PREV</button><div class="fight-group-line"></div><span class="fight-badge ${badgeCls}">${badgeText}</span><span class="fgh-pos"></span><button class="fight-more-btn" type="button" aria-haspopup="menu" aria-expanded="false" aria-label="Fight options" title="Fight options">⋯</button><div class="fight-group-line"></div><button class="fgh-step" data-step="1" type="button" title="Next fight (→)">NEXT ›</button>`;
+      const moreBtn = header.querySelector('.fight-more-btn') as HTMLButtonElement | null;
+      moreBtn?.addEventListener('click', (ev) => { ev.stopPropagation(); openFightMenu(moreBtn, a.name, f2Name); });
 
       const rowA = buildRowForFighter(a, idx * 2, idx);
 
@@ -46733,7 +46770,7 @@ let _toastHideTimer: number | null = null;
 let _lastToastMsg = '';
 let _lastToastAt = 0;
 
-function showToast(msg: string, visibleMs = TOAST_VISIBLE_MS): void {
+function showToast(msg: string, visibleMs = TOAST_VISIBLE_MS, action?: { label: string; run: () => void }): void {
   const t = document.getElementById('toast');
   if (!t) return;
   const now = Date.now();
@@ -46744,7 +46781,32 @@ function showToast(msg: string, visibleMs = TOAST_VISIBLE_MS): void {
   // Still on screen: fall through, which only extends the timer below (adding a class
   // that is already present restarts nothing).
   if (isRepeat && !t.classList.contains('show')) return;
+  // 923: an Undo on screen outranks a status line (the reload a cancel triggers says
+  // "Loaded N fighters" a moment later): the plain message is dropped, not queued.
+  if (!action && t.classList.contains('show') && t.classList.contains('has-action')) return;
   t.textContent = msg;
+  // 923: an optional action button (Undo); the drain bar runs for as long as the toast stays
+  t.classList.toggle('has-action', !!action);
+  if (action) {
+    t.style.setProperty('--toast-ms', `${visibleMs}ms`);
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'toast-action';
+    btn.textContent = action.label;
+    btn.addEventListener('click', () => {
+      if (_toastHideTimer !== null) clearTimeout(_toastHideTimer);
+      _toastHideTimer = null;
+      t.classList.remove('show');
+      btn.remove();
+      action.run();
+    }, { once: true });
+    t.appendChild(btn);
+    // restart the drain bar for this toast rather than continuing the last one's
+    t.classList.remove('show');
+    void t.offsetWidth;
+  } else {
+    t.style.removeProperty('--toast-ms');
+  }
   t.classList.add('show');
   // Every call used to queue its own hide WITHOUT cancelling the pending one, so an
   // overlapping pair hid at the first timer and the next call re-showed it. That was
