@@ -16,6 +16,11 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: '894', date: '2026-11-24', title: 'Phone Calibration Trend: a line you can read',
+    text: 'On the phone the Calibration Trend line was a thin flat strip with tiny numbers, because the desktop drawing was squeezed into the screen and drawn on a 0 to 100 scale. The phone now gets its own taller drawing: the scale fits the scores (labelled on the left), each score is readable, the latest card glows, and the first and latest cards are named under the line. Desktop is unchanged.',
+    where: '\u{1F4C8} Data \u203a Calibration \u203a Calibration Trend',
+  },
+  {
     id: '893', date: '2026-11-24', title: 'Breakdowns: waiting FightingStats reports as one chip per fight',
     text: 'In \u{1F399} Breakdowns, the note about new FightingStats reports listed every file name in one long monospace run (UFC FN Allen vs Duncan \u2026 FightingStats Report \u00b7 UFC FN \u2026). It now names the event once and shows the first six fights as chips, then +N more.',
     where: '\u22ef More \u203a Breakdowns',

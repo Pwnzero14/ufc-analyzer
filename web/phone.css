@@ -4448,3 +4448,15 @@ html.is-phone-web .tix-pick-off { opacity: .5; border-style: dashed; }
   html.is-phone-web:not(#_) #cardContainer .calib-col > div:nth-child(4) { font-size: 8.5px !important; letter-spacing: -.03em !important; opacity: .85; }
   html.is-phone-web:not(#_) #cardContainer .calib-col > div:nth-child(5) { font-size: 8.5px !important; letter-spacing: 0 !important; }
 }
+
+/* ═══ GLOW-UP 894 · Calibration Trend line you can read (looks only) ═══
+   The wide 1100px drawing shrank to a ~45px strip on the phone with 2px
+   numbers, and its 0-100 scale drew a 78-86 run as a flat line. The phone
+   shows its own 340px drawing instead: scale zoomed to the scores' range
+   and labelled, readable numbers, first and latest card named under it. */
+@media (max-width: 700px) {
+  html.is-phone-web:not(#_) #cardContainer .calib-trend-chart { height: auto !important; padding: 10px 8px 4px !important; margin: 10px 0 !important; }
+  html.is-phone-web:not(#_) #cardContainer .calib-trend-chart > .calib-trend-svg { display: none !important; }
+  html.is-phone-web:not(#_) #cardContainer .calib-trend-chart > .calib-trend-svg-phone { display: block !important; width: 100%; height: auto; overflow: visible; }
+  html.is-phone-web:not(#_) #cardContainer .calib-trend-svg-phone .ctp-last { filter: drop-shadow(0 0 5px currentColor); }
+}
