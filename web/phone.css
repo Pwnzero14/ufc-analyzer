@@ -4600,3 +4600,52 @@ html.is-phone-web .tix-pick-off { opacity: .5; border-style: dashed; }
   }
   html.is-phone-web:not(#_):not(#__)[data-phone-view="archive"] #cardContainer .best-picks-header > .a464-tag > b { font-size: 9.5px !important; padding: 2px 5px !important; }
 }
+
+/* ═══ GLOW-UP 899 · Post-card digest folded sections as one kind of strip (looks only) ═══
+   Folded, KILLERS, SLIPS and FACETS each looked different: KILLERS and SLIPS
+   sat in a boxed frame with a second panel inside it, SLIPS pushed its
+   "open" onto a line of its own under an empty band, and FACETS was a bare
+   bar. Folded, all three are now the same slim strip: gold edge, title,
+   the one-line summary, and "open ▸" at the right. Unfolded is untouched. */
+@media (max-width: 700px) {
+  html.is-phone-web:not(#_):not(#__) #cardContainer .dg[data-foldkillers] .dg-body > .dg-killers:not(.dg-szn-killers),
+  html.is-phone-web:not(#_):not(#__) #cardContainer .dg[data-foldslips] .dg-body > .dg-slips,
+  html.is-phone-web:not(#_):not(#__) #cardContainer .dg[data-foldfacets] .dg-body > .dg-facets {
+    display: block !important; padding: 0 !important; margin: 0 0 8px !important; min-height: 0 !important;
+    border: 1px solid rgba(240,192,64,.16) !important; border-left: 3px solid rgba(240,192,64,.75) !important;
+    border-radius: 3px 10px 3px 10px !important; box-shadow: none !important;
+    background: linear-gradient(90deg, rgba(240,192,64,.07), rgba(16,24,46,.55) 60%) !important;
+  }
+  html.is-phone-web:not(#_):not(#__) #cardContainer .dg[data-foldkillers] .dg-body > .dg-killers:not(.dg-szn-killers)::before,
+  html.is-phone-web:not(#_):not(#__) #cardContainer .dg[data-foldkillers] .dg-body > .dg-killers:not(.dg-szn-killers)::after,
+  html.is-phone-web:not(#_):not(#__) #cardContainer .dg[data-foldslips] .dg-body > .dg-slips::before,
+  html.is-phone-web:not(#_):not(#__) #cardContainer .dg[data-foldslips] .dg-body > .dg-slips::after,
+  html.is-phone-web:not(#_):not(#__) #cardContainer .dg[data-foldfacets] .dg-body > .dg-facets::before,
+  html.is-phone-web:not(#_):not(#__) #cardContainer .dg[data-foldfacets] .dg-body > .dg-facets::after { display: none !important; }
+  html.is-phone-web:not(#_):not(#__) #cardContainer .dg:is([data-foldkillers], [data-foldslips], [data-foldfacets]) .dg-body > :is(.dg-killers, .dg-slips, .dg-facets) > .dg-fold-btn {
+    display: none;
+  }
+  html.is-phone-web:not(#_):not(#__) #cardContainer .dg[data-foldkillers] .dg-body > .dg-killers:not(.dg-szn-killers) > .dg-fold-btn,
+  html.is-phone-web:not(#_):not(#__) #cardContainer .dg[data-foldslips] .dg-body > .dg-slips > .dg-fold-btn,
+  html.is-phone-web:not(#_):not(#__) #cardContainer .dg[data-foldfacets] .dg-body > .dg-facets > .dg-fold-btn {
+    display: flex !important; flex-wrap: nowrap !important; align-items: center !important; gap: 8px !important;
+    width: 100% !important; min-height: 40px; padding: 9px 10px 9px 12px !important; margin: 0 !important;
+    background: none !important; border: 0 !important; box-shadow: none !important; clip-path: none !important;
+    font-size: 11.5px !important; letter-spacing: .16em !important; white-space: nowrap; overflow: hidden;
+  }
+  html.is-phone-web:not(#_):not(#__) #cardContainer .dg:is([data-foldkillers], [data-foldslips], [data-foldfacets]) .dg-fold-btn > :is(b, small, u) {
+    flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; letter-spacing: .02em !important; font-size: 11px !important; margin: 0 !important;
+  }
+  html.is-phone-web:not(#_):not(#__) #cardContainer .dg:is([data-foldkillers], [data-foldslips], [data-foldfacets]) .dg-fold-btn > i { display: none !important; }
+  html.is-phone-web:not(#_):not(#__) #cardContainer .dg[data-foldkillers] .dg-body > .dg-killers:not(.dg-szn-killers) > .dg-fold-btn::after,
+  html.is-phone-web:not(#_):not(#__) #cardContainer .dg[data-foldslips] .dg-body > .dg-slips > .dg-fold-btn::after,
+  html.is-phone-web:not(#_):not(#__) #cardContainer .dg[data-foldfacets] .dg-body > .dg-facets > .dg-fold-btn::after {
+    content: 'open \25B8' !important; position: static !important; margin-left: auto !important; flex: 0 0 auto;
+    padding: 3px 8px !important; border-radius: 3px 7px 3px 7px; border: 1px solid rgba(240,192,64,.35);
+    font: 600 9px/1.2 'JetBrains Mono', monospace !important; letter-spacing: .08em !important; color: #f5d27a !important;
+    background: rgba(240,192,64,.06); opacity: 1 !important; transform: none !important;
+  }
+  html.is-phone-web:not(#_):not(#__) #cardContainer .dg[data-foldkillers] .dg-body > .dg-killers:not(.dg-szn-killers) > .dg-ksum {
+    display: flex !important; padding: 0 12px 9px !important; margin: -3px 0 0 !important; font-size: 10.5px !important;
+  }
+}
