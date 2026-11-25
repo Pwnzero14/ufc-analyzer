@@ -60156,6 +60156,16 @@ html:not(#_) body .dke-list > .dke-head, html:not(#_) body .dke-list .dke-gap { 
   html:not(.is-phone-web):not(#_) body .best-picks-section[data-section-id="reason-score"] .rs-split-h span { white-space: nowrap; }
   html:not(.is-phone-web):not(#_) body .best-picks-section[data-section-id="reason-score"] .rs-split-h em { flex-basis: 100%; margin-left: 0; text-align: left; }
 }
+
+/* ════════════════════════════════════════════════════════════════════════════
+   GLOW-UP 916 · CALMER TOP BARS
+   The tab bar's SLATE n% pill hides while the status strip's SLATE chip is on
+   screen (analyzer.ts sets body.slate-chip-onscreen), and the sticky column
+   header (FIGHTER · LINES · … · LEAN) hides on a view that is only an empty
+   message, where it had no columns under it. Looks only.
+   ════════════════════════════════════════════════════════════════════════════ */
+html:not(#_):not(#__) body.slate-chip-onscreen #qaMiniVerdict { display: none !important; }
+html:not(#_):not(#__) body.cc-empty .fighter-header-row { display: none !important; }
 </style>
 </head>
 <body>

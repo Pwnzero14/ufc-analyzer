@@ -16,6 +16,11 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: '916', date: '2026-11-25', title: 'Calmer top bars: no repeated SLATE pill, shorter phone header',
+    text: 'The SLATE pill in the tab bar said the same thing as the SLATE chip one row below it. It now hides while that chip is on screen and comes back in the pinned tab bar once you scroll past it. The column header (FIGHTER, LINES, LEAN) no longer shows over an empty view like Best Picks before lines post. On the phone, before lines post, the settings button sits at the end of the search row instead of on a row of its own, so the card starts about 50px higher.',
+    where: 'Top of the board, laptop and phone',
+  },
+  {
     id: '915', date: '2026-11-25', title: 'Parlay Lab: clearer empty slip, one line before lines post',
     text: 'The empty slip said "Click legs on the left", but the ranked legs sit above the slip. It now says "Pick legs from Ranked Legs to build your parlay". Before the books post, the lab no longer shows two empty dashed boxes: one line says legs show up once lines post, and the DK SGP Finder moves up right under it.',
     where: 'Parlay Lab',
