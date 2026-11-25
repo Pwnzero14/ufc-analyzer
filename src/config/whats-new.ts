@@ -16,6 +16,11 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: '916', date: '2026-11-25', title: 'Calmer top bars: no repeated SLATE pill, shorter phone header',
+    text: 'The SLATE pill in the tab bar said the same thing as the SLATE chip one row below it. It now hides while that chip is on screen and comes back in the pinned tab bar once you scroll past it. The column header (FIGHTER, LINES, LEAN) no longer shows over an empty view like Best Picks before lines post. On the phone, before lines post, the settings button sits at the end of the search row instead of on a row of its own, so the card starts about 50px higher.',
+    where: 'Top of the board, laptop and phone',
+  },
+  {
     id: '914', date: '2026-11-25', title: 'Past cards\' fighters refresh on their own',
     text: 'The analyzer only fetched a fighter\'s UFCStats page when he was on the current board, so after a card his saved copy stayed as it was before the fight until he fought again. The Dossier, Repair from Cache and the weekly fighter profiles all read that old copy, and catching up meant pasting refetchFighters in the console. Now, three minutes after the board loads on the laptop, it finds fighters from the last 60 days of settled cards whose copy is missing that fight and fetches them one at a time, up to 25 per load (never on a card day). A fighter UFCStats has nothing new for waits three days before the next try.',
     where: 'Runs on its own (laptop only)',
