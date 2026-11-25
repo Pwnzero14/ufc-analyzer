@@ -16,6 +16,11 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: '914', date: '2026-11-25', title: 'Past cards\' fighters refresh on their own',
+    text: 'The analyzer only fetched a fighter\'s UFCStats page when he was on the current board, so after a card his saved copy stayed as it was before the fight until he fought again. The Dossier, Repair from Cache and the weekly fighter profiles all read that old copy, and catching up meant pasting refetchFighters in the console. Now, three minutes after the board loads on the laptop, it finds fighters from the last 60 days of settled cards whose copy is missing that fight and fetches them one at a time, up to 25 per load (never on a card day). A fighter UFCStats has nothing new for waits three days before the next try.',
+    where: 'Runs on its own (laptop only)',
+  },
+  {
     id: '913', date: '2026-11-25', title: 'Old cards keep their board and leans',
     text: 'The analyzer saves the Best Picks board and the leans once a day, and only kept the newest 60 board saves and 80 lean saves. With five or six saves per card week, the board only went back about 11 cards (to mid-September), and anything that grades the board (Grading, Calibration, the board calibration strip) only saw those. The newest saves are still kept as before, and now every older card also keeps its closing save, the one that stood at the first bell. Board grades now build up over the season instead of rolling off after about 11 weeks. Cards already dropped before this update can\'t come back.',
     where: 'Archive \u203a Grading / Calibration',
