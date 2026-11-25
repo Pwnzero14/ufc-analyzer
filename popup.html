@@ -4,18 +4,28 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>UFC Lines</title>
-  <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@600;700;800&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
   <style>
+    /* GLOW-UP 911: the popup wears the analyzer's palette and type (analyzer.html :root),
+       so the two read as one app. Book hues are the analyzer's BOOK_COLORS (set per book
+       in src/popup.ts), stat hues its --stat-* family. */
     :root {
       color-scheme: dark;
-      --surface: #11151d;
-      --panel: #202833;
-      --ink: #eef9fc;
-      --muted: #a7bcc8;
-      --cyan: #7ef3df;
-      --gold: #f4cc75;
-      --rule: #394755;
-      --danger: #ff9ba5;
+      --bg: #070a14;
+      --bg2: #0d1221;
+      --bg3: #141b2d;
+      --border: #263149;
+      --border2: #32405f;
+      --border3: #44567e;
+      --text: #f4f7ff;
+      --text2: #99a8c8;
+      --dim: #7d8db0;
+      --gold: #f8c64a;
+      --gold2: #cb9322;
+      --orange: #ff8a3d;
+      --blue: #56c3ff;
+      --green: #20df8f;
+      --red: #ff5b78;
     }
     * { box-sizing: border-box; }
     body {
@@ -23,186 +33,315 @@
          at its narrow starting width (~250px), so book names ran into their status. */
       width: 400px;
       margin: 0;
-      background: var(--surface);
-      color: var(--ink);
-      font: 13px/1.4 "Segoe UI", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      font: 13px/1.45 "Space Grotesk", "Segoe UI", sans-serif;
     }
+    h1, h2, p { margin: 0; }
+    .sr-only {
+      position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+      overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
+    }
+    [hidden] { display: none !important; }
+
+    /* ── Header ── */
     .header {
       position: relative;
-      isolation: isolate;
-      padding: 14px;
-      border-top: 3px solid var(--cyan);
-      border-bottom: 1px solid var(--rule);
-      background: radial-gradient(ellipse at 93% 0%, #23444b, transparent 66%),
-        linear-gradient(125deg, #28232b, #151a24 66%);
+      padding: 15px 14px 14px;
+      border-bottom: 1px solid var(--border2);
+      background:
+        radial-gradient(90% 130% at 100% 0%, #56c3ff1c, transparent 62%),
+        radial-gradient(70% 100% at 0% 0%, #f8c64a12, transparent 58%),
+        linear-gradient(180deg, #111a30, var(--bg2));
+      box-shadow: 0 2px 24px #0000008c;
     }
     .header::before {
       position: absolute;
-      z-index: -1;
-      inset: 0 0 0 40%;
+      inset: 0 0 auto;
+      height: 2px;
       content: "";
-      background: repeating-linear-gradient(135deg, transparent 0 13px, #71f4e51a 13px 14px);
-      mask-image: linear-gradient(90deg, transparent, #000);
+      background: linear-gradient(90deg, transparent 0%, var(--gold) 30%, var(--orange) 70%, transparent 100%);
     }
-    h1, h2, p { margin: 0; }
-    h1, h2, button { font-family: "Space Grotesk", "Segoe UI", sans-serif; }
-    h1 { font-size: 22px; line-height: 1; letter-spacing: .025em; text-transform: uppercase; }
-    h2 { font-size: inherit; font-weight: 600; }
-    .brand { display: flex; align-items: center; gap: 8px; }
+    .topline { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+    .brand { display: flex; align-items: center; gap: 9px; }
     .mark {
       display: grid;
       place-items: center;
       width: 20px;
       height: 20px;
-      background: var(--gold);
+      background: linear-gradient(135deg, #ffe9ad, var(--gold) 45%, var(--orange));
       clip-path: polygon(30% 0, 70% 0, 100% 30%, 100% 70%, 70% 100%, 30% 100%, 0 70%, 0 30%);
     }
-    .mark::after { content: ""; width: 8px; height: 8px; background: #28232b; transform: rotate(45deg); }
-    .capture-display {
-      display: grid;
-      grid-template-columns: 1fr minmax(72px, 42%);
-      align-items: center;
-      gap: 10px;
-      margin: 15px 0 12px;
+    .mark::after { content: ""; width: 8px; height: 8px; background: var(--bg2); transform: rotate(45deg); }
+    h1 {
+      font: 800 17px/1 "Orbitron", "Space Grotesk", sans-serif;
+      letter-spacing: .08em;
+      text-transform: uppercase;
+      background: linear-gradient(100deg, #ffe9ad 0%, var(--gold) 40%, var(--orange) 85%);
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+      filter: drop-shadow(0 0 12px #f8c64a4d);
     }
-    .capture-count {
-      font: 700 43px/.9 "Space Grotesk", "Segoe UI", sans-serif;
-      letter-spacing: -.045em;
+    .sync-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 3px 9px 3px 8px;
+      border: 1px solid var(--border2);
+      border-radius: 999px;
+      background: #0d1221b3;
+      color: var(--text2);
+      font-size: 11px;
       font-variant-numeric: tabular-nums;
       white-space: nowrap;
     }
-    .capture-total { color: var(--muted); font-size: .55em; }
-    .capture-label { display: block; margin-top: 4px; color: var(--muted); font-size: 11px; }
-    .capture-slots {
+    .sync-pill::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--green); box-shadow: 0 0 7px var(--green); }
+    .sync-pill[data-state="error"] { border-color: color-mix(in srgb, var(--red) 50%, transparent); color: var(--red); }
+    .sync-pill[data-state="error"]::before { background: var(--red); box-shadow: 0 0 7px var(--red); }
+
+    .card-line { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; margin-top: 13px; }
+    .card-text { min-width: 0; }
+    .card-name { overflow: hidden; font-size: 16px; font-weight: 600; line-height: 1.25; white-space: nowrap; text-overflow: ellipsis; }
+    .card-sub { margin-top: 2px; color: var(--text2); font-size: 11.5px; }
+    .card-when {
+      flex: none;
+      padding: 3px 8px;
+      border: 1px solid color-mix(in srgb, var(--gold) 50%, transparent);
+      border-radius: 5px;
+      background: color-mix(in srgb, var(--gold) 12%, transparent);
+      color: var(--gold);
+      font-size: 11px;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+    .card-when[data-when="past"] { border-color: var(--border2); background: transparent; color: var(--text2); }
+
+    /* Capture plates: one per book, lit in the book's colour once it has lines. */
+    .capture-display {
       position: relative;
-      display: flex;
-      gap: 4px;
-      margin-inline: 4px;
-      transform: skewX(-13deg);
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      align-items: center;
+      gap: 14px;
+      margin: 11px 0;
+      padding: 9px 12px 9px 14px;
       overflow: hidden;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      background: #070a148c;
+      box-shadow: inset 0 1px 0 #ffffff08;
     }
-    .capture-slots span {
+    .capture-slots { display: flex; gap: 6px; }
+    .plate {
+      display: grid;
       flex: 1;
-      height: 32px;
-      border: 1px solid #51626b;
-      background: repeating-linear-gradient(135deg, #41535f 0 1px, #293841 1px 4px);
+      place-items: center;
+      height: 30px;
+      border: 1px solid var(--border2);
+      border-radius: 3px;
+      background: repeating-linear-gradient(135deg, #1a2440 0 1px, #0f1528 1px 5px);
+      transform: skewX(-12deg);
     }
-    .capture-slots .captured { border-color: #8ed6c7; background: linear-gradient(0deg, #337e78, #94eed9); }
-    .is-capturing .capture-slots::after {
+    .plate b { color: var(--dim); font: 700 10px/1 "Orbitron", sans-serif; letter-spacing: .05em; transform: skewX(12deg); }
+    .plate.captured {
+      border-color: color-mix(in srgb, var(--book-color) 75%, #fff);
+      background: linear-gradient(180deg, color-mix(in srgb, var(--book-color) 92%, #fff), color-mix(in srgb, var(--book-color) 62%, #000));
+      box-shadow: 0 0 12px color-mix(in srgb, var(--book-color) 45%, transparent), inset 0 1px 0 #ffffff59;
+    }
+    .plate.captured b { color: var(--bg); }
+    .capture-count { margin: 0; line-height: 1; text-align: right; white-space: nowrap; }
+    /* Space Grotesk, not Orbitron: Orbitron's slashed zero read as a null sign. */
+    .capture-count b { font-size: 27px; font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums; }
+    .capture-total { color: var(--text2); font-size: 15px; font-weight: 600; }
+    .capture-label { display: block; margin-top: 5px; color: var(--text2); font-size: 11px; }
+    .is-capturing .capture-display::after {
       position: absolute;
       inset: 0;
       content: "";
-      background: linear-gradient(90deg, transparent 25%, #a4fff1a6, transparent 75%);
+      background: linear-gradient(90deg, transparent 25%, #ffe9ad59, transparent 75%);
       animation: capture-sweep 900ms ease-out both;
       pointer-events: none;
     }
     @keyframes capture-sweep { from { transform: translateX(-100%); } to { transform: translateX(100%); } }
-    @media (prefers-reduced-motion: reduce) { .is-capturing .capture-slots::after { animation: none; content: none; } }
-    .capture-feedback { margin-top: 7px; color: var(--muted); font-size: 11px; }
-    .capture-feedback:empty { display: none; }
-    main { padding: 12px 14px 12px; }
-    .book-heading { display: flex; justify-content: space-between; padding: 0 4px 8px; color: var(--muted); font: 600 10px/1.2 "Space Grotesk", "Segoe UI", sans-serif; letter-spacing: .14em; text-transform: uppercase; }
-    #platforms-section { display: grid; gap: 6px; }
+    @media (prefers-reduced-motion: reduce) { .is-capturing .capture-display::after { content: none; animation: none; } }
+
     .actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-    .actions button { white-space: nowrap; font-size: 14px; }
+    .actions button { min-height: 42px; font-size: 14px; white-space: nowrap; }
+    .capture-feedback { margin-top: 8px; color: var(--text2); font-size: 11.5px; }
+    .capture-feedback:empty { display: none; }
+
     button {
-      min-height: 44px;
-      padding: 8px 9px;
-      border: 1px solid var(--rule);
-      border-radius: 3px 9px;
-      background: var(--panel);
-      color: var(--ink);
-      font-size: 13px;
-      font-weight: 700;
+      min-height: 38px;
+      padding: 8px 10px;
+      border: 1px solid var(--border2);
+      border-radius: 8px;
+      background: var(--bg3);
+      color: var(--text);
+      font: 600 13px/1.2 "Space Grotesk", "Segoe UI", sans-serif;
       cursor: pointer;
+      transition: border-color .15s, filter .15s;
     }
-    button:hover:not(:disabled) { filter: brightness(1.16); }
+    button:hover:not(:disabled) { border-color: var(--border3); filter: brightness(1.12); }
     button:disabled { cursor: wait; opacity: .72; }
-    button:focus-visible, summary:focus-visible {
-      outline: 2px solid var(--cyan);
-      outline-offset: 2px;
+    button:focus-visible, summary:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+    .primary {
+      border-color: var(--gold2);
+      background: linear-gradient(180deg, #ffd968 0%, var(--gold) 55%, var(--gold2) 100%);
+      color: #1a1204;
+      font-weight: 700;
+      box-shadow: 0 2px 14px #f8c64a47, inset 0 1px 0 #ffffff73;
     }
-    .primary { background: var(--gold); border-color: var(--gold); color: #221b0c; box-shadow: inset 0 -3px #97652745; }
-    .fetch { background: #10292e; border-color: #3b807f; color: var(--cyan); }
-    .danger { color: var(--danger); }
+    .primary:hover:not(:disabled) { border-color: var(--gold2); }
+    .fetch {
+      border-color: color-mix(in srgb, var(--blue) 50%, transparent);
+      background: color-mix(in srgb, var(--blue) 11%, var(--bg2));
+      color: var(--blue);
+    }
+    .fetch:hover:not(:disabled) { border-color: color-mix(in srgb, var(--blue) 75%, transparent); }
+
+    /* ── Books ── */
+    main { padding: 12px 14px 10px; }
+    #platforms-section { display: grid; gap: 6px; }
     .book {
-      border: 1px solid #2a3542;
-      border-inline-start: 3px solid color-mix(in srgb, var(--book-color) 75%, transparent);
-      border-radius: 3px 10px 3px 10px;
-      padding-inline: 10px 8px;
-      background: linear-gradient(90deg, color-mix(in srgb, var(--book-color) 9%, transparent), #161c26 60%);
+      border: 1px solid var(--border);
+      border-left: 3px solid var(--book-color);
+      border-radius: 10px;
+      background: linear-gradient(90deg, color-mix(in srgb, var(--book-color) 10%, var(--bg2)), var(--bg2) 58%);
     }
-    .book-row {
-      display: grid;
-      grid-template-columns: 6px minmax(0, 1fr) auto 10px;
-      align-items: center;
-      gap: 9px;
-      min-height: 48px;
-    }
+    .book.is-empty { border-style: dashed; border-left: 3px solid var(--border2); background: #0d122166; }
     summary { list-style: none; cursor: pointer; }
     summary::-webkit-details-marker { display: none; }
-    .book-row::before { content: ""; width: 6px; height: 6px; border: 1px solid var(--book-color); border-radius: 50%; }
-    summary.book-row::before { background: var(--book-color); }
+    .book-row {
+      display: grid;
+      grid-template-columns: 32px minmax(0, 1fr) auto 10px;
+      grid-template-areas: "code name age chev" "code stats stats stats";
+      align-items: center;
+      gap: 4px 10px;
+      padding: 9px 10px 9px 9px;
+    }
+    .is-empty .book-row { grid-template-columns: 32px minmax(0, 1fr) auto; grid-template-areas: "code name state"; padding-block: 8px; }
+    .code {
+      display: grid;
+      grid-area: code;
+      place-items: center;
+      height: 22px;
+      border: 1px solid color-mix(in srgb, var(--book-color) 60%, transparent);
+      border-radius: 5px;
+      background: color-mix(in srgb, var(--book-color) 15%, transparent);
+      color: var(--book-color);
+      font: 700 9.5px/1 "Orbitron", sans-serif;
+      letter-spacing: .04em;
+    }
+    .is-empty .code { border-style: dashed; border-color: var(--border2); background: none; color: var(--dim); }
+    .book-name { grid-area: name; overflow: hidden; font-size: 14px; font-weight: 600; line-height: 1.25; white-space: nowrap; text-overflow: ellipsis; }
+    .is-empty .book-name { color: var(--text2); font-weight: 500; }
+    .age { grid-area: age; color: var(--text2); font-size: 11px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+    .state { grid-area: state; color: var(--dim); font-size: 11px; }
+    .stats { display: flex; grid-area: stats; flex-wrap: wrap; align-items: center; gap: 3px; }
+    .fighter-count { margin-right: 2px; color: var(--text2); font-size: 11px; font-variant-numeric: tabular-nums; }
+    .stat-chip {
+      display: inline-flex;
+      align-items: baseline;
+      gap: 4px;
+      padding: 1px 5px;
+      border: 1px solid var(--border);
+      border-radius: 5px;
+      background: #070a1480;
+      font-size: 11px;
+      font-variant-numeric: tabular-nums;
+    }
+    .stat-chip b { color: var(--stat); font-size: 10px; font-weight: 700; }
     summary.book-row::after, .tools > summary::after {
-      content: "";
+      grid-area: chev;
+      justify-self: center;
       width: 6px;
       height: 6px;
-      border: solid var(--muted);
+      content: "";
+      border: solid var(--text2);
       border-width: 0 1px 1px 0;
       transform: rotate(45deg);
-      justify-self: center;
     }
     details[open] > summary::after { transform: rotate(225deg); }
-    .book-name { font: 600 14px/1.25 "Space Grotesk", "Segoe UI", sans-serif; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .status {
-      justify-self: end; padding: 4px 9px; border-radius: 3px 7px 3px 7px; white-space: nowrap;
-      color: var(--muted); font: 11px/1.2 Consolas, monospace; text-align: right;
-      border: 1px dashed #3d4b59;
-    }
-    summary .status { border: 1px solid color-mix(in srgb, var(--book-color) 55%, transparent); background: color-mix(in srgb, var(--book-color) 12%, transparent); color: var(--ink); }
-    .status strong { font-weight: 700; }
-    .status time { color: var(--muted); }
-    .status time::before { content: "\00a0\00b7\00a0"; }
-    .fighter-list { margin: 0 0 9px 15px; }
-    .fighter-columns, .fighter-stat { color: var(--muted); font-size: 11px; }
-    .fighter-value { display: flex; align-items: baseline; justify-content: flex-end; gap: 6px; text-align: right; }
+    .book:hover > summary .book-name { color: #fff; }
+
+    .fighter-list { margin: 0 12px 10px 51px; }
     .fighter-row {
-      display: flex;
-      justify-content: space-between;
-      gap: 10px;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) repeat(var(--cols), 46px);
+      gap: 6px;
       padding: 4px 0;
-      border-bottom: 1px solid var(--rule);
-      overflow-wrap: anywhere;
+      border-top: 1px solid #26314999;
     }
-    .fighter-line { color: var(--gold); font: 600 13px/1.4 Consolas, monospace; }
-    .fighter-more { padding-top: 4px; color: var(--muted); font-size: 11px; }
-    .tools { margin-top: 10px; border-top: 1px solid var(--rule); }
+    .fighter-columns { padding-top: 0; border-top: 0; color: var(--text2); font-size: 10.5px; }
+    .fighter-columns .num { color: var(--stat, var(--text2)); font-weight: 700; }
+    .fighter-name { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+    .num { font-variant-numeric: tabular-nums; font-weight: 600; text-align: right; }
+    .num.none { color: var(--dim); font-weight: 400; }
+    .more-btn {
+      min-height: 30px;
+      padding: 6px 0 0;
+      border: 0;
+      background: none;
+      color: var(--blue);
+      font-size: 11.5px;
+      text-decoration: underline;
+      text-underline-offset: 3px;
+    }
+    .more-btn:hover:not(:disabled) { filter: brightness(1.2); }
+    .empty-hint { margin: 10px 2px 0; color: var(--text2); font-size: 12px; }
+
+    /* ── Tools ── */
+    .tools { margin-top: 12px; border-top: 1px solid var(--border); }
     .tools > summary {
       display: grid;
       grid-template-columns: 1fr 10px;
+      grid-template-areas: "label chev";
       align-items: center;
-      min-height: 44px;
-      padding-inline: 3px;
-      color: var(--cyan);
+      min-height: 42px;
+      padding-inline: 2px;
+      color: var(--text2);
       font-weight: 600;
     }
-    .tool-actions { display: grid; gap: 6px; }
-    .support { margin-top: 7px; color: var(--muted); }
-    .support summary { min-height: 44px; align-content: center; text-decoration: underline; text-underline-offset: 3px; }
-    .support ol { margin: 0 0 6px; padding-left: 22px; overflow-wrap: anywhere; }
+    .tools > summary:hover { color: var(--text); }
+    .tool-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+    .tool-actions button { font-size: 12.5px; }
+    .danger { border-color: color-mix(in srgb, var(--red) 40%, var(--border2)); color: var(--red); }
+    .support { margin-top: 6px; color: var(--text2); }
+    .support summary { display: flex; align-items: center; min-height: 36px; text-decoration: underline; text-underline-offset: 3px; }
+    .support ol { margin: 0 0 8px; padding-left: 20px; overflow-wrap: anywhere; }
     .support li + li { margin-top: 4px; }
-    #json-preview { max-height: 84px; margin: 0; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; }
+    .support b { color: var(--text); font-weight: 600; }
+    #json-preview {
+      max-height: 120px;
+      margin: 0 0 4px;
+      padding: 8px;
+      overflow: auto;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      background: var(--bg);
+      font: 11px/1.45 ui-monospace, Consolas, monospace;
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+    }
   </style>
 </head>
 <body>
   <header class="header">
-    <div class="brand"><span class="mark" aria-hidden="true"></span><h1>UFC Lines</h1></div>
-    <div class="capture-display">
-      <div>
-        <strong class="capture-count" id="capture-count"><span id="capture-number">...</span><span id="capture-total" class="capture-total"></span></strong>
-        <span class="capture-label">Books captured</span>
+    <div class="topline">
+      <div class="brand"><span class="mark" aria-hidden="true"></span><h1>UFC Lines</h1></div>
+      <span id="sync-pill" class="sync-pill" hidden></span>
+    </div>
+    <div class="card-line" id="card-line" hidden>
+      <div class="card-text">
+        <p class="card-name" id="card-name"></p>
+        <p class="card-sub" id="card-sub"></p>
       </div>
+      <span class="card-when" id="card-when" hidden></span>
+    </div>
+    <div class="capture-display">
       <div class="capture-slots" id="capture-slots" aria-hidden="true"></div>
+      <p class="capture-count" id="capture-count"><b id="capture-number">...</b><span id="capture-total" class="capture-total"></span><span class="capture-label">books captured</span></p>
     </div>
     <div class="actions">
       <button type="button" class="primary" id="open-analyzer-btn">Open Analyzer</button>
@@ -211,13 +350,14 @@
     <p id="capture-feedback" class="capture-feedback" role="status"></p>
   </header>
   <main>
-    <div class="book-heading"><h2 id="books-heading">Book</h2><span>Capture status</span></div>
+    <h2 id="books-heading" class="sr-only">Books</h2>
     <section id="platforms-section" aria-labelledby="books-heading"></section>
+    <p id="empty-hint" class="empty-hint" hidden>Nothing captured yet. Press Auto-fetch lines, or open a book's UFC page and its lines come in on their own.</p>
     <details class="tools">
-      <summary>Capture tools &amp; export</summary>
+      <summary>Capture tools and export</summary>
       <div class="tool-actions">
         <button type="button" id="retry-pick6-btn">Retry Pick6 scan</button>
-        <button type="button" id="fetch-dk-tds-btn">Fetch DK Sportsbook TDs</button>
+        <button type="button" id="fetch-dk-tds-btn">Fetch DK takedowns</button>
         <button type="button" id="copy-btn">Copy lines JSON</button>
         <button type="button" class="danger" id="clear-btn">Clear all lines</button>
       </div>

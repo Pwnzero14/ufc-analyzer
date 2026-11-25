@@ -6,6 +6,11 @@
 //   open: a selector the window's OPEN button clicks (a More menu item, a tab).
 export const WHATS_NEW = [
     {
+        id: '911', date: '2026-11-25', title: 'Extension popup: the analyzer look, with lit book plates',
+        text: 'The toolbar popup now uses the analyzer\'s colours and type: the gold UFC LINES title, navy panels, and the same book colours and short codes as the board (P6, UD, BTR, PP, DK). The five plates at the top light up in each book\'s colour once it has lines. Above them is the card the analyzer is set to, with a chip like "In 4 days", "Tonight" or "Last card", and a pill that says when the laptop last synced the phone site (it turns red if the last push failed). Each book shows its fighter count and a chip per stat with how many lines it has, and opening a book shows its first six fighters with a column per stat.',
+        where: 'Chrome toolbar \u203a UFC Lines popup',
+    },
+    {
         id: '910', date: '2026-11-25', title: 'Extension popup: wider, with book tiles',
         text: 'The toolbar popup (UFC LINES) could open very narrow, so book names wrapped and ran into "No lines yet". It now has a fixed width of 400px. Each book is a small tile with its colour on the edge and a status chip on the right: a dashed "No lines yet" until it captures, then a coloured chip like "22 fighters \u00b7 4m ago". The two buttons fit on one line each.',
         where: 'Chrome toolbar \u203a UFC Lines popup',
