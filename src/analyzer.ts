@@ -34223,10 +34223,10 @@ your own ${c.own.hit}/${c.own.n} · taken ${c.taken.hit}/${c.taken.n} · skipped
         <span class="dg-tools">
         <button type="button" class="dg-brief" data-dg-brief="1" title="Brief: the head, the cards and THE READ only; everything else folds until you switch it off. Remembered.">BRIEF</button>
         <button type="button" class="dg-help" data-dg-help="1" title="Show what the tokens mean.">?</button>
-        <button type="button" class="dg-szn" data-dg-szn="1" title="Show the season's hit/legs beside each facet cell (all settled cards).">SZN</button>
+        <button type="button" class="dg-szn" data-dg-szn="1" title="Show the season's hit/legs beside each facet cell (all settled cards).">SEASON</button>
         <button type="button" class="dg-csv" data-dg-csv="1" title="Download this card's legs as CSV (one row per leg, every column the digest holds). Shift-click for every settled card in one file.">⤓ CSV</button>
-        <button type="button" class="dg-pct" data-dg-pct="1" title="Show each margin as a share of the line (a 0.5 that landed 0 is −100%; FP 99 → 0.4 is −100% too) so stats with different scales read alike. Points come back when you turn it off.">%</button>
-        <button type="button" class="dg-dense" data-dg-dense="1" title="Slim rows: name, bet, actual and margin only — the tokens come back when you turn it off.">SLIM</button>
+        <button type="button" class="dg-pct" data-dg-pct="1" title="Show each margin as a share of the line (a 0.5 that landed 0 is −100%; FP 99 → 0.4 is −100% too) so stats with different scales read alike. Points come back when you turn it off.">% OF LINE</button>
+        <button type="button" class="dg-dense" data-dg-dense="1" title="Slim rows: name, bet, actual and margin only — the tokens come back when you turn it off.">SLIM ROWS</button>
         <button type="button" class="dg-copy" data-dg-copy="1" data-clip="${clipTextOf().replace(/"/g, '&quot;')}" title="Copy this digest as text — head, killers, slips, facets, the read, every leg. Shift-click for the brief only (head, killers, the read).">⧉</button>
         <button type="button" class="dg-reset" data-dg-reset="1" title="Reset the view: filter, sort, compare, %, rate order, thin cells, folds and the legend go back to their defaults.">↺</button>
         <button type="button" class="dg-ack" data-dg-ack="1" title="${isNew ? 'Mark read — the digest folds to this strip on later opens.' : 'Open the full digest again.'}">${isNew ? '✓ read' : '▾ open'}</button>
