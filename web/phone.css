@@ -4891,3 +4891,16 @@ html.is-phone-web .tix-pick-off { opacity: .5; border-style: dashed; }
 @media (max-width: 700px) {
   html.is-phone-web:not(#_):not(#__) #cardContainer .fight-pair > .fighter-row > .fighter-main > .lean-cell { align-self: start !important; }
 }
+
+/* ═══ GLOW-UP 909 · Picks / Parlay between cards match the Board plate (looks only) ═══
+   Between cards, Board showed a full plate (sweeping radar, title, two jump
+   buttons) while Picks and Parlay showed a smaller static radar and no way
+   forward. The shim (phone-shim.js 909) now adds the Board's radar and the
+   Last card recap / Calibration buttons to those plates; this block sizes
+   them to match. */
+@media (max-width: 700px) {
+  html.is-phone-web:not(#_) #cardContainer > .ies.bc-ies[data-pbc] { padding: 26px 20px 20px; gap: 10px; }
+  html.is-phone-web:not(#_) #cardContainer > .ies.bc-ies[data-pbc]::before { display: none; }
+  html.is-phone-web:not(#_) #cardContainer > .ies.bc-ies[data-pbc] > b { font-size: 10.5px; letter-spacing: .16em; }
+  html.is-phone-web:not(#_) #cardContainer > .ies.bc-ies[data-pbc] > span { max-width: 35ch; font-size: 13.5px; line-height: 1.55; }
+}
