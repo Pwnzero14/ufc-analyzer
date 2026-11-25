@@ -16,6 +16,11 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: '910', date: '2026-11-25', title: 'Extension popup: wider, with book tiles',
+    text: 'The toolbar popup (UFC LINES) could open very narrow, so book names wrapped and ran into "No lines yet". It now has a fixed width of 400px. Each book is a small tile with its colour on the edge and a status chip on the right: a dashed "No lines yet" until it captures, then a coloured chip like "22 fighters \u00b7 4m ago". The two buttons fit on one line each.',
+    where: 'Chrome toolbar \u203a UFC Lines popup',
+  },
+  {
     id: '909', date: '2026-11-25', title: 'Phone Picks and Parlay between cards match the Board',
     text: 'Between cards, the Board showed a full plate with a sweeping radar and two buttons, but Picks and Parlay only had a small still radar and nothing to tap. They now match the Board: the same moving radar, plus Last card recap and Calibration buttons so you can jump straight to them.',
     where: 'Picks / Parlay (between cards)',
