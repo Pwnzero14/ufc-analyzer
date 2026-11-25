@@ -4715,3 +4715,45 @@ html.is-phone-web .tix-pick-off { opacity: .5; border-style: dashed; }
   }
   html.is-phone-web:not(#_):not(#__) #cardContainer .dg .dg-read > .dg-read-grp > span::after { content: ''; display: table; clear: both; }
 }
+
+/* ═══ GLOW-UP 902 · Post-card digest open SLIPS, KILLERS and FACETS (looks only) ═══
+   Opened, the section head pushed "close" onto a second line under the
+   summary, and slip rows all wore the same gold edge whether they cashed,
+   missed by one or busted. A one-away slip without a payout floated its
+   busted leg to the right. Now the open head is one row with a "close"
+   chip, each slip row's edge says how it ended, and the busted leg sits on
+   the left with the payout on the right. Folded strips (899) are untouched. */
+@media (max-width: 700px) {
+  html.is-phone-web:not(#_):not(#__) #cardContainer .dg:not([data-foldkillers]) .dg-body > .dg-killers:not(.dg-szn-killers) > .dg-fold-btn,
+  html.is-phone-web:not(#_):not(#__) #cardContainer .dg:not([data-foldslips]) .dg-body > .dg-slips > .dg-fold-btn,
+  html.is-phone-web:not(#_):not(#__) #cardContainer .dg:not([data-foldfacets]) .dg-body > .dg-facets > .dg-fold-btn {
+    display: flex !important; flex-wrap: nowrap !important; align-items: center !important; gap: 8px !important;
+    white-space: nowrap; overflow: hidden; min-height: 38px;
+  }
+  html.is-phone-web:not(#_):not(#__) #cardContainer .dg:not([data-foldkillers]) .dg-killers > .dg-fold-btn > :is(b, small, u),
+  html.is-phone-web:not(#_):not(#__) #cardContainer .dg:not([data-foldslips]) .dg-slips > .dg-fold-btn > :is(b, small, u),
+  html.is-phone-web:not(#_):not(#__) #cardContainer .dg:not([data-foldfacets]) .dg-facets > .dg-fold-btn > :is(b, small, u) {
+    flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; margin: 0 !important; letter-spacing: .02em !important;
+  }
+  html.is-phone-web:not(#_):not(#__) #cardContainer .dg:not([data-foldkillers]) .dg-killers > .dg-fold-btn > i,
+  html.is-phone-web:not(#_):not(#__) #cardContainer .dg:not([data-foldslips]) .dg-slips > .dg-fold-btn > i,
+  html.is-phone-web:not(#_):not(#__) #cardContainer .dg:not([data-foldfacets]) .dg-facets > .dg-fold-btn > i { display: none !important; }
+  html.is-phone-web:not(#_):not(#__) #cardContainer .dg:not([data-foldkillers]) .dg-body > .dg-killers:not(.dg-szn-killers) > .dg-fold-btn::after,
+  html.is-phone-web:not(#_):not(#__) #cardContainer .dg:not([data-foldslips]) .dg-body > .dg-slips > .dg-fold-btn::after,
+  html.is-phone-web:not(#_):not(#__) #cardContainer .dg:not([data-foldfacets]) .dg-body > .dg-facets > .dg-fold-btn::after {
+    content: 'close \25B4' !important; position: static !important; margin-left: auto !important; flex: 0 0 auto;
+    padding: 3px 8px !important; border-radius: 3px 7px 3px 7px; border: 1px solid rgba(125,145,190,.3);
+    font: 600 9px/1.2 'JetBrains Mono', monospace !important; letter-spacing: .08em !important; color: #a9b8d8 !important;
+    background: rgba(125,145,190,.08); opacity: 1 !important; transform: none !important;
+  }
+  /* slip rows: edge by outcome, busted leg left, payout right */
+  html.is-phone-web:not(#_):not(#__) #cardContainer .dg .dg-slips > .dg-slip { align-items: center !important; column-gap: 7px !important; }
+  html.is-phone-web:not(#_):not(#__) #cardContainer .dg .dg-slips > .dg-slip.cash { border-left: 3px solid rgba(70,214,140,.85) !important; background: linear-gradient(90deg, rgba(70,214,140,.08), transparent 55%) !important; }
+  html.is-phone-web:not(#_):not(#__) #cardContainer .dg .dg-slips > .dg-slip.near { border-left: 3px solid rgba(240,192,64,.8) !important; background: linear-gradient(90deg, rgba(240,192,64,.06), transparent 55%) !important; }
+  html.is-phone-web:not(#_):not(#__) #cardContainer .dg .dg-slips > .dg-slip.bust { border-left: 3px solid rgba(240,90,100,.6) !important; }
+  html.is-phone-web:not(#_):not(#__) #cardContainer .dg .dg-slips > .dg-slip > s.dg-miss-leg {
+    order: 8; flex: 1 1 auto !important; min-width: 0; margin: 0 !important; text-align: left !important;
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+  html.is-phone-web:not(#_):not(#__) #cardContainer .dg .dg-slips > .dg-slip > small { order: 9; margin-left: auto !important; }
+}

@@ -16,6 +16,11 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: '902', date: '2026-11-25', title: 'Phone post-card digest: open SLIPS read at a glance',
+    text: 'Opened, the digest\'s SLIPS, KILLERS and FACETS heads put "close" on a second line under the summary. They now stay one row with a small close chip. Each slip row\'s edge now shows how it ended (green cashed, gold one away, red bust), and on a one-away slip the busted leg sits on the left with the payout on the right.',
+    where: 'Archive / My Bets \u203a Post-card digest \u203a Slips',
+  },
+  {
     id: '901', date: '2026-11-25', title: 'Phone post-card digest: THE READ lines tidy',
     text: 'In THE READ (HURT, WORKED, CONTEXT) the count beside each heading was set in the display face, so HURT\'s 7 looked like a bracket, and the \u25b2 won / \u25bc missed badges dropped onto their own line with a stray indent. On the phone the count is now a small numbered chip and each badge sits at the right end of its line.',
     where: 'Archive / My Bets \u203a Post-card digest \u203a The read',
