@@ -4757,3 +4757,25 @@ html.is-phone-web .tix-pick-off { opacity: .5; border-style: dashed; }
   }
   html.is-phone-web:not(#_):not(#__) #cardContainer .dg .dg-slips > .dg-slip > small { order: 9; margin-left: auto !important; }
 }
+
+/* ═══ GLOW-UP 903 · Post-card digest KILLERS rows line up (looks only) ═══
+   Each killer row wrapped wherever the text ran out: one row put the stake
+   beside "1 sole", the next pushed it to a second line, and the "→ won"
+   amount drifted with it. Now every row is the same: fighter, leg, count
+   and the "sole" chip on row 1 (chip at the right), stake → would-have-won
+   on row 2 in small mono. Rows without money stay one line. */
+@media (max-width: 700px) {
+  html.is-phone-web:not(#_):not(#__) #cardContainer .dg .dg-killers > .dg-kchip {
+    display: flex !important; flex-wrap: wrap !important; align-items: center !important; column-gap: 7px !important; row-gap: 3px !important;
+    line-height: 1.35 !important; padding-top: 8px !important; padding-bottom: 8px !important; overflow-wrap: normal !important;
+  }
+  html.is-phone-web:not(#_):not(#__) #cardContainer .dg .dg-killers > .dg-kchip > i { white-space: nowrap; }
+  html.is-phone-web:not(#_):not(#__) #cardContainer .dg .dg-killers > .dg-kchip > u { margin-left: auto !important; white-space: nowrap; }
+  html.is-phone-web:not(#_):not(#__) #cardContainer .dg .dg-killers > .dg-kchip:has(> small:not(.dg-szn-tok))::after {
+    content: '' !important; order: 1; flex: 0 0 100% !important; height: 0; margin: 0; padding: 0; border: 0; position: static !important;
+  }
+  html.is-phone-web:not(#_):not(#__) #cardContainer .dg .dg-killers > .dg-kchip > small:not(.dg-szn-tok) {
+    order: 2; font: 500 9.5px/1.2 'JetBrains Mono', monospace !important; letter-spacing: .02em; white-space: nowrap; opacity: .9;
+  }
+  html.is-phone-web:not(#_):not(#__) #cardContainer .dg .dg-killers > .dg-kchip > small.would { opacity: 1; }
+}
