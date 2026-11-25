@@ -16,6 +16,11 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: '920', date: '2026-11-25', title: 'Laptop fight cards fit at 1100 to 1340px',
+    text: 'On a laptop window between about 1100 and 1340px wide, a closed fight card squeezed four columns side by side: the name was cut to "ADESANY…", the PRED FP and SS numbers were clipped and the lean ran past the card edge. At that width the card now uses two columns: the stat boxes sit under the name, and the lean gets its own column on the right. Names show in full and nothing is clipped. The card is a little taller. Wider windows and open fights are unchanged.',
+    where: 'Board fight cards on a narrow laptop window',
+  },
+  {
     id: '918', date: '2026-11-25', title: 'Slate Check catches a scrape that lost the under buttons',
     text: 'A scrape can bring in every line and still lose what tells the analyzer whether an under can be placed: the Less button on Pick6, the Higher and Lower prices on Underdog, the Less side on PrizePicks KD. Slate Check now checks those too. If a flag came back empty for every fighter on a line (like Pick6 FP on all 26 fighters on 2026-07-24), it shows a blocker such as "P6 FP Less unread". If a share of fighters are missing it, it shows a warning with their names. It also warns if Pick6 FP shows a Less button on every fighter, or on none, since underdogs normally get More only. Each row can be acknowledged like the other Slate Check rows. Nothing here changes a lean.',
     where: 'Slate Check (status strip)',

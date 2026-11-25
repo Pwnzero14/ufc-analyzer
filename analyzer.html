@@ -60181,6 +60181,30 @@ html:not(#_):not(#__) body.cc-empty .fighter-header-row { display: none !importa
 html:not(#_):not(#__) body .stat-card-ss .stat-row:has(> .stat-row-val) { align-items: baseline !important; }
 html:not(#_):not(#__) body .stat-card-ss .stat-row-val { flex-wrap: wrap !important; row-gap: 2px; overflow: visible !important; }
 html:not(#_):not(#__) body .stat-card-ss .stat-row-val .stat-trend-chip { display: none !important; }
+
+/* ═══ GLOW-UP 920 — laptop fighter cards at 1101-1340px ═══════════════════
+   At this width four columns (name | stat boxes | lean | caret) left the name
+   ~92px ("ADESANY…"), clipped the PRED/SS numbers and pushed the lean past the
+   card edge. Closed cards get a second layout here: two columns, the stat boxes
+   move under the name and the lean gets its own full-height column.
+   Rows: 1 name block + lean · 2 stat boxes + lean · 3 chips/opponent · 4 lines. */
+@media (min-width: 1101px) and (max-width: 1340px) {
+  html:not(.is-phone-web):not(#_):not(#__) body .fight-pair:not(:has(> .fighter-row.expanded)) > .fighter-row > .fighter-main {
+    grid-template-columns: minmax(0, 1fr) minmax(170px, 186px) 12px;
+    grid-template-rows: auto auto minmax(0, 1fr) auto;
+    column-gap: 10px;
+  }
+  html:not(.is-phone-web):not(#_):not(#__) body .fight-pair:not(:has(> .fighter-row.expanded)) > .fighter-row > .fighter-main > .fighter-info,
+  html:not(.is-phone-web):not(#_):not(#__) body .fight-pair:not(:has(> .fighter-row.expanded)) > .fighter-row > .fighter-main > .fighter-info > div:not(.fighter-avatar-wrap) { grid-row: 1 / span 3; }
+  html:not(.is-phone-web):not(#_):not(#__) body .fight-pair:not(:has(> .fighter-row.expanded)) > .fighter-row > .fighter-main .fi-wide { grid-row: 3; }
+  html:not(.is-phone-web):not(#_):not(#__) body .fight-pair:not(:has(> .fighter-row.expanded)) > .fighter-row > .fighter-main > .stats-mini {
+    grid-column: 1; grid-row: 2; margin-top: 10px; align-self: start;
+    grid-template-columns: minmax(0, .8fr) minmax(0, 1.2fr);
+  }
+  html:not(.is-phone-web):not(#_):not(#__) body .fight-pair:not(:has(> .fighter-row.expanded)) > .fighter-row > .fighter-main > .lean-cell { grid-column: 2; grid-row: 1 / span 2; }
+  html:not(.is-phone-web):not(#_):not(#__) body .fight-pair:not(:has(> .fighter-row.expanded)) > .fighter-row > .fighter-main > .row-expand-slot { grid-column: 3; grid-row: 1; }
+  html:not(.is-phone-web):not(#_):not(#__) body .fight-pair:not(:has(> .fighter-row.expanded)) > .fighter-row > .fighter-main > .platform-lines { grid-row: 4; }
+}
 </style>
 </head>
 <body>
