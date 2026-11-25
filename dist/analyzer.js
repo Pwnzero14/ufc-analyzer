@@ -39795,9 +39795,10 @@ async function renderCalibrationPanel(container) {
             const rawRate = Math.round((b.hits / b.total) * 100);
             const delta = applied - b.midpoint;
             const col = delta > 0 ? 'var(--green)' : delta < -5 ? 'var(--red)' : 'var(--amber)';
-            return `<span style="font-size:10px;padding:2px 6px;border-radius:4px;background:var(--surface2)" title="Raw empirical hit rate: ${rawRate}% (${b.hits}/${b.total}); shrunk toward the ${b.midpoint}% prior">${b.rangeLabel}: <span style="color:${col};font-weight:600">${applied}%</span> <span style="color:${col};font-size:9px">(${delta > 0 ? '+' : ''}${delta})</span></span>`;
+            // 895: classes so the phone can lay these out as a tidy tile grid (desktop look unchanged)
+            return `<span class="prs-chip" style="--prs-c:${col};font-size:10px;padding:2px 6px;border-radius:4px;background:var(--surface2)" title="Raw empirical hit rate: ${rawRate}% (${b.hits}/${b.total}); shrunk toward the ${b.midpoint}% prior"><span class="prs-r">${b.rangeLabel}<span class="prs-colon">:</span></span> <span class="prs-v" style="color:${col};font-weight:600">${applied}%</span> <span class="prs-d" style="color:${col};font-size:9px">(${delta > 0 ? '+' : ''}${delta})</span></span>`;
         }).join(' ');
-        return `<div class="calib-recal-after" style="margin-top:8px"><span style="font-size:10px;font-weight:700;color:var(--text);margin-right:6px">${label}:</span>${rows}</div>`;
+        return `<div class="calib-recal-after prs-row" style="margin-top:8px"><span class="prs-k" style="font-size:10px;font-weight:700;color:var(--text);margin-right:6px">${label}<span class="prs-colon">:</span></span>${rows}</div>`;
     }).filter(Boolean).join('');
     const recalHtml = recalRows.length >= 2
         ? `<div style="font-size:10px;color:var(--text-muted);margin-bottom:8px">
