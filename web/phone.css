@@ -4837,3 +4837,25 @@ html.is-phone-web .tix-pick-off { opacity: .5; border-style: dashed; }
     min-height: 24px !important; padding: 0 6px !important; font-size: 8.5px !important; letter-spacing: .04em !important; border-radius: 3px 6px 3px 6px !important;
   }
 }
+
+/* ═══ GLOW-UP 906 · Post-card digest "money by book" as book chips (looks only) ═══
+   In THE READ › CONTEXT, money by book was one run-on sentence over four
+   lines ("Pick6 +… · Fanatics +… · Betr +… · DK …"), the dots and names
+   blurring together. It is now a label and a wrap of small book chips,
+   green edge for books up on the card, red for books down. */
+@media (max-width: 700px) {
+  html.is-phone-web:not(#_):not(#__) #cardContainer .dg .dg-read > .dg-read-grp > span:has(> .dg-bkm ~ .dg-bkm ~ .dg-bkm) {
+    display: flex !important; flex-wrap: wrap; gap: 5px; font-size: 0 !important; line-height: 1 !important; padding-top: 8px !important; padding-bottom: 9px !important;
+  }
+  html.is-phone-web:not(#_):not(#__) #cardContainer .dg .dg-read > .dg-read-grp > span:has(> .dg-bkm ~ .dg-bkm ~ .dg-bkm)::before {
+    content: 'MONEY BY BOOK'; flex: 0 0 100%; margin-bottom: 2px; font: 600 9px/1.2 'JetBrains Mono', monospace; letter-spacing: .14em; color: #8fa0c4;
+  }
+  html.is-phone-web:not(#_):not(#__) #cardContainer .dg .dg-read > .dg-read-grp > span:has(> .dg-bkm ~ .dg-bkm ~ .dg-bkm)::after { display: none !important; }
+  html.is-phone-web:not(#_):not(#__) #cardContainer .dg .dg-read > .dg-read-grp > span:has(> .dg-bkm ~ .dg-bkm ~ .dg-bkm) > .dg-bkm {
+    display: inline-flex; align-items: center; height: 22px; padding: 0 8px; border-radius: 3px 7px 3px 7px;
+    border: 1px solid rgba(125,145,190,.16); background: rgba(125,145,190,.06); font-size: 10.5px !important; line-height: 1;
+  }
+  html.is-phone-web:not(#_):not(#__) #cardContainer .dg .dg-read > .dg-read-grp > span:has(> .dg-bkm ~ .dg-bkm ~ .dg-bkm) > .dg-bkm:has(> b.pos) { border-left: 2px solid rgba(70,214,140,.8); }
+  html.is-phone-web:not(#_):not(#__) #cardContainer .dg .dg-read > .dg-read-grp > span:has(> .dg-bkm ~ .dg-bkm ~ .dg-bkm) > .dg-bkm:has(> b.neg) { border-left: 2px solid rgba(240,90,100,.7); }
+  html.is-phone-web:not(#_):not(#__) #cardContainer .dg .dg-read > .dg-read-grp > span:has(> .dg-bkm ~ .dg-bkm ~ .dg-bkm) > .dg-bkm > b { font-size: 10.5px !important; white-space: nowrap; }
+}

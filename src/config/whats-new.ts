@@ -16,6 +16,11 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: '906', date: '2026-11-25', title: 'Phone post-card digest: money by book as chips',
+    text: 'In THE READ \u203a CONTEXT, money by book used to be one sentence running over four lines, with the book names and dots blurring together. It is now a small label followed by a chip for each book: a green edge means the book was up on the card, a red edge means it was down.',
+    where: 'Archive / My Bets \u203a Post-card digest \u203a The read \u203a Context',
+  },
+  {
     id: '905', date: '2026-11-25', title: 'Phone post-card digest: column tally as stat chips',
     text: 'Under the MISSED and HIT columns, the tally for each stat ran as one long line of text spread over three lines. It is now a set of small stat chips, each showing the stat in its colour, the count, and the season record underneath. The MARGIN, A\u2013Z, STAT, FIGHT and CLV sort buttons are also taller, so they are easier to tap.',
     where: 'Archive / My Bets \u203a Post-card digest \u203a Legs, one by one',
