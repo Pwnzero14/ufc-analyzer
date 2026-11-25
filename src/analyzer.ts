@@ -22288,7 +22288,9 @@ function renderParlayLab(container: HTMLElement): void {
   };
 
   const slipRows = (() => {
-    if (!selectedPairs.length) return '<div class="parlay-slip-empty">Click legs on the left to build your parlay</div>';
+    // GLOW-UP 915 — the pool sits above the slip on most widths, so the empty
+    // slip names the list instead of a side.
+    if (!selectedPairs.length) return '<div class="parlay-slip-empty">Pick legs from Ranked Legs to build your parlay</div>';
     // Preserve selection order; group only where a fight actually repeats.
     const order: string[] = [];
     const groups = new Map<string, typeof selectedPairs>();
@@ -22984,6 +22986,10 @@ function renderParlayLab(container: HTMLElement): void {
   // the slip (legs · combined · EV), same analyzeSlipLegs numbers as the deck, so
   // the verdict is visible before scrolling to the right column. Unboxed text on
   // a thin lit rule; says nothing until the slip has two legs.
+  // GLOW-UP 915 — before the books post there are no legs of any kind, so the
+  // pool and the slip were two empty dashed boxes above the one tool that works
+  // (DK SGP Finder). Show one line in the pool and skip the empty slip.
+  const plPrepEmpty = preLinesMode && !availableLegs.length && !offBoardLegs.length && !selectedLegs.length;
   const hdrA = selectedLegs.length >= 2 ? analyzeSlipLegs(selectedLegs) : null;
   const hdrReadout = `<div class="plh-readout" aria-hidden="${hdrA ? 'false' : 'true'}">${hdrA && hdrA.best
     ? `<span><i>LEGS</i><b>${hdrA.n}</b></span><span><i>HIT</i><b>~${hdrA.combined}%</b></span><span class="${hdrA.best.ev >= 0 ? 'pos' : 'neg'}"><i>EV</i><b>${hdrA.best.ev >= 0 ? '+' : ''}${hdrA.best.ev}%</b></span>`
@@ -23010,18 +23016,20 @@ function renderParlayLab(container: HTMLElement): void {
           ? '<div class="parlay-slip-empty">No ranked legs match the current filter — <button class="plq-reset">reset</button></div>'
           // The ranked pool being empty is no longer the end of the view: the
           // off-board section below can still have every side of every prop.
-          : `<div class="parlay-slip-empty">No leans calculated yet${offBoardLegs.length ? ' — the off-board props below are still parlayable' : ''}</div>`)}
+          : plPrepEmpty
+            ? '<div class="parlay-slip-empty pl-prep-note">Legs show up here once the books post lines. The DK SGP Finder below works from fight history in the meantime.</div>'
+            : `<div class="parlay-slip-empty">No leans calculated yet${offBoardLegs.length ? ' — the off-board props below are still parlayable' : ''}</div>`)}
         ${offBoardHtml}
       </div>
       <div>
-        <div class="parlay-builder">
+        ${plPrepEmpty ? '' : `<div class="parlay-builder">
           <div class="parlay-builder-title">YOUR PARLAY${selectedLegs.length ? ` <span class="parlay-count-pill">${selectedLegs.length}</span>` : ''}${copySlipBtn}${placeParlayBtn}</div>
           <div class="parlay-slip">${slipRows}</div>
           ${exposurePreviewHtml()}
           ${slipSizeNoteHtml(selectedLegs.length)}
           ${slipSummaryHtml}
           ${healthHtml}
-        </div>
+        </div>`}
         ${suggestHtml}
         ${synergyHtml}
         ${sameFightFinderHtml}
