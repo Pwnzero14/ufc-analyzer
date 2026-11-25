@@ -6,6 +6,62 @@
 //   open: a selector the window's OPEN button clicks (a More menu item, a tab).
 export const WHATS_NEW = [
     {
+        id: '924', date: '2026-11-25', title: 'Digest buttons say what they do',
+        text: 'The post-card digest\'s toolbar used short codes: SZN, % and SLIM. They now read SEASON, % OF LINE and SLIM ROWS, so you don\'t have to hover to learn them. The keyboard shortcuts (s, p, l) are unchanged.',
+        where: 'My Bets: the post-card digest toolbar',
+    },
+    {
+        id: '922', date: '2026-11-25', title: 'Phone: bigger tap targets',
+        text: 'On the phone, 85 tappable chips on the Board were under 24px tall: DOSSIER, PROFILE, SOS, TAPE and the 5R rounds chip. They are now 28px pills with the label centred, so they are easier to hit with a thumb. On Bets, the small ✕ remove, ＋ why and ⚖ judges buttons keep their look but now catch a tap 36px tall, so ledger rows stay the same height. The ＋ and ✕ next to each other only grew taller, so a tap meant for one never lands on the other.',
+        where: 'Phone: fight cards on the Board, ledger rows on Bets',
+    },
+    {
+        id: '921', date: '2026-11-25', title: 'Phone: content starts higher, controls fold into one row',
+        text: 'On the phone, the book pills, Sort & Trend, the settings gear and the status chips (Prop Radar, Slate, Learning) took four rows above the content. They now fold behind one row under the header that sums them up, like "P6 28 · UD 28 · Card Order · Slate 36%", and turns gold while the slate has a blocker. Tap it to open the controls; tap again, or scroll down into the content, and they tuck away without moving what you are reading. The first fight on the Board now starts about 80px higher, and Picks and Parlay start about 80px higher too. The phone remembers whether you left the row open.',
+        where: 'Phone, under the header on every screen',
+    },
+    {
+        id: '920', date: '2026-11-25', title: 'Laptop fight cards fit at 1100 to 1340px',
+        text: 'On a laptop window between about 1100 and 1340px wide, a closed fight card squeezed four columns side by side: the name was cut to "ADESANY…", the PRED FP and SS numbers were clipped and the lean ran past the card edge. At that width the card now uses two columns: the stat boxes sit under the name, and the lean gets its own column on the right. Names show in full and nothing is clipped. The card is a little taller. Wider windows and open fights are unchanged.',
+        where: 'Board fight cards on a narrow laptop window',
+    },
+    {
+        id: '919', date: '2026-11-25', title: 'Fit fixes: settings button, FP table, Form vs line',
+        text: 'Once lines post, the settings button (the gear) no longer sits alone on its own row under the tabs on a laptop narrower than about 1640px. It now sits at the right end of the Sort & Trend row, which saves a row (two at 1200px). The FP ending table in an open fight no longer scrolls sideways at 1200px. In Form vs line, the dashed line and the newest bar\'s outline stay inside the strip instead of running 4px past it, and the phone says "tap a bar" instead of "hover".',
+        where: 'Top of the board · an open fight\'s FP table and Form vs line',
+    },
+    {
+        id: '918', date: '2026-11-25', title: 'Slate Check catches a scrape that lost the under buttons',
+        text: 'A scrape can bring in every line and still lose what tells the analyzer whether an under can be placed: the Less button on Pick6, the Higher and Lower prices on Underdog, the Less side on PrizePicks KD. Slate Check now checks those too. If a flag came back empty for every fighter on a line (like Pick6 FP on all 26 fighters on 2026-07-24), it shows a blocker such as "P6 FP Less unread". If a share of fighters are missing it, it shows a warning with their names. It also warns if Pick6 FP shows a Less button on every fighter, or on none, since underdogs normally get More only. Each row can be acknowledged like the other Slate Check rows. Nothing here changes a lean.',
+        where: 'Slate Check (status strip)',
+    },
+    {
+        id: '917', date: '2026-11-25', title: 'Easier to read: no text under 10px',
+        text: 'About 1,450 bits of text were set smaller than 10px, some at 7px: card labels like OPPONENT and STAND/MIN, chip counts, the digest labels and table notes. All of them are now 10px, on the laptop and the phone. On the fighter card the SS prediction\'s spread now sits under the number instead of being cut off.',
+        where: 'Everywhere, most visible on the fighter cards and My Bets',
+    },
+    {
+        id: '916', date: '2026-11-25', title: 'Calmer top bars: no repeated SLATE pill, shorter phone header',
+        text: 'The SLATE pill in the tab bar said the same thing as the SLATE chip one row below it. It now hides while that chip is on screen and comes back in the pinned tab bar once you scroll past it. The column header (FIGHTER, LINES, LEAN) no longer shows over an empty view like Best Picks before lines post. On the phone, before lines post, the settings button sits at the end of the search row instead of on a row of its own, so the card starts about 50px higher.',
+        where: 'Top of the board, laptop and phone',
+    },
+    {
+        id: '915', date: '2026-11-25', title: 'Parlay Lab: clearer empty slip, one line before lines post',
+        text: 'The empty slip said "Click legs on the left", but the ranked legs sit above the slip. It now says "Pick legs from Ranked Legs to build your parlay". Before the books post, the lab no longer shows two empty dashed boxes: one line says legs show up once lines post, and the DK SGP Finder moves up right under it.',
+        where: 'Parlay Lab',
+        open: '.tab-btn[data-view="parlaylab"]',
+    },
+    {
+        id: '914', date: '2026-11-25', title: 'Past cards\' fighters refresh on their own',
+        text: 'The analyzer only fetched a fighter\'s UFCStats page when he was on the current board, so after a card his saved copy stayed as it was before the fight until he fought again. The Dossier, Repair from Cache and the weekly fighter profiles all read that old copy, and catching up meant pasting refetchFighters in the console. Now, three minutes after the board loads on the laptop, it finds fighters from the last 60 days of settled cards whose copy is missing that fight and fetches them one at a time, up to 25 per load (never on a card day). A fighter UFCStats has nothing new for waits three days before the next try.',
+        where: 'Runs on its own (laptop only)',
+    },
+    {
+        id: '913', date: '2026-11-25', title: 'Old cards keep their board and leans',
+        text: 'The analyzer saves the Best Picks board and the leans once a day, and only kept the newest 60 board saves and 80 lean saves. With five or six saves per card week, the board only went back about 11 cards (to mid-September), and anything that grades the board (Grading, Calibration, the board calibration strip) only saw those. The newest saves are still kept as before, and now every older card also keeps its closing save, the one that stood at the first bell. Board grades now build up over the season instead of rolling off after about 11 weeks. Cards already dropped before this update can\'t come back.',
+        where: 'Archive \u203a Grading / Calibration',
+    },
+    {
         id: '912', date: '2026-11-25', title: 'Extension popup: Open page buttons and the auto-fetch schedule',
         text: 'Each book with no lines yet now has an Open page button. It opens that book\'s UFC page in a new tab, and the lines are captured as the page loads. The capture panel now says when lines fetch on their own: "Auto-fetch every 4 hours, next at 8:35 PM" in fight week, "Auto-fetch turns on a week out, from Sat Nov 28" before that, and "Auto-fetch is running now" while one runs. The card line also shows how many fights the card has, and the popup fits without scrolling until you open a book.',
         where: 'Chrome toolbar \u203a UFC Lines popup',

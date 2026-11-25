@@ -16,7 +16,7 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
-    id: '924', date: '2026-11-25', title: 'Digest buttons say what they do',
+    id: '925', date: '2026-11-25', title: 'Digest buttons say what they do',
     text: 'The post-card digest\'s toolbar used short codes: SZN, % and SLIM. They now read SEASON, % OF LINE and SLIM ROWS, so you don\'t have to hover to learn them. The keyboard shortcuts (s, p, l) are unchanged.',
     where: 'My Bets: the post-card digest toolbar',
   },
