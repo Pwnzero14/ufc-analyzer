@@ -16,6 +16,11 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: '921', date: '2026-11-25', title: 'Phone: content starts higher, controls fold into one row',
+    text: 'On the phone, the book pills, Sort & Trend, the settings gear and the status chips (Prop Radar, Slate, Learning) took four rows above the content. They now fold behind one row under the header that sums them up, like "P6 28 · UD 28 · Card Order · Slate 36%", and turns gold while the slate has a blocker. Tap it to open the controls; tap again, or scroll down into the content, and they tuck away without moving what you are reading. The first fight on the Board now starts about 80px higher, and Picks and Parlay start about 80px higher too. The phone remembers whether you left the row open.',
+    where: 'Phone, under the header on every screen',
+  },
+  {
     id: '920', date: '2026-11-25', title: 'Laptop fight cards fit at 1100 to 1340px',
     text: 'On a laptop window between about 1100 and 1340px wide, a closed fight card squeezed four columns side by side: the name was cut to "ADESANY…", the PRED FP and SS numbers were clipped and the lean ran past the card edge. At that width the card now uses two columns: the stat boxes sit under the name, and the lean gets its own column on the right. Names show in full and nothing is clipped. The card is a little taller. Wider windows and open fights are unchanged.',
     where: 'Board fight cards on a narrow laptop window',

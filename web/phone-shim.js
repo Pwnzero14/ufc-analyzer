@@ -803,6 +803,80 @@
     if (t && t.textContent !== name) t.textContent = name;
   }
 
+  // ── GLOW-UP 921: one status row for the controls ──
+  // Book pills, Sort & Trend, the settings gear and the status chips (Prop
+  // Radar, Slate, Learning) took four rows (~170px) above the content. They now
+  // fold behind one tappable row that sums them up ("P6 28 · UD 28 · Card
+  // Order · Slate 36%"). Tap it to open them; once open they tuck away again
+  // when you scroll down into the content, without moving what you are reading.
+  const CTL_KEY = 'phone_ctl_open_v1';
+  const BOOK_SHORT = { p6: 'P6', ud: 'UD', betr: 'BT', dk: 'DK', pp: 'PP' };
+  function setCtlOpen(open, keepView) {
+    const row = document.getElementById('phoneCtlRow');
+    if (!row) return;
+    const anchorEl = keepView ? document.getElementById('cardContainer') : null;
+    const before = anchorEl ? anchorEl.getBoundingClientRect().top : 0;
+    document.documentElement.classList.toggle('pcr-open', open);
+    row.setAttribute('aria-expanded', open ? 'true' : 'false');
+    if (anchorEl) { const shift = anchorEl.getBoundingClientRect().top - before; if (shift) window.scrollBy(0, shift); }
+    try { localStorage.setItem(CTL_KEY, open ? '1' : '0'); } catch {}
+  }
+  function buildCtlRow() {
+    if (document.getElementById('phoneCtlRow')) return;
+    const top = document.querySelector('.filter-bar-top');
+    if (!top) return;
+    const row = document.createElement('button');
+    row.id = 'phoneCtlRow';
+    row.type = 'button';
+    row.setAttribute('aria-label', 'Books, sort, settings and slate status');
+    row.innerHTML = '<span class="pcr-books"></span><span class="pcr-sort"></span><span class="pcr-slate"></span><span class="pcr-car" aria-hidden="true">▾</span>';
+    row.addEventListener('click', () => setCtlOpen(!document.documentElement.classList.contains('pcr-open'), false));
+    top.insertBefore(row, top.firstChild);
+    let open = false;
+    try { open = localStorage.getItem(CTL_KEY) === '1'; } catch {}
+    setCtlOpen(open, false);
+    // Tuck the open controls away once the reader is well into the content.
+    let queued = false;
+    window.addEventListener('scroll', () => {
+      if (queued || !document.documentElement.classList.contains('pcr-open')) return;
+      queued = true;
+      requestAnimationFrame(() => {
+        queued = false;
+        const bar = document.querySelector('.filter-bar-bottom');
+        const dock = document.getElementById('statusDock');
+        if (document.querySelector('#sortTrendPopover:not([hidden])') || (dock && dock.querySelector('.ss-chip[aria-expanded="true"]'))) return;
+        const lowest = [bar, dock].filter((e) => e && e.offsetHeight).map((e) => e.getBoundingClientRect().bottom);
+        if (lowest.length && Math.max(...lowest) < -160) setCtlOpen(false, true);
+      });
+    }, { passive: true });
+    ctlSummary();
+  }
+  function ctlSummary() {
+    const row = document.getElementById('phoneCtlRow');
+    if (!row) return;
+    const put = (sel, text, attr) => {
+      const el = row.querySelector(sel);
+      if (el.textContent !== text) el.textContent = text;
+      el.hidden = !text;
+      if (attr !== undefined && el.dataset.tone !== attr) el.dataset.tone = attr;
+    };
+    const books = [...document.querySelectorAll('.platform-pills-row .platform-pill.active')].map((pill) => {
+      const key = Object.keys(BOOK_SHORT).find((k) => pill.classList.contains(k));
+      const n = (pill.querySelector('.pill-count') || {}).textContent || '';
+      return key && +n > 0 ? `${BOOK_SHORT[key]} ${n}` : '';
+    }).filter(Boolean);
+    put('.pcr-books', books.length ? books.join(' · ') : 'No lines yet');
+    const sortEl = document.getElementById('sortTrendActiveSort');
+    const ctl = document.querySelector('.filter-bar-bottom > .sort-trend-control');
+    // the page hides Sort & Trend with an inline display:none before lines post
+    put('.pcr-sort', sortEl && ctl && !/none/.test(ctl.getAttribute('style') || '') ? sortEl.textContent.trim() : '');
+    const chip = document.querySelector('#statusStrip .ss-chip[data-pane="slate"]:not([hidden])');
+    const dock = document.getElementById('statusDock');
+    const v = chip && dock && !dock.hidden ? ((chip.querySelector('.ss-v') || {}).textContent || '') : '';
+    const pct = /(\d+)%/.exec(v);
+    put('.pcr-slate', v ? `Slate ${pct ? pct[1] + '%' : v.split('·')[0].trim()}` : '', chip ? (chip.dataset.tone || '') : '');
+  }
+
   // Data rail (Archive / Calibration): the page lands a jump (rail chip or
   // pulse tile) for a laptop header; re-land it just under the phone's rail,
   // and keep the active chip in view. The landing never sits lower than the
@@ -1131,6 +1205,7 @@
     foldMovers();
     foldDataScreen();
     navTitle();
+    ctlSummary();
     centerRailChip();
     sheetGestures();
   }
@@ -1208,6 +1283,7 @@
   }
   function start538() {
     buildNavBar();
+    buildCtlRow();
     installPhoneSearch();
     new MutationObserver(pfQueue).observe(document.body, { childList: true, subtree: true });
     new MutationObserver(pfQueue).observe(document.documentElement, { attributes: true, attributeFilter: ['data-phone-view'] });
