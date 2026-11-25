@@ -6,6 +6,11 @@
 //   open: a selector the window's OPEN button clicks (a More menu item, a tab).
 export const WHATS_NEW = [
     {
+        id: '897', date: '2026-11-25', title: 'Phone post-card digest: each leg on two tidy lines',
+        text: 'In the digest\'s LEGS, ONE BY ONE, each leg\'s pieces wrapped wherever they fell over two or three ragged lines: the book chip floated mid-row, the timing chip stretched across half the row, and killed or money tokens dropped below. On the phone each leg now reads as the name with its bet on the right, then one row of even chips (actual, book, clv, money, killed) with the timing chip at the end.',
+        where: 'Archive \u203a Post-card digest \u203a Legs, one by one',
+    },
+    {
         id: '896', date: '2026-11-25', title: 'Phone post-card digest: tidy head and one tool row',
         text: 'On the phone the POST-CARD DIGEST title broke over two lines beside a wrapped event name, and its tool buttons left \u21ba and \u2713 read stranded on a second row. Now NEW and the title sit on one line, the event and date on the next, and every tool shares one even row with \u2713 read set apart in gold. The WITH / AGAINST tile also loses its stray dot.',
         where: 'Archive \u203a Post-card digest',

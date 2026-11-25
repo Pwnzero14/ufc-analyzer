@@ -4529,3 +4529,44 @@ html.is-phone-web .tix-pick-off { opacity: .5; border-style: dashed; }
   html.is-phone-web:not(#_):not(#__) #cardContainer .dg .dg-head > .dg-stat:has(> s) { font-size: 0 !important; gap: 6px !important; justify-content: center !important; }
   html.is-phone-web:not(#_):not(#__) #cardContainer .dg .dg-head > .dg-stat:has(> s) > s { font-size: 10px !important; display: flex !important; align-items: baseline !important; gap: 6px !important; margin: 0 !important; }
 }
+
+/* ═══ GLOW-UP 897 · Post-card digest leg rows line up (looks only) ═══
+   In LEGS, ONE BY ONE each leg's pieces wrapped wherever they fell: the
+   actual sat far left with the book chip floating mid-row, the "when" chip
+   stretched across half the row, and the money, ⇄ both and killed tokens
+   dropped onto a ragged third line. Now each leg reads as two tidy lines:
+   name and bet on top (bet right-aligned), then one row of even chips
+   (actual, book, clv, money, killed, both) with the "when" chip at the end. */
+@media (max-width: 700px) {
+  html.is-phone-web:not(#_):not(#__) #cardContainer .dg .dg-col > .dg-leg {
+    display: flex !important; flex-wrap: wrap !important; align-items: center !important; justify-content: flex-start !important;
+    gap: 5px 5px !important; padding: 8px 9px 9px !important; height: auto !important; min-height: 0 !important;
+  }
+  html.is-phone-web:not(#_):not(#__) #cardContainer .dg .dg-col > .dg-leg > .dg-name {
+    order: 0; flex: 1 1 calc(100% - 118px) !important; min-width: 0 !important; margin: 0 !important;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis; line-height: 1.25 !important;
+  }
+  html.is-phone-web:not(#_):not(#__) #cardContainer .dg .dg-col > .dg-leg > .dg-bet {
+    order: 1; flex: 0 0 auto !important; max-width: 112px; margin: 0 0 0 auto !important; width: auto !important;
+    text-align: right !important; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  html.is-phone-web:not(#_):not(#__) #cardContainer .dg .dg-col > .dg-leg > :is(.dg-act, .dg-book, .dg-clv, .dg-money, .dg-killer, .dg-both, .dg-board, .dg-dup, .dg-rides, .dg-when) {
+    order: 2; flex: 0 0 auto !important; width: auto !important; min-width: 0 !important; margin: 0 !important;
+    height: 20px !important; min-height: 20px !important; display: inline-flex !important; align-items: center !important; gap: 4px;
+    padding: 0 7px !important; border-radius: 3px 7px 3px 7px !important; line-height: 1 !important;
+    font-size: 9.5px !important; white-space: nowrap !important;
+  }
+  html.is-phone-web:not(#_):not(#__) #cardContainer .dg .dg-col > .dg-leg > .dg-act {
+    background: rgba(125,145,190,.08) !important; border: 1px solid rgba(125,145,190,.14) !important;
+  }
+  html.is-phone-web:not(#_):not(#__) #cardContainer .dg .dg-col > .dg-leg > .dg-act > :is(b, em) { font-size: 10px !important; margin: 0 !important; width: auto !important; min-width: 0 !important; }
+  html.is-phone-web:not(#_):not(#__) #cardContainer .dg .dg-col > .dg-leg > .dg-when { order: 9; margin-left: auto !important; }
+}
+@media (max-width: 700px) {
+  html.is-phone-web:not(#_):not(#__) #cardContainer .dg .dg-col > .dg-leg > .dg-book { order: 3; }
+  html.is-phone-web:not(#_):not(#__) #cardContainer .dg .dg-col > .dg-leg > .dg-clv { order: 4; }
+  html.is-phone-web:not(#_):not(#__) #cardContainer .dg .dg-col > .dg-leg > .dg-money { order: 5; }
+  html.is-phone-web:not(#_):not(#__) #cardContainer .dg .dg-col > .dg-leg > :is(.dg-killer, .dg-board) { order: 6; }
+  html.is-phone-web:not(#_):not(#__) #cardContainer .dg .dg-col > .dg-leg > :is(.dg-both, .dg-dup, .dg-rides) { order: 7; padding: 0 4px !important; }
+  html.is-phone-web:not(#_):not(#__) #cardContainer .dg .dg-col > .dg-leg > .dg-both { max-width: 20px; overflow: hidden !important; justify-content: center; }
+}
