@@ -16,6 +16,11 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: '904', date: '2026-11-25', title: 'Phone post-card digest: LAST CARD panel',
+    text: 'The LAST CARD strip above "Legs, one by one" ran its label, card name, killer note and numbers together as loose wrapped text. It is now a small panel: the card name, the killer note, then four tiles (killed and wasted, legs, slips, money). In the leg rows, "\u21c4 both" is a proper chip instead of a bare floating arrow, and the "1 sole" token is easier to read.',
+    where: 'Archive / My Bets \u203a Post-card digest',
+  },
+  {
     id: '903', date: '2026-11-25', title: 'Phone post-card digest: KILLERS rows line up',
     text: 'Each KILLERS row used to wrap wherever its text ran out, so the stake sat beside "1 sole" on one row and dropped to a second line on the next. Every row now has the same layout: the fighter, leg and count on top with the sole chip at the right, and the stake and would-have-won amount underneath in small type.',
     where: 'Archive / My Bets \u203a Post-card digest \u203a Killers',
