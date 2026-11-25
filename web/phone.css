@@ -1385,11 +1385,6 @@ html.is-phone-web #emptyState { display: none !important; }
   html.is-phone-web[data-phone-view="parlaylab"] .parlay-slip-empty {
     font-size: 12px !important; line-height: 1.5; padding: 22px 16px !important; border-radius: 12px !important;
   }
-  /* the empty slip's "click legs on the left" is wrong on a phone: legs are above */
-  html.is-phone-web[data-phone-view="parlaylab"] .parlay-builder .parlay-slip > .parlay-slip-empty:only-child { font-size: 0 !important; }
-  html.is-phone-web[data-phone-view="parlaylab"] .parlay-builder .parlay-slip > .parlay-slip-empty:only-child::before {
-    content: 'Tap legs above to build your parlay'; font-size: 12px;
-  }
 
   /* Slip legs: two lines like the pool — ✕ · face + name · ⧉, then
      side · stat · line · book · YOU. A wrapping row (not a fixed grid) so the
