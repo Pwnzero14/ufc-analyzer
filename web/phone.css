@@ -4812,3 +4812,28 @@ html.is-phone-web .tix-pick-off { opacity: .5; border-style: dashed; }
   html.is-phone-web:not(#_):not(#__) #cardContainer .dg .dg-col > .dg-leg > .dg-both::before { content: '\21C4'; font: 700 11px/1 system-ui, sans-serif; color: #c7b6ff; }
   html.is-phone-web:not(#_):not(#__) #cardContainer .dg .dg-col > .dg-leg .dg-killer u { font-size: 8.5px !important; padding: 1px 5px !important; line-height: 1.2 !important; }
 }
+
+/* ═══ GLOW-UP 905 · Post-card digest column foot as stat chips + bigger sort buttons (looks only) ═══
+   Under each column (MISSED, HIT) the per-stat tally ran as one long run
+   of text over three lines ("FP 5 8/13 CTRL 2 0/2 ..."), hard to scan,
+   and the MARGIN / A–Z / STAT / FIGHT / CLV sort buttons were 15px tall.
+   The tally is now a wrap of small stat chips (stat in its colour, count,
+   season record underneath), and the sort buttons are 24px tap targets. */
+@media (max-width: 700px) {
+  html.is-phone-web:not(#_):not(#__) #cardContainer .dg .dg-col > .dg-col-foot {
+    display: flex !important; flex-wrap: wrap !important; gap: 5px !important; padding: 9px 8px 10px !important; margin-top: 4px !important;
+    border-top: 1px solid rgba(125,145,190,.14) !important;
+  }
+  html.is-phone-web:not(#_):not(#__) #cardContainer .dg .dg-col > .dg-col-foot > span {
+    display: inline-grid !important; grid-template-columns: auto auto; grid-template-rows: auto auto; align-items: baseline; column-gap: 5px; row-gap: 1px;
+    margin: 0 !important; padding: 4px 8px 4px; border-radius: 3px 7px 3px 7px; border: 1px solid rgba(125,145,190,.16); background: rgba(125,145,190,.06);
+    font-size: 9.5px !important; letter-spacing: .04em; line-height: 1.15;
+  }
+  html.is-phone-web:not(#_):not(#__) #cardContainer .dg .dg-col > .dg-col-foot > span > em { grid-column: 1; grid-row: 1; font-size: 9px !important; font-weight: 700; letter-spacing: .06em; white-space: nowrap; }
+  html.is-phone-web:not(#_):not(#__) #cardContainer .dg .dg-col > .dg-col-foot > span > b { grid-column: 2; grid-row: 1; font: 700 12px/1 'JetBrains Mono', monospace !important; justify-self: end; }
+  html.is-phone-web:not(#_):not(#__) #cardContainer .dg .dg-col > .dg-col-foot > span > small { grid-column: 1 / -1; grid-row: 2; font: 500 8.5px/1.1 'JetBrains Mono', monospace !important; opacity: .9; }
+  html.is-phone-web:not(#_):not(#__) #cardContainer .dg .dg-col > .dg-sub .dg-sort { gap: 3px !important; }
+  html.is-phone-web:not(#_):not(#__) #cardContainer .dg .dg-col > .dg-sub .dg-sort > button {
+    min-height: 24px !important; padding: 0 6px !important; font-size: 8.5px !important; letter-spacing: .04em !important; border-radius: 3px 6px 3px 6px !important;
+  }
+}
