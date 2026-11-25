@@ -6,6 +6,11 @@
 //   open: a selector the window's OPEN button clicks (a More menu item, a tab).
 export const WHATS_NEW = [
     {
+        id: '908', date: '2026-11-25', title: 'Phone board: verdict chips line up across a fight',
+        text: 'When one fighter in a pair had an archive HIT RATE table and the other didn\'t, the second fighter\'s verdict chips (like "SS 1\u25bc \u00b7 NO HISTORY") dropped to the bottom of the card under an empty gap, right on top of DETAILS. Both fighters\' chips now sit just under their lines at the same height, and only DETAILS stays at the bottom.',
+        where: 'Board \u203a fighter cards',
+    },
+    {
         id: '907', date: '2026-11-25', title: 'Phone post-card digest: CLOSE tile as a slim strip',
         text: 'The CLOSE tile at the bottom of the digest head (legs that were decided by the hook) used to take a full-width row as tall as the money tile, and most of it was empty. It is now a slim strip with the count and label on the left and the missed and hit split as two chips on the right.',
         where: 'Archive / My Bets \u203a Post-card digest',
