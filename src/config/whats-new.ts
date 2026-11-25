@@ -16,6 +16,11 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: '912', date: '2026-11-25', title: 'Extension popup: Open page buttons and the auto-fetch schedule',
+    text: 'Each book with no lines yet now has an Open page button. It opens that book\'s UFC page in a new tab, and the lines are captured as the page loads. The capture panel now says when lines fetch on their own: "Auto-fetch every 4 hours, next at 8:35 PM" in fight week, "Auto-fetch turns on a week out, from Sat Nov 28" before that, and "Auto-fetch is running now" while one runs. The card line also shows how many fights the card has, and the popup fits without scrolling until you open a book.',
+    where: 'Chrome toolbar \u203a UFC Lines popup',
+  },
+  {
     id: '911', date: '2026-11-25', title: 'Extension popup: the analyzer look, with lit book plates',
     text: 'The toolbar popup now uses the analyzer\'s colours and type: the gold UFC LINES title, navy panels, and the same book colours and short codes as the board (P6, UD, BTR, PP, DK). The five plates at the top light up in each book\'s colour once it has lines. Above them is the card the analyzer is set to, with a chip like "In 4 days", "Tonight" or "Last card", and a pill that says when the laptop last synced the phone site (it turns red if the last push failed). Each book shows its fighter count and a chip per stat with how many lines it has, and opening a book shows its first six fighters with a column per stat.',
     where: 'Chrome toolbar \u203a UFC Lines popup',

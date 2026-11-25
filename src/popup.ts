@@ -10,13 +10,22 @@ import { AllLines } from './types/index.js';
 // GLOW-UP 911: each book's short code and colour are the analyzer's own
 // (BP_SLATE_BOOK_ABBR and BOOK_COLORS in src/analyzer.ts), so a book looks the
 // same in the popup as on the board.
+// 912: `url` is the page a book's Open page button opens; its lines are captured
+// when that page loads (the content script runs on every book site).
+const DK_TD_URL =
+  'https://sportsbook.draftkings.com/leagues/mma/ufc?category=fights&subcategory=fighter-props&nav_1=takedowns-landed-o-u';
 const PLATFORMS = [
-  { id: 'pick6' as const, code: 'P6', label: 'Pick6', color: '#4a9eff' },
-  { id: 'underdog' as const, code: 'UD', label: CONFIG.platforms.underdog.label, color: '#b98bff' },
-  { id: 'betr' as const, code: 'BTR', label: CONFIG.platforms.betr.label, color: '#ff9f45' },
-  { id: 'prizepicks' as const, code: 'PP', label: CONFIG.platforms.prizepicks.label, color: '#ff7ac8' },
-  { id: 'draftkings_sportsbook' as const, code: 'DK', label: 'DraftKings Sportsbook', color: '#7de0ff' },
+  { id: 'pick6' as const, code: 'P6', label: 'Pick6', color: '#4a9eff', url: CONFIG.platforms.pick6.url },
+  { id: 'underdog' as const, code: 'UD', label: CONFIG.platforms.underdog.label, color: '#b98bff', url: CONFIG.platforms.underdog.url },
+  { id: 'betr' as const, code: 'BTR', label: CONFIG.platforms.betr.label, color: '#ff9f45', url: CONFIG.platforms.betr.url },
+  { id: 'prizepicks' as const, code: 'PP', label: CONFIG.platforms.prizepicks.label, color: '#ff7ac8', url: CONFIG.platforms.prizepicks.url },
+  { id: 'draftkings_sportsbook' as const, code: 'DK', label: 'DraftKings Sportsbook', color: '#7de0ff', url: DK_TD_URL },
 ];
+
+/** The background's line refresh alarm (background.ts LINE_REFRESH_ALARM). */
+const LINE_REFRESH_ALARM = 'ufc_line_refresh';
+/** It is armed once the card is a week out (scheduleLineRefresh: 168 hours). */
+const AUTO_FETCH_LEAD_MS = 168 * 60 * 60 * 1000;
 
 // The stats a book's chips count and its fighter table shows (first three that
 // have lines). Colours are the analyzer's --stat-* family.
@@ -88,9 +97,16 @@ function render(lines: AllLines): void {
 
     if (!hasData) {
       const state = document.createElement('span');
-      state.className = 'state';
+      state.className = 'sr-only';
       state.textContent = 'Not captured';
-      row.appendChild(state);
+      const open = document.createElement('button');
+      open.type = 'button';
+      open.className = 'open-page';
+      open.textContent = 'Open page';
+      open.setAttribute('aria-label', `Open ${p.label} in a new tab`);
+      open.addEventListener('click', () => { chrome.tabs.create({ url: p.url, active: true }); });
+      row.append(state, open);
+      if (focusedBook === p.id) focusTarget = open;
       return;
     }
 
@@ -185,8 +201,6 @@ function render(lines: AllLines): void {
   const captureTotal = document.getElementById('capture-total');
   if (captureTotal) captureTotal.textContent = `/${PLATFORMS.length}`;
   document.getElementById('capture-slots')?.replaceChildren(plates);
-  const emptyHint = document.getElementById('empty-hint');
-  if (emptyHint) emptyHint.hidden = captured > 0;
 
   // JSON Preview
   const exportData = {
@@ -222,18 +236,17 @@ function renderCard(card: unknown): void {
   const subEl = document.getElementById('card-sub');
   const whenEl = document.getElementById('card-when');
   if (!box || !nameEl || !subEl || !whenEl) return;
-  const c = (card && typeof card === 'object' ? card : {}) as { event?: unknown; date?: unknown };
+  const c = (card && typeof card === 'object' ? card : {}) as { event?: unknown; date?: unknown; fighters?: unknown };
   const event = typeof c.event === 'string' ? c.event.trim() : '';
   if (!event) { box.hidden = true; return; }
   const split = event.match(/^(.+?):\s+(.+)$/);
   nameEl.textContent = split ? split[2] : event;
   nameEl.title = event;
-  const day = new Date(typeof c.date === 'string' ? c.date : NaN);
+  const day = new Date(cardDayMs(c.date));
   const valid = !Number.isNaN(day.getTime());
-  const dateText = valid
-    ? `${day.toLocaleDateString('en-US', { weekday: 'short' })} ${day.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}`
-    : '';
-  subEl.textContent = [split ? split[1] : '', dateText].filter(Boolean).join(', ');
+  const fights = Array.isArray(c.fighters) ? c.fighters.length : 0;
+  subEl.textContent = [split ? split[1] : '', valid ? dayText(day.getTime()) : '', fights ? `${fights} fights` : '']
+    .filter(Boolean).join(', ');
   subEl.hidden = !subEl.textContent;
   whenEl.hidden = !valid;
   if (valid) {
@@ -245,6 +258,58 @@ function renderCard(card: unknown): void {
     whenEl.textContent = diff < 0 ? 'Last card' : diff === 0 ? 'Tonight' : diff === 1 ? 'Tomorrow' : `In ${diff} days`;
   }
   box.hidden = false;
+}
+
+/** The card's date as local midnight. UFCStats sometimes writes "Apr. 4, 2026", and the
+ *  period makes Date.parse fail (background.ts parseEventDateMs does the same). */
+function cardDayMs(raw: unknown): number {
+  if (typeof raw !== 'string') return NaN;
+  const ts = Date.parse(raw.replace(/\b(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)\./gi, '$1'));
+  return Number.isFinite(ts) ? ts : NaN;
+}
+
+/** "Sat Dec 5" */
+function dayText(ts: number): string {
+  const d = new Date(ts);
+  return `${d.toLocaleDateString('en-US', { weekday: 'short' })} ${d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}`;
+}
+
+/** "3:40 PM" today, "Thu 3:40 PM" another day. */
+function clockText(ts: number): string {
+  const d = new Date(ts);
+  const time = d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
+  return d.toDateString() === new Date().toDateString() ? time : `${d.toLocaleDateString('en-US', { weekday: 'short' })} ${time}`;
+}
+
+/** 912: when the extension fetches lines on its own. Reads the background's alarm and
+ *  asks whether a fetch is running; it never starts or changes one. */
+async function renderAutoFetch(card: unknown): Promise<void> {
+  const note = document.getElementById('auto-note');
+  if (!note) return;
+  let running = false;
+  try {
+    const status = await chrome.runtime.sendMessage({ type: 'AUTO_SCRAPE_STATUS' });
+    running = Boolean(status?.inProgress);
+  } catch { /* the background did not answer: show the schedule */ }
+  let text = '';
+  if (running) {
+    text = 'Auto-fetch is running now.';
+  } else {
+    const alarm = await chrome.alarms.get(LINE_REFRESH_ALARM);
+    const eventTs = cardDayMs((card && typeof card === 'object' ? card as { date?: unknown } : {}).date);
+    if (alarm) {
+      const every = alarm.periodInMinutes;
+      const pace = every && every % 60 === 0 ? `${every / 60} hour${every === 60 ? '' : 's'}` : `${every} minutes`;
+      text = every
+        ? `Auto-fetch every ${pace}, next at ${clockText(alarm.scheduledTime)}.`
+        : `Last auto-fetch at ${clockText(alarm.scheduledTime)}, before the first bell.`;
+    } else if (Number.isFinite(eventTs) && Date.now() < eventTs - AUTO_FETCH_LEAD_MS) {
+      text = `Auto-fetch turns on a week out, from ${dayText(eventTs - AUTO_FETCH_LEAD_MS)}.`;
+    }
+  }
+  note.textContent = text;
+  note.dataset.state = running ? 'running' : 'idle';
+  note.hidden = !text;
 }
 
 /** 911: when the laptop last pushed to the phone site (cloud-sync.ts state).
@@ -273,6 +338,7 @@ async function loadAndRender(): Promise<void> {
     const extra = (await chrome.storage.local.get(['upcoming_ufc_card', 'cloud_sync_state_v1'])) as Record<string, unknown>;
     renderCard(extra.upcoming_ufc_card);
     renderSync(extra.cloud_sync_state_v1);
+    await renderAutoFetch(extra.upcoming_ufc_card);
   } catch (error) {
     console.error('[UFC Popup] Error loading card and sync state:', error);
   }
@@ -342,9 +408,7 @@ document.getElementById('fetch-dk-tds-btn')?.addEventListener('click', async () 
   btn.disabled = true;
 
   try {
-    const url =
-      'https://sportsbook.draftkings.com/leagues/mma/ufc?category=fights&subcategory=fighter-props&nav_1=takedowns-landed-o-u';
-    const tab = await chrome.tabs.create({ url, active: true });
+    const tab = await chrome.tabs.create({ url: DK_TD_URL, active: true });
 
     await new Promise((r) => setTimeout(r, 3500));
 
