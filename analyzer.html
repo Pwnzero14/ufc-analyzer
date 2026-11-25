@@ -60228,6 +60228,41 @@ html:not(#_):not(#__) .fvl-strip > .fvl-rule { left: 0; right: 0; }
   html:not(.is-phone-web):not(#_):not(#__) body .fight-pair:not(:has(> .fighter-row.expanded)) > .fighter-row > .fighter-main > .row-expand-slot { grid-column: 3; grid-row: 1; }
   html:not(.is-phone-web):not(#_):not(#__) body .fight-pair:not(:has(> .fighter-row.expanded)) > .fighter-row > .fighter-main > .platform-lines { grid-row: 4; }
 }
+
+/* ═══ GLOW-UP 923 — Cancel fight moves into a ⋯ menu, with Undo ════════════
+   The red "× Cancel fight" beside every fight label is now a quiet ⋯ button
+   that opens a one-item menu; the confirming toast carries an Undo. */
+html:not(#_):not(#__) .fight-group-header .fight-more-btn {
+  flex: none; display: inline-grid; place-items: center; width: 26px; height: 22px; padding: 0;
+  border: 1px solid transparent; border-radius: 6px; background: none; cursor: pointer;
+  font: 700 15px/1 'Space Grotesk', sans-serif; letter-spacing: .04em; color: var(--text3, #7d8db0);
+  opacity: .6; transition: opacity .15s, color .15s, border-color .15s, background .15s;
+}
+html:not(#_):not(#__) .fight-group-header .fight-more-btn:hover,
+html:not(#_):not(#__) .fight-group-header .fight-more-btn[aria-expanded="true"] { opacity: 1; color: var(--text, #e6ecff); border-color: rgba(120,160,220,.3); background: rgba(120,160,220,.08); }
+html:not(#_):not(#__) .fight-group-header .fight-more-btn:focus-visible { opacity: 1; outline: 2px solid var(--gold, #f8c64a); outline-offset: 2px; }
+.fight-menu {
+  position: fixed; z-index: 10050; min-width: 230px; padding: 6px; border-radius: 10px;
+  background: linear-gradient(170deg, rgba(20,26,44,.98), rgba(10,14,26,.99));
+  border: 1px solid rgba(120,160,220,.26); box-shadow: 0 14px 40px rgba(0,0,0,.6), inset 0 1px 0 rgba(255,255,255,.05);
+}
+.fight-menu-item {
+  display: grid; gap: 3px; width: 100%; padding: 9px 11px; border: 0; border-radius: 7px; background: none;
+  text-align: left; cursor: pointer; color: var(--text, #e6ecff);
+}
+.fight-menu-item:hover, .fight-menu-item:focus-visible { background: rgba(255,58,96,.1); outline: none; }
+.fight-menu-item .fm-label { font: 700 12px/1.2 'Space Grotesk', sans-serif; letter-spacing: .08em; text-transform: uppercase; color: var(--red, #ff3a60); }
+.fight-menu-item .fm-hint { font: 500 11px/1.35 'JetBrains Mono', monospace; color: var(--text3, #7d8db0); }
+.toast.has-action { display: inline-flex; align-items: center; gap: 14px; white-space: normal; }
+.toast .toast-action {
+  flex: none; padding: 5px 12px; border-radius: 6px; cursor: pointer;
+  border: 1px solid rgba(248,198,74,.55); background: rgba(248,198,74,.12); color: var(--gold, #f8c64a);
+  font: 700 11px/1 'JetBrains Mono', monospace; letter-spacing: .12em; text-transform: uppercase;
+}
+.toast .toast-action:hover { background: rgba(248,198,74,.22); }
+.toast .toast-action:focus-visible { outline: 2px solid var(--gold, #f8c64a); outline-offset: 2px; }
+.toast:not(.show) .toast-action { pointer-events: none; }
+.toast.has-action.show::after { animation-duration: var(--toast-ms, 3s); }
 </style>
 </head>
 <body>
