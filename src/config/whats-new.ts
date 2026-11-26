@@ -16,6 +16,11 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: '958', date: '2026-11-26', title: 'Display button: a drawn gear in place of ⚙',
+    text: 'The display-density button (Compact View, History, Focus mode) used the ⚙ character, which an iPhone can draw as a grey emoji. It now draws a thin gear, a little larger and crisper, which turns a quarter when its menu opens.',
+    where: 'The ⚙ button at the right end of the control bar. On the phone, tap the books / sort row to show it',
+  },
+  {
     id: '957', date: '2026-11-26', title: 'Report card: drawn icons in place of 📊 📋 ⬇',
     text: 'The pre-event report card\'s head used emoji: 📊 before its title, 📋 on COPY and ⬇ on DOWNLOAD (an iPhone can draw ⬇ as a blue emoji box). They now draw thin icons: a bar chart in the title\'s gold, and a clipboard and a download arrow in the buttons\' grey.',
     where: '⋯ More › Report card: the title and the COPY and DOWNLOAD buttons',
