@@ -16,6 +16,11 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: '951', date: '2026-11-26', title: 'Tape: a drawn play triangle in place of ▶',
+    text: 'The tape\'s film marks used the ▶ character: the film count on each fighter\'s tape chip (▶27), the FILM buttons in a fighter\'s tape, and the PLAY buttons in the tape index. An iPhone can draw a bare ▶ as the grey ▶️ emoji button instead of a triangle. They now draw a solid gold play triangle, the same on every device.',
+    where: 'Fight Board: the tape chip on each fighter card, the fighter\'s tape, and the tape index',
+  },
+  {
     id: '950', date: '2026-11-26', title: 'AI Best Picks: a drawn warning triangle in place of ⚠',
     text: 'Every caution flag in AI Best Picks used the ⚠ emoji, which shows as a yellow emoji on phones and a thin symbol elsewhere: CHECK LINE and WEAK OVER on the pick rows, NEWS, PROJ SAYS and NEEDS ROUNDS, the "need review" button and the 2+ CAVEATS filter, RETRAIN in TRUST CHECK, the base-rate alarm, the header and slip warnings, and the flags in SS STACKS and TRUST SLIPS. They now draw the same warning triangle as the board (949), in each flag\'s own colour. On the phone, CHECK LINE and "need review" keep a gap between the triangle and the words.',
     where: 'AI Best Picks: the pick rows, the header, TRUST CHECK, SS STACKS and TRUST SLIPS',
