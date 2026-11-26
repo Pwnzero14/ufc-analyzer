@@ -60389,6 +60389,11 @@ html:not(#_):not(#__) body .ies.bp-prelines { max-width: 620px; gap: 10px; }
 .overflow-item:hover .oi, .overflow-item:focus-visible .oi { opacity: 1; }
 .overflow-item-danger .oi { color: var(--red, #ff5b78); }
 .inbox-badge .lic { width: 1.1em; height: 1.1em; vertical-align: -0.2em; }
+/* GLOW-UP 956 — the fighter page's model panels title with line icons in place of 🎲 🎬 🧮 🎭 (PROBABILITY ENGINE, SCENARIO DIAL, FANTASY LINE PREDICTOR, FIGHT THEATER) and ▶ PLAY. Each icon takes its title's colour, with a soft glow like the title's. */
+.pe-panel .pe-head b > .lic, .th-head > b > .lic { width: 1.35em; height: 1.35em; vertical-align: -0.3em; margin-right: 2px; stroke-width: 2; filter: drop-shadow(0 0 5px color-mix(in srgb, currentColor 55%, transparent)); }
+.th-play > .lic-play { width: 1.1em; height: 1.1em; vertical-align: -0.16em; }
+/* the phone's two-column panel cards are narrow: a smaller icon and a tighter gap keep a long title (PREDICTOR) clear of the card's chevron. */
+html.is-phone-web .fighter-detail .pe-head > b > .lic { width: 1.2em; height: 1.2em; margin-right: -3px; }
 /* GLOW-UP 955 — ⚖ draws a balance scale (an iPhone shows ⚖ as a colour emoji): the judges' scores button on My Bets and the card it opens, the weigh-in and missed-weight chips, ⚖ MISS on AI Best Picks and Parlay Lab's tax marks. */
 .oc-judges > .lic { width: 13px; height: 13px; vertical-align: -2px; stroke-width: 2; }
 .jdg-head b > .lic { width: 1.2em; height: 1.2em; vertical-align: -0.22em; }

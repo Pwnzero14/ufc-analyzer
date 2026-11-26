@@ -16,6 +16,11 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: '956', date: '2026-11-26', title: 'Fighter page panels: drawn icons in place of 🎲 🎬 🧮 🎭',
+    text: 'The model panels on an open fighter titled themselves with emoji: 🎲 PROBABILITY ENGINE, 🎬 SCENARIO DIAL, 🧮 FANTASY LINE PREDICTOR and 🎭 FIGHT THEATER with its ▶ PLAY button. They now draw thin icons in each title\'s own colour: a die, a clapperboard, a calculator, a theatre mask and a play triangle. On the phone the icon sits beside the title instead of on a line of its own, so the cards are a line shorter.',
+    where: 'Open a fighter: the PROBABILITY ENGINE, SCENARIO DIAL, FANTASY LINE PREDICTOR and FIGHT THEATER titles',
+  },
+  {
     id: '955', date: '2026-11-26', title: 'A drawn balance scale in place of ⚖',
     text: 'Every ⚖ mark used the scale emoji, which an iPhone draws as a grey picture: the judges\' scores button beside a round leg on My Bets and the R1 JUDGES card it opens, the weigh-in and ⚖ MISS chips on the Fight Board, ⚖ MISS on AI Best Picks, and the tax marks on Parlay Lab (a pair\'s tax, SAME-FIGHT TAX on a slip). They now draw a thin balance scale in each mark\'s own colour.',
     where: 'My Bets: the button after a round leg\'s result. Also the Fight Board weigh-in chips, AI Best Picks and Parlay Lab',
