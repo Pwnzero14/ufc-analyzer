@@ -16,6 +16,11 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: '947', date: '2026-11-26', title: 'See which round cleared the line',
+    text: 'Strike, takedown and control-time history now show the first round that beat the comparison line. Ties and misses stay unmarked. If the total cleared but the round cannot be verified, the row says Round unknown.',
+    where: 'Fight Board: expanded fighter history and opponent allowed panels',
+  },
+  {
     id: '946', date: '2026-11-26', title: 'Breakdown, scout and Apex marks get line icons',
     text: 'The marks for outside reads used emoji everywhere they appear: 🎙 for the YouTube breakdowns (the pick chip and LEAN chips on fighter cards, the ✓ 2/2 tag and BACKED filter in AI Best Picks, the BACKED mark and filter in Parlay Lab, the bet-check chips), 🔎 for the FightingStats scout reads, and 🏟 for the Apex venue chip. They are now thin line icons in each chip\'s own colour: a microphone, a magnifier and an arena bowl. The Archive\'s Apex Unders and promotion rows use them too.',
     where: 'Board fighter cards, AI Best Picks, Parlay Lab, Bet check and the Archive',
