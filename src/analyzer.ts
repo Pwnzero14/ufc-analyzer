@@ -20964,17 +20964,47 @@ function statCellHtml(stat: string, statLabel: string, fighter: string, book: st
 }
 
 function projectionForLeg(fighter: string, stat: string, book: string | null | undefined): number | null {
-  const st = String(stat || '').toLowerCase();
   const ev = currentPredictionEvent();
   if (!ev) return null;
   const pred = ev.predictions.find((p) => areSameFighter(p.fighter, fighter));
   if (!pred) return null;
+  return savedProjectionValue(pred, stat, book);
+}
+
+function savedProjectionValue(pred: PropPrediction, stat: string, book: string | null | undefined): number | null {
+  const st = String(stat || '').toLowerCase();
   // 720: PrizePicks FP and Control come from the Time Machine line model.
   if (st === 'fp' && String(book || '').toLowerCase() === 'prizepicks') return typeof pred.ppFp === 'number' && Number.isFinite(pred.ppFp) ? pred.ppFp : null;
   if (st === 'ctrl') return typeof pred.ctrl === 'number' && Number.isFinite(pred.ctrl) ? pred.ctrl : null;
   const sp = st === 'fp' ? pred.fantasy : st === 'ss' ? pred.ss : st === 'td' ? pred.td : st === 'ss_r1' ? pred.ss_r1 : undefined;
   const v = sp?.line;
   return typeof v === 'number' && Number.isFinite(v) ? v : null;
+}
+
+const PREP_MARKETS = [['ss', 'SS'], ['ss_r1', 'R1 SS'], ['td', 'TD'], ['fp', 'FP']] as const;
+type PrepMarket = typeof PREP_MARKETS[number][0];
+type PrepOpeners = Record<PrepMarket, number | null>;
+
+function prepResearchOpeners(event: PredictionEvent | null, fighter: string, opponent: string, book: string): PrepOpeners | null {
+  // A late replacement can share the same card and fighter but not the same forecast.
+  const p = event?.predictions.find(x => areSameFighter(x.fighter, fighter) && areSameFighter(x.opponent, opponent));
+  if (!p) return null;
+  const threshold = (stat: PrepMarket): number | null => {
+    const value = savedProjectionValue(p, stat, book);
+    return value == null ? null : Math.round(value * 10) / 10;
+  };
+  return { fp: threshold('fp'), ss: threshold('ss'), ss_r1: threshold('ss_r1'), td: threshold('td') };
+}
+
+function prepOpenersRow(lines: PrepOpeners | null): string {
+  if (!lines) return '';
+  const items = PREP_MARKETS.flatMap(([key, label]) => lines[key] == null ? []
+    : [`<span>${label} <b>${lines[key]}</b></span>`]);
+  return items.length ? `<div class="prep-opening-row"><span>Est. openers</span>${items.join('')}</div>` : '';
+}
+
+function prepOpenerBadge(value: number | null | undefined): string {
+  return value == null ? '' : ` <span class="prep-opener-badge" title="Estimated book opener, not a posted line">EST. ${value}</span>`;
 }
 
 /** mulberry32 — small, fast, good enough for a display estimate. Seeded from
@@ -25783,7 +25813,8 @@ async function generatePredictions(container: HTMLElement): Promise<void> {
   if (idx >= 0) existing[idx] = predEvent;
   else existing.push(predEvent);
   await PropLinePredictorService.savePredictions(existing);
-  _cachedPredictions = null;
+  _cachedPredictions = preLinesMode ? existing : null;
+  if (preLinesMode && !isArchiveView()) renderFighters();
 
   // Only speak up about what genuinely would not load, and say who.
   const listNames = (xs: string[]): string => xs.length <= 4 ? xs.join(', ') : `${xs.slice(0, 4).join(', ')} +${xs.length - 4} more`;
@@ -42450,6 +42481,15 @@ function buildFighterRow(f: AnalyzerFighter, oppEntry: AnalyzerFighter|null, fig
     currentPlatform === 'prizepicks' ? 'prizepicks' :
     'betr';
 
+  // Research thresholds never enter the fighter's line fields or the lean engine.
+  const prepEvent = preLinesMode ? currentPredictionEvent() : null;
+  const researchName = oppEntry?.name || oppName || '';
+  const ownEst = prepResearchOpeners(prepEvent, f.name, researchName, historyPlatform);
+  const oppEst = prepResearchOpeners(prepEvent, researchName, f.name, historyPlatform);
+  const researchFp = activeLine ?? ownEst?.fp ?? null;
+  const researchSs = ssLine ?? ownEst?.ss ?? null;
+  const researchTd = tdLine ?? ownEst?.td ?? null;
+
   // GLOW-UP 166 (level-up 4): per-book lines for the sensitivity strip —
   // fighter's OWN panels only (opp/R1/body/leg variants would inherit the
   // wrong books, so they don't get one).
@@ -42472,8 +42512,8 @@ function buildFighterRow(f: AnalyzerFighter, oppEntry: AnalyzerFighter|null, fig
       .filter((d): d is [string, number] => typeof d[1] === 'number' && d[1] > 0)
       .map(([tag, line]) => ({ tag, line }));
   };
-  const historyHTML   = buildHistoryBars(fights, h => getFightFantasyValueForPlatform(h, historyPlatform), activeLine, ssLine, tdLine, ftLine, 'fp', null, sensBooks('fp'));
-  const ssHistoryHTML = buildHistoryBars(fights, h => h.sigStr, activeLine, ssLine, tdLine, ftLine, 'ss', null, sensBooks('ss'));
+  const historyHTML   = buildHistoryBars(fights, h => getFightFantasyValueForPlatform(h, historyPlatform), researchFp, ssLine, tdLine, ftLine, 'fp', null, sensBooks('fp'));
+  const ssHistoryHTML = buildHistoryBars(fights, h => h.sigStr, activeLine, researchSs, tdLine, ftLine, 'ss', null, sensBooks('ss'));
   // Was a fixed PP ?? UD ?? DK fallback, so selecting DK still graded R1 history
   // against PrizePicks' line. Follows the selected book now, exactly as SS/TD/FT do.
   const ssR1Line = platformStatLine(f, 'ss_r1');
@@ -42486,7 +42526,8 @@ function buildFighterRow(f: AnalyzerFighter, oppEntry: AnalyzerFighter|null, fig
     ...(f.line_ud_ss_r1 != null ? [{ tag: 'UD', raw: f.line_ud_ss_r1 }] : []),
     ...(f.line_dk_ss_r1 != null ? [{ tag: 'DK', raw: f.line_dk_ss_r1 }] : []),
   ]);
-  const ssR1HistoryHTML = buildHistoryBars(fights, h => h.sigStrR1, ssR1Line, ssR1Line, null, null, 'ss', null, sensBooks('ss_r1'));
+  const researchR1 = ssR1Line ?? ownEst?.ss_r1 ?? null;
+  const ssR1HistoryHTML = buildHistoryBars(fights, h => h.sigStrR1, null, researchR1, null, null, 'ss', null, sensBooks('ss_r1'));
   // Body/Leg sig strikes (Underdog + PrizePicks only). History bars use per-fight body/leg
   // landed from UFCStats (populated after the v50 cache re-fetch). The displayed line
   // follows the active platform — PrizePicks shows the PP line, every other selection
@@ -42514,7 +42555,7 @@ function buildFighterRow(f: AnalyzerFighter, oppEntry: AnalyzerFighter|null, fig
     ...(f.line_pp_ss_leg != null ? [{ tag: 'PP', raw: f.line_pp_ss_leg }] : []),
   ]);
   const legHistoryHTML = buildHistoryBars(fights, h => h.sigStrLeg, legLine, legLine, null, null, 'ss', null, sensBooks('ss_leg'));
-  const tdHistoryHTML = buildHistoryBars(fights, h => h.td,     activeLine, ssLine, tdLine, ftLine, 'td', null, sensBooks('td'));
+  const tdHistoryHTML = buildHistoryBars(fights, h => h.td,     activeLine, ssLine, researchTd, ftLine, 'td', null, sensBooks('td'));
   // Knockdowns (PrizePicks-only prop). History shows with or without a line (GLOW-UP 485).
   const kdLine = f.line_pp_kd ?? null;
   const kdHistoryHTML = buildHistoryBars(fights, h => h.kd, kdLine, null, kdLine, null, 'td');
@@ -42549,9 +42590,9 @@ function buildFighterRow(f: AnalyzerFighter, oppEntry: AnalyzerFighter|null, fig
   const oppCompareSsR1Line = platformStatLine(oppEntry, 'ss_r1');
   const oppSsR1Sources = [oppEntry?.line_pp_ss_r1 != null ? 'PP' : null, oppEntry?.line_ud_ss_r1 != null ? 'UD' : null, oppEntry?.line_dk_ss_r1 != null ? 'DK' : null].filter(Boolean) as string[];
   const oppSsR1Badge = oppSsR1Sources.length === 1 ? `${oppSsR1Sources[0]}-only` : oppSsR1Sources.join('+');
-  const oppFPHistory   = buildHistoryBars(oppFights, h => getFightFantasyValueForPlatform(h, historyPlatform), oppCompareFpLine, oppCompareSsLine, oppCompareTdLine, null, 'fp');
-  const oppSSHistory   = buildHistoryBars(oppFights, h => h.sigStr, oppCompareFpLine, oppCompareSsLine, oppCompareTdLine, null, 'ss');
-  const oppSSR1History = buildHistoryBars(oppFights, h => h.sigStrR1, oppCompareSsR1Line, oppCompareSsR1Line, null, null, 'ss');
+  const oppFPHistory   = buildHistoryBars(oppFights, h => getFightFantasyValueForPlatform(h, historyPlatform), oppCompareFpLine ?? oppEst?.fp ?? null, oppCompareSsLine, oppCompareTdLine, null, 'fp');
+  const oppSSHistory   = buildHistoryBars(oppFights, h => h.sigStr, oppCompareFpLine, oppCompareSsLine ?? oppEst?.ss ?? null, oppCompareTdLine, null, 'ss');
+  const oppSSR1History = buildHistoryBars(oppFights, h => h.sigStrR1, null, oppCompareSsR1Line ?? oppEst?.ss_r1 ?? null, null, null, 'ss');
   // Opp body/leg "scored vs" charts — what this fighter's past opponents landed to
   // body/leg, vs the upcoming opponent's body/leg line (active-platform aware, same as
   // the self panels above). Mirrors opp R1 SS.
@@ -42563,14 +42604,14 @@ function buildFighterRow(f: AnalyzerFighter, oppEntry: AnalyzerFighter|null, fig
   const oppLegBadge  = oppLegSources.length === 1 ? `${oppLegSources[0]}-only` : oppLegSources.join('+');
   const oppBodyHistory = buildHistoryBars(oppFights, h => h.sigStrBody, oppCompareBodyLine, oppCompareBodyLine, null, null, 'ss');
   const oppLegHistory  = buildHistoryBars(oppFights, h => h.sigStrLeg,  oppCompareLegLine,  oppCompareLegLine,  null, null, 'ss');
-  const oppTDHistory   = buildHistoryBars(oppFights, h => h.td,     oppCompareFpLine, oppCompareSsLine, oppCompareTdLine, null, 'td');
+  const oppTDHistory   = buildHistoryBars(oppFights, h => h.td,     oppCompareFpLine, oppCompareSsLine, oppCompareTdLine ?? oppEst?.td ?? null, null, 'td');
   const oppCompareKdLine = oppEntry?.line_pp_kd ?? null;
   const oppKDHistory   = buildHistoryBars(oppFights, h => h.kd, oppCompareKdLine, null, oppCompareKdLine, null, 'td');
   // GLOW-UP 485 — R1 SS and KD history show like SS/TD/CTRL whether or not a book
   // has posted the prop, so both can be researched before lines drop. R1 still
   // needs per-round data in the cached history; KD is on every UFCStats fight.
   const hasR1Data = (xs: Array<{ sigStrR1?: number | null }>): boolean => xs.some((h) => h.sigStrR1 != null);
-  const showR1Pair = ssR1Line != null || oppCompareSsR1Line != null || hasR1Data(fights) || hasR1Data(oppFights);
+  const showR1Pair = researchR1 != null || oppCompareSsR1Line != null || oppEst?.ss_r1 != null || hasR1Data(fights) || hasR1Data(oppFights);
   const showKdPair = kdLine != null || oppCompareKdLine != null || fights.length > 0 || oppFights.length > 0;
   const oppCTRLHistory = buildHistoryBars(
     oppFights,
@@ -43485,7 +43526,7 @@ function buildFighterRow(f: AnalyzerFighter, oppEntry: AnalyzerFighter|null, fig
         ${lineCell('dk', 'td', f.line_dk_td)}
         ${lineCell('dk', 'ft', f.line_dk_ft)}
         ${lineCell('dk', 'ctrl', f.line_dk_ctrl)}
-        ${hasAnyVisibleSourceLine(f) ? '' : (preLinesMode ? '<div class="line-value-empty">Waiting on lines</div>' : '<div class="line-value-empty">No visible source lines</div>')}
+        ${hasAnyVisibleSourceLine(f) ? '' : (preLinesMode ? '<div class="line-value-empty">Waiting on lines</div>' + prepOpenersRow(ownEst) : '<div class="line-value-empty">No visible source lines</div>')}
         <!-- Removed spikeEvent and odds badge UI -->
       </div>
       <div class="stats-mini" data-smini="${f.name.replace(/"/g, '&quot;')}">${statsMiniInner()}
@@ -43796,19 +43837,19 @@ function buildFighterRow(f: AnalyzerFighter, oppEntry: AnalyzerFighter|null, fig
         ${(() => { try { return buildFantasyPredictorHtml(f, oppEntry); } catch { return ''; } })()}
         <div class="detail-section-head">📊 Stat Head-to-Head — ${prettyName(f.name)} vs ${prettyName(oppName || 'Opponent')}</div>
         <div class="stat-pair" data-stat="fp">
-        <div class="detail-panel"><div class="detail-panel-title">FP History vs Line (${platformLabel})${trendChip(fpTrend,`${_twLabel} avg: ${fpTrend.recentAvg} · Career: ${fpTrend.careerAvg}`)}</div>${historyHTML}${synthFor(activeLine, h => getFightFantasyValueForPlatform(h, historyPlatform))}${activeLine?`<div class="panel-meta"><div class="panel-meta-line"></div>${buildPanelMetaChips([{ tag: platformKeyShort(getSourceActivePlatformKey(f, 'fp')), raw: activeLine }])}</div>`:''}</div>
-        <div class="detail-panel"><div class="detail-panel-title">⚔️ Opp FP Scored vs ${f.name}${oppCompareFpLine != null ? ` · ${oppName} line ${oppCompareFpLine}` : ''}</div>${oppFights.length?oppFPHistory:'<div class="history-empty">Clear cache &amp; reload to fetch</div>'}</div>
+        <div class="detail-panel"><div class="detail-panel-title">FP History vs Line ${ownEst?.fp != null && activeLine == null ? prepOpenerBadge(ownEst.fp) : `(${platformLabel})`}${trendChip(fpTrend,`${_twLabel} avg: ${fpTrend.recentAvg} · Career: ${fpTrend.careerAvg}`)}</div>${historyHTML}${synthFor(researchFp, h => getFightFantasyValueForPlatform(h, historyPlatform))}${activeLine?`<div class="panel-meta"><div class="panel-meta-line"></div>${buildPanelMetaChips([{ tag: platformKeyShort(getSourceActivePlatformKey(f, 'fp')), raw: activeLine }])}</div>`:''}</div>
+        <div class="detail-panel"><div class="detail-panel-title">⚔️ Opp FP Scored vs ${f.name}${oppCompareFpLine != null ? ` · ${oppName} line ${oppCompareFpLine}` : prepOpenerBadge(oppEst?.fp)}</div>${oppFights.length?oppFPHistory:'<div class="history-empty">Clear cache &amp; reload to fetch</div>'}</div>
         </div>
         <div class="stat-pair" data-stat="ss">
-        <div class="detail-panel"><div class="detail-panel-title">Sig Strikes History${ssLine != null ? ` vs Line ${ssLine}` : ''}${trendChip(ssTrend,`SS ${_twLabel} avg: ${ssTrend.recentAvg} · Career: ${ssTrend.careerAvg}`)}</div>${ssHistoryHTML}${synthFor(ssLine, h => h.sigStr)}${ssLine != null ? `<div class="panel-meta"><div class="panel-meta-line"></div>${buildPanelMetaChips([
+        <div class="detail-panel"><div class="detail-panel-title">Sig Strikes History${ssLine != null ? ` vs Line ${ssLine}` : prepOpenerBadge(ownEst?.ss)}${trendChip(ssTrend,`SS ${_twLabel} avg: ${ssTrend.recentAvg} · Career: ${ssTrend.careerAvg}`)}</div>${ssHistoryHTML}${synthFor(researchSs, h => h.sigStr)}${ssLine != null ? `<div class="panel-meta"><div class="panel-meta-line"></div>${buildPanelMetaChips([
           { tag: 'P6', raw: f.line_p6_ss }, { tag: 'UD', raw: f.line_ud_ss }, { tag: 'PP', raw: f.line_pp_ss }, { tag: 'BT', raw: f.line_betr_ss },
           ...(f.line_dk_ss != null ? [{ tag: 'DK', raw: f.line_dk_ss }] : []),
         ])}</div>` : ''}</div>
-        <div class="detail-panel"><div class="detail-panel-title">⚔️ Opp SS Scored vs ${f.name}${oppCompareSsLine != null ? ` · ${oppName} SS line ${oppCompareSsLine}` : ''}</div>${oppFights.length?oppSSHistory:'<div class="history-empty">Clear cache &amp; reload to fetch</div>'}</div>
+        <div class="detail-panel"><div class="detail-panel-title">⚔️ Opp SS Scored vs ${f.name}${oppCompareSsLine != null ? ` · ${oppName} SS line ${oppCompareSsLine}` : prepOpenerBadge(oppEst?.ss)}</div>${oppFights.length?oppSSHistory:'<div class="history-empty">Clear cache &amp; reload to fetch</div>'}</div>
         </div>
         ${showR1Pair ? `<div class="stat-pair" data-stat="r1">
-        <div class="detail-panel"><div class="detail-panel-title">R1 Sig Strikes History${ssR1Line != null ? ` vs Line ${ssR1Line} <span class="panel-confidence low">${ssR1Badge}</span>` : ''}</div>${ssR1HistoryHTML}${ssR1Line != null ? `<div class="panel-meta"><div class="panel-meta-line"></div> ${ssR1Meta}</div>` : ''}</div>
-        <div class="detail-panel"><div class="detail-panel-title">⚔️ Opp R1 SS Scored vs ${f.name}${oppCompareSsR1Line != null ? ` · ${oppName} R1 SS line ${oppCompareSsR1Line} <span class="panel-confidence low">${oppSsR1Badge}</span>` : ''}</div>${oppFights.length?oppSSR1History:'<div class="history-empty">Clear cache &amp; reload to fetch</div>'}</div>
+        <div class="detail-panel"><div class="detail-panel-title">R1 Sig Strikes History${ssR1Line != null ? ` vs Line ${ssR1Line} <span class="panel-confidence low">${ssR1Badge}</span>` : prepOpenerBadge(ownEst?.ss_r1)}</div>${ssR1HistoryHTML}${ssR1Line != null ? `<div class="panel-meta"><div class="panel-meta-line"></div> ${ssR1Meta}</div>` : ''}</div>
+        <div class="detail-panel"><div class="detail-panel-title">⚔️ Opp R1 SS Scored vs ${f.name}${oppCompareSsR1Line != null ? ` · ${oppName} R1 SS line ${oppCompareSsR1Line} <span class="panel-confidence low">${oppSsR1Badge}</span>` : prepOpenerBadge(oppEst?.ss_r1)}</div>${oppFights.length?oppSSR1History:'<div class="history-empty">Clear cache &amp; reload to fetch</div>'}</div>
         </div>` : ''}
         ${(bodyLine != null || oppCompareBodyLine != null) ? `<div class="stat-pair" data-stat="body">` : ''}
         ${bodyLine != null ? `<div class="detail-panel"><div class="detail-panel-title">Body Sig Strikes History vs Line ${bodyLine} <span class="panel-confidence low">${bodyBadge}</span></div>${bodyHistoryHTML}<div class="panel-meta"><div class="panel-meta-line"></div> ${bodyMeta}</div></div>` : ''}
@@ -43819,11 +43860,11 @@ function buildFighterRow(f: AnalyzerFighter, oppEntry: AnalyzerFighter|null, fig
         ${oppCompareLegLine != null ? `<div class="detail-panel"><div class="detail-panel-title">⚔️ Opp Leg SS Scored vs ${f.name} · ${oppName} Leg line ${oppCompareLegLine} <span class="panel-confidence low">${oppLegBadge}</span></div>${oppFights.length?oppLegHistory:'<div class="history-empty">Clear cache &amp; reload to fetch</div>'}</div>` : ''}
         ${(legLine != null || oppCompareLegLine != null) ? `</div>` : ''}
         <div class="stat-pair" data-stat="td">
-        <div class="detail-panel"><div class="detail-panel-title">Takedowns History${tdLine!=null?` vs Line ${tdLine}`:''}${trendChip(tdTrend,`TD ${_twLabel} avg: ${tdTrend.recentAvg} · Career: ${tdTrend.careerAvg}`)}</div>${tdHistoryHTML}${synthFor(tdLine, h => h.td)}${tdLine!=null?`<div class="panel-meta"><div class="panel-meta-line"></div>${buildPanelMetaChips([
+        <div class="detail-panel"><div class="detail-panel-title">Takedowns History${tdLine!=null?` vs Line ${tdLine}`: prepOpenerBadge(ownEst?.td)}${trendChip(tdTrend,`TD ${_twLabel} avg: ${tdTrend.recentAvg} · Career: ${tdTrend.careerAvg}`)}</div>${tdHistoryHTML}${synthFor(researchTd, h => h.td)}${tdLine!=null?`<div class="panel-meta"><div class="panel-meta-line"></div>${buildPanelMetaChips([
           { tag: 'P6', raw: f.line_p6_td }, { tag: 'UD', raw: f.line_ud_td }, { tag: 'PP', raw: f.line_pp_td }, { tag: 'BT', raw: f.line_betr_td },
           ...(f.line_dk_td != null ? [{ tag: 'DK', raw: f.line_dk_td }] : []),
         ])}</div>`:''}</div>
-        <div class="detail-panel"><div class="detail-panel-title">⚔️ Opp TDs Scored vs ${f.name}${oppCompareTdLine != null ? ` · ${oppName} TD line ${oppCompareTdLine}` : ''}</div>${oppFights.length?oppTDHistory:'<div class="history-empty">Clear cache &amp; reload to fetch</div>'}</div>
+        <div class="detail-panel"><div class="detail-panel-title">⚔️ Opp TDs Scored vs ${f.name}${oppCompareTdLine != null ? ` · ${oppName} TD line ${oppCompareTdLine}` : prepOpenerBadge(oppEst?.td)}</div>${oppFights.length?oppTDHistory:'<div class="history-empty">Clear cache &amp; reload to fetch</div>'}</div>
         </div>
         ${showKdPair ? `<div class="stat-pair" data-stat="kd">
         <div class="detail-panel"><div class="detail-panel-title">Knockdowns History${kdLine!=null?` vs Line ${kdLine}`:''}${kdLine!=null && f.kd_under_available !== true ? ' <span class="panel-confidence low" title="PrizePicks More-only (demon/goblin) — display only, not Best Picks eligible">MORE-only</span>' : ''}</div>${kdHistoryHTML}${kdLine!=null?`<div class="panel-meta"><div class="panel-meta-line"></div>${buildPanelMetaChips([{ tag: 'PP', raw: kdLine }])}</div>`:''}</div>
@@ -46600,14 +46641,19 @@ function startPeriodicDataReload(intervalMs = 60000): void {
 const PRE_LINES_VERDICT = 'Waiting on lines';
 async function loadPreLinesCard(): Promise<void> {
   const seq = ++preLinesLoadSeq;
+  const wasPrep = preLinesMode;
   preLinesMode = true;
   const roster: AnalyzerFighter[] = [];
   for (const p of upcomingCardPairs) {
     roster.push(createPlaceholderAnalyzerFighter(p.f1, p.f2));
     roster.push(createPlaceholderAnalyzerFighter(p.f2, p.f1));
   }
-  const alreadyShown = allFighters.length === roster.length
+  const alreadyShown = wasPrep && allFighters.length === roster.length
     && roster.every((f, i) => allFighters[i]?.name === f.name && allFighters[i]?.db?.loaded);
+  // A phone sync can replace the prediction board without changing the roster.
+  const saved = await PropLinePredictorService.getPredictions().catch(() => null);
+  if (seq !== preLinesLoadSeq || !preLinesMode) return;
+  if (saved) _cachedPredictions = saved;
   if (alreadyShown) { renderFighters(); return; }
   allFighters = roster;
   renderFighters();

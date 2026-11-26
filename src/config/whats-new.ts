@@ -16,6 +16,11 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: '930', date: '2026-11-26', title: 'Research a fight before the books post',
+    text: 'Prep Mode shows saved estimated openers for fantasy points, significant strikes, round-one strikes and takedowns. Open the fight to see the same line markers and over counts as a posted prop, against both fighter history and opponent allowance. EST. means a prediction, not a book line. Missing forecasts stay blank.',
+    where: 'Fight Board > Prep Mode, on phone and desktop',
+  },
+  {
     id: '929', date: '2026-11-26', title: 'Best Picks before lines: book days no longer slip a week',
     text: 'The "usually first seen here" days on the empty Best Picks plate worked out each past card\'s fight day as the Saturday on or after its last line. A line that moved just after midnight on fight night made that the next Saturday, so a book could look 11 days early instead of 4. It now uses the card\'s saved event date when it has one, and otherwise treats the small hours of Sunday as Saturday.',
     where: 'AI Best Picks before any lines post (laptop)',
