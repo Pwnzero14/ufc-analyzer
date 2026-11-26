@@ -16,6 +16,11 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: '957', date: '2026-11-26', title: 'Report card: drawn icons in place of 📊 📋 ⬇',
+    text: 'The pre-event report card\'s head used emoji: 📊 before its title, 📋 on COPY and ⬇ on DOWNLOAD (an iPhone can draw ⬇ as a blue emoji box). They now draw thin icons: a bar chart in the title\'s gold, and a clipboard and a download arrow in the buttons\' grey.',
+    where: '⋯ More › Report card: the title and the COPY and DOWNLOAD buttons',
+  },
+  {
     id: '956', date: '2026-11-26', title: 'Fighter page panels: drawn icons in place of 🎲 🎬 🧮 🎭',
     text: 'The model panels on an open fighter titled themselves with emoji: 🎲 PROBABILITY ENGINE, 🎬 SCENARIO DIAL, 🧮 FANTASY LINE PREDICTOR and 🎭 FIGHT THEATER with its ▶ PLAY button. They now draw thin icons in each title\'s own colour: a die, a clapperboard, a calculator, a theatre mask and a play triangle. On the phone the icon sits beside the title instead of on a line of its own, so the cards are a line shorter.',
     where: 'Open a fighter: the PROBABILITY ENGINE, SCENARIO DIAL, FANTASY LINE PREDICTOR and FIGHT THEATER titles',
