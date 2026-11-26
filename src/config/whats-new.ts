@@ -15,6 +15,7 @@ export interface WhatsNewEntry {
 }
 
 export const WHATS_NEW: WhatsNewEntry[] = [
+  { id: '972', date: '2026-11-26', title: 'Phone: Fair Value and Opponent Activity fit their column', text: 'On the phone, Fair Value Generator put its four model projections in one row, so Historical was cut in half and Style was off the panel. They sit two by two now. Opponent Activity Context\'s 4/8 style counts ran past the edge and now fit.', where: 'Phone › fighter page › Fair Value Generator, Opponent Activity Context' },
   {
     id: '971', date: '2026-11-26', title: 'Tap a control estimate to see why',
     text: 'See the number before the 1:30 minimum, whether the minimum changed it, and the fight counts behind it. Regional proxies are labeled. Older predictions may not have the original number.',
