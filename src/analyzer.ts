@@ -46899,7 +46899,7 @@ function setButtonBusyState(
   if (!isBusy && options.idleText) button.textContent = options.idleText;
 }
 
-/** GLOW-UP 927: one line-icon set (24px grid, 1.8 stroke, currentColor) for
+/** GLOW-UP 928: one line-icon set (24px grid, 1.8 stroke, currentColor) for
  *  the top bar and status strip, in place of emoji that render differently on
  *  every OS. The static ones live in analyzer.html; these are built in code. */
 const LINE_ICON = {

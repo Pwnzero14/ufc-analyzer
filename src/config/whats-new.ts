@@ -16,7 +16,7 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
-    id: '927', date: '2026-11-26', title: 'Line icons in the top bar and tabs',
+    id: '928', date: '2026-11-26', title: 'Line icons in the top bar and tabs',
     text: 'The top bar and the view tabs mixed emoji (⚡ 📺 📝 ✏️ 🔗 🎟 🎞 📈 📍 🕒) that drew in full colour and looked different on every computer, next to plain ↻ and ⋯ glyphs. They are now one set of thin line icons that take each button\'s colour, so AUTO-FETCH reads mint, FIGHT NIGHT and LAST CARD read gold, and the tabs dim and light with their labels. The auto-fetch spinner is a line icon too.',
     where: 'Top bar, the Betr Lines button, the view tabs and the line-archive status (laptop); the grade chip on the phone',
   },
