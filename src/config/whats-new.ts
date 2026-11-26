@@ -16,7 +16,7 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
-    id: '934', date: '2026-11-26', title: 'Saved searches',
+    id: '935', date: '2026-11-26', title: 'Saved searches',
     text: 'The search box takes filters like conf:70+ lean:under td:under, but it forgot them each time. Now a ☆ shows at the end of the box while you type. Click it to pin that search, up to 5. A ★ button beside the box then lists your pinned searches: click one to run it (click it again to clear) or × to unpin it. Each one is also in Ctrl+K. Esc in the box clears it. They are saved in this browser.',
     where: 'The search box at the top of the board (laptop) · Ctrl+K',
   },

@@ -44232,7 +44232,7 @@ function bpKbdKey(ev: KeyboardEvent): boolean {
   return false;
 }
 
-// ── GLOW-UP 934 · SAVED SEARCHES ────────────────────────────────────────────
+// ── GLOW-UP 935 · SAVED SEARCHES ────────────────────────────────────────────
 // The search box takes filters (conf:70+ lean:under td:under split:yes …) but
 // forgot them. A ☆ at the end of the box pins what is typed (up to 5). A small
 // "★ N" button beside the box opens the pinned list: click one to run it (again
@@ -57835,9 +57835,9 @@ function initAnalyzerCore(): void {
   document.getElementById('fighterSearch')?.addEventListener('input', (e) => {
     currentSearch = (e.target as HTMLInputElement).value || '';
     renderFighters();
-    renderSavedSearches(); // 934: the ☆ follows what is typed
+    renderSavedSearches(); // 935: the ☆ follows what is typed
   });
-  initSavedSearches(); // 934
+  initSavedSearches(); // 935
 
   // Sort
   bindExclusiveButtons('.sort-btn[data-sort]', (btn) => {
@@ -57911,7 +57911,7 @@ function initAnalyzerCore(): void {
       ['refreshBtn', '↻', 'Refresh board', 'reload rebuild'],
     ];
     const out: PaletteCmd[] = screens.map(([v, icon, label, words]) => ({ key: `v:${v}`, icon, label, meta: 'SCREEN', words, run: tab(v) }));
-    // 934: saved searches, one entry each.
+    // 935: saved searches, one entry each.
     for (const q of readSavedSearches()) out.push({ key: `s:${q}`, icon: '★', label: `Search: ${q}`, meta: 'SAVED', words: `saved search filter ${q}`, run: () => applySavedSearch(q) });
     out.push({ key: 'a:focus', icon: '◎', label: _focusMode ? 'Focus mode: turn off' : 'Focus mode', meta: 'ACTION', words: 'focus hide fold strips clean board quiet', run: () => setFocusMode(!_focusMode) }); // 927
     for (const [id, icon, label, words] of actions) if (shown(id)) out.push({ key: `a:${id}`, icon, label, meta: 'ACTION', words, run: clickId(id) });
