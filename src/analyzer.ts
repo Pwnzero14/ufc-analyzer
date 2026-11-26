@@ -44455,7 +44455,8 @@ function renderFightRail(): void {
     const b = rows[1]?.dataset['name'] || '';
     const head = pair.previousElementSibling?.classList.contains('fight-group-header') ? pair.previousElementSibling as HTMLElement : null;
     const badge = (head?.querySelector('.fight-badge')?.textContent || '').trim();
-    return { a, b, badge, la: railLeanCls(a), lb: railLeanCls(b), bets: railBetCount(a, b) };
+    // The leans' text (with confidence) rides in the signature, so a confidence change rebuilds the tooltip.
+    return { a, b, badge, la: railLeanCls(a), lb: railLeanCls(b), ta: railLeanTxt(a), tb: railLeanTxt(b), bets: railBetCount(a, b) };
   });
   const sig = JSON.stringify(items);
   if (!rail) {
@@ -44480,7 +44481,7 @@ function renderFightRail(): void {
   if (sig !== _railSig) {
     _railSig = sig;
     rail.innerHTML = items.map((it, i) => {
-      const tip = `${it.badge ? `${it.badge.charAt(0)}${it.badge.slice(1).toLowerCase()} · ` : `Fight ${i + 1} · `}${railLeanTxt(it.a)} vs ${railLeanTxt(it.b)}${it.bets ? ` · ${it.bets} bet${it.bets === 1 ? '' : 's'}` : ''}`;
+      const tip = `${it.badge ? `${it.badge.charAt(0)}${it.badge.slice(1).toLowerCase()} · ` : `Fight ${i + 1} · `}${it.ta} vs ${it.tb}${it.bets ? ` · ${it.bets} bet${it.bets === 1 ? '' : 's'}` : ''}`;
       const big = i === 0 || /co-?main/i.test(it.badge);
       return `<button type="button" class="fr-dot${big ? ' fr-big' : ''}${it.bets ? ' fr-bet' : ''}" data-i="${i}" title="${tip.replace(/"/g, '&quot;')}" aria-label="${tip.replace(/"/g, '&quot;')}"><span class="fr-half fr-${it.la}"></span><span class="fr-half fr-${it.lb}"></span></button>`;
     }).join('');
@@ -44504,7 +44505,10 @@ function initFightRail(): void {
   const box = document.getElementById('cardContainer');
   if (!box) return;
   let t = 0;
-  new MutationObserver(() => { window.clearTimeout(t); t = window.setTimeout(renderFightRail, 200); }).observe(box, { childList: true });
+  // subtree: a line update swaps a fight's contents in place (adoptBoardNode) without touching
+  // #cardContainer's own children, and a lean can flip that way. Debounced, and the signature
+  // check keeps the rail's DOM still when nothing it shows changed.
+  new MutationObserver(() => { window.clearTimeout(t); t = window.setTimeout(renderFightRail, 250); }).observe(box, { childList: true, subtree: true });
   renderFightRail();
 }
 
