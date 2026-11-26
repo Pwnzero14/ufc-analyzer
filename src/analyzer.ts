@@ -3278,7 +3278,7 @@ function ssStackSlipsHtml(list: SsStack[], ulist: SsUnderStack[], fighters: Anal
     const need = Math.round(100 / r.mult);
     const live = r.live && r.live[1] ? ` · live ${r.live[0]}/${r.live[1]}` : '';
     return `<div class="ssk-slip" title="${r.label} of ${r.what}: ${r.legs}. Pays about ${r.mult}x (${r.payNote}), so it needs to cash ${need}% of the time. ${r.est ? `It's two pairs from different fights, so its chance is estimated: ${r.est.note} = about ${Math.round(r.est.p * 100)}%, ${ev >= 0 ? '+' : ''}${ev}% per entry at that chance. Both records are small samples.` : `On past cards it cashed ${h} of ${n} (${pct(h, n)}): ${ev >= 0 ? '+' : ''}${ev}% per entry at that rate. A small sample: treat it as a record, not a promise.`}${live ? ` Since the log started: ${r.live![0]} of ${r.live![1]}.` : ''}">`
-      + `<span class="ssk-sbook">${r.label}</span><span class="ssk-slegs">${r.legs}${r.shaky ? ` <b class="ssk-sshaky" title="Line Watch: two or more books are pulling lines in one of these fights. A scratch voids both legs of its stack.">${LINE_ICON.warn} SHAKY</b>` : ''}${r.moved ? ` <b class="ssk-smoved" title="Lines that moved since they opened: ${r.moved}. Good or bad sign is what that kind of move did for this side on past cards (the side a line moves toward has tended to keep winning). The record was built on the lines as posted.">↕ ${r.moved}</b>` : ''}</span>`
+      + `<span class="ssk-sbook">${r.label}</span><span class="ssk-slegs">${r.legs}${r.shaky ? ` <b class="ssk-sshaky" title="Line Watch: two or more books are pulling lines in one of these fights. A scratch voids both legs of its stack.">${LINE_ICON.warn} SHAKY</b>` : ''}${r.moved ? ` <b class="ssk-smoved" title="Lines that moved since they opened: ${r.moved}. Good or bad sign is what that kind of move did for this side on past cards (the side a line moves toward has tended to keep winning). The record was built on the lines as posted.">${LINE_ICON.arrowsV} ${r.moved}</b>` : ''}</span>`
       + `<span class="ssk-spay"><b>${r.assumed ? '~' : ''}${r.mult}x</b> needs ${need}%</span>`
       + `<span class="ssk-srec">${r.est ? `est ${Math.round(r.est.p * 100)}% (two pairs)` : `past ${h}/${n} · ${pct(h, n)}`}${live}</span>`
       + `<span class="ssk-sev ${ev >= 0 ? 'pos' : 'neg'}">${ev >= 0 ? '+' : ''}${ev}%</span>`
@@ -18262,10 +18262,10 @@ function renderBestPicks(container: HTMLElement, renderSeq = 0): Promise<void> {
       const corrReinforces = !!corrVerdict && corrVerdict.impact >= 0;
       const conflictTag = corrPenalty > 0
         ? (corrReinforces
-            ? ` <span class="best-pick-conflict bp-corr-pair" title="${(corrVerdict as CorrelationAlert).message.replace(/"/g, '&quot;')} — these two rise together, so this is NOT a contradiction. Still demoted ${corrPenalty}pts because two picks ride one fight: that is concentration, not conflict.">↔ pair −${corrPenalty}</span>`
-            : ` <span class="best-pick-conflict" title="${corrVerdict ? `${corrVerdict.message.replace(/"/g, '&quot;')} — ` : 'Opponent picked same direction — '}demoted ${corrPenalty}pts (correlated slate risk)">⬇ corr</span>`)
+            ? ` <span class="best-pick-conflict bp-corr-pair" title="${(corrVerdict as CorrelationAlert).message.replace(/"/g, '&quot;')} — these two rise together, so this is NOT a contradiction. Still demoted ${corrPenalty}pts because two picks ride one fight: that is concentration, not conflict.">${LINE_ICON.arrowsH} pair −${corrPenalty}</span>`
+            : ` <span class="best-pick-conflict" title="${corrVerdict ? `${corrVerdict.message.replace(/"/g, '&quot;')} — ` : 'Opponent picked same direction — '}demoted ${corrPenalty}pts (correlated slate risk)">${LINE_ICON.arrowDown} corr</span>`)
         : conflictFighters.has(f.name)
-        ? ` <span class="best-pick-conflict${corrReinforces ? ' bp-corr-pair' : ''}" title="${corrVerdict ? `${corrVerdict.message.replace(/"/g, '&quot;')}${corrReinforces ? ' — these two rise together' : ''}` : 'Opponent also picked in same direction — correlated picks'}">${corrReinforces ? '↔ pair' : '↔ corr'}</span>`
+        ? ` <span class="best-pick-conflict${corrReinforces ? ' bp-corr-pair' : ''}" title="${corrVerdict ? `${corrVerdict.message.replace(/"/g, '&quot;')}${corrReinforces ? ' — these two rise together' : ''}` : 'Opponent also picked in same direction — correlated picks'}">${LINE_ICON.arrowsH} ${corrReinforces ? 'pair' : 'corr'}</span>`
         : '';
 
       // GLOW-UP 169: same-fight tag + fight key for hover cross-highlight.
@@ -18280,7 +18280,7 @@ function renderBestPicks(container: HTMLElement, renderSeq = 0): Promise<void> {
         const isDual = otherColNames.includes(f.name.toLowerCase());
         sameFightTag = isDual
           ? ` <span class="bp-samefight bp-dual" title="This fighter also appears in the ${otherColLabel} column on a different stat — one fight feeding two rows; hover to highlight the paired row">⇄ DUAL</span>`
-          : ` <span class="bp-samefight" title="The other side of this fight is picked in the ${otherColLabel} column — coherent pair, but still one fight's worth of variance; hover to highlight the paired row">↔ SAME FIGHT</span>`;
+          : ` <span class="bp-samefight" title="The other side of this fight is picked in the ${otherColLabel} column — coherent pair, but still one fight's worth of variance; hover to highlight the paired row">${LINE_ICON.arrowsH} SAME FIGHT</span>`;
         fightAttr = ` data-fightkey="${rowFightKey.replace(/"/g, '&quot;')}"`;
       }
 
@@ -19014,7 +19014,7 @@ function renderBestPicks(container: HTMLElement, renderSeq = 0): Promise<void> {
       </div>`;
     }).join('');
     return `<div class="bp-fight-rollup">
-      <div class="bpfr-label" title="Every fight feeding more than one pick on this board. One fight going the wrong way takes all of its picks with it — these are the correlated clusters.">↔ SHARED FIGHTS <i>${multi.length}</i></div>
+      <div class="bpfr-label" title="Every fight feeding more than one pick on this board. One fight going the wrong way takes all of its picks with it — these are the correlated clusters.">${LINE_ICON.arrowsH} SHARED FIGHTS <i>${multi.length}</i></div>
       <div class="bpfr-grid">${cards}</div>
     </div>`;
   })();
@@ -47402,6 +47402,10 @@ const LINE_ICON = {
   warn: '<svg class="lic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.8 21.2 19.8H2.8z"/><path d="M12 10v4.6M12 17.3v.01"/></svg>',
   // 951: the tape's film marks (▶ renders as a colour emoji on some phones)
   play: '<svg class="lic lic-play" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5z" fill="currentColor"/></svg>',
+  // 952: AI Best Picks' pairing marks (↔ ⬇ ↕ can render as colour emoji on some phones)
+  arrowsH: '<svg class="lic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 12h17M7.5 8l-4 4 4 4M16.5 8l4 4-4 4"/></svg>',
+  arrowDown: '<svg class="lic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4.5v15M6.5 14l5.5 5.5 5.5-5.5"/></svg>',
+  arrowsV: '<svg class="lic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5v17M8 7.5l4-4 4 4M8 16.5l4 4 4-4"/></svg>',
 } as const;
 
 /** 941: two-letter monogram for the avatar while there is no headshot (was a 🏴 placeholder flag). */

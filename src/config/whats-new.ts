@@ -16,6 +16,11 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: '952', date: '2026-11-26', title: 'AI Best Picks: drawn arrows for SAME FIGHT, corr and pair',
+    text: 'The pairing marks in AI Best Picks used arrow characters an iPhone can turn into blue emoji boxes: ↔ on SAME FIGHT, corr, pair and SHARED FIGHTS, ⬇ on a demoted corr pick, and ↕ on a line move in SS STACKS. They now draw thin arrows in each chip\'s colour: a two-way arrow for a linked pair, a down arrow for a pick demoted for correlation, and an up-down arrow for a moved line.',
+    where: 'AI Best Picks: the chips under each pick\'s name, SHARED FIGHTS and SS STACKS',
+  },
+  {
     id: '951', date: '2026-11-26', title: 'Tape: a drawn play triangle in place of ▶',
     text: 'The tape\'s film marks used the ▶ character: the film count on each fighter\'s tape chip (▶27), the FILM buttons in a fighter\'s tape, and the PLAY buttons in the tape index. An iPhone can draw a bare ▶ as the grey ▶️ emoji button instead of a triangle. They now draw a solid gold play triangle, the same on every device.',
     where: 'Fight Board: the tape chip on each fighter card, the fighter\'s tape, and the tape index',
