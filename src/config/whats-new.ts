@@ -16,6 +16,11 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: '946', date: '2026-11-26', title: 'Breakdown, scout and Apex marks get line icons',
+    text: 'The marks for outside reads used emoji everywhere they appear: 🎙 for the YouTube breakdowns (the pick chip and LEAN chips on fighter cards, the ✓ 2/2 tag and BACKED filter in AI Best Picks, the BACKED mark and filter in Parlay Lab, the bet-check chips), 🔎 for the FightingStats scout reads, and 🏟 for the Apex venue chip. They are now thin line icons in each chip\'s own colour: a microphone, a magnifier and an arena bowl. The Archive\'s Apex Unders and promotion rows use them too.',
+    where: 'Board fighter cards, AI Best Picks, Parlay Lab, Bet check and the Archive',
+  },
+  {
     id: '945', date: '2026-11-26', title: 'A drawn octagon for the header logo',
     text: 'The 🥊 emoji beside UFC ANALYZER was the last colour emoji in the laptop header. Its red glove looked different on every computer and sat apart from the gold text and line icons. The logo is now a drawn gold octagon, the cage outline with a fainter inner ring, in the same gold as the name. It keeps the soft glow and the little jab when you hover it.',
     where: 'Laptop: the logo at the top left',

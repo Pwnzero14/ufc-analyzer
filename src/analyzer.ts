@@ -18073,7 +18073,7 @@ function renderBestPicks(container: HTMLElement, renderSeq = 0): Promise<void> {
       <span class="bpc-label">SHOW</span>
       <button class="bpc-chip${bestPicksStatFilter === 'all' ? ' on' : ''}" data-bp-stat="all" title="All stat families">ALL <i>${overs.length + unders.length}</i></button>
       <!-- 617: BACKED sits right after ALL so the phone's sideways row shows it without a swipe. -->
-      ${bdDoc() || bestPicksBackedOnly ? `<button class="bpc-chip bpc-backed${bestPicksBackedOnly ? ' on' : ''}" data-bp-backed="1" title="${bdEsc(`Only picks two or more of your breakdowns lean the same way on, with none going the other way: the model and the analysts agree. The gold 🎙 mark on a row says the same. ${bdBackedRecordText()} Display only: nothing here changes a pick. Click again to clear.`)}">🎙 BACKED <i>${bpBackedCount}</i></button>` : ''}
+      ${bdDoc() || bestPicksBackedOnly ? `<button class="bpc-chip bpc-backed${bestPicksBackedOnly ? ' on' : ''}" data-bp-backed="1" title="${bdEsc(`Only picks two or more of your breakdowns lean the same way on, with none going the other way: the model and the analysts agree. The gold 🎙 mark on a row says the same. ${bdBackedRecordText()} Display only: nothing here changes a pick. Click again to clear.`)}">${LINE_ICON.mic} BACKED <i>${bpBackedCount}</i></button>` : ''}
       ${bpChipsHtml}
       <button class="bpc-chip bpc-ev${bestPicksEvOnly ? ' on' : ''}" data-bp-evonly="1" title="Only picks whose calibrated EV clears breakeven">+EV <i>${bpEvPosCount}</i></button>
       <button class="bpc-chip bpc-real${bestPicksRealOddsOnly ? ' on' : ''}" data-bp-realodds="1" title="Only picks whose EV is priced from a real number: a sportsbook's posted odds, or a pick'em book's payouts for your usual slip there. The rest use an assumed price (-110 for a sportsbook side with no odds, or estimated payouts for a pick'em book not confirmed yet), so their EV estimates the SHAPE of the edge, not its size.">REAL ODDS <i>${bpRealOddsCount}</i></button>
@@ -21895,7 +21895,7 @@ function renderParlayLab(container: HTMLElement): void {
   const backedTag = (l: ParlayLeg): string => {
     if (!isLegBacked(l)) return '';
     const v = bdPickVerdict(bdDoc(), l.fighter, l.stat, l.direction);
-    return `<span class="parlay-leg-bd" title="${bdEsc(`${v ? `${v.n} of ${v.of}` : 'Two or more'} breakdowns lean ${l.direction.toUpperCase()} here${v?.why ? ` (${v.why})` : ''}.${l.offBoard ? ' This side is off the ranked pool, so the model isn\'t backing it with them (the row\'s own tooltip says why).' : ' The model leans the same way.'} The 🎙 BACKED chip filters to these.`)}">🎙</span>`;
+    return `<span class="parlay-leg-bd" title="${bdEsc(`${v ? `${v.n} of ${v.of}` : 'Two or more'} breakdowns lean ${l.direction.toUpperCase()} here${v?.why ? ` (${v.why})` : ''}.${l.offBoard ? ' This side is off the ranked pool, so the model isn\'t backing it with them (the row\'s own tooltip says why).' : ' The model leans the same way.'} The 🎙 BACKED chip filters to these.`)}">${LINE_ICON.mic}</span>`;
   };
 
   const evOf = (a: typeof availableLegs[number]): number | null =>
@@ -21958,7 +21958,7 @@ function renderParlayLab(container: HTMLElement): void {
       <button class="plq-chip${parlayPoolDir === 'under' ? ' on' : ''}" data-plq-dir="under" title="Only UNDER legs">UNDER <i>${plDirCounts.under}</i></button>
     </span>
     ${bdDoc() || parlayPoolBackedOnly ? `<span class="plq-group">
-      <button class="plq-chip plq-backed${parlayPoolBackedOnly ? ' on' : ''}" data-plq-backed title="${bdEsc(`Only legs two or more of your breakdowns lean the same way on. ${backedRanked} in the ranked pool, where the model leans that way too (the count on the chip), and ${backedOff} off-board, which the model doesn't rank. ${bdBackedRecordText()} Display only: nothing here changes a leg.`)}">🎙 BACKED <i>${backedRanked}</i></button>
+      <button class="plq-chip plq-backed${parlayPoolBackedOnly ? ' on' : ''}" data-plq-backed title="${bdEsc(`Only legs two or more of your breakdowns lean the same way on. ${backedRanked} in the ranked pool, where the model leans that way too (the count on the chip), and ${backedOff} off-board, which the model doesn't rank. ${bdBackedRecordText()} Display only: nothing here changes a leg.`)}">${LINE_ICON.mic} BACKED <i>${backedRanked}</i></button>
     </span>` : ''}
     ${placedPropKeys.size ? `<span class="plq-group">
       <button class="plq-chip plq-placed${parlayPoolPlacedOnly ? ' on' : ''}" data-plq-placed title="Show only props you marked placed for this event — the fastest way to rebuild a ticket from legs you already hold, since a leg placed against the model's lean sorts to the bottom of the pool.${placedInPool < placedPropKeys.size ? ` ${placedPropKeys.size - placedInPool} of your ${placedPropKeys.size} placed props aren't in the pool at all — no book the scraper can see still posts them.` : ''}">● PLACED <i>${placedInPool}</i></button>
@@ -22846,7 +22846,7 @@ function renderParlayLab(container: HTMLElement): void {
     const backedSet = backedSuggestion ? setOf(backedSuggestion) : '';
     const backedInTop = !!backedSet && suggestions.some(s2 => setOf(s2) === backedSet);
     const cards = suggestions.map((s, i) => suggestCard(s, `#${i + 1}${backedSet && setOf(s) === backedSet ? ' · 🎙 BACKED' : ''}`, !!backedSet && setOf(s) === backedSet)).join('')
-      + (backedSuggestion && !backedInTop ? suggestCard(backedSuggestion, '🎙 MODEL + BREAKDOWNS', true) : '');
+      + (backedSuggestion && !backedInTop ? suggestCard(backedSuggestion, `${LINE_ICON.mic} MODEL + BREAKDOWNS`, true) : '');
 
     // ── GLOW-UP 278 — three cards, one bet ───────────────────────────────
     // On this board #1 is Gaziev TD UNDER + Reed SS UNDER, and #2 and #3 are that
@@ -28393,7 +28393,7 @@ function betCheckSignals(leg: BcLeg): BcSignal[] {
     if (fight?.consensus) {
       const mine = areSameFighter(fight.consensus, f.name);
       const backs = leg.dir === 'over' ? mine : !mine;
-      out.push({ src: 'bd', tone: (fight.agree ?? 0) >= 2 ? (backs ? 'for' : 'against') : 'info', label: `🎙 ${backs ? '✓' : '✗'} ${fight.agree ?? '?'}/${fight.of ?? fight.picks.length} ${prettyName(fight.consensus).split(' ').slice(-1)[0].toUpperCase()}`, tip: `The breakdowns pick ${prettyName(fight.consensus)} (${fight.agree ?? '?'} of ${fight.of ?? fight.picks.length}).` });
+      out.push({ src: 'bd', tone: (fight.agree ?? 0) >= 2 ? (backs ? 'for' : 'against') : 'info', label: `${LINE_ICON.mic} ${backs ? '✓' : '✗'} ${fight.agree ?? '?'}/${fight.of ?? fight.picks.length} ${prettyName(fight.consensus).split(' ').slice(-1)[0].toUpperCase()}`, tip: `The breakdowns pick ${prettyName(fight.consensus)} (${fight.agree ?? '?'} of ${fight.of ?? fight.picks.length}).` });
     }
   } else {
     const l = leanForStat(f, leg.stat);
@@ -28410,13 +28410,13 @@ function betCheckSignals(leg: BcLeg): BcSignal[] {
     }
     // 🔎 scout read
     const sc = bdScoutFor(scoutDoc(), f.name, leg.stat);
-    if (sc) out.push({ src: 'scout', tone: sc.dir === leg.dir ? 'for' : 'against', label: `🔎 ${sc.dir === leg.dir ? '✓' : '✗'} ${sc.dir.toUpperCase()}`, tip: `${scoutSourceName(scoutDoc())}: ${leg.statLabel} ${sc.dir.toUpperCase()}${sc.why ? `, ${sc.why}` : ''}.` });
+    if (sc) out.push({ src: 'scout', tone: sc.dir === leg.dir ? 'for' : 'against', label: `${LINE_ICON.search} ${sc.dir === leg.dir ? '✓' : '✗'} ${sc.dir.toUpperCase()}`, tip: `${scoutSourceName(scoutDoc())}: ${leg.statLabel} ${sc.dir.toUpperCase()}${sc.why ? `, ${sc.why}` : ''}.` });
     // 🎙 breakdowns (two or more analysts count; one is noted)
     if (leg.stat !== 'ml') {
       const v = bdPickVerdict(scoutDoc(), f.name, leg.stat, leg.dir);
       if (v) {
         const tone: BcSignal['tone'] = v.tone === 'agree' ? 'for' : v.tone === 'against' ? (v.n >= 2 ? 'against' : 'info') : 'info';
-        out.push({ src: 'bd', tone, label: `🎙 ${v.tone === 'agree' ? '✓' : v.tone === 'against' ? '✗' : '⇅'} ${v.n}/${v.of}`, tip: `${v.tone === 'split' ? 'The breakdowns split on this' : v.tone === 'agree' ? `${v.n} of ${v.of} breakdowns lean ${D} too` : `${v.n} of ${v.of} breakdowns lean ${v.signal.dir.toUpperCase()}`}${v.why ? `: ${v.why}` : ''}.${tone === 'info' && v.tone === 'against' ? ' One analyst only, so it isn’t counted against.' : ''}` });
+        out.push({ src: 'bd', tone, label: `${LINE_ICON.mic} ${v.tone === 'agree' ? '✓' : v.tone === 'against' ? '✗' : '⇅'} ${v.n}/${v.of}`, tip: `${v.tone === 'split' ? 'The breakdowns split on this' : v.tone === 'agree' ? `${v.n} of ${v.of} breakdowns lean ${D} too` : `${v.n} of ${v.of} breakdowns lean ${v.signal.dir.toUpperCase()}`}${v.why ? `: ${v.why}` : ''}.${tone === 'info' && v.tone === 'against' ? ' One analyst only, so it isn’t counted against.' : ''}` });
       }
     }
     // ⚑ checks on this stat
@@ -28626,13 +28626,13 @@ const apexAttr = (t: string): string => t.replace(/&/g, '&amp;').replace(/"/g, '
 function apexChipHtml(f: AnalyzerFighter): string {
   const legs = apexUnderLegs(f);
   if (!legs.length) return '';
-  return `<span class="style-matchup-chip fi-chip fi-apex" title="${apexAttr(apexTip(legs))}">🏟 APEX${legs.length > 1 ? ` ·${legs.length}` : ''}</span>`;
+  return `<span class="style-matchup-chip fi-chip fi-apex" title="${apexAttr(apexTip(legs))}">${LINE_ICON.arena} APEX${legs.length > 1 ? ` ·${legs.length}` : ''}</span>`;
 }
 /** On a Best Picks row, when the pick is one of those unders. */
 function apexPickChipHtml(f: AnalyzerFighter, source: string, lean: string, line: number | null | undefined): string {
   if (apexCardNow !== true || lean !== 'under' || !(APEX_STATS as readonly string[]).includes(source)) return '';
   const stat = source as ApexStat;
-  return `<span class="bp-apex" title="${apexAttr(apexTip([{ stat, line: Number.isFinite(Number(line)) ? Number(line) : null }]))}">🏟 APEX</span>`;
+  return `<span class="bp-apex" title="${apexAttr(apexTip([{ stat, line: Number.isFinite(Number(line)) ? Number(line) : null }]))}">${LINE_ICON.arena} APEX</span>`;
 }
 
 /** 702 — the chip's record: the model's TD, CTRL and FT unders (one read per fighter
@@ -28703,7 +28703,7 @@ function apexUnderScorecardHtml(
     : ['LEANS THAT WAY', `${-gap} pts below, not clear yet`];
   const byStat = (st: ApexStat): string => `${frac(rec(A.filter(g => g.stat === st)))} · ${frac(rec(O.filter(g => g.stat === st)))}`;
   const cols: Array<[string, string, string]> = [
-    ['🏟 FLAGGED UNDERS', frac(ra), `${pct(ra)} · ${cards(A)} Apex card${cards(A) === 1 ? '' : 's'}`],
+    [`${LINE_ICON.arena} FLAGGED UNDERS`, frac(ra), `${pct(ra)} · ${cards(A)} Apex card${cards(A) === 1 ? '' : 's'}`],
     ['SAME UNDERS ELSEWHERE', frac(ro), `${pct(ro)} · ${cards(O)} card${cards(O) === 1 ? '' : 's'} · the rate to compare`],
     ['TD', byStat('td'), 'Apex · elsewhere'],
     ['CTRL', byStat('ctrl'), 'Apex · elsewhere'],
@@ -31968,9 +31968,9 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
     } catch { /* no log yet */ }
     const bd = bdLeanRecord(result[BD_LEANS_KEY]);
     const win = bd.byStat['WIN'] || [0, 0];
-    cands.push({ id: 'bd-consensus', icon: '🎙', title: 'Breakdown leans two or more analysts agree on', what: 'The YouTube breakdowns’ prop leans (not their winner picks) where at least two sources point the same way.', hit: bd.hits - win[0], n: bd.hits - win[0] + bd.misses - win[1], extra: `against the model ${bd.modelAgainst[0]}/${bd.modelAgainst[0] + bd.modelAgainst[1]}`, inModel: promoOn('bd-consensus'), kind: 'bd' });
+    cands.push({ id: 'bd-consensus', icon: LINE_ICON.mic, title: 'Breakdown leans two or more analysts agree on', what: 'The YouTube breakdowns’ prop leans (not their winner picks) where at least two sources point the same way.', hit: bd.hits - win[0], n: bd.hits - win[0] + bd.misses - win[1], extra: `against the model ${bd.modelAgainst[0]}/${bd.modelAgainst[0] + bd.modelAgainst[1]}`, inModel: promoOn('bd-consensus'), kind: 'bd' });
     const sc = scoutRecord(result[SC_LEANS_KEY]);
-    cands.push({ id: 'scout', icon: '🔎', title: 'Scout reads (FightingStats)', what: 'One read per prop from the matchup reports, in the model since v74.', hit: sc.hits, n: sc.hits + sc.misses, extra: `against the model ${sc.against[0]}/${sc.against[0] + sc.against[1]}`, inModel: promoOn('scout'), kind: 'scout' });
+    cands.push({ id: 'scout', icon: LINE_ICON.search, title: 'Scout reads (FightingStats)', what: 'One read per prop from the matchup reports, in the model since v74.', hit: sc.hits, n: sc.hits + sc.misses, extra: `against the model ${sc.against[0]}/${sc.against[0] + sc.against[1]}`, inModel: promoOn('scout'), kind: 'scout' });
     const pct = (h: number, n: number): string => (n ? `${Math.round((h / n) * 100)}%` : '—');
     const byRate = (c: Cand): boolean => c.n >= PROMO_MIN_N && c.hit / c.n >= PROMO_MIN_RATE;
     // 685: a Challenger also has to clear the luck gate across every Challenger.
@@ -34589,7 +34589,7 @@ your own ${c.own.hit}/${c.own.n} · taken ${c.taken.hit}/${c.taken.n} · skipped
     ${(() => { const st = stabilitySectionHtml(); return st.n ? cSec('lean-stability', '', '', 'Lean Stability', `<span style="font-size:10px;color:var(--text-muted)">${st.summary} · do leans that change sides hit worse?</span>`, st.html, 'margin-bottom:12px') : ''; })()}
     ${ssStackBoard.html ? cSec('ss-stack-score', '', '', 'SS Stack Scorecard', `<span style="font-size:10px;color:var(--text-muted)">${ssStackBoard.summary}</span>`, ssStackBoard.html, 'margin-bottom:12px') : ''}
     ${chipBoard.html ? cSec('chip-score', '', '', 'Chip Scorecard', `<span style="font-size:10px;color:var(--text-muted)">${chipBoard.summary} · does each Best Picks chip point the right way?</span>`, chipBoard.html, 'margin-bottom:12px') : ''}
-    ${apexBoard.html ? cSec('apex-unders', '', '', '🏟 Apex Unders', `<span style="font-size:10px;color:var(--text-muted)">${apexBoard.summary} · TD, CTRL and FT unders by venue</span>`, apexBoard.html, 'margin-bottom:12px') : ''}
+    ${apexBoard.html ? cSec('apex-unders', '', '', `${LINE_ICON.arena} Apex Unders`, `<span style="font-size:10px;color:var(--text-muted)">${apexBoard.summary} · TD, CTRL and FT unders by venue</span>`, apexBoard.html, 'margin-bottom:12px') : ''}
     ${fpTargetBoard.html ? cSec('fp-target-score', '', '', 'FP Target Scorecard', `<span style="font-size:10px;color:var(--text-muted)">${fpTargetBoard.summary}</span>`, fpTargetBoard.html, 'margin-bottom:12px') : ''}
     ${versionLeagueHtml.n ? cSec('version-league', '', '', 'Model Versions', `<span style="font-size:10px;color:var(--text-muted)">${versionLeagueHtml.summary} · each model version's board on the cards it ran</span>`, versionLeagueHtml.html, 'margin-bottom:12px') : ''}
     ${predictionsHtml}
@@ -47372,6 +47372,9 @@ const LINE_ICON = {
   hourglass: '<svg class="lic" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h10M7 21h10M8 3c0 4.5 8 4.5 8 9s-8 4.5-8 9M16 3c0 4.5-8 4.5-8 9s8 4.5 8 9"/></svg>',
   chain: '<svg class="lic" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></svg>',
   paw: '<svg class="lic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.5c-3 0-5-1.5-5-3.5 0-2.4 2.6-4.5 5-4.5s5 2.1 5 4.5c0 2-2 3.5-5 3.5z"/><ellipse cx="5.6" cy="10.8" rx="1.6" ry="2"/><ellipse cx="9.3" cy="6.6" rx="1.6" ry="2.1"/><ellipse cx="14.7" cy="6.6" rx="1.6" ry="2.1"/><ellipse cx="18.4" cy="10.8" rx="1.6" ry="2"/></svg>',
+  // 946: the three outside-read marks — breakdowns (🎙), scout reads (🔎 uses search) and the Apex venue (🏟)
+  mic: '<svg class="lic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a3 3 0 0 0-3 3v5a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3z"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M8.5 21h7"/></svg>',
+  arena: '<svg class="lic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9c0-2 4-3.5 9-3.5S21 7 21 9v6.5c0 2-4 3.5-9 3.5s-9-1.5-9-3.5z"/><path d="M3 9c0 2 4 3.5 9 3.5S21 11 21 9M8 12.2v6.4M16 12.2v6.4"/></svg>',
   // 944: Parlay Lab finders and the lift chip
   target: '<svg class="lic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18z"/><path d="M12 16.5a4.5 4.5 0 1 0 0-9 4.5 4.5 0 0 0 0 9z"/><path d="M12 12.5a.5.5 0 1 0 0-1 .5.5 0 0 0 0 1z"/></svg>',
   dice: '<svg class="lic" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4h10a3 3 0 0 1 3 3v10a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3V7a3 3 0 0 1 3-3z"/><circle cx="8.8" cy="8.8" r="1.3" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.3" fill="currentColor" stroke="none"/><circle cx="15.2" cy="15.2" r="1.3" fill="currentColor" stroke="none"/></svg>',
@@ -52218,7 +52221,7 @@ function breakdownChipHtml(f: AnalyzerFighter): string {
     .map(s => `<i class="bd-sig bd-${s.dir}">${BD_STAT_LABEL[s.stat]} ${bdArrow(s)}${s.dir !== 'split' && s.of > 1 ? `<sub>${s.n}/${s.of}</sub>` : ''}</i>`).join('');
   const tip = `${doc?.sources.length || 0} breakdown${doc?.sources.length === 1 ? '' : 's'}: ${fight.picks.map(p => `${p.src.toUpperCase()} ${p.pick || 'no pick'}${p.method ? ` (${p.method})` : ''}`).join(' · ')}. Open the notes for this fight.`;
   const tone = fight.status === 'off' ? 'off' : fight.consensus ? (bdSurname(fight.consensus) && fnNormName(fight.consensus) === fnNormName(f.name) ? 'mine' : 'theirs') : 'split';
-  return `<div class="bd-chips"><button type="button" class="bd-chip bd-${tone}" data-bd-open="${bdEsc(f.name)}" title="${bdEsc(tip)}">🎙 ${bdEsc(pick)}</button>${leanHtml}${mine}${scoutChipsHtml(f, fight, doc)}</div>`;
+  return `<div class="bd-chips"><button type="button" class="bd-chip bd-${tone}" data-bd-open="${bdEsc(f.name)}" title="${bdEsc(tip)}">${LINE_ICON.mic} ${bdEsc(pick)}</button>${leanHtml}${mine}${scoutChipsHtml(f, fight, doc)}</div>`;
 }
 
 /** 629: the fighter's scout reads (and his fight's FT read), each saying what it did to the model's lean. */
@@ -52236,7 +52239,7 @@ function scoutChipsHtml(f: AnalyzerFighter, fight: BdFight, doc: BdNotes | null)
       : dir === r.dir ? `The model leans ${dir.toUpperCase()} too, so its confidence goes up ${SCOUT_AGREE_CONF}.`
       : `The model leans ${dir.toUpperCase()}, so its confidence goes down ${SCOUT_AGAINST_CONF}.`;
     const tip = `${who}${doc?.scoutSource?.asOf ? ` (as of ${doc.scoutSource.asOf})` : ''}: ${r.stat === 'ft' ? 'fight time' : BD_STAT_LABEL[r.stat]} ${r.dir.toUpperCase()}${r.why ? `, ${r.why}` : ''}. ${effect} ${scoutRecordText()}`;
-    return `<i class="sc-chip sc-${r.dir}${dir ? (dir === r.dir ? ' sc-agree' : ' sc-against') : ''}" title="${bdEsc(tip)}">🔎 ${BD_STAT_LABEL[r.stat]} ${r.dir === 'over' ? '▲' : '▼'}</i>`;
+    return `<i class="sc-chip sc-${r.dir}${dir ? (dir === r.dir ? ' sc-agree' : ' sc-against') : ''}" title="${bdEsc(tip)}">${LINE_ICON.search} ${BD_STAT_LABEL[r.stat]} ${r.dir === 'over' ? '▲' : '▼'}</i>`;
   }).join('');
 }
 
@@ -52248,7 +52251,7 @@ function scoutPickChipHtml(f: AnalyzerFighter, src: string, dir: string): string
   const tip = v.agree
     ? `${who} reads ${dir.toUpperCase()} too${v.read.why ? `: ${v.read.why}` : ''}. That added ${SCOUT_AGREE_CONF} to this pick's confidence (model v74). ${scoutRecordText()}`
     : `${who} reads ${v.read.dir.toUpperCase()}, against this pick${v.read.why ? `: ${v.read.why}` : ''}. That took ${SCOUT_AGAINST_CONF} off this pick's confidence (model v74). ${scoutRecordText()}`;
-  return `<span class="sc-pick ${v.agree ? 'sc-agree' : 'sc-against'}" data-bd-open="${bdEsc(f.name)}" title="${bdEsc(tip)}">🔎 ${v.agree ? '✓' : '✗'}</span>`;
+  return `<span class="sc-pick ${v.agree ? 'sc-agree' : 'sc-against'}" data-bd-open="${bdEsc(f.name)}" title="${bdEsc(tip)}">${LINE_ICON.search} ${v.agree ? '✓' : '✗'}</span>`;
 }
 
 /** 616: the card's leans on this fighter, his winner lean, and his fight's time. */
@@ -52264,7 +52267,7 @@ const bdLeanResult = (l: BdLean): string => l.result === 'hit' ? '✓' : l.resul
 function bdLeanChipHtml(l: BdLean, name: string): string {
   const res = bdLeanResult(l);
   const tip = `Breakdown lean: ${l.n} of ${l.of} breakdowns ${l.stat === 'ml' ? `pick ${l.fighter} to win` : `lean ${l.dir.toUpperCase()}${l.fighter ? ` on ${l.fighter}` : ' on the fight time'}`}${l.line != null ? ` (${l.book} ${l.line})` : ''}${l.why ? `: ${l.why}` : ''}.${l.model ? ` The model reads ${l.model.lean.toUpperCase()} (${l.model.conf}%).` : ''} Tracked for the breakdown record; it doesn't change the model.`;
-  return `<button type="button" class="bd-lean bd-lr-${l.result || 'open'}" data-bd-open="${bdEsc(name)}" title="${bdEsc(tip)}">🎙 LEAN ${bdEsc(bdLeanBet(l))}${res ? ` <b>${res}</b>` : ''}</button>`;
+  return `<button type="button" class="bd-lean bd-lr-${l.result || 'open'}" data-bd-open="${bdEsc(name)}" title="${bdEsc(tip)}">${LINE_ICON.mic} LEAN ${bdEsc(bdLeanBet(l))}${res ? ` <b>${res}</b>` : ''}</button>`;
 }
 
 /** 813: the record line as stat tiles (first tile is the overall record, lit gold). Looks only. */
@@ -52300,7 +52303,7 @@ function bdLeansHtml(): string {
     ? bdRecTilesHtml(rec.cards, [[`Record · ${rec.cards} card${rec.cards === 1 ? '' : 's'}`, [rec.hits, rec.misses]], ['Every source agreed', rec.unanimous], ['Model agreed', rec.modelAgree], ['Model the other way', rec.modelAgainst]], rec.byStat)
     : '<p class="bd-rec">No graded leans yet. The record starts after this card.</p>';
   // The record sits under the heading: it's the point of the list, and a card can carry 25+ leans.
-  return `<section class="bd-leans"><div class="bd-lh"><span>🎙 BREAKDOWN LEANS</span><em>${bdEsc(state)}</em></div>${record}${rows ? `<ul class="bd-llist">${rows}</ul>` : '<p class="bd-empty">No calls two or more breakdowns agree on yet.</p>'}</section>`;
+  return `<section class="bd-leans"><div class="bd-lh"><span>${LINE_ICON.mic} BREAKDOWN LEANS</span><em>${bdEsc(state)}</em></div>${record}${rows ? `<ul class="bd-llist">${rows}</ul>` : '<p class="bd-empty">No calls two or more breakdowns agree on yet.</p>'}</section>`;
 }
 
 // ── GLOW-UP 638 · SCOUT RECORD ──────────────────────────────────────────────
@@ -52353,7 +52356,7 @@ function scoutLeansHtml(): string {
     ? `${bdRecTilesHtml(rec.cards, [[`Record · ${rec.cards} card${rec.cards === 1 ? '' : 's'}`, [rec.hits, rec.misses]], [`Backed the model (+${SCOUT_AGREE_CONF})`, rec.agree], [`Went against it (−${SCOUT_AGAINST_CONF})`, rec.against], ['No model lean', rec.none]], rec.byStat)}
        <p class="bd-rec sc-read">${rec.against[0] + rec.against[1] ? `When a read went against the model, the read's side won ${scWl(rec.against)}${rec.against[0] > rec.against[1] ? ', so taking confidence off was right more often than not' : rec.against[0] < rec.against[1] ? ', so the model’s side won more often: those −' + SCOUT_AGAINST_CONF + 's cost it' : ''}. ` : ''}${rec.agree[0] + rec.agree[1] ? `When it backed the model, that shared side won ${scWl(rec.agree)}.` : ''}</p>`
     : '<p class="bd-rec">No graded scout reads yet. The record starts after this card.</p>';
-  return `<section class="bd-leans sc-leans"><div class="bd-lh"><span>🔎 SCOUT READS · ${bdEsc(scoutSourceName(bdDoc()))}</span><em>${bdEsc(state)}</em></div>${record}${rows ? `<ul class="bd-llist">${rows}</ul>` : ''}</section>`;
+  return `<section class="bd-leans sc-leans"><div class="bd-lh"><span>${LINE_ICON.search} SCOUT READS · ${bdEsc(scoutSourceName(bdDoc()))}</span><em>${bdEsc(state)}</em></div>${record}${rows ? `<ul class="bd-llist">${rows}</ul>` : ''}</section>`;
 }
 
 /** A Best Picks row's mark: the breakdowns lean the same way (or the other way) on this pick. */
@@ -52364,9 +52367,9 @@ function bdPickChipHtml(f: AnalyzerFighter, src: string, dir: string): string {
   // 617: two or more agreeing is a breakdown lean, so the model and the analysts
   // agree: the gold mark, and the row counts toward 🎙 BACKED.
   if (bdBacks(bdDoc(), f.name, src, dir)) {
-    return `<span class="bd-pick bd-backed" data-bd-open="${bdEsc(f.name)}" title="${bdEsc(`Backed: ${v.n} of ${v.of} breakdowns lean ${dir.toUpperCase()} too${v.why ? ` (${v.why})` : ''}, so the model and the analysts agree. ${bdBackedRecordText()} Display only; it doesn't change the pick.`)}">🎙 ✓ ${v.n}/${v.of}</span>`;
+    return `<span class="bd-pick bd-backed" data-bd-open="${bdEsc(f.name)}" title="${bdEsc(`Backed: ${v.n} of ${v.of} breakdowns lean ${dir.toUpperCase()} too${v.why ? ` (${v.why})` : ''}, so the model and the analysts agree. ${bdBackedRecordText()} Display only; it doesn't change the pick.`)}">${LINE_ICON.mic} ✓ ${v.n}/${v.of}</span>`;
   }
-  const label = v.tone === 'split' ? '🎙 ⇅' : v.tone === 'agree' ? `🎙 ✓${v.of > 1 ? ` ${v.n}/${v.of}` : ''}` : `🎙 ✗${v.of > 1 ? ` ${v.n}/${v.of}` : ''}`;
+  const label = v.tone === 'split' ? `${LINE_ICON.mic} ⇅` : v.tone === 'agree' ? `${LINE_ICON.mic} ✓${v.of > 1 ? ` ${v.n}/${v.of}` : ''}` : `${LINE_ICON.mic} ✗${v.of > 1 ? ` ${v.n}/${v.of}` : ''}`;
   const what = v.tone === 'split' ? 'The breakdowns split on this' : v.tone === 'agree' ? `The breakdowns lean ${dir.toUpperCase()} too` : `The breakdowns lean ${v.signal.dir.toUpperCase()}, against this pick`;
   return `<span class="bd-pick bd-${v.tone}" data-bd-open="${bdEsc(f.name)}" title="${bdEsc(`${what}${v.of > 1 ? ` (${v.n} of ${v.of} sources)` : ''}${v.why ? `: ${v.why}` : ''}. Display only; it doesn't change the pick.`)}">${label}</span>`;
 }
@@ -52401,7 +52404,7 @@ function bdFightHtml(f: BdFight, srcNames: Record<string, string>, scoutName = '
   const picks = f.picks.map(p => `<li><span class="bd-src">${bdEsc(srcNames[p.src] || p.src)}</span><span class="bd-pk">${p.pick ? `<b>${bdEsc(prettyName(p.pick))}</b>` : 'no pick'}${p.method ? ` · ${bdEsc(p.method)}` : ''}${p.note ? ` <i>${bdEsc(p.note)}</i>` : ''}</span>${p.conf ? `<span class="bd-conf bd-c-${p.conf}">${p.conf === 'solid' ? 'confident' : p.conf}</span>` : ''}</li>`).join('');
   const sigs = f.signals.map(sg => `<li class="bd-s bd-${sg.dir}"><span class="bd-sk">${BD_STAT_LABEL[sg.stat]} ${bdArrow(sg)}</span><span class="bd-sw">${sg.fighter ? `<b>${bdEsc(prettyName(sg.fighter))}</b> ` : ''}${bdEsc(sg.why || '')}${sg.dir !== 'split' ? ` <em class="bd-n${sg.n >= 2 && sg.n === sg.of ? ' all' : ''}">${sg.n}/${sg.of}</em>` : ''}</span></li>`).join('');
   // 629: the scout reads, which (unlike the signals above) move the model.
-  const scouts = (Array.isArray(f.scout) ? f.scout : []).filter(r => r && (r.dir === 'over' || r.dir === 'under')).map(r => `<li class="bd-s bd-${r.dir}"><span class="bd-sk">🔎 ${BD_STAT_LABEL[r.stat]} ${r.dir === 'over' ? '▲' : '▼'}</span><span class="bd-sw">${r.fighter ? `<b>${bdEsc(prettyName(r.fighter))}</b> ` : ''}${bdEsc(r.why || '')} <em class="sc-src">${bdEsc(scoutName)}</em></span></li>`).join('');
+  const scouts = (Array.isArray(f.scout) ? f.scout : []).filter(r => r && (r.dir === 'over' || r.dir === 'under')).map(r => `<li class="bd-s bd-${r.dir}"><span class="bd-sk">${LINE_ICON.search} ${BD_STAT_LABEL[r.stat]} ${r.dir === 'over' ? '▲' : '▼'}</span><span class="bd-sw">${r.fighter ? `<b>${bdEsc(prettyName(r.fighter))}</b> ` : ''}${bdEsc(r.why || '')} <em class="sc-src">${bdEsc(scoutName)}</em></span></li>`).join('');
   return `<article class="bd-fight${f.status === 'off' ? ' is-off' : ''}" data-bd-f1="${bdEsc(f.f1)}" data-bd-f2="${bdEsc(f.f2)}">
     <header class="bd-fh"><span class="bd-names">${bdEsc(prettyName(f.f1))} <small>vs</small> ${bdEsc(prettyName(f.f2))}</span>${head}</header>
     <ul class="bd-picks">${picks}</ul>
