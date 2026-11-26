@@ -73,6 +73,21 @@ export function fpStyleProfile(fights: FightResult[] | null | undefined): FpStyl
   };
 }
 
+/** How the study's high-line favourites went (30 cards, 04-18 to 11-21): those who wrestle
+ *  and finish, and every other favourite. Pick6, Underdog and Betr FP lines don't push. */
+export const FP_STYLE_RECORD: Readonly<Record<'over' | 'under', { over: number; n: number }>> = {
+  over: { over: 32, n: 41 },
+  under: { over: 54, n: 143 },
+};
+
+/** One of his own FP legs against the v98 call (Parlay Lab slip, Bet Check): whether his
+ *  side goes with it, and how often his side won on the study's lines. */
+export function fpStyleLegRead(call: FpStyleCall, dir: 'over' | 'under'): { agree: boolean; hit: number; n: number; pct: number } {
+  const r = FP_STYLE_RECORD[call.side];
+  const hit = dir === 'over' ? r.over : r.n - r.over;
+  return { agree: dir === call.side, hit, n: r.n, pct: Math.round(hit / r.n * 100) };
+}
+
 /** The v98 side for one FP line: over for a favourite who wrestles and finishes, under for
  *  any other favourite, null off the high lines, off the three books, for a fighter who is
  *  not a -160 favourite, or with fewer than 3 UFC fights on record. */

@@ -1,7 +1,7 @@
 // MODEL v98 · checks the FP style call (services/fp-style.ts). Run after `npm run build`:
 //   node dev/test-fp-style.mjs
 import assert from 'node:assert/strict';
-import { fpStyleCall, fpStyleProfile, FP_STYLE_HIGH_LINE } from '../dist/services/fp-style.js';
+import { fpStyleCall, fpStyleProfile, fpStyleLegRead, FP_STYLE_HIGH_LINE, FP_STYLE_RECORD } from '../dist/services/fp-style.js';
 
 const fight = (date, o) => ({ opp: 'X', date, timeSecs: 900, td: 0, ctrlSecs: 0, result: 'win', method: 'U-DEC', ...o });
 // A wrestler-finisher: 3 TD and 5:00 control a fight, 3 of 4 wins by finish.
@@ -48,4 +48,10 @@ assert.equal(fpStyleProfile([...wrestler].reverse()).n, 4);
 assert.equal(fpStyleProfile([...wrestler, fight('Jan 1, 2026', { timeSecs: 0, td: 9 })]).td15, 3);
 // The cuts the brain note quotes.
 assert.deepEqual(FP_STYLE_HIGH_LINE, { pick6: 79.5, underdog: 89.99, betr: 95.5 });
-console.log('FP style call (v98): over for wrestler-finisher favourites on high lines, under for the rest, silent elsewhere: passed.');
+// His own legs against the call (Parlay Lab slip, Bet Check): the record of his side.
+assert.deepEqual(FP_STYLE_RECORD, { over: { over: 32, n: 41 }, under: { over: 54, n: 143 } });
+assert.deepEqual(fpStyleLegRead(call(), 'over'), { agree: true, hit: 32, n: 41, pct: 78 });
+assert.deepEqual(fpStyleLegRead(call(), 'under'), { agree: false, hit: 9, n: 41, pct: 22 });
+assert.deepEqual(fpStyleLegRead(call({ fights: striker }), 'over'), { agree: false, hit: 54, n: 143, pct: 38 });
+assert.deepEqual(fpStyleLegRead(call({ fights: striker }), 'under'), { agree: true, hit: 89, n: 143, pct: 62 });
+console.log('FP style call (v98): over for wrestler-finisher favourites on high lines, under for the rest, silent elsewhere; his own legs read against it: passed.');

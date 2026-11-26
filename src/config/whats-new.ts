@@ -15,6 +15,11 @@ export interface WhatsNewEntry {
 }
 
 export const WHATS_NEW: WhatsNewEntry[] = [
+  {
+    id: '973', date: '2026-11-26', title: 'Your own FP legs get the v98 check',
+    text: 'An FP leg on a high Pick6 (79.5+), Underdog (89.99+) or Betr (95.5+) line on a −160 or shorter favourite now shows what the v98 style call says about it, whichever side you picked. A green STYLE chip means your side goes with the call and an amber one means it doesn’t, with how often the call’s side won on lines that high since April: overs on favourites who wrestle and finish 32 of 41, unders on other favourites 89 of 143. Hover or tap the chip for his takedowns, control and finishes. In Bet Check it counts like any other source, except when the model’s lean already is that call, so it never counts twice. No lean changes.',
+    where: 'Parlay Lab › your slip, My Bets › Bet Check',
+  },
   { id: '972', date: '2026-11-26', title: 'Phone: Fair Value and Opponent Activity fit their column', text: 'On the phone, Fair Value Generator put its four model projections in one row, so Historical was cut in half and Style was off the panel. They sit two by two now. Opponent Activity Context\'s 4/8 style counts ran past the edge and now fit.', where: 'Phone › fighter page › Fair Value Generator, Opponent Activity Context' },
   {
     id: '971', date: '2026-11-26', title: 'Tap a control estimate to see why',

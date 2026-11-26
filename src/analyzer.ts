@@ -61,7 +61,7 @@ import { LOCK_COUNT, pickLocks, lockRank, lockConfBand, lockKindKey, lockCutoffM
 import { archiveCardDays, cardDayOf, cardHasStarted, localDay, preCardSnaps } from './services/snap-cutoff.js';
 import { keepSnapshots } from './services/snap-keep.js';
 import { staleRoster } from './services/stale-roster.js';
-import { fpStyleCall, type FpStyleCall } from './services/fp-style.js';
+import { fpStyleCall, fpStyleLegRead, type FpStyleCall } from './services/fp-style.js';
 import { atlasFightsReady, atlasMatch, atlasPair, loadAtlasFights, ATLAS_K, type AtlasStat } from './services/corr-atlas.js';
 import { loadTmLines, tmFeatures, tmHistory, tmLine, TM_BLEND, type TmStat } from './services/tm-lines.js';
 import ODDS_HISTORY from './data/odds-history.js';
@@ -13896,10 +13896,14 @@ function fpStyleCallFor(f: AnalyzerFighter, book: SourcePlatformKey | null, line
   return fpStyleCall({ book, line, moneyline: ml, fights });
 }
 function fpStyleRuleId(call: FpStyleCall): ModelRuleId { return call.side === 'over' ? 'v98-over' : 'v98-under'; }
-function fpStyleReason(call: FpStyleCall, book: SourcePlatformKey | null, off: boolean): LeanReason {
+/** "2.4 takedowns and 4:10 control per 15 min over his last 8 fights, 5 of 6 wins by finish" */
+function fpStyleText(call: FpStyleCall): string {
   const p = call.profile;
   const cs = Math.round(p.ctrl15);
-  const style = `${p.td15.toFixed(1)} takedowns and ${Math.floor(cs / 60)}:${String(cs % 60).padStart(2, '0')} control per 15 min over his last ${p.n} fights, ${p.finishWins} of ${p.wins} wins by finish`;
+  return `${p.td15.toFixed(1)} takedowns and ${Math.floor(cs / 60)}:${String(cs % 60).padStart(2, '0')} control per 15 min over his last ${p.n} fights, ${p.finishWins} of ${p.wins} wins by finish`;
+}
+function fpStyleReason(call: FpStyleCall, book: SourcePlatformKey | null, off: boolean): LeanReason {
+  const style = fpStyleText(call);
   const where = `a high ${FP_STYLE_BOOK_NAME[book as SourcePlatformKey] ?? 'FP'} line (${call.cut}+)`;
   if (off) return { icon: 'neu', text: `The v98 style call says ${call.side} on ${where} (${style}), but it is switched off: its side stopped beating the model's on recent cards` };
   return call.side === 'over'
@@ -13947,6 +13951,33 @@ function fpStyleBookLean(f: AnalyzerFighter, book: SourcePlatformKey, line: numb
   if (_rulesOff.has(id) || call.side === (kept ? kept.lean : 'under')) return kept;
   if (shouldSkipFpSideForFighter(f, 'fp', call.side, book)) return kept;
   return { ...raw, lean: call.side, conf: call.side === 'over' ? FP_STYLE_OVER_CONF : FP_STYLE_UNDER_CONF, rule: id, ruleShadow: undefined, reasons: [fpStyleReason(call, book, false), ...(raw.reasons || [])] };
+}
+
+// The v98 call on his own FP legs (Parlay Lab slip, My Bets › Bet Check): the style call at
+// the leg's own book and line, and how often his side won on the study's high lines. A check
+// when his side goes with it, a warning when it doesn't. Silent off the high lines, off the
+// three books, for a fighter who isn't a -160 favourite, and while that half of the rule is
+// switched off. Display only: it changes no lean and no slip.
+type FpStyleLegCheck = { call: FpStyleCall; agree: boolean; hit: number; n: number; pct: number; tip: string };
+function fpStyleLegCheck(f: AnalyzerFighter, book: string | null | undefined, line: number | null | undefined, dir: 'over' | 'under'): FpStyleLegCheck | null {
+  if (!book || line == null || !FP_STYLE_BOOK_NAME[book as SourcePlatformKey]) return null;
+  const call = fpStyleCallFor(f, book as SourcePlatformKey, line);
+  if (!call || _rulesOff.has(fpStyleRuleId(call))) return null;
+  const r = fpStyleLegRead(call, dir);
+  const p = call.profile;
+  const who = call.side === 'over' ? 'wrestles and finishes'
+    : p.grappler ? 'wrestles but doesn’t finish enough' : p.finisher ? 'finishes but doesn’t wrestle enough' : 'neither wrestles nor finishes enough';
+  const tip = `The v98 style call says ${call.side.toUpperCase()} on a high ${FP_STYLE_BOOK_NAME[book as SourcePlatformKey]} FP line (${call.cut}+): a ${call.moneyline} favourite who ${who} (${fpStyleText(call)}). `
+    + `${call.side === 'over' ? 'Favourites who wrestle and finish' : 'Favourites who don’t both wrestle and finish'} went ${dir} ${r.hit} of ${r.n} (${r.pct}%) on those lines${r.agree ? '' : `, and you hold the ${dir.toUpperCase()}`}.`;
+  return { call, ...r, tip };
+}
+/** The chip on a Parlay Lab slip leg, beside 748's scratch chip. */
+function fpStyleSlipChipHtml(l: ParlayLeg, lf: AnalyzerFighter, book: string | null | undefined): string {
+  if (l.stat !== 'fp') return '';
+  const c = fpStyleLegCheck(lf, book, l.line, l.direction);
+  if (!c) return '';
+  const callPct = c.agree ? c.pct : 100 - c.pct;
+  return `<span class="lw-chip sr-chip ${c.agree ? 'lw-k-back' : 'sr-shaky'}" title="${lwEsc(c.tip)}">${c.agree ? LINE_ICON.check : LINE_ICON.warn} STYLE ${c.call.side.toUpperCase()} ${callPct}%</span>`;
 }
 
 function applyWeightMissToFighter(fighter: AnalyzerFighter): void {
@@ -22474,7 +22505,7 @@ function renderParlayLab(container: HTMLElement): void {
         const clip = parlayLegClip(l, lf);
         return `<div class="parlay-slip-leg${l.offBoard ? ' off-board' : ''}">
           <span class="parlay-slip-remove" data-parlay-remove="${key}" title="Remove leg">✕</span>
-          <span class="bp-avatar bp-avatar-sm"><span class="bp-avatar-flag bp-avatar-initials" aria-hidden="true">${tpEsc(fighterInitials(l.fighter))}</span><img class="bp-avatar-img" data-name="${l.fighter}" alt="" /></span><span class="parlay-leg-name" style="flex:1">${prettyName(l.fighter)}</span>${scratchRiskChipHtml(l.fighter, l.opponent)}${scratchSwapBtnHtml(l, pk, key)}${offTag}
+          <span class="bp-avatar bp-avatar-sm"><span class="bp-avatar-flag bp-avatar-initials" aria-hidden="true">${tpEsc(fighterInitials(l.fighter))}</span><img class="bp-avatar-img" data-name="${l.fighter}" alt="" /></span><span class="parlay-leg-name" style="flex:1">${prettyName(l.fighter)}</span>${scratchRiskChipHtml(l.fighter, l.opponent)}${fpStyleSlipChipHtml(l, lf, pk)}${scratchSwapBtnHtml(l, pk, key)}${offTag}
           <span class="parlay-leg-dir ${l.direction}">${l.direction.toUpperCase()}</span>
           <span class="parlay-leg-stat src-${l.stat}">${l.stat === 'ss_r1' ? 'R1 SS' : l.stat.toUpperCase()}</span>
           <span class="parlay-leg-line">${l.line}</span>
@@ -28546,6 +28577,15 @@ function betCheckSignals(leg: BcLeg): BcSignal[] {
         out.push({ src: 'bd', tone, label: `${LINE_ICON.mic} ${v.tone === 'agree' ? '✓' : v.tone === 'against' ? '✗' : '⇅'} ${v.n}/${v.of}`, tip: `${v.tone === 'split' ? 'The breakdowns split on this' : v.tone === 'agree' ? `${v.n} of ${v.of} breakdowns lean ${D} too` : `${v.n} of ${v.of} breakdowns lean ${v.signal.dir.toUpperCase()}`}${v.why ? `: ${v.why}` : ''}.${tone === 'info' && v.tone === 'against' ? ' One analyst only, so it isn’t counted against.' : ''}` });
       }
     }
+    // The v98 style call at his book and line (high FP lines on Pick6, Underdog, Betr). When
+    // the model's lean above already is that call, it is shown but counted once.
+    if (leg.stat === 'fp') {
+      const c = fpStyleLegCheck(f, leg.book, leg.line, leg.dir);
+      if (c) {
+        const same = now?.rule === fpStyleRuleId(c.call);
+        out.push({ src: 'style', tone: same ? 'info' : c.agree ? 'for' : 'against', label: `STYLE ${c.agree ? '✓' : '✗'} ${c.call.side.toUpperCase()} ${c.agree ? c.pct : 100 - c.pct}%`, tip: `${c.tip}${same ? ' The model’s lean is this call, so it counts once.' : ''}` });
+      }
+    }
     // ⚑ checks on this stat
     for (const spec of SHADOW_CHALLENGERS) {
       if (!PLAYBOOK_CHECK_IDS.has(spec.id)) continue;
@@ -28689,7 +28729,7 @@ function betCheckSection(result: Record<string, unknown>, resolve: BcResolve, ev
   const evName = cardWeekKey(upcomingEventName || '') === wk ? upcomingEventName : evKey.replace(/\b\w/g, ch => ch.toUpperCase()).replace(/\bUfc\b/g, 'UFC').replace(/\bVs\b/g, 'vs');
   const strip = rows.map(r => `<i class="bc-${r.level}"></i>`).join('');
   const head = `<div class="bc-head"><div class="bc-hn"><b>${rows.length}</b><span>open leg${rows.length === 1 ? '' : 's'}</span></div><div class="bc-hmain"><div class="bc-hev">on ${q(evName)}</div><div class="bc-strip" aria-hidden="true">${strip}</div><div class="bc-keys"><span class="bc-k bc-red"><b>${red}</b> to look at again</span> <span class="bc-k bc-amber"><b>${amber}</b> with one against or a warning</span> <span class="bc-k bc-green"><b>${n('green')}</b> backed</span>${n('grey') ? ` <span class="bc-k bc-grey"><b>${n('grey')}</b> with no reads</span>` : ''}</div></div></div>`;
-  const foot = '<p class="bc-note">Red: two or more sources now point the other way. MODEL is the raw read on that stat, beside what it was when you placed the leg (or the Best Picks board that day for bets placed before this check existed). Breakdowns count against only when two or more analysts agree. A line counts once it has moved a full step (half a takedown, a minute of fight time, 1.5 strikes or 5%). Display only: nothing here changes a bet or a lean.</p>';
+  const foot = '<p class="bc-note">Red: two or more sources now point the other way. MODEL is the raw read on that stat, beside what it was when you placed the leg (or the Best Picks board that day for bets placed before this check existed). Breakdowns count against only when two or more analysts agree. STYLE is the v98 call on a high Pick6, Underdog or Betr FP line, with how often its side won since April; it counts once when the model’s lean already is that call. A line counts once it has moved a full step (half a takedown, a minute of fight time, 1.5 strikes or 5%). Display only: nothing here changes a bet or a lean.</p>';
   return { html: `<div class="bc-wrap">${head}${body}${foot}</div>`, summary: `${red ? `<span style="color:var(--red)">${red} red</span> · ` : ''}${amber} amber · ${rows.length} legs` };
 }
 
