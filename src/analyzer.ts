@@ -18703,7 +18703,7 @@ function renderBestPicks(container: HTMLElement, renderSeq = 0): Promise<void> {
       const bpRowHtml = `<div class="best-pick-row tier-${tier.label.toLowerCase()} ${typeClass}${evClass}${inSlate ? ' in-slate' : ''}${isPlaced ? ' placed' : ''}" data-jump="${f.name}"${fightAttr} title="Open fighter card">
         <span class="bp-fx" aria-hidden="true"></span>
         <div class="best-pick-rank">#${i+1}</div>
-        <div class="bp-avatar"><span class="bp-avatar-flag">${f.db?.country || '🥊'}</span><img class="bp-avatar-img" data-name="${f.name}" alt="" /></div>
+        <div class="bp-avatar"><span class="bp-avatar-flag bp-avatar-initials" aria-hidden="true">${tpEsc(fighterInitials(f.name))}</span><img class="bp-avatar-img" data-name="${f.name}" alt="" /></div>
         <div class="bp-main"><div class="best-pick-name"><span class="bp-name-txt">${prettyName(f.name)}</span>${topPickBadge}${vsTag}${scratchRiskChipHtml(f.name, f.opponent)}${comebackBadgeHtml(f.db?.history)}${(() => {
           // ── GLOW-UP 309c · the badge stack was 74% of the row ────────────────
           // MEASURED at 100% zoom on the live board: nameLine averaged 84px of a
@@ -22117,7 +22117,7 @@ function renderParlayLab(container: HTMLElement): void {
     return `<div class="parlay-leg-row${sel ? ' selected' : ''}${conflict ? ' leg-conflict' : ''}${a.leg.offBoard ? ' off-board' : ''} ${confClass}"${offRowTitle} data-parlay-key="${key}" data-fighter="${a.leg.fighter}" data-stat="${a.leg.stat}" data-dir="${a.leg.direction}">
       <span class="parlay-leg-check">${sel ? '☑' : '☐'}</span>
       <span class="plr-id">
-        <span class="bp-avatar bp-avatar-sm"><span class="bp-avatar-flag">🥊</span><img class="bp-avatar-img" data-name="${a.leg.fighter}" alt="" /></span><span class="parlay-leg-name" title="${prettyName(a.leg.fighter)}">${prettyName(a.leg.fighter)}</span>
+        <span class="bp-avatar bp-avatar-sm"><span class="bp-avatar-flag bp-avatar-initials" aria-hidden="true">${tpEsc(fighterInitials(a.leg.fighter))}</span><img class="bp-avatar-img" data-name="${a.leg.fighter}" alt="" /></span><span class="parlay-leg-name" title="${prettyName(a.leg.fighter)}">${prettyName(a.leg.fighter)}</span>
         ${vsTag}${placedTag}${backedTag(a.leg)}${offTag}${warnTag}${synTag}
       </span>
       <span class="parlay-leg-dir ${a.leg.direction}">${a.leg.direction.toUpperCase()}</span>
@@ -22202,7 +22202,7 @@ function renderParlayLab(container: HTMLElement): void {
     return `<div class="parlay-leg-row is-grouped off-board ${confClass}${parlaySelectedLegs.has(bestKey) ? ' selected' : ''}" title="Off-board. ${(head.leg.offReason || '').replace(/"/g, '&quot;')}" data-parlay-key="${bestKey}" data-fighter="${head.leg.fighter}" data-stat="${head.leg.stat}" data-dir="${dir}">
       <span class="parlay-leg-check is-multi" data-parlay-key="${bestKey}" title="${selected.length} of ${books.length} books on this prop are in your slip. Click to ${parlaySelectedLegs.has(bestKey) ? 'remove' : 'add'} ${rowIsYours ? 'the book you placed at' : `the best ${dir.toUpperCase()} entry`} (${bestBk ? (PL_BOOK_NAME[bestBk] || bestBk) : 'no book'} ${rowPick.leg.line}) — or click any book chip for that specific number.">${selected.length ? `☑<i>${selected.length}</i>` : '☐'}</span>
       <span class="plr-id">
-        <span class="bp-avatar bp-avatar-sm"><span class="bp-avatar-flag">🥊</span><img class="bp-avatar-img" data-name="${head.leg.fighter}" alt="" /></span><span class="parlay-leg-name" title="${prettyName(head.leg.fighter)}">${prettyName(head.leg.fighter)}</span>
+        <span class="bp-avatar bp-avatar-sm"><span class="bp-avatar-flag bp-avatar-initials" aria-hidden="true">${tpEsc(fighterInitials(head.leg.fighter))}</span><img class="bp-avatar-img" data-name="${head.leg.fighter}" alt="" /></span><span class="parlay-leg-name" title="${prettyName(head.leg.fighter)}">${prettyName(head.leg.fighter)}</span>
         ${vsTag}${placedTag}${backedTag(head.leg)}
       </span>
       <span class="parlay-leg-dir ${dir}">${dir.toUpperCase()}</span>
@@ -22292,7 +22292,7 @@ function renderParlayLab(container: HTMLElement): void {
     return `<div class="parlay-leg-row is-paired off-board ${confClass}${nSel ? ' selected' : ''}" title="Off-board. ${(head.leg.offReason || '').replace(/"/g, '&quot;')}" data-fighter="${head.leg.fighter}" data-stat="${head.leg.stat}">
       <span class="parlay-leg-check is-multi plr-span2" title="${nSel} of ${all.length} book${all.length === 1 ? '' : 's'} across both sides of this prop are in your slip. Both sides stay available — click a side label to take its best entry, or any book chip for that exact number.">${nSel ? `☑<i>${nSel}</i>` : '☐'}</span>
       <span class="plr-id plr-span2">
-        <span class="bp-avatar bp-avatar-sm"><span class="bp-avatar-flag">🥊</span><img class="bp-avatar-img" data-name="${head.leg.fighter}" alt="" /></span><span class="parlay-leg-name" title="${prettyName(head.leg.fighter)}">${prettyName(head.leg.fighter)}</span>
+        <span class="bp-avatar bp-avatar-sm"><span class="bp-avatar-flag bp-avatar-initials" aria-hidden="true">${tpEsc(fighterInitials(head.leg.fighter))}</span><img class="bp-avatar-img" data-name="${head.leg.fighter}" alt="" /></span><span class="parlay-leg-name" title="${prettyName(head.leg.fighter)}">${prettyName(head.leg.fighter)}</span>
         ${vsTag}${placedTag}
       </span>
       ${overCells.dirBtn}
@@ -22368,7 +22368,7 @@ function renderParlayLab(container: HTMLElement): void {
         const clip = parlayLegClip(l, lf);
         return `<div class="parlay-slip-leg${l.offBoard ? ' off-board' : ''}">
           <span class="parlay-slip-remove" data-parlay-remove="${key}" title="Remove leg">✕</span>
-          <span class="bp-avatar bp-avatar-sm"><span class="bp-avatar-flag">🥊</span><img class="bp-avatar-img" data-name="${l.fighter}" alt="" /></span><span class="parlay-leg-name" style="flex:1">${prettyName(l.fighter)}</span>${scratchRiskChipHtml(l.fighter, l.opponent)}${scratchSwapBtnHtml(l, pk, key)}${offTag}
+          <span class="bp-avatar bp-avatar-sm"><span class="bp-avatar-flag bp-avatar-initials" aria-hidden="true">${tpEsc(fighterInitials(l.fighter))}</span><img class="bp-avatar-img" data-name="${l.fighter}" alt="" /></span><span class="parlay-leg-name" style="flex:1">${prettyName(l.fighter)}</span>${scratchRiskChipHtml(l.fighter, l.opponent)}${scratchSwapBtnHtml(l, pk, key)}${offTag}
           <span class="parlay-leg-dir ${l.direction}">${l.direction.toUpperCase()}</span>
           <span class="parlay-leg-stat src-${l.stat}">${l.stat === 'ss_r1' ? 'R1 SS' : l.stat.toUpperCase()}</span>
           <span class="parlay-leg-line">${l.line}</span>
@@ -26292,7 +26292,7 @@ function renderPredictionsHtml(
       // 169, so the gesture transfers rather than being a second thing to learn.
       const fightKey = [p.fighter.toLowerCase(), (p.opponent || '').toLowerCase()].sort().join('|');
       return `<div class="pred-row pr-${p.fantasy.lean}" data-jump="${p.fighter}" data-fightkey="${fightKey.replace(/"/g, '&quot;')}" title="Open fighter card">
-        <div class="pred-fighter"><span class="pred-rank" title="${_predSort === 'card' ? 'Position on the card, main event first' : `Rank ${rowIdx + 1} of ${sorted.length} under the current sort`}">${rowIdx + 1}</span><span class="bp-avatar bp-avatar-sm"><span class="bp-avatar-flag">🥊</span><img class="bp-avatar-img" data-name="${p.fighter}" alt="" /></span><div style="min-width:0"><div class="pf-name">${prettyName(p.fighter)}</div><div class="pf-sub"><span class="pf-vs" title="vs ${prettyName(p.opponent).replace(/"/g, '&quot;')} · scheduled for ${p.scheduledRounds} rounds"><span class="pf-vs-name">vs ${prettyName(p.opponent)}</span><span class="pf-vs-r">· ${p.scheduledRounds}R</span></span>${evBadge}<button type="button" class="pbd-btn" title="How these lines were built: each stage of the predictor, with the posted line marked">≋ BUILD</button></div></div></div>
+        <div class="pred-fighter"><span class="pred-rank" title="${_predSort === 'card' ? 'Position on the card, main event first' : `Rank ${rowIdx + 1} of ${sorted.length} under the current sort`}">${rowIdx + 1}</span><span class="bp-avatar bp-avatar-sm"><span class="bp-avatar-flag bp-avatar-initials" aria-hidden="true">${tpEsc(fighterInitials(p.fighter))}</span><img class="bp-avatar-img" data-name="${p.fighter}" alt="" /></span><div style="min-width:0"><div class="pf-name">${prettyName(p.fighter)}</div><div class="pf-sub"><span class="pf-vs" title="vs ${prettyName(p.opponent).replace(/"/g, '&quot;')} · scheduled for ${p.scheduledRounds} rounds"><span class="pf-vs-name">vs ${prettyName(p.opponent)}</span><span class="pf-vs-r">· ${p.scheduledRounds}R</span></span>${evBadge}<button type="button" class="pbd-btn" title="How these lines were built: each stage of the predictor, with the posted line marked">≋ BUILD</button></div></div></div>
         ${statCell('SS', String(p.ss.line), ssColor, ssArrow, '', bookCell(p.fighter, 'ss', p.ss.line) + heldChip('ss'), '', splitMark('ss', p.ss.line, p.ss.lean), confTag(p.ss.confidence, 'SS'))}
         ${r1 ? statCell('R1 SS', String(r1.line), r1Color, r1Arrow, '', bookCell(p.fighter, 'ss_r1', r1.line) + heldChip('ss_r1'), '', splitMark('ss_r1', r1.line, r1.lean), confTag(r1.confidence, 'R1 SS')) : `<div class="pcell pcell-empty" title="Generated before MODEL v42, which added round-1 significant strikes. Regenerate to fill this in."><span class="pcell-lab">R1 SS</span><span class="pcell-val">—</span></div>`}
         ${statCell('TD', String(p.td.line), tdColor, tdArrow, '', bookCell(p.fighter, 'td', p.td.line) + heldChip('td'), '', splitMark('td', p.td.line, p.td.lean), confTag(p.td.confidence, 'TD'))}
@@ -58074,7 +58074,7 @@ function initAnalyzerCore(): void {
       paletteRun.push(() => jumpToFighterCard(name)); paletteKeys.push(`f:${name}`);
       return `
       <div class="cmd-item" data-name="${f.name}" data-i="${paletteRun.length - 1}">
-        <span class="bp-avatar bp-avatar-sm"><span class="bp-avatar-flag">${f.db?.country || '🥊'}</span><img class="bp-avatar-img" data-name="${f.name}" alt="" /></span>
+        <span class="bp-avatar bp-avatar-sm"><span class="bp-avatar-flag bp-avatar-initials" aria-hidden="true">${tpEsc(fighterInitials(f.name))}</span><img class="bp-avatar-img" data-name="${f.name}" alt="" /></span>
         <span class="cmd-item-name">${prettyName(f.name)}</span>${leanChip}
         <span class="cmd-item-meta">${f.db?.record || ''} · vs ${prettyName(f.opponent || '—')}</span>
       </div>`;
