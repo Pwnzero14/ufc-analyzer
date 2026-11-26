@@ -16,6 +16,11 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: '926', date: '2026-11-25', title: 'Best Picks before lines: when books post, and Fetch now',
+    text: 'Before any book posts lines, AI Best Picks showed one grey line. It now names the card and shows the day each book\'s lines usually first show up here (for example "Underdog Sun Nov 29, 6d out"), worked out from the line archive. It also gives the auto-fetch schedule ("Auto-fetch turns on a week out, from Sat Nov 28" or "every 4 hours, next at 8:36 PM") and a Fetch lines now button on the laptop. A book whose usual day has passed shows its day in gold.',
+    where: 'AI Best Picks, before lines post',
+  },
+  {
     id: '925', date: '2026-11-25', title: 'Digest buttons say what they do',
     text: 'The post-card digest\'s toolbar used short codes: SZN, % and SLIM. They now read SEASON, % OF LINE and SLIM ROWS, so you don\'t have to hover to learn them. The keyboard shortcuts (s, p, l) are unchanged.',
     where: 'My Bets: the post-card digest toolbar',

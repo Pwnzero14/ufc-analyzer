@@ -19337,7 +19337,8 @@ function renderBestPicks(container: HTMLElement, renderSeq = 0): Promise<void> {
   };
   container.innerHTML = hasAnyPicks
     ? locksHtml + bpControlsHtml + gridHtml + buildSlateTray()
-    : '<div class="inline-empty-msg ies"><b>NO BEST PICKS YET</b><span>Best Picks fill in once lines are loaded and the fighter stats finish loading.</span></div>';
+    : (preLinesMode ? bpPreLinesHtml() : '<div class="inline-empty-msg ies"><b>NO BEST PICKS YET</b><span>Best Picks fill in once lines are loaded and the fighter stats finish loading.</span></div>');
+  if (!hasAnyPicks && preLinesMode) wireBpPreLines(container);
 
   // Hydrate Best Picks avatars from the cached headshot pipeline
   container.querySelectorAll<HTMLImageElement>('.bp-avatar-img[data-name]').forEach(img => {
@@ -25009,6 +25010,74 @@ async function loadLineArchive(): Promise<void> {
   const data = stored[STORAGE_LINE_ARCHIVE_KEY];
   if (data?.cards && typeof data.cards === 'object') _lineArchive = { v: 1, cards: data.cards };
   _lineArchiveLoaded = true;
+}
+
+/** GLOW-UP 926 — Best Picks before lines post. For each book, the median number of
+ *  days between the day its lines first showed up here and the card's day, from the
+ *  line archive (a card's day is the Saturday on or after its last captured line;
+ *  cards with under a day of lines are skipped). Needs three cards for a book. First showing up here depends on
+ *  auto-fetch, which starts a week out, so it is when the app first saw them. */
+const BP_BOOK_NAMES: Record<string, string> = { ud: 'Underdog', p6: 'Pick6', betr: 'Betr', pp: 'PrizePicks', dk: 'DraftKings' };
+function bookPostLeadDays(): Array<{ book: string; days: number; cards: number }> {
+  const dayStart = (t: number): number => { const d = new Date(t); d.setHours(0, 0, 0, 0); return d.getTime(); };
+  const leads: Record<string, number[]> = {};
+  for (const c of Object.values(_lineArchive.cards || {})) {
+    if (!c?.series || !Number.isFinite(c.lastAt) || c.lastAt - c.firstAt < 86400000) continue;
+    const first: Record<string, number> = {};
+    for (const books of Object.values(c.series)) for (const [b, pts] of Object.entries(books)) if (pts?.length) first[b] = Math.min(first[b] ?? Infinity, pts[0][0]);
+    // captures can stop the night before, so the card's day is the Saturday on or after its last line
+    const last = new Date(dayStart(c.lastAt));
+    const cardDay = last.getTime() + ((6 - last.getDay() + 7) % 7) * 86400000;
+    for (const [b, t] of Object.entries(first)) {
+      const d = Math.round((cardDay - dayStart(t)) / 86400000);
+      if (d >= 0 && d <= 14) (leads[b] = leads[b] || []).push(d);
+    }
+  }
+  return Object.entries(leads).filter(([, v]) => v.length >= 3).map(([book, v]) => {
+    const s = v.slice().sort((a, b) => a - b);
+    const m = s.length % 2 ? s[(s.length - 1) / 2] : Math.round((s[s.length / 2 - 1] + s[s.length / 2]) / 2);
+    return { book, days: m, cards: v.length };
+  }).sort((a, b) => b.days - a.days || a.book.localeCompare(b.book));
+}
+
+function bpPreLinesHtml(): string {
+  const phone = document.documentElement.classList.contains('is-phone-web');
+  const evDay = Number.isFinite(upcomingEventTs) && upcomingEventTs > 0 ? upcomingEventTs : 0;
+  const leads = bookPostLeadDays();
+  const dayLabel = (t: number): string => new Date(t).toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' });
+  const rows = leads.map(({ book, days, cards }) => {
+    const when = evDay ? dayLabel(evDay - days * 86400000) : `${days} day${days === 1 ? '' : 's'} out`;
+    const past = evDay && evDay - days * 86400000 < Date.now() - 86400000;
+    return `<li class="bpp-book plat-${book}${past ? ' late' : ''}" title="${BP_BOOK_NAMES[book] || book}: lines first showed up here ${days} day${days === 1 ? '' : 's'} before the card (median of ${cards} cards).${past ? ' That day has passed, so they could post any time.' : ''}"><b>${BP_BOOK_NAMES[book] || book.toUpperCase()}</b><span>${when}</span><i>${days}d out</i></li>`;
+  }).join('');
+  const card = upcomingEventName ? escapeHtmlText(upcomingEventName) : 'the next card';
+  return `<div class="inline-empty-msg ies bp-prelines"><b>NO LINES YET</b><span>Best Picks fill in once the books post lines for ${card}.</span>${rows ? `<div class="bpp-sub">Usually first seen here</div><ul class="bpp-books">${rows}</ul>` : ''}<div class="bpp-foot"><span class="bpp-sched" data-bpp-sched></span>${phone ? '<span class="bpp-note">The laptop fetches lines; this page updates when it syncs.</span>' : '<button type="button" class="bpp-fetch" data-bpp-fetch>⚡ Fetch lines now</button>'}</div></div>`;
+}
+
+function escapeHtmlText(v: string): string {
+  return v.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c] as string));
+}
+
+/** Fills the auto-fetch schedule (same wording as the popup, 912) and wires Fetch now. */
+function wireBpPreLines(root: HTMLElement): void {
+  root.querySelector<HTMLButtonElement>('[data-bpp-fetch]')?.addEventListener('click', () => { void triggerAutoScrape(); });
+  const el = root.querySelector<HTMLElement>('[data-bpp-sched]');
+  if (!el) return;
+  const clock = (t: number): string => new Date(t).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+  const lead = 168 * 60 * 60 * 1000;
+  const evDay = Number.isFinite(upcomingEventTs) && upcomingEventTs > 0 ? upcomingEventTs : 0;
+  const fallback = (): string => evDay && Date.now() < evDay - lead
+    ? `Auto-fetch turns on a week out, from ${new Date(evDay - lead).toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' })}.`
+    : '';
+  const put = (t: string): void => { el.textContent = t; el.hidden = !t; };
+  put(fallback());
+  if (fnIsPhone() || typeof chrome === 'undefined' || !chrome.alarms?.get) return;
+  void chrome.alarms.get('ufc_line_refresh').then((a) => {
+    if (!a) return;
+    const every = a.periodInMinutes;
+    const pace = every && every % 60 === 0 ? `${every / 60} hour${every === 60 ? '' : 's'}` : `${every} minutes`;
+    put(every ? `Auto-fetch every ${pace}, next at ${clock(a.scheduledTime)}.` : `Last auto-fetch at ${clock(a.scheduledTime)}, before the first bell.`);
+  }).catch(() => { /* no alarms API here */ });
 }
 
 // Betr's event date is the one card signal that doesn't drift (see the reset rule
