@@ -39266,7 +39266,7 @@ function buildFightSpine(fight: FightPair): HTMLDivElement {
     const c = fight.correlation;
     corrBlock = c.together
       ? `<div class="fight-spine-corr corr-${c.direction} corr-together" title="${c.note}">${c.direction === 'under' ? '⇊' : '⇈'} ${c.direction.toUpperCase()} ${c.stat} ×2</div>`
-      : `<div class="fight-spine-corr corr-${c.direction}" title="${c.note}">⚠ ${c.direction.toUpperCase()} ${c.stat} ×2</div>`;
+      : `<div class="fight-spine-corr corr-${c.direction}" title="${c.note}">${LINE_ICON.warn} ${c.direction.toUpperCase()} ${c.stat} ×2</div>`;
   }
 
   let topEdgeBlock = '';
@@ -43628,9 +43628,9 @@ function buildFighterRow(f: AnalyzerFighter, oppEntry: AnalyzerFighter|null, fig
           const opp = drop.opponent.replace(/"/g, '&quot;').replace(/</g, '&lt;');
           return `<div class="stale-line-badge" title="Dropped ${drop.books.length} line source(s) — ${books} — priced against ${opp}, who is no longer on this card. Those numbers were set for a different matchup, so the model ignores them — the book simply has not repriced yet. If this appears on MANY fighters at once, suspect a stale or mis-paired card rather than the books."><b class="slb-mark">⊘</b>STALE <i class="slb-books">${books}</i></div>`;
         })()}
-        ${hasCrossStatConflict(f) ? `<div class="conflict-warn" title="FP leans ${lean.lean?.toUpperCase()} but SS and TD both lean the opposite — grappling/striking split. Lower confidence.">⚠ Stat split</div>` : ''}
+        ${hasCrossStatConflict(f) ? `<div class="conflict-warn" title="FP leans ${lean.lean?.toUpperCase()} but SS and TD both lean the opposite — grappling/striking split. Lower confidence.">${LINE_ICON.warn} Stat split</div>` : ''}
         ${hasConsensusLean(f) ? `<div class="consensus-lean" title="FP, SS, and TD all lean ${hasConsensusLean(f)?.toUpperCase()} — strong multi-stat alignment">${LINE_ICON.bolt} consensus</div>` : ''}
-        ${lean.rivalryDissent ? `<div class="conflict-warn" style="background:rgba(255,184,77,0.10);border-color:rgba(255,184,77,0.35);color:#ffbe6b" title="Rival models disagree with the main lean — ${String(lean.rivalryDissent).replace(/"/g, '&quot;')}">⚔ Rival models dissent</div>` : ''}
+        ${lean.rivalryDissent ? `<div class="conflict-warn" style="background:rgba(255,184,77,0.10);border-color:rgba(255,184,77,0.35);color:#ffbe6b" title="Rival models disagree with the main lean — ${String(lean.rivalryDissent).replace(/"/g, '&quot;')}">${LINE_ICON.swords} Rival models dissent</div>` : ''}
         ${(() => {
           if (!_fighterArchiveStats) return '';
           const key = (normalizeName(f.name) || f.name).toLowerCase();
@@ -47397,6 +47397,9 @@ const LINE_ICON = {
   // 948: the slate bar's top lean and My Slate button
   star: '<svg class="lic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l2.3 5.6 6 .5-4.6 3.9 1.4 5.9L12 15.8 6.9 18.9l1.4-5.9L3.7 9.1l6-.5z"/></svg>',
   receipt: '<svg class="lic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12v18l-2-1.4-2 1.4-2-1.4-2 1.4-2-1.4-2 1.4z"/><path d="M9 8h6M9 11.5h6M9 15h3.5"/></svg>',
+  // 949: the SS verdict chip and rival-model dissent (⚔), and the warning chips (⚠)
+  swords: '<svg class="lic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 4.5 15 15M13 17l4-4M16.5 16.5l3 3M19.5 4.5 9 15M11 17l-4-4M7.5 16.5l-3 3"/></svg>',
+  warn: '<svg class="lic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.8 21.2 19.8H2.8z"/><path d="M12 10v4.6M12 17.3v.01"/></svg>',
 } as const;
 
 /** 941: two-letter monogram for the avatar while there is no headshot (was a 🏴 placeholder flag). */
@@ -54062,7 +54065,7 @@ function verdictChipHtml(f: AnalyzerFighter): string {
   const agree = l === v.side, against = (l === 'over' || l === 'under') && l !== v.side;
   const state = agree ? 'agrees with' : against ? `disagrees with the SS ${l} lean` : 'has no SS lean beside it';
   const tip = `${v.text} The verdict ${agree ? `agrees with the SS ${l} lean` : state}. A read, not a pick: it does not move the lean. Click for the matchup.`;
-  return `<button type="button" class="verdict-chip ${v.side}${against ? ' against' : ''}" data-brain-open="${tpEsc(f.name)}" title="${tpEsc(tip)}">⚔ SS ${n}${v.side === 'over' ? '▲' : '▼'}${against ? '<i>vs lean</i>' : ''}</button>`;
+  return `<button type="button" class="verdict-chip ${v.side}${against ? ' against' : ''}" data-brain-open="${tpEsc(f.name)}" title="${tpEsc(tip)}">${LINE_ICON.swords} SS ${n}${v.side === 'over' ? '▲' : '▼'}${against ? '<i>vs lean</i>' : ''}</button>`;
 }
 function brainChipHtml(f: AnalyzerFighter): string {
   const hit = brainFor(_brain, f.name, tpSame);
@@ -54082,7 +54085,7 @@ function brainChipHtml(f: AnalyzerFighter): string {
     keys ? `Keys: ${keys[1]}` : '',
     e.notes?.length ? `${e.notes.length} brain note${e.notes.length === 1 ? '' : 's'} name him.` : '',
   ].filter(Boolean);
-  return `<div class="bd-chips"><button type="button" class="brain-chip brain-${tone}" data-brain-open="${tpEsc(f.name)}" title="${tpEsc(`From the brain. ${bits.join(' ')} Open for everything the brain has on him.`)}">${LINE_ICON.book} ${tpEsc(label)}${e.scouting ? `<i>${LINE_ICON.search}</i>` : ''}${mu ? '<i>⚔</i>' : ''}${e.notes?.length ? `<small>${e.notes.length}</small>` : ''}</button></div>`;
+  return `<div class="bd-chips"><button type="button" class="brain-chip brain-${tone}" data-brain-open="${tpEsc(f.name)}" title="${tpEsc(`From the brain. ${bits.join(' ')} Open for everything the brain has on him.`)}">${LINE_ICON.book} ${tpEsc(label)}${e.scouting ? `<i>${LINE_ICON.search}</i>` : ''}${mu ? `<i>${LINE_ICON.swords}</i>` : ''}${e.notes?.length ? `<small>${e.notes.length}</small>` : ''}</button></div>`;
 }
 /** 695: the brain's sections on him (arc, scouting, notes), shared by 📓 BRAIN and the 🪪 dossier. */
 function brainBodyHtml(name: string): string | null {

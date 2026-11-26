@@ -16,6 +16,11 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: '949', date: '2026-11-26', title: 'The SS verdict chip fits on the phone, and ⚔ ⚠ become line icons',
+    text: 'On the phone the SS verdict chip (SS 1▼) shared its row with the consensus chip and was squeezed narrower than its own text, so its ⚔ spilled past the chip\'s left edge and the arrow ran off the right. It now keeps its full width and the consensus chip takes the rest of the row. The ⚔ on that chip, on Rival models dissent and on the brain chip (PROFILE, MATCHUP) when the brain has matchup notes is now a drawn pair of crossed swords. The ⚠ on the paired-props chip between two fighters (UNDER FP ×2) and on Stat split is now a drawn warning triangle. Each takes its chip\'s own colour.',
+    where: 'Fight Board: the lean column and chips on each fighter card, and the chip between the two fighters',
+  },
+  {
     id: '948', date: '2026-11-26', title: 'Slate bar and fighter cards: the last emoji go',
     text: 'A few colour emoji were left on the Fight Board: ⭐ on the slate bar\'s top lean, 🧾 on its MY SLATE button, ⚡ on the consensus chip, 🎯 on the MODEL record chip, ❄ and ◷ on the layoff chips (1.4Y OUT, 8MO OUT), and ❄ on a leg back from a year out in AI Best Picks\' SS STACKS. Each is now a line icon in its chip\'s own colour: a gold star, a receipt, a bolt, a target (red on a blind spot, green on a strength), a snowflake and a clock.',
     where: 'Fight Board: the slate bar and the fighter-card chips. AI Best Picks: SS STACKS',

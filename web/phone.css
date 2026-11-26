@@ -4995,3 +4995,8 @@ html.is-phone-web :is(.brain-chip, .ds-chip) > .lic { margin-right: 6px; }
 
 /* GLOW-UP 942 — the phone draws the small avatars bigger, so the initials scale up with them. */
 html.is-phone-web .bp-avatar > .bp-avatar-flag.bp-avatar-initials { font-size: 11px; }
+
+/* GLOW-UP 949 — the SS verdict chip shared its row with the consensus chip and was
+   squeezed below its own width, so its icon spilled past the left edge. It keeps
+   its full width now; the consensus chip takes the rest of the row. */
+html.is-phone-web:not(#_) .fight-pair .lean-cell > .verdict-chip { min-width: max-content; }
