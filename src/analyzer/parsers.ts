@@ -2,11 +2,12 @@
 // no DOM, no module state, no fetch. Splits the per-fighter detail page
 // into career stats, fight history rows, and per-fight detail tables for
 // both the focal fighter and their opponent.
+import { readRoundSplits, type RoundHistory } from './round-clear.js';
 import type { CareerStats } from '../types/index.js';
 import { parsePhysicals } from '../services/fighter-facts.js';
 
-export interface OppStats { oppName?: string|null; kd?: number|null; sigStr?: number|null; sigStrR1?: number|null; sigStrBody?: number|null; sigStrLeg?: number|null; totStr?: number|null; td?: number|null; sub?: number|null; rev?: number|null; ctrlSecs?: number|null }
-export interface UFCFightHistory { result: string; opponent: string; event: string; method: string; round: number|null; date: string|null; kd?: number|null; sigStr?: number|null; sigStrR1?: number|null; sigStrBody?: number|null; sigStrLeg?: number|null; totStr?: number|null; td?: number|null; sub?: number|null; rev?: number|null; ctrlSecs?: number|null; timeSecs?: number|null; oppStats?: OppStats|null; fightUrl?: string }
+export interface OppStats extends RoundHistory { oppName?: string|null; kd?: number|null; sigStr?: number|null; sigStrR1?: number|null; sigStrBody?: number|null; sigStrLeg?: number|null; totStr?: number|null; td?: number|null; sub?: number|null; rev?: number|null; ctrlSecs?: number|null }
+export interface UFCFightHistory extends RoundHistory { result: string; opponent: string; event: string; method: string; round: number|null; date: string|null; kd?: number|null; sigStr?: number|null; sigStrR1?: number|null; sigStrBody?: number|null; sigStrLeg?: number|null; totStr?: number|null; td?: number|null; sub?: number|null; rev?: number|null; ctrlSecs?: number|null; timeSecs?: number|null; oppStats?: OppStats|null; fightUrl?: string }
 
 export function parseCareerStats(html: string): CareerStats {
   const stats: CareerStats = {};
@@ -76,7 +77,7 @@ export function parseFightHistoryLinks(html: string): UFCFightHistory[] {
   return fights;
 }
 
-export function parseFightDetailStats(html: string, fighterName: string, fighterDetailUrl: string|null): { kd?: number|null; sigStr?: number|null; sigStrR1?: number|null; sigStrBody?: number|null; sigStrLeg?: number|null; totStr?: number|null; td?: number|null; sub?: number|null; rev?: number|null; ctrlSecs?: number|null; timeSecs?: number|null; method?: string|null; round?: number|null } {
+export function parseFightDetailStats(html: string, fighterName: string, fighterDetailUrl: string|null): RoundHistory & { kd?: number|null; sigStr?: number|null; sigStrR1?: number|null; sigStrBody?: number|null; sigStrLeg?: number|null; totStr?: number|null; td?: number|null; sub?: number|null; rev?: number|null; ctrlSecs?: number|null; timeSecs?: number|null; method?: string|null; round?: number|null } {
   const clean = (s: string) => (s||'').replace(/<[^>]+>/g,'').replace(/&nbsp;/g,' ').replace(/\s+/g,' ').trim();
   const firstNum = (s: string) => { const m = (s||'').match(/(\d+)/); return m ? parseInt(m[1]) : null; };
 
@@ -206,7 +207,7 @@ export function parseFightDetailStats(html: string, fighterName: string, fighter
     }
   }
 
-  return { kd, sigStr, sigStrR1, sigStrBody, sigStrLeg, totStr, td, sub, rev, ctrlSecs, timeSecs: detailTimeSecs, method: detailMethod, round: detailRound };
+  return { splits: readRoundSplits(perRoundTable, fIdx), kd, sigStr, sigStrR1, sigStrBody, sigStrLeg, totStr, td, sub, rev, ctrlSecs, timeSecs: detailTimeSecs, method: detailMethod, round: detailRound };
 }
 
 export function parseFightDetailStatsOpponent(html: string, fighterName: string, fighterDetailUrl: string|null): OppStats|null {
@@ -249,6 +250,7 @@ export function parseFightDetailStatsOpponent(html: string, fighterName: string,
       if (idx >= 0) fIdx = idx;
     }
   }
+  if (!fIdx && fighterName && tds[0]?.[1]?.toLowerCase() === fighterName.toLowerCase()) fIdx = 1;
   const oppIdx = fIdx === 0 ? 1 : 0;
 
   const td0Html = [...row.matchAll(/<td[^>]*>([\s\S]*?)<\/td>/gi)][0]?.[1] || '';
@@ -306,5 +308,5 @@ export function parseFightDetailStatsOpponent(html: string, fighterName: string,
     }
   }
 
-  return { oppName, kd, sigStr, sigStrR1, sigStrBody, sigStrLeg, totStr, td, sub, rev, ctrlSecs };
+  return { splits: readRoundSplits(perRoundTable, oppIdx), oppName, kd, sigStr, sigStrR1, sigStrBody, sigStrLeg, totStr, td, sub, rev, ctrlSecs };
 }

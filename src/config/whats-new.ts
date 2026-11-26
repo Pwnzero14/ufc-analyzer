@@ -16,6 +16,11 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: '964', date: '2026-11-26', title: 'See which round cleared the line',
+    text: 'Strike, takedown and control-time history now show the first round that beat the comparison line. Ties and misses stay unmarked. If the total cleared but the round cannot be verified, the row says Round unknown.',
+    where: 'Fight Board: expanded fighter history and opponent allowed panels',
+  },
+  {
     id: '963', date: '2026-11-26', title: 'Phone: the Lean Over / Under header no longer hides its count',
     text: 'Opened on the phone, the header above the Lean Over and Lean Under lists put the High / Med / Low chips in the title row, where they covered the count (the 18, or all of the 1 on a narrow phone) and pushed LEAN UNDER onto two lines. The chips now get a row of their own under the title, its count and the avg EV line, and the chips and SLIM ROWS keep their words on one line. Closed, the header still shows two lines, with +EV n of m moved down beside avg EV.',
     where: 'Phone: Lean Over or Lean Under, tap the header to open it',

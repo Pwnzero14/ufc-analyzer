@@ -1,4 +1,5 @@
 import { FighterDB, FightResult, FightStats, CareerStats } from './types/index.js';
+import { clearedRound, type RoundHistory, type RoundMarket } from './analyzer/round-clear.js';
 import type { OppFightResult } from './types/index.js';
 import type { LineWatchSettings, LineMovementEvent, WatchPlatform, WatchedStatType } from './types/index.js';
 import { FANTASY_SCORING, PRIZEPICKS_SCORING, NAME_ALIASES, USER_NAME_ALIASES_KEY, applyUserNameAliases, MODEL_VERSION, FP_CONFIDENCE_CEILING, PICKEM_PAYOUTS, SAME_FIGHT_TAX, SS_PROJECTION_BIAS, SS_MARKET_ANCHOR_WEIGHT, FP_SHRINK_K, FP_LEAGUE_MEAN_SHARED, FP_LEAGUE_MEAN_PP, foldLetters, SCOUT_AGREE_CONF, SCOUT_AGAINST_CONF, PROMO_AGREE_CONF, PROMO_AGAINST_CONF, PROMO_MIN_N, PROMO_MIN_RATE, FT_SS_BLOCKED_BOOKS } from './config/index.js';
@@ -2155,7 +2156,7 @@ function buildFighterDB(name: string, ufcData: UFCStatsData|null): FighterDB {
       : null;
     return {
       opp: f.opponent, fp: fpP6, fp_p6: fpP6, fp_ud: fpUd,
-      sigStr: f.sigStr, sigStrR1: f.sigStrR1, sigStrBody: f.sigStrBody, sigStrLeg: f.sigStrLeg, totStr: f.totStr, ctrlSecs: f.ctrlSecs, timeSecs: f.timeSecs,
+      splits: f.splits, sigStr: f.sigStr, sigStrR1: f.sigStrR1, sigStrBody: f.sigStrBody, sigStrLeg: f.sigStrLeg, totStr: f.totStr, ctrlSecs: f.ctrlSecs, timeSecs: f.timeSecs,
       td: f.td, kd: f.kd, rev: f.rev, sub: f.sub, method: f.method, result: f.result, date: f.date ?? undefined, round: f.round ?? undefined,
       event: f.event || undefined, // 679: the knockout-risk read leaves Contender Series bouts out
       oppStats: f.oppStats as FightStats | null | undefined,
@@ -2269,6 +2270,7 @@ function buildFighterDB(name: string, ufcData: UFCStatsData|null): FighterDB {
           fp: fp != null ? parseFloat(fp.toFixed(1)) : null,
           fp_p6: fp != null ? parseFloat(fp.toFixed(1)) : null,
           sigStr: os.sigStr ?? null,
+          splits: os.splits,
           sigStrR1: os.sigStrR1 ?? null,
           sigStrBody: os.sigStrBody ?? null,
           sigStrLeg: os.sigStrLeg ?? null,
@@ -42217,7 +42219,7 @@ function buildFighterRow(f: AnalyzerFighter, oppEntry: AnalyzerFighter|null, fig
   const oppName   = oppEntry ? oppEntry.name : (f.opponent || null);
   debugLog(`SS/TD chart: ${f.name} → oppEntry="${oppEntry?.name ?? 'NOT FOUND'}" oppSsLine=${oppSsLine} oppTdLine=${oppTdLine} (opp ss p6=${oppEntry?.line_p6_ss ?? '—'} ud=${oppEntry?.line_ud_ss ?? '—'} pp=${oppEntry?.line_pp_ss ?? '—'} bt=${oppEntry?.line_betr_ss ?? '—'} | opp td p6=${oppEntry?.line_p6_td ?? '—'} ud=${oppEntry?.line_ud_td ?? '—'} pp=${oppEntry?.line_pp_td ?? '—'} bt=${oppEntry?.line_betr_td ?? '—'})`);
 
-  type HistoryRow = { opp?: string | null; fp?: number | null; sigStr?: number | null; sigStrR1?: number | null; sigStrBody?: number | null; sigStrLeg?: number | null; td?: number | null; kd?: number | null; timeSecs?: number | null; ctrlSecs?: number | null; result?: string | null; method?: string | null; date?: string | null; round?: number | null };
+  type HistoryRow = RoundHistory & { opp?: string | null; fp?: number | null; sigStr?: number | null; sigStrR1?: number | null; sigStrBody?: number | null; sigStrLeg?: number | null; td?: number | null; kd?: number | null; timeSecs?: number | null; ctrlSecs?: number | null; result?: string | null; method?: string | null; date?: string | null; round?: number | null };
 
   function formatMinutesAsClock(minutes: number | null | undefined): string {
     if (minutes == null || !Number.isFinite(minutes)) return '—';
@@ -42239,6 +42241,7 @@ function buildFighterRow(f: AnalyzerFighter, oppEntry: AnalyzerFighter|null, fig
     // GLOW-UP 166 (level-up 4): when provided, the panel renders a line-
     // sensitivity strip — history hit rate recomputed at EVERY book's line.
     bookLines: Array<{ tag: string; line: number }> | null = null,
+    market?: RoundMarket,
   ): string {
     if (!fights?.length) return db.loaded
       ? '<div class="history-empty">No fight history found on UFCStats</div>'
@@ -42357,6 +42360,7 @@ function buildFighterRow(f: AnalyzerFighter, oppEntry: AnalyzerFighter|null, fig
       const yr = (h.date || '').match(/(\d{4})/)?.[1] || '';
       // GLOW-UP 166 (level-up 3): rows 3+ years old dim — ancient data points
       // shouldn't read as loud as last year's (hover restores full brightness).
+      const clear = !market || val == null ? '' : clearedRound(h, market, market === 'ctrl' ? Math.round(val * 60) : val, line == null ? null : market === 'ctrl' ? Math.round(line * 60) : line);
       const oldRow = yr !== '' && (new Date().getFullYear() - Number(yr)) >= 3;
       return `<div class="history-bar-row has-tip${oldRow ? ' hist-old' : ''}" data-ht-opp="${escAttr(oppName)}" data-ht-res="${resCls}" data-ht-restext="${escAttr(resText)}" data-ht-date="${escAttr(h.date || '')}" data-ht-val="${escAttr(displayVal)}" data-ht-line="${line != null && line > 0 ? escAttr(fmtVal(line)) : ''}" data-ht-delta="${escAttr(deltaText)}" data-ht-over="${isOver ? '1' : '0'}">
         <div class="history-opp">${resCls ? `<span class="hist-res ${resCls}"></span>` : ''}${oppName}</div>
@@ -42367,6 +42371,7 @@ function buildFighterRow(f: AnalyzerFighter, oppEntry: AnalyzerFighter|null, fig
         <span class="hist-yr" title="${escAttr(h.date || '')}">${yr ? `'${yr.slice(2)}` : ''}</span>
         ${resCls ? `<span class="hist-outcome ${resCls}" title="${escAttr(resText)}${h.method ? ' — ' + escAttr(h.method) : ''}">${resCls === 'w' ? 'W' : 'L'}${methodAbbr ? `<i>${methodAbbr}</i>` : ''}</span>` : '<span class="hist-outcome empty"></span>'}
         <div class="history-bar-val">${displayVal}</div>
+        ${clear ? `<small class="hist-clear-round">${clear}</small>` : ''}
       </div>`;
     };
 
@@ -42565,7 +42570,7 @@ function buildFighterRow(f: AnalyzerFighter, oppEntry: AnalyzerFighter|null, fig
       .map(([tag, line]) => ({ tag, line }));
   };
   const historyHTML   = buildHistoryBars(fights, h => getFightFantasyValueForPlatform(h, historyPlatform), researchFp, ssLine, tdLine, ftLine, 'fp', null, sensBooks('fp'));
-  const ssHistoryHTML = buildHistoryBars(fights, h => h.sigStr, activeLine, researchSs, tdLine, ftLine, 'ss', null, sensBooks('ss'));
+  const ssHistoryHTML = buildHistoryBars(fights, h => h.sigStr, activeLine, researchSs, tdLine, ftLine, 'ss', null, sensBooks('ss'), 'ss');
   // Was a fixed PP ?? UD ?? DK fallback, so selecting DK still graded R1 history
   // against PrizePicks' line. Follows the selected book now, exactly as SS/TD/FT do.
   const ssR1Line = platformStatLine(f, 'ss_r1');
@@ -42607,7 +42612,7 @@ function buildFighterRow(f: AnalyzerFighter, oppEntry: AnalyzerFighter|null, fig
     ...(f.line_pp_ss_leg != null ? [{ tag: 'PP', raw: f.line_pp_ss_leg }] : []),
   ]);
   const legHistoryHTML = buildHistoryBars(fights, h => h.sigStrLeg, legLine, legLine, null, null, 'ss', null, sensBooks('ss_leg'));
-  const tdHistoryHTML = buildHistoryBars(fights, h => h.td,     activeLine, ssLine, researchTd, ftLine, 'td', null, sensBooks('td'));
+  const tdHistoryHTML = buildHistoryBars(fights, h => h.td,     activeLine, ssLine, researchTd, ftLine, 'td', null, sensBooks('td'), 'td');
   // Knockdowns (PrizePicks-only prop). History shows with or without a line (GLOW-UP 485).
   const kdLine = f.line_pp_kd ?? null;
   const kdHistoryHTML = buildHistoryBars(fights, h => h.kd, kdLine, null, kdLine, null, 'td');
@@ -42624,13 +42629,14 @@ function buildFighterRow(f: AnalyzerFighter, oppEntry: AnalyzerFighter|null, fig
   );
   const ctrlHistoryHTML = buildHistoryBars(
     fights,
-    h => Number.isFinite(Number(h.ctrlSecs)) ? Number(h.ctrlSecs) / 60 : null,
+    h => h.ctrlSecs != null && Number.isFinite(h.ctrlSecs) ? h.ctrlSecs / 60 : null,
     activeLine,
     ssLine,
     tdLine,
     ftLine,
     'ctrl',
     ctrlLine,
+    null, 'ctrl',
   );
   const oppCompareFpLine   = oppFpLine;
   const oppCompareSsLine   = oppSsLine;
@@ -42643,7 +42649,7 @@ function buildFighterRow(f: AnalyzerFighter, oppEntry: AnalyzerFighter|null, fig
   const oppSsR1Sources = [oppEntry?.line_pp_ss_r1 != null ? 'PP' : null, oppEntry?.line_ud_ss_r1 != null ? 'UD' : null, oppEntry?.line_dk_ss_r1 != null ? 'DK' : null].filter(Boolean) as string[];
   const oppSsR1Badge = oppSsR1Sources.length === 1 ? `${oppSsR1Sources[0]}-only` : oppSsR1Sources.join('+');
   const oppFPHistory   = buildHistoryBars(oppFights, h => getFightFantasyValueForPlatform(h, historyPlatform), oppCompareFpLine ?? oppEst?.fp ?? null, oppCompareSsLine, oppCompareTdLine, null, 'fp');
-  const oppSSHistory   = buildHistoryBars(oppFights, h => h.sigStr, oppCompareFpLine, oppCompareSsLine ?? oppEst?.ss ?? null, oppCompareTdLine, null, 'ss');
+  const oppSSHistory   = buildHistoryBars(oppFights, h => h.sigStr, oppCompareFpLine, oppCompareSsLine ?? oppEst?.ss ?? null, oppCompareTdLine, null, 'ss', null, null, 'ss');
   const oppSSR1History = buildHistoryBars(oppFights, h => h.sigStrR1, null, oppCompareSsR1Line ?? oppEst?.ss_r1 ?? null, null, null, 'ss');
   // Opp body/leg "scored vs" charts — what this fighter's past opponents landed to
   // body/leg, vs the upcoming opponent's body/leg line (active-platform aware, same as
@@ -42656,7 +42662,7 @@ function buildFighterRow(f: AnalyzerFighter, oppEntry: AnalyzerFighter|null, fig
   const oppLegBadge  = oppLegSources.length === 1 ? `${oppLegSources[0]}-only` : oppLegSources.join('+');
   const oppBodyHistory = buildHistoryBars(oppFights, h => h.sigStrBody, oppCompareBodyLine, oppCompareBodyLine, null, null, 'ss');
   const oppLegHistory  = buildHistoryBars(oppFights, h => h.sigStrLeg,  oppCompareLegLine,  oppCompareLegLine,  null, null, 'ss');
-  const oppTDHistory   = buildHistoryBars(oppFights, h => h.td,     oppCompareFpLine, oppCompareSsLine, oppCompareTdLine ?? oppEst?.td ?? null, null, 'td');
+  const oppTDHistory   = buildHistoryBars(oppFights, h => h.td,     oppCompareFpLine, oppCompareSsLine, oppCompareTdLine ?? oppEst?.td ?? null, null, 'td', null, null, 'td');
   const oppCompareKdLine = oppEntry?.line_pp_kd ?? null;
   const oppKDHistory   = buildHistoryBars(oppFights, h => h.kd, oppCompareKdLine, null, oppCompareKdLine, null, 'td');
   // GLOW-UP 485 — R1 SS and KD history show like SS/TD/CTRL whether or not a book
@@ -42667,13 +42673,14 @@ function buildFighterRow(f: AnalyzerFighter, oppEntry: AnalyzerFighter|null, fig
   const showKdPair = kdLine != null || oppCompareKdLine != null || fights.length > 0 || oppFights.length > 0;
   const oppCTRLHistory = buildHistoryBars(
     oppFights,
-    h => Number.isFinite(Number(h.ctrlSecs)) ? Number(h.ctrlSecs) / 60 : null,
+    h => h.ctrlSecs != null && Number.isFinite(h.ctrlSecs) ? h.ctrlSecs / 60 : null,
     oppCompareFpLine,
     oppCompareSsLine,
     oppCompareTdLine,
     null,
     'ctrl',
     oppCompareCtrlLine,
+    null, 'ctrl',
   );
 
   const leanReasons = lean.reasons || [];

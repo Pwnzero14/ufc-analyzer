@@ -75,6 +75,7 @@ export interface AllLines {
 
 // ── FIGHT HISTORY ─────────────────────────────────────────────────────────
 export interface FightResult {
+  splits?: import('../analyzer/round-clear.js').RoundHistory['splits'];
   opp: string;
   fp?: number | null;
   fp_p6?: number | null;
@@ -99,6 +100,7 @@ export interface FightResult {
 }
 
 export interface FightStats {
+  splits?: import('../analyzer/round-clear.js').RoundHistory['splits'];
   sigStr?: number | null;
   sigStrR1?: number | null;
   sigStrBody?: number | null;
@@ -137,6 +139,7 @@ export interface Streak {
 }
 
 export interface OppFightResult {
+  splits?: import('../analyzer/round-clear.js').RoundHistory['splits'];
   opp: string | null;
   fp: number | null;
   sigStr: number | null;
