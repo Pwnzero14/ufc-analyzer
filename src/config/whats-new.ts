@@ -16,9 +16,94 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
-    id: '947', date: '2026-11-26', title: 'See which round cleared the line',
+    id: '964', date: '2026-11-26', title: 'See which round cleared the line',
     text: 'Strike, takedown and control-time history now show the first round that beat the comparison line. Ties and misses stay unmarked. If the total cleared but the round cannot be verified, the row says Round unknown.',
     where: 'Fight Board: expanded fighter history and opponent allowed panels',
+  },
+  {
+    id: '963', date: '2026-11-26', title: 'Phone: the Lean Over / Under header no longer hides its count',
+    text: 'Opened on the phone, the header above the Lean Over and Lean Under lists put the High / Med / Low chips in the title row, where they covered the count (the 18, or all of the 1 on a narrow phone) and pushed LEAN UNDER onto two lines. The chips now get a row of their own under the title, its count and the avg EV line, and the chips and SLIM ROWS keep their words on one line. Closed, the header still shows two lines, with +EV n of m moved down beside avg EV.',
+    where: 'Phone: Lean Over or Lean Under, tap the header to open it',
+  },
+  {
+    id: '962', date: '2026-11-26', title: 'Board headers: a drawn star and rows icon in place of ⭐ ▤',
+    text: 'The Lean Over and Lean Under headers marked their top play with ⭐, a colour emoji, while the All Fighters header already drew a thin gold star. Both now draw the same star. The SLIM ROWS buttons on those headers and the COMPACT button on AI Best Picks drew ▤, a small text box. They now draw a thin rows icon.',
+    where: 'The header above the Lean Over / Lean Under and All Fighters lists (on the phone, tap the header to open it) and the AI Best Picks controls',
+  },
+  {
+    id: '961', date: '2026-11-26', title: 'Book chip on a lean: a drawn tick, slash and cycle arrow',
+    text: 'The book chip in each lean panel (the one you tap to switch books, like Pick6 34.5) marked a book that takes the side with ✔ and one that doesn\'t with ⛔, and its 1/2 count ended in ⟳. ✔ can show as an emoji on an iPhone and ⛔ is a red emoji everywhere. The chip now draws a thin ringed tick, a ringed slash and a circular arrow in its own colour.',
+    where: 'Open any fighter: the green book chip under each lean, above the ▲ ▼ buttons',
+  },
+  {
+    id: '960', date: '2026-11-26', title: 'Fighter page heads: drawn icons in place of ⚡ 📊 📈 🧠 📜 📋',
+    text: 'The section heads on a fighter\'s page used emoji: ⚡ Leans, 📊 Stat Head-to-Head, 📈 Career Trend, 🧠 Matchup Models & Career, 📜 Decision History and 📋 Ending Report Card. Each now draws a thin line icon in the head\'s gold: a bolt, a bar chart, a rising line, a brain, a rewind clock and a clipboard. The SIGNAL ONLY button draws the bolt too, and a grid once it reads SHOW ALL.',
+    where: 'Open any fighter: the heads down the page, and the SIGNAL ONLY button above the leans',
+  },
+  {
+    id: '959', date: '2026-11-26', title: 'Line age, fight time and countdown: a drawn clock in place of ⏱',
+    text: 'Three chips still used the ⏱ character, which an iPhone can show as a colour emoji: the line-age chip on AI Best Picks (how long ago the book posted the line), the phone\'s average fight time chip under each opponent, and the countdown beside SLATE CHECK. All three now draw the same thin clock the BET NOW tag uses.',
+    where: 'AI Best Picks (the 20h chip on a pick), the opponent strip under a fighter on the phone, and the SLATE chip in the status row',
+  },
+  {
+    id: '958', date: '2026-11-26', title: 'Display button: a drawn gear in place of ⚙',
+    text: 'The display-density button (Compact View, History, Focus mode) used the ⚙ character, which an iPhone can draw as a grey emoji. It now draws a thin gear, a little larger and crisper, which turns a quarter when its menu opens.',
+    where: 'The ⚙ button at the right end of the control bar. On the phone, tap the books / sort row to show it',
+  },
+  {
+    id: '957', date: '2026-11-26', title: 'Report card: drawn icons in place of 📊 📋 ⬇',
+    text: 'The pre-event report card\'s head used emoji: 📊 before its title, 📋 on COPY and ⬇ on DOWNLOAD (an iPhone can draw ⬇ as a blue emoji box). They now draw thin icons: a bar chart in the title\'s gold, and a clipboard and a download arrow in the buttons\' grey.',
+    where: '⋯ More › Report card: the title and the COPY and DOWNLOAD buttons',
+  },
+  {
+    id: '956', date: '2026-11-26', title: 'Fighter page panels: drawn icons in place of 🎲 🎬 🧮 🎭',
+    text: 'The model panels on an open fighter titled themselves with emoji: 🎲 PROBABILITY ENGINE, 🎬 SCENARIO DIAL, 🧮 FANTASY LINE PREDICTOR and 🎭 FIGHT THEATER with its ▶ PLAY button. They now draw thin icons in each title\'s own colour: a die, a clapperboard, a calculator, a theatre mask and a play triangle. On the phone the icon sits beside the title instead of on a line of its own, so the cards are a line shorter.',
+    where: 'Open a fighter: the PROBABILITY ENGINE, SCENARIO DIAL, FANTASY LINE PREDICTOR and FIGHT THEATER titles',
+  },
+  {
+    id: '955', date: '2026-11-26', title: 'A drawn balance scale in place of ⚖',
+    text: 'Every ⚖ mark used the scale emoji, which an iPhone draws as a grey picture: the judges\' scores button beside a round leg on My Bets and the R1 JUDGES card it opens, the weigh-in and ⚖ MISS chips on the Fight Board, ⚖ MISS on AI Best Picks, and the tax marks on Parlay Lab (a pair\'s tax, SAME-FIGHT TAX on a slip). They now draw a thin balance scale in each mark\'s own colour.',
+    where: 'My Bets: the button after a round leg\'s result. Also the Fight Board weigh-in chips, AI Best Picks and Parlay Lab',
+  },
+  {
+    id: '954', date: '2026-11-26', title: 'Fight Board: a drawn warning triangle in place of ⚠',
+    text: 'The Fight Board\'s warning marks used the ⚠ character, which an iPhone can turn into a yellow emoji: ⚠ corr on the Lean Over and Lean Under lists (the opponent leans the same way), ⚠ NEWS, ⚠ CHECK FIGHTER, and the AT RISK, SHAKY and ALL LINES PULLED line chips. They now draw a thin triangle in each chip\'s own colour, the same one AI Best Picks uses.',
+    where: 'Fight Board: corr under the rank on Lean Over and Lean Under, and the chips on a fighter\'s card',
+  },
+  {
+    id: '953', date: '2026-11-26', title: 'Card Day panel: drawn icons in place of ⏱ 📝 🔒 ↕ ⚡',
+    text: 'The phone\'s Card Day panel marked its parts with emoji, or characters an iPhone turns into emoji: ⏱ on the title and BET NOW, 📝 on LAST CARD, 🔒 on LOCKS, ↕ on MOVED SINCE YESTERDAY and ⚡ on All picks. They now draw thin gold icons that match the words beside them: a clock, a pen on a page, a padlock, an up-down arrow and a bolt. A lock that is also BET NOW wears the same clock on its row.',
+    where: 'Phone: the Card Day panel at the top of the Board in card week',
+  },
+  {
+    id: '952', date: '2026-11-26', title: 'AI Best Picks: drawn arrows for SAME FIGHT, corr and pair',
+    text: 'The pairing marks in AI Best Picks used arrow characters an iPhone can turn into blue emoji boxes: ↔ on SAME FIGHT, corr, pair and SHARED FIGHTS, ⬇ on a demoted corr pick, and ↕ on a line move in SS STACKS. They now draw thin arrows in each chip\'s colour: a two-way arrow for a linked pair, a down arrow for a pick demoted for correlation, and an up-down arrow for a moved line.',
+    where: 'AI Best Picks: the chips under each pick\'s name, SHARED FIGHTS and SS STACKS',
+  },
+  {
+    id: '951', date: '2026-11-26', title: 'Tape: a drawn play triangle in place of ▶',
+    text: 'The tape\'s film marks used the ▶ character: the film count on each fighter\'s tape chip (▶27), the FILM buttons in a fighter\'s tape, and the PLAY buttons in the tape index. An iPhone can draw a bare ▶ as the grey ▶️ emoji button instead of a triangle. They now draw a solid gold play triangle, the same on every device.',
+    where: 'Fight Board: the tape chip on each fighter card, the fighter\'s tape, and the tape index',
+  },
+  {
+    id: '950', date: '2026-11-26', title: 'AI Best Picks: a drawn warning triangle in place of ⚠',
+    text: 'Every caution flag in AI Best Picks used the ⚠ emoji, which shows as a yellow emoji on phones and a thin symbol elsewhere: CHECK LINE and WEAK OVER on the pick rows, NEWS, PROJ SAYS and NEEDS ROUNDS, the "need review" button and the 2+ CAVEATS filter, RETRAIN in TRUST CHECK, the base-rate alarm, the header and slip warnings, and the flags in SS STACKS and TRUST SLIPS. They now draw the same warning triangle as the board (949), in each flag\'s own colour. On the phone, CHECK LINE and "need review" keep a gap between the triangle and the words.',
+    where: 'AI Best Picks: the pick rows, the header, TRUST CHECK, SS STACKS and TRUST SLIPS',
+  },
+  {
+    id: '949', date: '2026-11-26', title: 'The SS verdict chip fits on the phone, and ⚔ ⚠ become line icons',
+    text: 'On the phone the SS verdict chip (SS 1▼) shared its row with the consensus chip and was squeezed narrower than its own text, so its ⚔ spilled past the chip\'s left edge and the arrow ran off the right. It now keeps its full width and the consensus chip takes the rest of the row. The ⚔ on that chip, on Rival models dissent and on the brain chip (PROFILE, MATCHUP) when the brain has matchup notes is now a drawn pair of crossed swords. The ⚠ on the paired-props chip between two fighters (UNDER FP ×2) and on Stat split is now a drawn warning triangle. Each takes its chip\'s own colour.',
+    where: 'Fight Board: the lean column and chips on each fighter card, and the chip between the two fighters',
+  },
+  {
+    id: '948', date: '2026-11-26', title: 'Slate bar and fighter cards: the last emoji go',
+    text: 'A few colour emoji were left on the Fight Board: ⭐ on the slate bar\'s top lean, 🧾 on its MY SLATE button, ⚡ on the consensus chip, 🎯 on the MODEL record chip, ❄ and ◷ on the layoff chips (1.4Y OUT, 8MO OUT), and ❄ on a leg back from a year out in AI Best Picks\' SS STACKS. Each is now a line icon in its chip\'s own colour: a gold star, a receipt, a bolt, a target (red on a blind spot, green on a strength), a snowflake and a clock.',
+    where: 'Fight Board: the slate bar and the fighter-card chips. AI Best Picks: SS STACKS',
+  },
+  {
+    id: '947', date: '2026-11-26', title: 'Quick search gets line icons',
+    text: 'The quick search box (K on the laptop, the magnifier on the phone) showed a colour emoji beside every screen and action: 🛒 Line Shop, 💾 Backup, 🧹 Tidy backups, 🧪 Rule tester, 📈 Calibration, 🗂 Archive, a § for every section and a 🥊 glove for recent fighters. Each row now shows the same gold line icon as its tab or its More-menu button, so the two always match. Saved searches get a bookmark, Focus mode a target, Slate Check a tick, Prop Radar a radar and Compare two arrows. A fighter you opened recently shows their initials and headshot like the other fighter rows, and the laptop search box has a drawn magnifier in place of 🔍.',
+    where: 'Quick search: press K on the laptop, or tap the magnifier on the phone',
   },
   {
     id: '946', date: '2026-11-26', title: 'Breakdown, scout and Apex marks get line icons',

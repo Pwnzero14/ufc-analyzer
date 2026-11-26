@@ -60389,6 +60389,61 @@ html:not(#_):not(#__) body .ies.bp-prelines { max-width: 620px; gap: 10px; }
 .overflow-item:hover .oi, .overflow-item:focus-visible .oi { opacity: 1; }
 .overflow-item-danger .oi { color: var(--red, #ff5b78); }
 .inbox-badge .lic { width: 1.1em; height: 1.1em; vertical-align: -0.2em; }
+/* GLOW-UP 962 — the Lean Over / Lean Under header marks its top play with the same gold star as the All Fighters header (⭐ is a colour emoji), and the SLIM ROWS and COMPACT toggles draw a rows icon in place of ▤. */
+.lch-top > .lic { width: 1.15em; height: 1.15em; margin-right: 1px; color: var(--gold); }
+:is(.sch-compact-toggle, .lch-compact-toggle, .bpc-compact) > .lic { width: 1.2em; height: 1.2em; vertical-align: -0.24em; margin-right: 1px; stroke-width: 2; }
+/* GLOW-UP 961 — the book chip in each lean panel draws a ringed tick when the book takes the side and a ringed slash when it doesn't (✔ can show as an emoji on an iPhone, and ⛔ is one everywhere), and a drawn arrow beside the 1/2 count in place of ⟳. */
+.place-chip > .lic { width: 1.2em; height: 1.2em; vertical-align: -0.25em; stroke-width: 2.1; }
+.place-chip.book-cycle i > .lic { width: 1.05em; height: 1.05em; vertical-align: -0.17em; stroke-width: 2.3; }
+/* GLOW-UP 960 — the fighter page's section heads draw line icons in place of ⚡ 📊 📈 🧠 📜 📋 (an iPhone shows them as colour emoji), and SIGNAL ONLY draws a bolt (a grid once it reads SHOW ALL). Each head's icon and label share one .dsh-t box, so the head's flex gap doesn't push them apart or wrap the icon onto its own line. */
+.detail-section-head > .dsh-t > .lic { width: 1.35em; height: 1.35em; vertical-align: -0.3em; stroke-width: 2; }
+.detail-section-head.dsh-models > .dsh-t > .lic { filter: drop-shadow(0 0 5px rgba(248,198,74,.6)); }
+:is(.fpx-dh-h, .fpx-rc > summary) > b > .lic { width: 1.3em; height: 1.3em; vertical-align: -0.28em; stroke-width: 2.1; }
+.detail-signal-toggle > .lic { width: 1.2em; height: 1.2em; vertical-align: -0.24em; stroke-width: 2.1; }
+/* GLOW-UP 959 — the line-age chip on AI Best Picks, the phone's opponent fight-time chip and the Slate check countdown draw a clock in place of ⏱ (an iPhone can draw ⏱ as a colour emoji). */
+.bp-age > .lic { width: 1.15em; height: 1.15em; margin-right: 1px; stroke-width: 2.1; }
+.qa-tlock > .lic { width: 1.15em; height: 1.15em; vertical-align: -0.2em; margin-right: 2px; stroke-width: 2.1; }
+.opp-ph > .lic { width: 1.15em; height: 1.15em; vertical-align: -0.2em; stroke-width: 2.1; }
+/* GLOW-UP 958 — the display-density button draws a gear in place of ⚙ (an iPhone can draw ⚙ as a grey emoji). It turns a quarter when its menu opens. */
+.density-trigger > .lic-gear { width: 16px; height: 16px; stroke-width: 1.8; transition: transform .3s ease; }
+.density-trigger[aria-expanded="true"] > .lic-gear { transform: rotate(90deg); }
+html.is-phone-web #densityTrigger > .lic-gear { width: 20px; height: 20px; }
+@media (prefers-reduced-motion: reduce) { .density-trigger > .lic-gear { transition: none; } }
+/* GLOW-UP 957 — the pre-event report card's head draws line icons in place of 📊 📋 ⬇ (📋 and 📊 are colour emoji, and an iPhone can draw ⬇ as a blue emoji box). */
+#reportModal .modal-title > .lic { width: 1.15em; height: 1.15em; vertical-align: -0.17em; margin-right: 3px; stroke-width: 2.1; }
+#reportModal :is(#reportCopyBtn, #reportDownloadBtn) > .lic { width: 1.3em; height: 1.3em; vertical-align: -0.28em; margin-right: 2px; }
+/* the phone lays the title out as flex, which drops the space after the icon */
+html.is-phone-web #reportModal .modal-title > .lic { width: 1em; height: 1em; margin-right: 8px; flex: none; }
+/* GLOW-UP 956 — the fighter page's model panels title with line icons in place of 🎲 🎬 🧮 🎭 (PROBABILITY ENGINE, SCENARIO DIAL, FANTASY LINE PREDICTOR, FIGHT THEATER) and ▶ PLAY. Each icon takes its title's colour, with a soft glow like the title's. */
+.pe-panel .pe-head b > .lic, .th-head > b > .lic { width: 1.35em; height: 1.35em; vertical-align: -0.3em; margin-right: 2px; stroke-width: 2; filter: drop-shadow(0 0 5px color-mix(in srgb, currentColor 55%, transparent)); }
+.th-play > .lic-play { width: 1.1em; height: 1.1em; vertical-align: -0.16em; }
+/* the phone's two-column panel cards are narrow: a smaller icon and a tighter gap keep a long title (PREDICTOR) clear of the card's chevron. */
+html.is-phone-web .fighter-detail .pe-head > b > .lic { width: 1.2em; height: 1.2em; margin-right: -3px; }
+/* GLOW-UP 955 — ⚖ draws a balance scale (an iPhone shows ⚖ as a colour emoji): the judges' scores button on My Bets and the card it opens, the weigh-in and missed-weight chips, ⚖ MISS on AI Best Picks and Parlay Lab's tax marks. */
+.oc-judges > .lic { width: 13px; height: 13px; vertical-align: -2px; stroke-width: 2; }
+.jdg-head b > .lic { width: 1.2em; height: 1.2em; vertical-align: -0.22em; }
+:is(.weigh-in-ok, .weight-miss-badge, .bp-flag-miss, .sff-tax, .pss-tax) > .lic { width: 1.15em; height: 1.15em; stroke-width: 2.1; }
+.weigh-in-ok > .lic, .pss-tax > .lic { margin-right: 4px; }
+.pss-tax.unchecked > .lic { margin-right: 1px; }
+/* GLOW-UP 954 — the Fight Board's warning marks (⚠ corr on the lean list, ⚠ NEWS, ⚠ CHECK FIGHTER, and the AT RISK / SHAKY / ALL LINES PULLED line-watch chips) draw the warning triangle; ⚠ can show as a colour emoji on an iPhone. */
+:is(.lean-corr-flag, .news-warn-badge, .resolve-suspect-badge, .lw-chip) > .lic { width: 1.15em; height: 1.15em; stroke-width: 2.1; }
+/* GLOW-UP 951 — the tape's film marks draw a play triangle in place of ▶ (a colour emoji on some phones). */
+.tape-film > .lic-play { width: 1em; height: 1em; margin-right: 1px; vertical-align: -0.14em; }
+.tape-play > .lic-play { width: 15px; height: 15px; }
+.tix-play > .lic-play { width: 18px; height: 18px; }
+/* GLOW-UP 950 — AI Best Picks: every ⚠ flag (CHECK LINE, WEAK OVER, NEWS, PROJ SAYS, need review, RETRAIN…) draws the warning triangle. */
+:is(.bp-edge-suspect, .bp-weakover, .bp-flag-news, .bp-dur-split, .bp-proj-split, .bpv-flag, .tc-warn, .bpc-severe, .bp-placed-conflict, .bps-warn, .bps-ck, .bra-k) > .lic { width: 1.15em; height: 1.15em; }
+/* GLOW-UP 949 — the SS verdict chip, Rival models dissent, Stat split and the paired-props chip: line icons in place of ⚔ ⚠. */
+:is(.verdict-chip, .conflict-warn, .fight-spine-corr) > .lic { width: 1.15em; height: 1.15em; }
+.fight-spine-corr > .lic { stroke-width: 2.1; }
+/* GLOW-UP 948 — the slate bar and fighter-card chips: line icons in place of ⭐ 🧾 ⚡ 🎯 ❄ ◷, in each chip's own colour. */
+:is(.sch-top, .sch-slip, .consensus-lean, .fr-chip, .cb-chip, .ssk-cold) > .lic { width: 1.15em; height: 1.15em; }
+:is(.sch-top, .sch-slip, .fr-chip, .ssk-cold) > .lic { margin-right: 1px; }
+.sch-top > .lic { color: var(--gold); }
+/* GLOW-UP 947 — quick search draws the same line icons as the tabs and the More menu, in place of emoji. */
+.cmd-item-icon > .lic { width: 15px; height: 15px; vertical-align: 0; stroke-width: 1.8; }
+.cmd-palette-icon { display: inline-flex; color: var(--gold); }
+.cmd-palette-icon > .lic { width: 16px; height: 16px; vertical-align: 0; }
 /* GLOW-UP 946 — the breakdown (mic), scout (magnifier) and Apex (arena) marks: line icons instead of 🎙 🔎 🏟, sized to their chip. */
 :is(.bd-chip, .sc-chip, .sc-pick, .bd-lean, .bd-pick, .bd-sk, .bd-lh > span, .bc-s, .fi-apex, .bp-apex, .parlay-leg-bd, .plq-chip, .psg-rk, .ssc-k, .promo-i, .best-picks-title) > .lic { width: 1.1em; height: 1.1em; vertical-align: -0.2em; margin-right: 2px; }
 .parlay-leg-bd > .lic { margin-right: 0; }
@@ -60731,7 +60786,7 @@ html:not(#_) .filter-bar-center .search-input.search-wide { flex: 0 1 220px; min
   <button id="qaMiniVerdict" class="qa-mini-verdict" type="button" hidden></button>
   <div class="density-control">
     <button id="densityTrigger" class="density-trigger" type="button" aria-haspopup="menu" aria-expanded="false" aria-label="Display density options" title="Display density options">
-      <span aria-hidden="true">⚙</span>
+      <svg class="lic lic-gear" viewBox="0 0 24 24" aria-hidden="true"><path d="M10.3 5.0L10.5 2.5L13.4 2.5L13.6 5.0A7.2 7.2 0 0 1 15.7 5.8L17.7 4.2L19.7 6.2L18.1 8.2A7.2 7.2 0 0 1 19.0 10.3L21.4 10.5L21.4 13.4L19.0 13.6A7.2 7.2 0 0 1 18.1 15.7L19.7 17.7L17.7 19.7L15.7 18.1A7.2 7.2 0 0 1 13.6 19.0L13.4 21.4L10.5 21.4L10.3 19.0A7.2 7.2 0 0 1 8.2 18.1L6.2 19.7L4.2 17.7L5.8 15.7A7.2 7.2 0 0 1 5.0 13.6L2.5 13.4L2.5 10.5L5.0 10.3A7.2 7.2 0 0 1 5.8 8.2L4.2 6.2L6.2 4.2L8.2 5.8A7.2 7.2 0 0 1 10.3 5.0z"/><circle cx="12" cy="12" r="2.8"/></svg>
       <span id="densityTriggerDot" class="density-trigger-dot" aria-hidden="true" hidden></span>
     </button>
     <div id="densityPopover" class="density-popover" role="menu" hidden>
@@ -60899,12 +60954,12 @@ html:not(#_) .filter-bar-center .search-input.search-wide { flex: 0 1 220px; min
   <div class="modal-box report-modal-box">
     <div class="modal-head">
       <div>
-        <div class="modal-title">📊 PRE-EVENT REPORT CARD</div>
+        <div class="modal-title"><svg class="lic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h16M7 16v-5M12 16V6M17 16v-8"/></svg> PRE-EVENT REPORT CARD</div>
         <div class="modal-sub" id="reportModalSub"></div>
       </div>
       <div style="display:flex;gap:8px;align-items:center">
-        <button class="btn btn-ghost" id="reportCopyBtn" style="font-size:11px;padding:5px 10px">📋 Copy</button>
-        <button class="btn btn-ghost" id="reportDownloadBtn" style="font-size:11px;padding:5px 10px">⬇ Download</button>
+        <button class="btn btn-ghost" id="reportCopyBtn" style="font-size:11px;padding:5px 10px"><svg class="lic" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4.5H5.5v16h13v-16H16"/><path d="M8.5 3h7v3h-7zM9 11h6M9 14.5h6M9 18h3.5"/></svg> Copy</button>
+        <button class="btn btn-ghost" id="reportDownloadBtn" style="font-size:11px;padding:5px 10px"><svg class="lic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7.5 10.5 12 15l4.5-4.5M5 19.5h14"/></svg> Download</button>
         <button id="reportModalClose" class="modal-close-btn">✕ CLOSE</button>
       </div>
     </div>
@@ -61244,7 +61299,7 @@ html:not(#_) .filter-bar-center .search-input.search-wide { flex: 0 1 220px; min
 <div id="cmdPalette" class="cmd-palette is-hidden">
   <div class="cmd-palette-box">
     <div class="cmd-palette-input-wrap">
-      <span class="cmd-palette-icon" aria-hidden="true">🔍</span>
+      <span class="cmd-palette-icon" aria-hidden="true"><svg class="lic" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM16 16l4 4"/></svg></span>
       <input id="cmdPaletteInput" class="cmd-palette-input" type="text" placeholder="Fighter, screen, section or action…" autocomplete="off">
     </div>
     <div id="cmdPaletteResults" class="cmd-palette-results"></div>
