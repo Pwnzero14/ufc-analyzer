@@ -44157,7 +44157,7 @@ function withFillWidths(html: string): string {
 
 // Cross-view navigation: jump from Best Picks / Line Movers to a fighter's
 // card — switches to All Fighters, expands the row, scrolls, and flashes it.
-// ── GLOW-UP 932 · BEST PICKS BY KEYBOARD ────────────────────────────────────
+// ── GLOW-UP 933 · BEST PICKS BY KEYBOARD ────────────────────────────────────
 // On AI Best Picks: ↓ / ↑ move a cursor down and up the pick rows (both columns,
 // in page order), Enter opens the fighter, A adds or removes the pick from My
 // Slate (the row's + button), C copies its slip line (the ⧉ button), Esc clears.
@@ -57941,7 +57941,7 @@ function initAnalyzerCore(): void {
   document.addEventListener('keydown', (ev) => {
     const t = ev.target as HTMLElement | null;
     const typing = !!t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable);
-    // GLOW-UP 932 — Best Picks cursor keys, when no window or palette is open and not typing.
+    // GLOW-UP 933 — Best Picks cursor keys, when no window or palette is open and not typing.
     if (!typing && !ev.ctrlKey && !ev.metaKey && !ev.altKey
       && !document.querySelector('.modal-overlay:not(.is-hidden), .cmd-palette:not(.is-hidden), .kbd-help:not(.is-hidden), .modal.open, #fighterModal.open')
       && bpKbdKey(ev)) { ev.preventDefault(); return; }
