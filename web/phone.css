@@ -4989,3 +4989,6 @@ html.is-phone-web body .header-overflow-panel .overflow-item > .oi { opacity: 1;
 }
 /* GLOW-UP 934: the sync pill's laptop icon */
 #phoneSyncPill .lic { width: 1.15em; height: 1.15em; vertical-align: -0.2em; margin-right: 1px; opacity: .85; }
+
+/* GLOW-UP 938 — on the phone PROFILE and DOSSIER lay out as flex, which drops the space after the icon. */
+html.is-phone-web :is(.brain-chip, .ds-chip) > .lic { margin-right: 6px; }
