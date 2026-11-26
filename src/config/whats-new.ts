@@ -16,6 +16,11 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: '945', date: '2026-11-26', title: 'A drawn octagon for the header logo',
+    text: 'The 🥊 emoji beside UFC ANALYZER was the last colour emoji in the laptop header. Its red glove looked different on every computer and sat apart from the gold text and line icons. The logo is now a drawn gold octagon, the cage outline with a fainter inner ring, in the same gold as the name. It keeps the soft glow and the little jab when you hover it.',
+    where: 'Laptop: the logo at the top left',
+  },
+  {
     id: '944', date: '2026-11-26', title: 'Parlay Lab: line icons instead of 🎯 🎲',
     text: 'The DK SGP FINDER and SAME-FIGHT FINDER titles in Parlay Lab, and the 🎲 lift chip on each same-fight pair, used colour emoji. They now use thin line icons in the same colour as their text: a target and a die. The engine column in the season stats gets the same die.',
     where: 'Parlay Lab: the finder titles and the lift chip on each pair',
