@@ -5030,3 +5030,8 @@ html.is-phone-web :is(.bp-edge-suspect, .bpv-flag) > .lic { margin-right: 5px; }
   html.is-phone-web .lean-cmd-header .lch-tiers { justify-self: start !important; }
   html.is-phone-web .lean-cmd-header :is(.lch-title, .lch-tier, .lch-compact-toggle) { white-space: nowrap; }
 }
+
+/* GLOW-UP 965 — an opened paired panel on the fighter page (Model Rivalry, Opponent Activity Context) showed its first 420px and cut off the rest. On the phone it now shows in full, so there is no scroll inside the page's scroll. */
+@media (max-width: 700px) {
+  html.is-phone-web .fighter-detail .panel-pair > .detail-panel:not(.pf-closed) { max-height: none; }
+}
