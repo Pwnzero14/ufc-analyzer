@@ -16,6 +16,11 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: '942', date: '2026-11-26', title: 'Initials in the Best Picks and Parlay Lab avatars too',
+    text: 'The small avatars in AI Best Picks, Parlay Lab, My Slate and the predictions table fell back to a grey 🏴 flag or a 🥊 glove when the headshot did not load, the same picture for every fighter. They now show the fighter\'s initials in gold, like the board does since 941. The photo still replaces them as soon as it loads.',
+    where: 'AI Best Picks, Parlay Lab, My Slate and predictions: the round avatar beside each name',
+  },
+  {
     id: '941', date: '2026-11-26', title: 'Fighter avatars show initials until the headshot loads',
     text: 'When a fighter\'s headshot hasn\'t loaded (offline, a slow connection, or a fighter with no UFC photo), the avatar showed the same grey 🏴 flag for everyone. The analyzer never knew the country, so it was only a placeholder. It now shows the fighter\'s initials in gold, so you can still tell the two corners apart at a glance. The photo replaces them as soon as it loads.',
     where: 'Board: the avatar beside each fighter\'s name, laptop and phone',
