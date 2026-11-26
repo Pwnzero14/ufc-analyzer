@@ -14959,7 +14959,7 @@ async function renderQAPanel(): Promise<void> {
   const tlock = Number.isFinite(msToEvent)
     ? (msToEvent <= 0
       ? `<span class="qa-tlock qa-tlock-hot" title="${upcomingEventName || 'Event'} has started — lines are locked">● LOCKED</span>`
-      : `<span class="qa-tlock${fightDay ? ' qa-tlock-hot' : ''}" title="Time until ${upcomingEventName || 'the event'}${upcomingFirstBellTs ? ` (first fight ${new Date(upcomingFirstBellTs).toLocaleString([], { weekday: 'short', hour: 'numeric', minute: '2-digit' })}, from the books)` : ''}${fightDay ? ' — FIGHT DAY: aging lines now count as blockers' : ' — slate must be READY before lock'}">⏱ ${tMinus}</span>`)
+      : `<span class="qa-tlock${fightDay ? ' qa-tlock-hot' : ''}" title="Time until ${upcomingEventName || 'the event'}${upcomingFirstBellTs ? ` (first fight ${new Date(upcomingFirstBellTs).toLocaleString([], { weekday: 'short', hour: 'numeric', minute: '2-digit' })}, from the books)` : ''}${fightDay ? ' — FIGHT DAY: aging lines now count as blockers' : ' — slate must be READY before lock'}">${LINE_ICON.clock} ${tMinus}</span>`)
     : '';
 
   // Manual platforms (Betr) don't auto-scrape — excluded from the top stale/missing blocker.
@@ -18560,7 +18560,7 @@ function renderBestPicks(container: HTMLElement, renderSeq = 0): Promise<void> {
       // the user last typed, not staleness.
       const bpAgeH = bookAgeHours(clipBook);
       const ageChip = (bpAgeH != null && bpAgeH >= 12 && clipBook !== 'betr')
-        ? `<span class="bp-age ${bpAgeH >= 36 ? 'stale' : 'aging'}" title="${BOOK_NAME[clipBook as SourcePlatformKey] || clipBook} last posted ${bpAgeH < 48 ? `${Math.round(bpAgeH)}h` : `${(bpAgeH / 24).toFixed(1)}d`} ago. The line shown is that snapshot, not necessarily what is on the board right now — re-fetch before entering if this matters.">⏱ ${bpAgeH < 48 ? `${Math.round(bpAgeH)}h` : `${(bpAgeH / 24).toFixed(1)}d`}</span>`
+        ? `<span class="bp-age ${bpAgeH >= 36 ? 'stale' : 'aging'}" title="${BOOK_NAME[clipBook as SourcePlatformKey] || clipBook} last posted ${bpAgeH < 48 ? `${Math.round(bpAgeH)}h` : `${(bpAgeH / 24).toFixed(1)}d`} ago. The line shown is that snapshot, not necessarily what is on the board right now — re-fetch before entering if this matters.">${LINE_ICON.clock} ${bpAgeH < 48 ? `${Math.round(bpAgeH)}h` : `${(bpAgeH / 24).toFixed(1)}d`}</span>`
         : '';
       // ── GLOW-UP 306 · the badge that anchors the board knew nothing ────────
       // ★ TOP PICK is rank #1 under the CURRENT sort, and MODEL sort ranks by
@@ -43405,7 +43405,7 @@ function buildFighterRow(f: AnalyzerFighter, oppEntry: AnalyzerFighter|null, fig
     // GLOW-UP 847b: each fact is a cell. Laptop shows a small label over a bright
     // number (.opp-kx); the phone keeps the old inline text (.opp-ph), so its strip reads as before.
     if (odb.style) chips.push(`<span class="opp-chip opp-chip-style opp-cell"><span class="opp-k opp-kx">Style</span><b class="opp-v">${odb.style}</b></span>`);
-    if (odb.avgTimeMins != null) chips.push(`<span class="opp-chip opp-cell" title="Opponent average fight time — durability (a long average means they don't get finished early, so the fight goes rounds)"><span class="opp-k opp-kx">Avg fight</span><span class="opp-ph">⏱ </span><b>${odb.avgTimeMins.toFixed(1)}</b><small>m</small></span>`);
+    if (odb.avgTimeMins != null) chips.push(`<span class="opp-chip opp-cell" title="Opponent average fight time — durability (a long average means they don't get finished early, so the fight goes rounds)"><span class="opp-k opp-kx">Avg fight</span><span class="opp-ph">${LINE_ICON.clock} </span><b>${odb.avgTimeMins.toFixed(1)}</b><small>m</small></span>`);
     const allows: string[] = [];
     // 769b: one FP average mixed two different fights. What his opponents score when he
     // beats them (no win bonus) and when they beat him are far apart, so show both.

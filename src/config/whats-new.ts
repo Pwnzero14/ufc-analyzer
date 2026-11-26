@@ -16,6 +16,11 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: '959', date: '2026-11-26', title: 'Line age, fight time and countdown: a drawn clock in place of ⏱',
+    text: 'Three chips still used the ⏱ character, which an iPhone can show as a colour emoji: the line-age chip on AI Best Picks (how long ago the book posted the line), the phone\'s average fight time chip under each opponent, and the countdown beside SLATE CHECK. All three now draw the same thin clock the BET NOW tag uses.',
+    where: 'AI Best Picks (the 20h chip on a pick), the opponent strip under a fighter on the phone, and the SLATE chip in the status row',
+  },
+  {
     id: '958', date: '2026-11-26', title: 'Display button: a drawn gear in place of ⚙',
     text: 'The display-density button (Compact View, History, Focus mode) used the ⚙ character, which an iPhone can draw as a grey emoji. It now draws a thin gear, a little larger and crisper, which turns a quarter when its menu opens.',
     where: 'The ⚙ button at the right end of the control bar. On the phone, tap the books / sort row to show it',
