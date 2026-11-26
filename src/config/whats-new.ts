@@ -16,6 +16,11 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: '930', date: '2026-11-26', title: 'Line icons in the More menu',
+    text: 'The ⋯ More menu still used colour emoji for each item (📺 🗓 🎙 🧪 🛒 📊 💾 🧹 📥 🎬 and more), so it looked busy next to the top bar\'s new line icons and the phone\'s bottom bar. Every item now has a thin gold line icon of the same width, so the labels line up; Reset lines keeps a red warning icon. On the phone the tiles get the same icons, a little larger.',
+    where: '⋯ More menu (laptop and phone)',
+  },
+  {
     id: '929', date: '2026-11-26', title: 'Best Picks before lines: book days no longer slip a week',
     text: 'The "usually first seen here" days on the empty Best Picks plate worked out each past card\'s fight day as the Saturday on or after its last line. A line that moved just after midnight on fight night made that the next Saturday, so a book could look 11 days early instead of 4. It now uses the card\'s saved event date when it has one, and otherwise treats the small hours of Sunday as Saturday.',
     where: 'AI Best Picks before any lines post (laptop)',

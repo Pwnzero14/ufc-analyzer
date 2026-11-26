@@ -46910,6 +46910,8 @@ const LINE_ICON = {
   pin: '<svg class="lic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-7-6.2-7-12a7 7 0 0 1 14 0c0 5.8-7 12-7 12z"/><path d="M12 11.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z"/></svg>',
   clock: '<svg class="lic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18z"/><path d="M12 7v5l3 2"/></svg>',
   spin: '<svg class="lic" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.3-5.7"/><path d="M20 4v5h-5"/></svg>',
+  term: '<svg class="lic" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 9l3 3-3 3"/><path d="M13 15h4"/><path d="M4 5h16v14H4z"/></svg>',
+  x: '<svg class="lic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>',
 } as const;
 
 function setIconSpinnerState(icon: HTMLElement | null, isSpinning: boolean): void {
@@ -57374,7 +57376,7 @@ function initAnalyzerCore(): void {
     const visible = !wrap.classList.contains('debug-panel-hidden');
     wrap.classList.toggle('debug-panel-hidden', visible);
     const icon = document.querySelector('#debugToggleBtn .debug-icon');
-    if (icon) icon.textContent = visible ? '⚡' : '✕';
+    if (icon) icon.innerHTML = visible ? LINE_ICON.term : LINE_ICON.x;
     const log = document.getElementById('debugPanel');
     if (!visible && log) log.scrollTop = log.scrollHeight;
   });
@@ -57873,7 +57875,7 @@ document.getElementById('dbgHideBtn')?.addEventListener('click', () => {
   const wrap = document.getElementById('debugPanelWrap');
   if (wrap) wrap.classList.add('debug-panel-hidden');
   const icon = document.querySelector('#debugToggleBtn .debug-icon');
-  if (icon) icon.textContent = '⚡';
+  if (icon) icon.innerHTML = LINE_ICON.term;
 });
 
 // ── BETR SCREENSHOT READER ────────────────────────────────────────────────
