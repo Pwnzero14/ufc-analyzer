@@ -60389,6 +60389,10 @@ html:not(#_):not(#__) body .ies.bp-prelines { max-width: 620px; gap: 10px; }
 .overflow-item:hover .oi, .overflow-item:focus-visible .oi { opacity: 1; }
 .overflow-item-danger .oi { color: var(--red, #ff5b78); }
 .inbox-badge .lic { width: 1.1em; height: 1.1em; vertical-align: -0.2em; }
+/* GLOW-UP 948 — the slate bar and fighter-card chips: line icons in place of ⭐ 🧾 ⚡ 🎯 ❄ ◷, in each chip's own colour. */
+:is(.sch-top, .sch-slip, .consensus-lean, .fr-chip, .cb-chip, .ssk-cold) > .lic { width: 1.15em; height: 1.15em; }
+:is(.sch-top, .sch-slip, .fr-chip, .ssk-cold) > .lic { margin-right: 1px; }
+.sch-top > .lic { color: var(--gold); }
 /* GLOW-UP 947 — quick search draws the same line icons as the tabs and the More menu, in place of emoji. */
 .cmd-item-icon > .lic { width: 15px; height: 15px; vertical-align: 0; stroke-width: 1.8; }
 .cmd-palette-icon { display: inline-flex; color: var(--gold); }

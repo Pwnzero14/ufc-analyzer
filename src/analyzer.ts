@@ -2806,7 +2806,7 @@ function comebackBadgeHtml(history: FightResult[] | null | undefined): string {
     const tip = long
       ? `Back after ${c.days} days out (last fight ${c.lastDate}). On your graded cards, SS overs on fighters back from a year or more hit only 38-42%, and these fighters landed about 25% under their lines overall. TD, control and unders held up. The model already docks SS overs here (v57).`
       : `${c.days} days since the last fight (${c.lastDate}). In the 180-364 day range SS overs ran about 50% on your graded cards, below the 59-64% for fighters active inside six months.`;
-    chips.push(`<span class="style-matchup-chip cb-chip${long ? ' long' : ''}" title="${tip}">${long ? '❄' : '◷'} ${span} OUT</span>`);
+    chips.push(`<span class="style-matchup-chip cb-chip${long ? ' long' : ''}" title="${tip}">${long ? LINE_ICON.snow : LINE_ICON.clock} ${span} OUT</span>`);
   }
   if (c.koLoss) {
     chips.push(`<span class="style-matchup-chip cb-chip ko" title="Lost by ${String(history?.[0]?.method || 'KO/TKO').replace(/"/g, '&quot;')} last time out (${c.lastDate}${history?.[0]?.opp ? ` vs ${String(history[0].opp).replace(/"/g, '&quot;')}` : ''}). Worth checking how they looked and whether the time off since was injury-related.">KO'D LAST</span>`);
@@ -3114,7 +3114,7 @@ function ssStacksHtml(fighters: AnalyzerFighter[], bets: Map<string, string> = n
       ? `<span class="ssk-shop" title="${abbr(l.best.book)} posts ${l.best.line}, ${(l.line - l.best.line).toFixed(1)} lower than ${abbr(l.book)}: the over is easier there">${abbr(l.best.book)} ${l.best.line}</span>` : '';
     const leanTxt = l.lean === 'over' ? `lean ▲ ${l.conf}` : l.lean === 'under' ? `lean ▼ ${l.conf}` : 'no lean';
     const cold = l.outDays != null && l.outDays >= 365
-      ? `<span class="ssk-cold" title="${l.outDays} days out. SS overs on fighters back from a year or more have hit only 38-42% on your cards.">❄ ${(l.outDays / 365.25).toFixed(1)}Y</span>` : '';
+      ? `<span class="ssk-cold" title="${l.outDays} days out. SS overs on fighters back from a year or more have hit only 38-42% on your cards.">${LINE_ICON.snow} ${(l.outDays / 365.25).toFixed(1)}Y</span>` : '';
     return `<button class="ssk-leg" data-jump="${l.f.name.replace(/"/g, '&quot;')}" title="${prettyName(l.f.name)} SS OVER ${l.line} (${abbr(l.book)}). Own SS lean: ${l.lean === 'none' ? 'none' : `${l.lean}, ${l.conf}`}${l.lean === 'under' ? ' (counts against this stack)' : ''}. Finishes ${pct(l.fin)} of the last 8. Click to open the card.">`
       + `<b class="ssk-dir">▲</b> ${last(l.f.name)} <span class="ssk-line">${l.line}</span><i>${abbr(l.book)}</i>${shop}${betOf(l.f) ? `<span class="ssk-bet" title="You hold ${prettyName(l.f.name)} ${betOf(l.f)}. This stack needs the over.">YOU ▼</span>` : ''}<span class="ssk-lean${l.lean === 'over' ? ' on' : l.lean === 'under' ? ' against' : ''}">${leanTxt}</span><span class="ssk-fin">fin ${pct(l.fin)}</span>${cold}${sskMoveHtml(l.f, l.book, 'ss', l.line, 'over')}</button>`;
   };
@@ -38251,8 +38251,8 @@ function buildSlateViewHeader(shown: AnalyzerFighter[], total: number): HTMLElem
         <span class="sch-tier low" title="Confidence &lt;58%">${low} Low</span>
       </span>
       ${avgEv != null ? `<span class="sch-ev ${avgEv > 0 ? 'pos' : 'neg'}" title="Average EV across every fighter with a priced lean — ${posEv} of ${evCount} are above breakeven">avg EV ${avgEv > 0 ? '+' : ''}${avgEv.toFixed(1)}% <i class="sch-ev-n">${posEv}/${evCount} +EV</i></span>` : ''}
-      ${top ? `<span class="sch-top" title="Highest-confidence lean on the slate">⭐ ${top.name} · ${top.label} · ${Math.round(top.conf)}%</span>` : ''}
-      ${bestPicksSlate.size ? `<button class="sch-slip" data-slate-jump="1" title="${bestPicksSlate.size} pick(s) in My Slate — the tray only renders on AI BEST PICKS. Click to jump there and review them.">🧾 MY SLATE <b>${bestPicksSlate.size}</b> →</button>` : ''}
+      ${top ? `<span class="sch-top" title="Highest-confidence lean on the slate">${LINE_ICON.star} ${top.name} · ${top.label} · ${Math.round(top.conf)}%</span>` : ''}
+      ${bestPicksSlate.size ? `<button class="sch-slip" data-slate-jump="1" title="${bestPicksSlate.size} pick(s) in My Slate — the tray only renders on AI BEST PICKS. Click to jump there and review them.">${LINE_ICON.receipt} MY SLATE <b>${bestPicksSlate.size}</b> →</button>` : ''}
     </div>
     <div class="sch-row sch-row-2">
       <span class="sch-filters">
@@ -43629,7 +43629,7 @@ function buildFighterRow(f: AnalyzerFighter, oppEntry: AnalyzerFighter|null, fig
           return `<div class="stale-line-badge" title="Dropped ${drop.books.length} line source(s) — ${books} — priced against ${opp}, who is no longer on this card. Those numbers were set for a different matchup, so the model ignores them — the book simply has not repriced yet. If this appears on MANY fighters at once, suspect a stale or mis-paired card rather than the books."><b class="slb-mark">⊘</b>STALE <i class="slb-books">${books}</i></div>`;
         })()}
         ${hasCrossStatConflict(f) ? `<div class="conflict-warn" title="FP leans ${lean.lean?.toUpperCase()} but SS and TD both lean the opposite — grappling/striking split. Lower confidence.">⚠ Stat split</div>` : ''}
-        ${hasConsensusLean(f) ? `<div class="consensus-lean" title="FP, SS, and TD all lean ${hasConsensusLean(f)?.toUpperCase()} — strong multi-stat alignment">⚡ consensus</div>` : ''}
+        ${hasConsensusLean(f) ? `<div class="consensus-lean" title="FP, SS, and TD all lean ${hasConsensusLean(f)?.toUpperCase()} — strong multi-stat alignment">${LINE_ICON.bolt} consensus</div>` : ''}
         ${lean.rivalryDissent ? `<div class="conflict-warn" style="background:rgba(255,184,77,0.10);border-color:rgba(255,184,77,0.35);color:#ffbe6b" title="Rival models disagree with the main lean — ${String(lean.rivalryDissent).replace(/"/g, '&quot;')}">⚔ Rival models dissent</div>` : ''}
         ${(() => {
           if (!_fighterArchiveStats) return '';
@@ -47394,6 +47394,9 @@ const LINE_ICON = {
   radar: '<svg class="lic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18z"/><path d="M12 7a5 5 0 1 0 5 5M12 12l6-6"/></svg>',
   swap: '<svg class="lic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h15M15 4l4 4-4 4M20 16H5M9 12l-4 4 4 4"/></svg>',
   section: '<svg class="lic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16v6H4zM4 14.5h16M4 19h10"/></svg>',
+  // 948: the slate bar's top lean and My Slate button
+  star: '<svg class="lic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l2.3 5.6 6 .5-4.6 3.9 1.4 5.9L12 15.8 6.9 18.9l1.4-5.9L3.7 9.1l6-.5z"/></svg>',
+  receipt: '<svg class="lic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12v18l-2-1.4-2 1.4-2-1.4-2 1.4-2-1.4-2 1.4z"/><path d="M9 8h6M9 11.5h6M9 15h3.5"/></svg>',
 } as const;
 
 /** 941: two-letter monogram for the avatar while there is no headshot (was a 🏴 placeholder flag). */
@@ -53110,7 +53113,7 @@ function fighterRecordChipHtml(f: AnalyzerFighter): string {
       : `The model has gone ${s.hit}–${s.miss} on ${who}'s props.`;
   const brain = brainFor(_brain, f.name, tpSame);
   const tip = `${lead} Every lean it held on ${who} over ${e.cards} past card${e.cards === 1 ? '' : 's'}${e.last ? ` (latest ${e.last})` : ''}, graded at its own line: ${s.parts}. A stat needs ${FR_MIN_STAT}+ graded leans to be called a blind spot or a strength.${brain?.e.notes?.length ? ` The 📓 brain has ${brain.e.notes.length} note${brain.e.notes.length === 1 ? '' : 's'} naming ${who}.` : ''} Display only: it doesn't change the lean.`;
-  return `<div class="bd-chips"><span class="fr-chip fr-${s.tone}" title="${tpEsc(tip)}">🎯 ${tpEsc(s.label)}</span></div>`;
+  return `<div class="bd-chips"><span class="fr-chip fr-${s.tone}" title="${tpEsc(tip)}">${LINE_ICON.target} ${tpEsc(s.label)}</span></div>`;
 }
 // ── GLOW-UP 651 · RULE MINER (services/rule-miner.ts) ────────────────────────
 // Once a day (and after a settle), search the archive for FP, SS and TD rules that

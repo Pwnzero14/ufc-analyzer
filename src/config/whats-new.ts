@@ -16,6 +16,11 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: '948', date: '2026-11-26', title: 'Slate bar and fighter cards: the last emoji go',
+    text: 'A few colour emoji were left on the Fight Board: ⭐ on the slate bar\'s top lean, 🧾 on its MY SLATE button, ⚡ on the consensus chip, 🎯 on the MODEL record chip, ❄ and ◷ on the layoff chips (1.4Y OUT, 8MO OUT), and ❄ on a leg back from a year out in AI Best Picks\' SS STACKS. Each is now a line icon in its chip\'s own colour: a gold star, a receipt, a bolt, a target (red on a blind spot, green on a strength), a snowflake and a clock.',
+    where: 'Fight Board: the slate bar and the fighter-card chips. AI Best Picks: SS STACKS',
+  },
+  {
     id: '947', date: '2026-11-26', title: 'Quick search gets line icons',
     text: 'The quick search box (K on the laptop, the magnifier on the phone) showed a colour emoji beside every screen and action: 🛒 Line Shop, 💾 Backup, 🧹 Tidy backups, 🧪 Rule tester, 📈 Calibration, 🗂 Archive, a § for every section and a 🥊 glove for recent fighters. Each row now shows the same gold line icon as its tab or its More-menu button, so the two always match. Saved searches get a bookmark, Focus mode a target, Slate Check a tick, Prop Radar a radar and Compare two arrows. A fighter you opened recently shows their initials and headshot like the other fighter rows, and the laptop search box has a drawn magnifier in place of 🔍.',
     where: 'Quick search: press K on the laptop, or tap the magnifier on the phone',
