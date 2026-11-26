@@ -16,6 +16,16 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: '929', date: '2026-11-26', title: 'Best Picks before lines: book days no longer slip a week',
+    text: 'The "usually first seen here" days on the empty Best Picks plate worked out each past card\'s fight day as the Saturday on or after its last line. A line that moved just after midnight on fight night made that the next Saturday, so a book could look 11 days early instead of 4. It now uses the card\'s saved event date when it has one, and otherwise treats the small hours of Sunday as Saturday.',
+    where: 'AI Best Picks before any lines post (laptop)',
+  },
+  {
+    id: '928', date: '2026-11-26', title: 'Line icons in the top bar and tabs',
+    text: 'The top bar and the view tabs mixed emoji (⚡ 📺 📝 ✏️ 🔗 🎟 🎞 📈 📍 🕒) that drew in full colour and looked different on every computer, next to plain ↻ and ⋯ glyphs. They are now one set of thin line icons that take each button\'s colour, so AUTO-FETCH reads mint, FIGHT NIGHT and LAST CARD read gold, and the tabs dim and light with their labels. The auto-fetch spinner is a line icon too.',
+    where: 'Top bar, the Betr Lines button, the view tabs and the line-archive status (laptop); the grade chip on the phone',
+  },
+  {
     id: '927', date: '2026-11-26', title: 'Focus mode and a fight rail on the laptop board',
     text: 'Focus mode folds what sits between the tabs and the first fight: the status strip (Prop Radar, Slate, Learning), the column header and the slate command bar, so the board starts with the fights. Turn it on in the ⚙ menu, press F, or type "focus" in Ctrl+K; the slate pill in the tab row still shows the verdict, and the browser remembers your choice. On a laptop window 1100px or wider, the board also has a fight rail down the right edge: one dot per fight in card order, each half coloured by that fighter\'s lean (green over, red under, grey none), a gold ring on fights where you hold a bet, and a bright ring on the fight you are reading. Hover a dot to see the fight and both leans; click it to jump there.',
     where: 'Board on a laptop · ⚙ menu > Focus mode, or F',

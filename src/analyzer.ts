@@ -25026,9 +25026,13 @@ function bookPostLeadDays(): Array<{ book: string; days: number; cards: number }
     if (!c?.series || !Number.isFinite(c.lastAt) || c.lastAt - c.firstAt < 86400000) continue;
     const first: Record<string, number> = {};
     for (const books of Object.values(c.series)) for (const [b, pts] of Object.entries(books)) if (pts?.length) first[b] = Math.min(first[b] ?? Infinity, pts[0][0]);
-    // captures can stop the night before, so the card's day is the Saturday on or after its last line
-    const last = new Date(dayStart(c.lastAt));
-    const cardDay = last.getTime() + ((6 - last.getDay() + 7) % 7) * 86400000;
+    // The card's day: its saved Betr event date when there is one. Otherwise the
+    // Saturday on or after its last line (captures can stop the night before),
+    // read 8h early so a line moved after midnight on fight night still counts
+    // as Saturday instead of rolling a week forward.
+    const dm = /^(\d{4})-(\d{2})-(\d{2})/.exec(c.betrDate || '');
+    const last = new Date(dayStart(c.lastAt - 8 * 3600000));
+    const cardDay = dm ? new Date(+dm[1], +dm[2] - 1, +dm[3]).getTime() : last.getTime() + ((6 - last.getDay() + 7) % 7) * 86400000;
     for (const [b, t] of Object.entries(first)) {
       const d = Math.round((cardDay - dayStart(t)) / 86400000);
       if (d >= 0 && d <= 14) (leads[b] = leads[b] || []).push(d);
@@ -46927,8 +46931,8 @@ async function processData(data: AnalyzerDataPayload): Promise<void> {
     const ageH = _baselineCapturedAt > 0 ? ((Date.now() - _baselineCapturedAt) / 3600000).toFixed(1) : '?';
     const stored = _openingLines.size;
     const archiveText = stored === _matchCount
-      ? `📍 ${stored} archived`
-      : `📍 ${stored} stored · ${_matchCount} matched`;
+      ? `${LINE_ICON.pin} ${stored} archived`
+      : `${LINE_ICON.pin} ${stored} stored · ${_matchCount} matched`;
     const archiveTitle = stored === _matchCount
       ? `${stored} fighters with stored opening lines, all matched against current slate`
       : `${stored} stored opening lines · ${_matchCount} matched against current slate · ${stored - _matchCount} not present this slate`;
@@ -46940,7 +46944,7 @@ async function processData(data: AnalyzerDataPayload): Promise<void> {
       : `Max line delta from opening: ${_maxDelta.toFixed(1)}`;
     _oc.innerHTML =
       `<span class="status-chunk" title="${archiveTitle}">${archiveText}</span>` +
-      `<span class="status-chunk age-${Number(ageH) < 6 ? 'fresh' : Number(ageH) < 48 ? 'aging' : 'stale'}" title="Opening lines captured ${ageH}h ago">🕒 ${ageH}h old</span>` +
+      `<span class="status-chunk age-${Number(ageH) < 6 ? 'fresh' : Number(ageH) < 48 ? 'aging' : 'stale'}" title="Opening lines captured ${ageH}h ago">${LINE_ICON.clock} ${ageH}h old</span>` +
       `<span class="status-chunk" title="${movementTitle}">max Δ${_maxDelta.toFixed(1)}${recentMoveTrail}</span>`;
     // Show reset button when baselines exist
     const _rb = document.getElementById('resetBaselinesBtn');
@@ -47029,16 +47033,26 @@ function setButtonBusyState(
   if (!isBusy && options.idleText) button.textContent = options.idleText;
 }
 
-function setIconSpinnerState(icon: HTMLElement | null, isSpinning: boolean, idleText = '⚡'): void {
+/** GLOW-UP 928: one line-icon set (24px grid, 1.8 stroke, currentColor) for
+ *  the top bar and status strip, in place of emoji that render differently on
+ *  every OS. The static ones live in analyzer.html; these are built in code. */
+const LINE_ICON = {
+  pin: '<svg class="lic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-7-6.2-7-12a7 7 0 0 1 14 0c0 5.8-7 12-7 12z"/><path d="M12 11.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z"/></svg>',
+  clock: '<svg class="lic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18z"/><path d="M12 7v5l3 2"/></svg>',
+  spin: '<svg class="lic" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.3-5.7"/><path d="M20 4v5h-5"/></svg>',
+} as const;
+
+function setIconSpinnerState(icon: HTMLElement | null, isSpinning: boolean): void {
   if (!icon) return;
   if (isSpinning) {
-    icon.textContent = '⟳';
+    if (icon.dataset['idle'] == null) icon.dataset['idle'] = icon.innerHTML;
+    icon.innerHTML = LINE_ICON.spin;
     icon.style.display = 'inline-block';
     icon.style.animation = 'spin 1s linear infinite';
     return;
   }
   icon.style.animation = '';
-  icon.textContent = idleText;
+  if (icon.dataset['idle'] != null) { icon.innerHTML = icon.dataset['idle']; delete icon.dataset['idle']; }
 }
 
 // ── DEMO DATA ──────────────────────────────────────────────────────────────
