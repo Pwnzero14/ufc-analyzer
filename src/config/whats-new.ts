@@ -16,6 +16,11 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: '960', date: '2026-11-26', title: 'Fighter page heads: drawn icons in place of ⚡ 📊 📈 🧠 📜 📋',
+    text: 'The section heads on a fighter\'s page used emoji: ⚡ Leans, 📊 Stat Head-to-Head, 📈 Career Trend, 🧠 Matchup Models & Career, 📜 Decision History and 📋 Ending Report Card. Each now draws a thin line icon in the head\'s gold: a bolt, a bar chart, a rising line, a brain, a rewind clock and a clipboard. The SIGNAL ONLY button draws the bolt too, and a grid once it reads SHOW ALL.',
+    where: 'Open any fighter: the heads down the page, and the SIGNAL ONLY button above the leans',
+  },
+  {
     id: '959', date: '2026-11-26', title: 'Line age, fight time and countdown: a drawn clock in place of ⏱',
     text: 'Three chips still used the ⏱ character, which an iPhone can show as a colour emoji: the line-age chip on AI Best Picks (how long ago the book posted the line), the phone\'s average fight time chip under each opponent, and the countdown beside SLATE CHECK. All three now draw the same thin clock the BET NOW tag uses.',
     where: 'AI Best Picks (the 20h chip on a pick), the opponent strip under a fighter on the phone, and the SLATE chip in the status row',
