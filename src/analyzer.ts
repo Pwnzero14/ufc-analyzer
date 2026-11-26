@@ -25025,9 +25025,13 @@ function bookPostLeadDays(): Array<{ book: string; days: number; cards: number }
     if (!c?.series || !Number.isFinite(c.lastAt) || c.lastAt - c.firstAt < 86400000) continue;
     const first: Record<string, number> = {};
     for (const books of Object.values(c.series)) for (const [b, pts] of Object.entries(books)) if (pts?.length) first[b] = Math.min(first[b] ?? Infinity, pts[0][0]);
-    // captures can stop the night before, so the card's day is the Saturday on or after its last line
-    const last = new Date(dayStart(c.lastAt));
-    const cardDay = last.getTime() + ((6 - last.getDay() + 7) % 7) * 86400000;
+    // The card's day: its saved Betr event date when there is one. Otherwise the
+    // Saturday on or after its last line (captures can stop the night before),
+    // read 8h early so a line moved after midnight on fight night still counts
+    // as Saturday instead of rolling a week forward.
+    const dm = /^(\d{4})-(\d{2})-(\d{2})/.exec(c.betrDate || '');
+    const last = new Date(dayStart(c.lastAt - 8 * 3600000));
+    const cardDay = dm ? new Date(+dm[1], +dm[2] - 1, +dm[3]).getTime() : last.getTime() + ((6 - last.getDay() + 7) % 7) * 86400000;
     for (const [b, t] of Object.entries(first)) {
       const d = Math.round((cardDay - dayStart(t)) / 86400000);
       if (d >= 0 && d <= 14) (leads[b] = leads[b] || []).push(d);

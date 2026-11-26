@@ -16,6 +16,11 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: '929', date: '2026-11-26', title: 'Best Picks before lines: book days no longer slip a week',
+    text: 'The "usually first seen here" days on the empty Best Picks plate worked out each past card\'s fight day as the Saturday on or after its last line. A line that moved just after midnight on fight night made that the next Saturday, so a book could look 11 days early instead of 4. It now uses the card\'s saved event date when it has one, and otherwise treats the small hours of Sunday as Saturday.',
+    where: 'AI Best Picks before any lines post (laptop)',
+  },
+  {
     id: '926', date: '2026-11-25', title: 'Best Picks before lines: when books post, and Fetch now',
     text: 'Before any book posts lines, AI Best Picks showed one grey line. It now names the card and shows the day each book\'s lines usually first show up here (for example "Underdog Sun Nov 29, 6d out"), worked out from the line archive. It also gives the auto-fetch schedule ("Auto-fetch turns on a week out, from Sat Nov 28" or "every 4 hours, next at 8:36 PM") and a Fetch lines now button on the laptop. A book whose usual day has passed shows its day in gold.',
     where: 'AI Best Picks, before lines post',
