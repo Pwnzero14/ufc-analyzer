@@ -39832,7 +39832,7 @@ function resolveOpponentEntry(fighter: AnalyzerFighter, explicitOpp: string | nu
         const controls = document.createElement('div');
         controls.className = 'lean-row-controls';
         controls.innerHTML = `<span class="lean-rank" title="Conviction rank">#${i + 1}</span>`
-          + (sameFight ? `<span class="lean-corr-flag"${partnerRank ? ` data-corr-with="${partnerRank}"` : ''} title="Opponent also leans ${currentView.toUpperCase()}${partnerRank ? ` (#${partnerRank} on this list)` : ''} — same-fight ${currentView} legs are negatively correlated; lean one side">⚠ corr${partnerRank ? ` #${partnerRank}` : ''}</span>` : '')
+          + (sameFight ? `<span class="lean-corr-flag"${partnerRank ? ` data-corr-with="${partnerRank}"` : ''} title="Opponent also leans ${currentView.toUpperCase()}${partnerRank ? ` (#${partnerRank} on this list)` : ''} — same-fight ${currentView} legs are negatively correlated; lean one side">${LINE_ICON.warn} corr${partnerRank ? ` #${partnerRank}` : ''}</span>` : '')
           + `<button class="lean-slate-btn${inSlate ? ' on' : ''}" data-slate-key="${key.replace(/"/g, '&quot;')}" title="${inSlate ? 'Remove from My Slate' : 'Add to My Slate'}">${inSlate ? '✓' : '+'}</button>`;
         const fmain = row.querySelector('.fighter-main');
         // Compact-mode play line — fills the space freed by hiding the line grid so
@@ -43601,7 +43601,7 @@ function buildFighterRow(f: AnalyzerFighter, oppEntry: AnalyzerFighter|null, fig
           return `<button class="weight-miss-badge weight-miss-${wm.severity}${official ? ' weight-miss-official' : ''}" data-news-fighter="${f.name}" title="${tip}">⚖ MISS${lbsLabel ? ' ' + lbsLabel : ''}${official ? '<i>UFC</i>' : ''}</button>`;
         })()}
         ${verdictChipHtml(f)}
-        ${_newsAlertFighters.has(f.name.toLowerCase()) ? `<button class="news-warn-badge" data-news-fighter="${f.name}" title="Recent injury/withdrawal news detected — click for headlines">⚠ NEWS</button>` : ''}
+        ${_newsAlertFighters.has(f.name.toLowerCase()) ? `<button class="news-warn-badge" data-news-fighter="${f.name}" title="Recent injury/withdrawal news detected — click for headlines">${LINE_ICON.warn} NEWS</button>` : ''}
         ${(() => {
           // Same-name resolution guard. A fighter carded today whose most recent
           // recorded bout is years old is either a real long layoff or — the case
@@ -43615,7 +43615,7 @@ function buildFighterRow(f: AnalyzerFighter, oppEntry: AnalyzerFighter|null, fig
             + `A fighter on this card should have fought recently, so either this is a genuine long layoff or the alpha-page search matched a DIFFERENT fighter with the same name (it returns the first First+Last match, which is often a retired one). `
             + `NAME_ALIASES cannot fix that — the strings are identical. Verify on UFCStats and, if it is the wrong man, pin the correct fighter-details id in UFCSTATS_URL_OVERRIDES. `
             + `Everything on this card — projections, leans, head-to-head panels — is computed from the record shown here.`;
-          return `<div class="resolve-suspect-badge${alarm ? ' alarm' : ''}" title="${tip.replace(/"/g, '&quot;')}">⚠ CHECK FIGHTER · ${rs.years}y</div>`;
+          return `<div class="resolve-suspect-badge${alarm ? ' alarm' : ''}" title="${tip.replace(/"/g, '&quot;')}">${LINE_ICON.warn} CHECK FIGHTER · ${rs.years}y</div>`;
         })()}
         ${hasNoHistory ? `<div class="nodata-badge" title="No UFCStats fight history for this fighter — every striking/grappling average computes to 0.0 from an empty log. The averages and deltas above are therefore blank rather than zero, because a zero here would be a measurement and this is an absence. Any lean shown is built WITHOUT a personal baseline: it can only be reading the line, the opponent and the matchup. Treat its confidence with suspicion.">⌀ NO HISTORY</div>` : ''}
         ${(() => {
@@ -49135,8 +49135,8 @@ function scratchRiskChipHtml(fighter: string, opponent: string | null | undefine
   const r = fightScratchRisk(fighter, opponent);
   if (!r) return '';
   return r.level === 'risk'
-    ? `<span class="lw-chip lw-k-scratch sr-chip" title="${lwEsc(r.tip)}">⚠ AT RISK</span>`
-    : `<span class="lw-chip sr-chip sr-shaky" title="${lwEsc(r.tip)}">⚠ SHAKY</span>`;
+    ? `<span class="lw-chip lw-k-scratch sr-chip" title="${lwEsc(r.tip)}">${LINE_ICON.warn} AT RISK</span>`
+    : `<span class="lw-chip sr-chip sr-shaky" title="${lwEsc(r.tip)}">${LINE_ICON.warn} SHAKY</span>`;
 }
 /** 748's rule as data (765b reuses it for the scratch swap): 'risk' when every book
  *  pulled every line for either corner, 'shaky' when 2+ books pulled some. */
@@ -49173,7 +49173,7 @@ function lineWatchChipsHtml(f: AnalyzerFighter): string {
   const latest = (pred: (e: LwEvent) => boolean): LwEvent | undefined => { for (let i = st.events.length - 1; i >= 0; i--) if (pred(st.events[i])) return st.events[i]; return undefined; };
   if (mine.length && gone.length === mine.length) {
     const sc = latest(e => e.f === key && e.kind === 'scratch');
-    chips.push(`<span class="lw-chip lw-k-scratch" title="${lwEsc(sc ? describeLineWatchEvent(sc) : 'Every book has pulled his lines')}">⚠ ALL LINES PULLED</span>`);
+    chips.push(`<span class="lw-chip lw-k-scratch" title="${lwEsc(sc ? describeLineWatchEvent(sc) : 'Every book has pulled his lines')}">${LINE_ICON.warn} ALL LINES PULLED</span>`);
   } else if (gone.length) {
     const byBook = new Map<LwBook, string[]>();
     for (const k of gone) { const l = byBook.get(k.b) || []; l.push(`${LW_STAT_LABEL[k.s]}`); byBook.set(k.b, l); }
