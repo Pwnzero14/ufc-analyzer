@@ -16,6 +16,11 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: '937', date: '2026-11-26', title: 'Laptop 1100–1320px: search gets its own row, tabs fit',
+    text: 'On a laptop window between about 1100 and 1320px wide, the five book pills, the search box, Jump to and BETR LINES shared one row, so the search box was squeezed to about 100px ("Search fight…") and Jump to was hidden. At 1101px the view tabs also ran past the bar and cut DATA in half. Now the book pills keep the first row and the search box gets a full-width second row with Jump to and BETR LINES at its end, and the tabs tighten a little so they all fit. Wider windows are unchanged.',
+    where: 'Laptop: the two control bars at the top, windows 1101–1320px wide',
+  },
+  {
     id: '936', date: '2026-11-26', title: 'Copy a slip as a picture',
     text: 'My Slate (on AI Best Picks) and the Parlay Lab slip now have an ▣ IMAGE button next to COPY. It draws the slip as a clean dark card: the card name and date, each book in its own colour, and every leg with its side, line and stat. Then it puts the picture on the clipboard, ready to paste into Discord or your notes. It never shows stakes or payouts. If the browser will not take a picture on the clipboard, it downloads a PNG instead.',
     where: 'AI Best Picks › My Slate · Parlay Lab, next to COPY',
