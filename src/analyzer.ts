@@ -40466,14 +40466,14 @@ function buildModelRivalryPanel(lean: LeanResult): string {
           : 'rgba(125,145,190,0.18)';
     const label = model.lean === 'over' ? '▲ OVER' : model.lean === 'under' ? '▼ UNDER' : '~ PUSH';
     return `<div class="mr-card is-${model.lean === 'over' ? 'over' : model.lean === 'under' ? 'under' : 'push'}" style="display:flex;justify-content:space-between;gap:10px;padding:8px 10px;border-radius:10px;border:1px solid ${border};background:${bg}">
-      <div style="min-width:0">
+      <div class="mr-card-main" style="min-width:0">
         <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
           <span style="font-size:10px;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;color:${tone}">${model.label}</span>${(() => { const r = _fpBrainRec?.records?.[model.model]; const n = r ? r.hit + r.miss : 0; const w = fpBrainW(model.model); return `<span style="font-size:10px;color:var(--text3);letter-spacing:0.04em" title="${n ? `This brain's FP calls on past cards: ${r!.hit}–${r!.miss}. ` : 'No graded calls yet. '}${n >= BRAIN_MIN_N ? `Its vote counts ×${w}.` : `Its vote counts the same as the others until it has ${BRAIN_MIN_N} graded calls.`}">${n ? `${r!.hit}–${r!.miss}` : 'no record'} · ×${w}</span>`; })()}
           ${model.model === lean.rivalryStrongDissent ? `<span style="font-size:10px;padding:2px 6px;border-radius:999px;background:rgba(255,184,77,0.12);border:1px solid rgba(255,184,77,0.35);color:#ffbe6b;letter-spacing:0.08em;text-transform:uppercase">Dissent</span>` : ''}
         </div>
         <div style="font-size:10px;color:var(--text2);margin-top:4px">${model.note}</div>
       </div>
-      <div style="text-align:right;min-width:78px">
+      <div class="mr-card-side" style="text-align:right;min-width:78px">
         <div style="font-size:11px;font-weight:700;color:${tone}">${label}</div>
         <div style="font-size:10px;color:${tone};margin-top:3px">${model.confidence}%${model.projected != null ? ` · ${model.projected.toFixed(1)}` : ''}</div>
       </div>
@@ -40488,7 +40488,7 @@ function buildModelRivalryPanel(lean: LeanResult): string {
     </div>
     <div style="font-size:10px;color:var(--text2);margin-bottom:8px">${lean.rivalrySummary || 'Four FP brains are cross-checking the lean.'}</div>
     ${lean.rivalryDissent ? `<div style="font-size:10px;color:#ffbe6b;background:rgba(255,184,77,0.08);border:1px solid rgba(255,184,77,0.28);border-radius:8px;padding:7px 9px;margin-bottom:8px">${lean.rivalryDissent}</div>` : ''}
-    <div style="display:grid;gap:8px">${rows}</div>
+    <div class="mr-cards" style="display:grid;gap:8px">${rows}</div>
   </div>`;
 }
 
