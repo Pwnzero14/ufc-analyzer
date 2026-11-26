@@ -1341,6 +1341,17 @@ body {
   font-size: 10px;
   letter-spacing: 0.06em;
 }
+.prep-opening-row {
+  grid-column: 1 / -1; flex-basis: 100%; display: flex; flex-wrap: wrap;
+  gap: 2px 8px; align-items: baseline; color: var(--text2);
+  font: 11px/1.5 'JetBrains Mono', monospace;
+}
+.prep-opening-row > span, .prep-opener-badge { white-space: nowrap; }
+.prep-opening-row b, .prep-opener-badge { color: var(--gold); }
+.prep-opener-badge {
+  font: 600 10px/1.4 'JetBrains Mono', monospace; letter-spacing: .02em;
+  border: 1px solid currentColor; border-radius: 4px; padding: 0 4px;
+}
 
 /* Mini stats — 2 grouped cards (FP + SS) */
 .stats-mini {
@@ -60307,7 +60318,7 @@ html:not(#_):not(#__) body .ies.bp-prelines { max-width: 620px; gap: 10px; }
 .tab-btn .lic { width: 1em; height: 1em; margin-right: 2px; opacity: .85; }
 .tab-btn.active .lic, .tab-btn:hover .lic { opacity: 1; }
 .status-chunk .lic { width: 1em; height: 1em; margin-right: 4px; opacity: .8; }
-/* GLOW-UP 930 — the ⋯ More menu: the same line icons, one width so the labels line up. */
+/* GLOW-UP 931 — the ⋯ More menu: the same line icons, one width so the labels line up. */
 .overflow-item .oi { display: inline-flex; align-items: center; justify-content: center; width: 16px; flex: none; color: var(--gold); opacity: .8; }
 .overflow-item .oi .lic { width: 15px; height: 15px; vertical-align: 0; }
 .overflow-item:hover .oi, .overflow-item:focus-visible .oi { opacity: 1; }
