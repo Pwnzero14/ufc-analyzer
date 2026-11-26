@@ -5035,3 +5035,12 @@ html.is-phone-web :is(.bp-edge-suspect, .bpv-flag) > .lic { margin-right: 5px; }
 @media (max-width: 700px) {
   html.is-phone-web .fighter-detail .panel-pair > .detail-panel:not(.pf-closed) { max-height: none; }
 }
+
+/* GLOW-UP 972 — two fighter-page panels ran off the right edge of the phone's narrow fighter column (about 146px inside). Fair Value Generator put its four model projections in one row, each at least 58px wide, so Historical was cut in half and Style was off the panel. They sit two by two now. Opponent Activity Context gave its "FP over" / "SS over" labels a fixed 80px, which pushed the 4/8 counts 10px past the edge. The labels take their own width now. */
+@media (max-width: 700px) {
+  html.is-phone-web .fighter-detail .fv-panel .fv-models { display: grid !important; grid-template-columns: 1fr 1fr; gap: 8px 4px; }
+  html.is-phone-web .fighter-detail .fv-panel .fv-models > div { min-width: 0 !important; }
+  html.is-phone-web .fighter-detail .oac-panel .style-hit-row { gap: 6px; }
+  html.is-phone-web .fighter-detail .oac-panel .style-hit-label { width: auto !important; }
+  html.is-phone-web .fighter-detail .oac-panel .style-hit-pct { width: auto; }
+}
