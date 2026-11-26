@@ -15,6 +15,7 @@ export interface WhatsNewEntry {
 }
 
 export const WHATS_NEW: WhatsNewEntry[] = [
+  { id: '965', date: '2026-11-26', title: 'Fighter page: long panels scroll instead of cutting off', text: 'On the laptop, the paired panels on a fighter\'s page stop at a set height like the others, but anything past it was cut off with no way to scroll. That hid the opponent\'s half of the Matchup Analyzer and its Final Summary, the career panel\'s last rows and its View on UFCStats link, and most of Similar Opponent History. They scroll now, like the history panels. On the phone an opened panel shows in full.', where: 'Fighter page › Matchup Analyzer, Career Data, Similar Opponents, Lean Analysis, Model Rivalry' },
   { id: '964', date: '2026-11-26', title: 'Fighter page: the last emoji marks are icons', text: 'A reason that opens with the scout read, short notice or a hot or cold streak now starts with a drawn icon in that colour instead of 🔎 ⚡ 🔥 ❄️, which can show as colour emoji on an iPhone. The ⚠ KO/TKO warning under Loss methods and the View on UFCStats link draw icons too.', where: 'Fighter page › lean panels and Full rationale, Loss methods, the career panel link' },
   {
     id: '965', date: '2026-11-26', title: 'Control-time estimates in Prep Mode',
