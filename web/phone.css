@@ -5000,3 +5000,6 @@ html.is-phone-web .bp-avatar > .bp-avatar-flag.bp-avatar-initials { font-size: 1
    squeezed below its own width, so its icon spilled past the left edge. It keeps
    its full width now; the consensus chip takes the rest of the row. */
 html.is-phone-web:not(#_) .fight-pair .lean-cell > .verdict-chip { min-width: max-content; }
+
+/* GLOW-UP 950 — on the phone CHECK LINE and "need review" lay out as flex with no gap, which drops the space after the triangle. */
+html.is-phone-web :is(.bp-edge-suspect, .bpv-flag) > .lic { margin-right: 5px; }

@@ -16,6 +16,11 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: '950', date: '2026-11-26', title: 'AI Best Picks: a drawn warning triangle in place of ⚠',
+    text: 'Every caution flag in AI Best Picks used the ⚠ emoji, which shows as a yellow emoji on phones and a thin symbol elsewhere: CHECK LINE and WEAK OVER on the pick rows, NEWS, PROJ SAYS and NEEDS ROUNDS, the "need review" button and the 2+ CAVEATS filter, RETRAIN in TRUST CHECK, the base-rate alarm, the header and slip warnings, and the flags in SS STACKS and TRUST SLIPS. They now draw the same warning triangle as the board (949), in each flag\'s own colour. On the phone, CHECK LINE and "need review" keep a gap between the triangle and the words.',
+    where: 'AI Best Picks: the pick rows, the header, TRUST CHECK, SS STACKS and TRUST SLIPS',
+  },
+  {
     id: '949', date: '2026-11-26', title: 'The SS verdict chip fits on the phone, and ⚔ ⚠ become line icons',
     text: 'On the phone the SS verdict chip (SS 1▼) shared its row with the consensus chip and was squeezed narrower than its own text, so its ⚔ spilled past the chip\'s left edge and the arrow ran off the right. It now keeps its full width and the consensus chip takes the rest of the row. The ⚔ on that chip, on Rival models dissent and on the brain chip (PROFILE, MATCHUP) when the brain has matchup notes is now a drawn pair of crossed swords. The ⚠ on the paired-props chip between two fighters (UNDER FP ×2) and on Stat split is now a drawn warning triangle. Each takes its chip\'s own colour.',
     where: 'Fight Board: the lean column and chips on each fighter card, and the chip between the two fighters',
