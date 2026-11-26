@@ -16,6 +16,11 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: '963', date: '2026-11-26', title: 'Phone: the Lean Over / Under header no longer hides its count',
+    text: 'Opened on the phone, the header above the Lean Over and Lean Under lists put the High / Med / Low chips in the title row, where they covered the count (the 18, or all of the 1 on a narrow phone) and pushed LEAN UNDER onto two lines. The chips now get a row of their own under the title, its count and the avg EV line, and the chips and SLIM ROWS keep their words on one line. Closed, the header still shows two lines, with +EV n of m moved down beside avg EV.',
+    where: 'Phone: Lean Over or Lean Under, tap the header to open it',
+  },
+  {
     id: '962', date: '2026-11-26', title: 'Board headers: a drawn star and rows icon in place of ⭐ ▤',
     text: 'The Lean Over and Lean Under headers marked their top play with ⭐, a colour emoji, while the All Fighters header already drew a thin gold star. Both now draw the same star. The SLIM ROWS buttons on those headers and the COMPACT button on AI Best Picks drew ▤, a small text box. They now draw a thin rows icon.',
     where: 'The header above the Lean Over / Lean Under and All Fighters lists (on the phone, tap the header to open it) and the AI Best Picks controls',
