@@ -1060,7 +1060,15 @@ export const FP_LEAGUE_MEAN_PP = 50.8;
 //   95 — the v93 role swing also calls the round 1 SS over (pass 827): same spot, a round 1
 //      under or no-lean becomes an over. Rule id v95-r1, with a switch. Numbers in
 //      analyzer.ts inside calcSSR1Lean.
-export const MODEL_VERSION = 97;
+//   98 — the FP style call on high lines (Abdi's hint and yes, 11-26). On a high Pick6
+//      (79.5+), Underdog (89.99+) or Betr (95.5+) FP line for a -160 or shorter favourite,
+//      the FP over goes to a fighter who wrestles and finishes (1.95+ TD and 3:48+ control
+//      per 15 min over his last 8 fights, 60%+ of wins by finish: 32 of 41 over since
+//      April, 82% walk-forward) and the under to every other favourite (over 54 of 143).
+//      It re-sides an over or under only, runs after v89 and has the last word in its cell,
+//      and Best Picks lists its side. Rule ids v98-over and v98-under, each with a switch.
+//      Numbers in services/fp-style.ts; gate 7-2 of 9 on the 9 cards with per-stat leans.
+export const MODEL_VERSION = 98;
 
 /** GLOW-UP 649: a promoted source's pull on a lean's confidence (points). */
 export const PROMO_AGREE_CONF = 3;

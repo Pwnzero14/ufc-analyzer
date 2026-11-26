@@ -15,6 +15,11 @@ export interface WhatsNewEntry {
 }
 
 export const WHATS_NEW: WhatsNewEntry[] = [
+  {
+    id: '969', date: '2026-11-26', title: 'Model v98: high FP lines go by how the favourite wins',
+    text: 'On a high Pick6 (79.5+), Underdog (89.99+) or Betr (95.5+) FP line, a −160 or shorter favourite who wrestles and finishes now gets the FP over, and any other favourite gets the under. Wrestles and finishes means 1.95+ takedowns and 3:48+ control per 15 minutes over his last 8 fights, with 60% or more of his wins by finish. Since April favourites like that went over 32 of 41 on lines that high, and the other favourites 54 of 143. On the last 9 cards it would have changed 9 FP leans, and the new sides won 7 of them. The FP lean’s first reason says which call it is, and Best Picks lists the same side. Each side has its own rule switch, so it turns itself off if it stops beating the model’s own read. Every other FP line keeps the model’s read.',
+    where: 'Fighter cards (FP lean), Best Picks, Archive › Rule Scoreboard',
+  },
   { id: '968', date: '2026-11-26', title: 'Board stat cards fit on a 1366px laptop', text: 'On a 1366 or 1440px wide screen, the SS card cut off its PTD figure (PTD 0.5 showed as PTD or PTD 0.), and the FP card\'s L3 trend chip ran past its edge. When there\'s no room, PTD now sits on its own line under the edge number, and the trend chip wraps inside its box.', where: 'Board › each fighter\'s FP and SS cards' },
   { id: '967', date: '2026-11-26', title: 'Lean Analysis panels scroll too', text: 'The last update let the fighter page\'s long panels scroll, but the Lean Analysis panels still stopped dead at their set height. With Full rationale open, most of the reasons were out of reach. They scroll now, like the rest.', where: 'Fighter page › Lean Analysis (FP, SS, TD…) › Full rationale' },
   { id: '966', date: '2026-11-26', title: 'Model Rivalry cards fit narrow columns', text: 'Each model card in Model Rivalry shows its side and % beside the model name. In a narrow column, on the phone or a 1200px laptop, that didn\'t fit and the card\'s right edge was cut off, on the phone through UNDER and the projection. When a card is that narrow, the side and % now sit on one line under the note, and the whole card shows.', where: 'Fighter page › Model Rivalry' },

@@ -60,6 +60,7 @@ import { LOCK_COUNT, pickLocks, lockRank, lockConfBand, lockKindKey, lockCutoffM
 import { archiveCardDays, cardDayOf, cardHasStarted, localDay, preCardSnaps } from './services/snap-cutoff.js';
 import { keepSnapshots } from './services/snap-keep.js';
 import { staleRoster } from './services/stale-roster.js';
+import { fpStyleCall, type FpStyleCall } from './services/fp-style.js';
 import { atlasFightsReady, atlasMatch, atlasPair, loadAtlasFights, ATLAS_K, type AtlasStat } from './services/corr-atlas.js';
 import { loadTmLines, tmFeatures, tmHistory, tmLine, TM_BLEND, type TmStat } from './services/tm-lines.js';
 import ODDS_HISTORY from './data/odds-history.js';
@@ -182,10 +183,10 @@ interface ModelRivalryResult {
   strongDissent: ModelRivalryOpinion | null;
 }
 /** GLOW-UP 544g — model rules that flip a lean's side, graded live by the Rule Scoreboard. */
-type ModelRuleId = 'v62' | 'v64-ss' | 'v64-td' | 'v85' | 'v89' | 'v93-ss' | 'v94-ss' | 'v95-r1' | 'v96-ss';
+type ModelRuleId = 'v62' | 'v64-ss' | 'v64-td' | 'v85' | 'v89' | 'v93-ss' | 'v94-ss' | 'v95-r1' | 'v96-ss' | 'v98-over' | 'v98-under';
 /** The side each rule flips TO. A later pass (weight-miss) can flip a lean back; the
  *  snapshot only keeps the tag while the lean still sits on the rule's side. */
-const MODEL_RULE_SIDE: Record<ModelRuleId, 'over' | 'under'> = { v62: 'over', 'v64-ss': 'under', 'v64-td': 'under', v85: 'under', v89: 'under', 'v93-ss': 'over', 'v94-ss': 'under', 'v95-r1': 'over', 'v96-ss': 'over' };
+const MODEL_RULE_SIDE: Record<ModelRuleId, 'over' | 'under'> = { v62: 'over', 'v64-ss': 'under', 'v64-td': 'under', v85: 'under', v89: 'under', 'v93-ss': 'over', 'v94-ss': 'under', 'v95-r1': 'over', 'v96-ss': 'over', 'v98-over': 'over', 'v98-under': 'under' };
 /** GLOW-UP 552f · MODEL v69 — flip rules that have switched themselves off (RULE SWITCH,
  *  under the Rule Scoreboard). Read from storage before the first lean is built; empty
  *  means every rule is on. */
@@ -13742,7 +13743,7 @@ type WeightMissShadow = { conf: number; avg: number | undefined; lean: 'over' | 
 interface ScoutShadow { conf: number; reasonsLen: number; after: number; reasonsAfter: number }
 // v85: what the learned-confidence check changed on the FP lean, so the next pass can undo it first.
 interface TrustVetoShadow { lean: LeanResult['lean']; conf: number; rule: ModelRuleId | undefined; ruleShadow: ModelRuleId | undefined; reason: LeanReason }
-type LeanWithShadow = LeanResult & { _wmKey?: string; _wmOrig?: WeightMissShadow; _scOrig?: ScoutShadow; _prOrig?: ScoutShadow; _tvOrig?: TrustVetoShadow; _dgOrig?: TrustVetoShadow };
+type LeanWithShadow = LeanResult & { _wmKey?: string; _wmOrig?: WeightMissShadow; _scOrig?: ScoutShadow; _prOrig?: ScoutShadow; _tvOrig?: TrustVetoShadow; _dgOrig?: TrustVetoShadow; _fsOrig?: TrustVetoShadow };
 
 // ── MODEL v85 · an FP over the learned model rates 65%+ under is called under ──────────
 // The learned confidence (761, services/lean-trust.ts) was shipped to order the Locks
@@ -13869,6 +13870,82 @@ function fpDogVetoLean(f: AnalyzerFighter, book: SourcePlatformKey, lean: LeanRe
   if (!lean || lean.lean !== 'over' || _rulesOff.has('v89')) return lean;
   const gap = fpLineGapVsOpp(f, book);
   return gap != null && gap <= -FP_DOG_GAP ? null : lean;
+}
+
+// ── MODEL v98 · the FP style call on high Pick6 / Underdog / Betr lines ───────────────
+// A side call, not a veto: on a high FP line (Pick6 79.5+, Underdog 89.99+, Betr 95.5+)
+// for a -160 or shorter favourite, the over goes to a fighter who wrestles and finishes
+// (1.95+ TD and 3:48+ control per 15 min over his last 8 fights, 60%+ of wins by
+// finish) and the under to every other favourite. Posted lines since April (30 cards):
+// those favourites went over 32 of 41 (78%; 82% walk-forward), the rest 54 of 143 (38%).
+// Numbers and cuts in services/fp-style.ts. Gate on the 9 cards with per-stat leans: the
+// new sides won 7-2 of 9. Two rule ids, so each side is graded and switched on its own
+// (the under half is the weaker one). It runs after v85 and v89 and has the last word in
+// its cell (Bia Mesquita 95.5: v85's under, the style over, scored 107.4); a rule it
+// overrides stays on the lean as `ruleShadow`, so that rule's call is still graded. It
+// moves only an over or under (never a no-lean), and never to a side the book won't take.
+const FP_STYLE_OVER_CONF = 66;
+const FP_STYLE_UNDER_CONF = 62;
+const FP_STYLE_BOOK_NAME: Partial<Record<SourcePlatformKey, string>> = { pick6: 'Pick6', underdog: 'Underdog', betr: 'Betr' };
+function fpStyleCallFor(f: AnalyzerFighter, book: SourcePlatformKey | null, line: number | null): FpStyleCall | null {
+  const cardMs = upcomingEventTs > Date.now() - 2 * 864e5 ? upcomingEventTs : Date.now();
+  // Every fight UFCStats lists before the card, Contender Series included, as the study read them.
+  const fights = (f.db?.history || []).filter(h => { const t = Date.parse(String(h.date || '')); return Number.isFinite(t) && t < cardMs - 12 * 3600e3; });
+  const ml = f.moneyline ?? resolveMoneylineFromMap(f.name);
+  return fpStyleCall({ book, line, moneyline: ml, fights });
+}
+function fpStyleRuleId(call: FpStyleCall): ModelRuleId { return call.side === 'over' ? 'v98-over' : 'v98-under'; }
+function fpStyleReason(call: FpStyleCall, book: SourcePlatformKey | null, off: boolean): LeanReason {
+  const p = call.profile;
+  const cs = Math.round(p.ctrl15);
+  const style = `${p.td15.toFixed(1)} takedowns and ${Math.floor(cs / 60)}:${String(cs % 60).padStart(2, '0')} control per 15 min over his last ${p.n} fights, ${p.finishWins} of ${p.wins} wins by finish`;
+  const where = `a high ${FP_STYLE_BOOK_NAME[book as SourcePlatformKey] ?? 'FP'} line (${call.cut}+)`;
+  if (off) return { icon: 'neu', text: `The v98 style call says ${call.side} on ${where} (${style}), but it is switched off: its side stopped beating the model's on recent cards` };
+  return call.side === 'over'
+    ? { icon: 'pos', text: `Over, not under: a ${call.moneyline} favourite who wrestles and finishes (${style}). On ${where} favourites like that went over 32 of 41 (model v98)` }
+    : { icon: 'neg', text: `Under, not over: on ${where} a favourite needs to wrestle and finish to clear it (${style}). Other favourites on those lines went over 54 of 143 (model v98)` };
+}
+function undoFpStyle(fighter: AnalyzerFighter): void {
+  const lean = fighter.lean as LeanWithShadow | null | undefined;
+  const o = lean?._fsOrig;
+  if (!lean || !o) return;
+  lean.lean = o.lean; lean.conf = o.conf; lean.rule = o.rule; lean.ruleShadow = o.ruleShadow;
+  if (lean.reasons) { const i = lean.reasons.indexOf(o.reason); if (i >= 0) lean.reasons.splice(i, 1); }
+  delete lean._fsOrig;
+}
+function applyFpStyleToFighter(fighter: AnalyzerFighter): void {
+  const lean = fighter.lean as LeanWithShadow | null | undefined;
+  if (!lean || (lean.lean !== 'over' && lean.lean !== 'under') || lean._fsOrig) return;
+  const book = getSourceActivePlatformKey(fighter, 'fp');
+  const call = fpStyleCallFor(fighter, book, getSourceActiveLine(fighter, 'fp'));
+  if (!call || call.side === lean.lean) return;
+  if (shouldSkipFpSideForFighter(fighter, 'fp', call.side, book)) return;
+  const id = fpStyleRuleId(call);
+  const off = _rulesOff.has(id);
+  const reason = fpStyleReason(call, book, off);
+  lean._fsOrig = { lean: lean.lean, conf: lean.conf, rule: lean.rule, ruleShadow: lean.ruleShadow, reason };
+  if (!lean.reasons) lean.reasons = [];
+  if (off) { lean.ruleShadow = id; lean.reasons.push(reason); return; }
+  const overridden = lean.rule && MODEL_RULE_SIDE[lean.rule] !== call.side ? lean.rule : undefined;
+  lean.lean = call.side;
+  lean.conf = call.side === 'over' ? FP_STYLE_OVER_CONF : FP_STYLE_UNDER_CONF;
+  lean.rule = id;
+  lean.ruleShadow = overridden;
+  lean.reasons.unshift(reason);
+}
+/** v98 on one book's FP lean, for Best Picks. On the card v98 runs after v85 and v89, so
+ *  this reads the side those checks left (an over v86/v89 dropped counts as their under)
+ *  and lists the style call's side in its place: an under the card now calls is listed,
+ *  and an over v86 dropped comes back when the style call says over. Where the style call
+ *  agrees with a dropped over's under, it stays dropped, as v86 and v89 leave it. */
+function fpStyleBookLean(f: AnalyzerFighter, book: SourcePlatformKey, line: number, raw: LeanResult | null, kept: LeanResult | null): LeanResult | null {
+  if (!raw || (raw.lean !== 'over' && raw.lean !== 'under')) return kept;
+  const call = fpStyleCallFor(f, book, line);
+  if (!call) return kept;
+  const id = fpStyleRuleId(call);
+  if (_rulesOff.has(id) || call.side === (kept ? kept.lean : 'under')) return kept;
+  if (shouldSkipFpSideForFighter(f, 'fp', call.side, book)) return kept;
+  return { ...raw, lean: call.side, conf: call.side === 'over' ? FP_STYLE_OVER_CONF : FP_STYLE_UNDER_CONF, rule: id, ruleShadow: undefined, reasons: [fpStyleReason(call, book, false), ...(raw.reasons || [])] };
 }
 
 function applyWeightMissToFighter(fighter: AnalyzerFighter): void {
@@ -14370,7 +14447,8 @@ function primeCaches(): void {
     const norm = (normalizeName(f.name) || f.name).toLowerCase();
     _fighterByNorm.set(norm, f);
   }
-  // v89 then v85: take the last passes off first (newest first), so the passes below see the leans they left.
+  // v98, v89 then v85: take the last passes off first (newest first), so the passes below see the leans they left.
+  for (const f of allFighters) undoFpStyle(f);
   for (const f of allFighters) undoFpDog(f);
   for (const f of allFighters) undoTrustVeto(f);
   // 643: UFC.com's official weigh-ins into the miss signals first (idempotent).
@@ -14387,6 +14465,8 @@ function primeCaches(): void {
   for (const f of allFighters) applyTrustVetoToFighter(f);
   // v89: then an FP over on the fight's fantasy underdog (FP line 8+ under the opponent's) is called under.
   for (const f of allFighters) applyFpDogToFighter(f);
+  // v98: last, the FP style call on high Pick6 / Underdog / Betr lines for favourites.
+  for (const f of allFighters) applyFpStyleToFighter(f);
   // Compute effective leans now that sub-leans are adjusted.
   _leanCache = new Map();
   for (const f of allFighters) {
@@ -16938,8 +17018,7 @@ function renderBestPicks(container: HTMLElement, renderSeq = 0): Promise<void> {
     if (book == null) return null;
     if (!f.db?.loaded) return null;
     const opp = f.opponent ? allFighters.find(x => x.name === f.opponent) : null;
-    // v86 then v89: an FP over either check calls under is dropped as a candidate here.
-    return fpDogVetoLean(f, platform, trustVetoFpLean(f, platform, book, calcLean(
+    const raw = calcLean(
       f.name, f.db,
       f.line_p6 ?? null, f.line_ud ?? null, f.line_pp ?? null, f.line_betr ?? null,
       f.moneyline ?? null,
@@ -16947,7 +17026,10 @@ function renderBestPicks(container: HTMLElement, renderSeq = 0): Promise<void> {
       opp?.line_p6 ?? null, opp?.line_ud ?? null, opp?.line_pp ?? null, opp?.line_betr ?? null,
       opp?.moneyline ?? null,
       platform,
-    )));
+    );
+    // v86 then v89: an FP over either check calls under is dropped as a candidate here;
+    // then v98's style call on a high line has the last word, as it does on the card.
+    return fpStyleBookLean(f, platform, book, raw, fpDogVetoLean(f, platform, trustVetoFpLean(f, platform, book, raw)));
   };
 
   // Chalk filter: reject sides priced > 0.667 implied probability (= worse than
@@ -27014,6 +27096,12 @@ const RULE_SCOREBOARD: RuleScoreSpec[] = [
   { id: 'v95-r1', version: 95, stat: 'ss_r1', title: 'Role swing vs hittable opponent \u2192 round 1 SS over',
     what: 'A round 1 SS under or no-lean is called over in the same spot as v93: the favourite with a win chance 25+ points above his last fights\u2019 average, against an opponent who takes 4.5+ SS a minute',
     promise: 69, promiseNote: 'the round 1 over hit 69% of 102 such fights since 2012 against rebuilt lines (73% then 66%); 6 of 6 legs on 2026 posted lines', keepAt: 55, floor: 50 },
+  { id: 'v98-over', version: 98, stat: 'fp', title: 'High FP line, favourite who wrestles and finishes → over',
+    what: 'On a high Pick6 (79.5+), Underdog (89.99+) or Betr (95.5+) FP line, an FP under on a −160 or shorter favourite is called over when his last 8 fights average 1.95+ takedowns and 3:48+ control per 15 minutes and 60%+ of his wins are finishes',
+    promise: 78, promiseNote: 'favourites like that went over 32 of 41 on those lines since April (30 cards; 82% walk-forward); the live leans called the under once and it went over', replay: [54.9, 55.6], keepAt: 65, floor: 50 },
+  { id: 'v98-under', version: 98, stat: 'fp', title: 'High FP line, any other favourite → under',
+    what: 'On the same high lines, an FP over on a −160 or shorter favourite who doesn’t both wrestle and finish like that is called under',
+    promise: 62, promiseNote: 'the other favourites on those lines went over 54 of 143 since April (thirds 29%, 50%, 35%); the live leans called the over 8 times and hit 2', replay: [54.9, 57.4], keepAt: 55, floor: 50 },
   { id: 'v63', version: 63, stat: null, title: 'Parlay legs priced at 56%',
     what: 'Parlay Lab prices every leg 55–57%; v55 priced them about 52%',
     promise: 56, promiseNote: 'legs should hit about the price v63 puts on them', keepAt: 54, floor: 50 },
@@ -27129,7 +27217,7 @@ const RULE_SWITCH_KEY = 'rule_switch_v1';
 const RULE_SWITCH_CARDS = 10;
 const RULE_SWITCH_MIN_LEGS = 20;
 const RULE_SWITCH_ON_AT = 55;
-const FLIP_RULE_IDS: ModelRuleId[] = ['v62', 'v64-ss', 'v64-td', 'v85', 'v89', 'v93-ss', 'v94-ss', 'v95-r1', 'v96-ss'];
+const FLIP_RULE_IDS: ModelRuleId[] = ['v62', 'v64-ss', 'v64-td', 'v85', 'v89', 'v93-ss', 'v94-ss', 'v95-r1', 'v96-ss', 'v98-over', 'v98-under'];
 type RuleSwitchRow = { on: boolean; changedAt: string | null; h: number; n: number; cards: number };
 type RuleSwitchState = { at: string; rules: Partial<Record<ModelRuleId, RuleSwitchRow>> };
 let _ruleSwitchLoad: Promise<void> | null = null;
@@ -27170,7 +27258,7 @@ function decideRuleSwitch(prev: RuleSwitchRow | undefined, rec: { h: number; n: 
   }
   return { on, changedAt: on === was ? (prev?.changedAt ?? null) : nowIso, ...rec };
 }
-const RULE_SWITCH_NAME: Record<ModelRuleId, string> = { v62: 'v62 FP flip', 'v64-ss': 'v64 SS flip', 'v64-td': 'v64 TD flip', v85: 'v85 FP over check', v89: 'v89 FP underdog check', 'v93-ss': 'v93 SS role swing flip', 'v94-ss': 'v94 SS step up under', 'v95-r1': 'v95 R1 SS role swing flip', 'v96-ss': 'v96 SS matchup verdict flip' };
+const RULE_SWITCH_NAME: Record<ModelRuleId, string> = { v62: 'v62 FP flip', 'v64-ss': 'v64 SS flip', 'v64-td': 'v64 TD flip', v85: 'v85 FP over check', v89: 'v89 FP underdog check', 'v93-ss': 'v93 SS role swing flip', 'v94-ss': 'v94 SS step up under', 'v95-r1': 'v95 R1 SS role swing flip', 'v96-ss': 'v96 SS matchup verdict flip', 'v98-over': 'v98 FP high-line over', 'v98-under': 'v98 FP high-line under' };
 /** Re-checks every flip rule on its settled record; saves the result, and toasts and
  *  rebuilds the leans when one switches. Runs when the analyzer first reads the
  *  settled record and on every Archive render (so a settle there is picked up). A
