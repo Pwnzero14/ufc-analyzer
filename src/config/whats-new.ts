@@ -16,6 +16,11 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: '939', date: '2026-11-26', title: 'Fighter cards: drawn dots instead of 🔴 🟡 🟢',
+    text: 'Two coloured emoji circles on each fighter card are now small drawn dots in the same colours: the opponent-strength dot after the record (red tough, gold solid, grey average, green soft) and the dot on the PRED FP card (how his average FP ranks on this card). On a laptop the record dot now sits on the record line instead of wrapping under it, and both dots explain themselves when you hover them.',
+    where: 'Board: each fighter card, beside the record and on the PRED FP card',
+  },
+  {
     id: '938', date: '2026-11-26', title: 'Fighter card chips get line icons',
     text: 'The tape, PROFILE and DOSSIER chips on every fighter card still used colour emoji (🎞 📓 🪪), which look different on every computer and clash with the chip colours. They now use the same thin line icons as the top bar: a film strip, a notebook and an ID card, each drawn in its chip\'s own colour. The small 🔎 that marks a scouting report on PROFILE is a line magnifier now too.',
     where: 'Board: the chip row on each fighter card, laptop and phone',
