@@ -4974,3 +4974,5 @@ html.is-phone-web:not(#_):not(#__) :is(.why-btn, .plc-remove, .oc-judges)::after
 /* ＋ and ✕ sit 4px apart in a ledger row: grow only their height, so a tap meant for one never lands on the other */
 html.is-phone-web:not(#_):not(#__) :is(.why-btn, .plc-remove)::after { width: 100%; }
 html.is-phone-web:not(#_):not(#__) .lgr-search { min-height: 36px; }
+/* GLOW-UP 923: the fight ⋯ menu only holds Cancel fight, a laptop-only edit (see 535) */
+html.is-phone-web .fight-group-header .fight-more-btn { display: none !important; }
