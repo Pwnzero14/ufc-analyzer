@@ -16,6 +16,11 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: '929', date: '2026-11-26', title: 'Best Picks before lines: book days no longer slip a week',
+    text: 'The "usually first seen here" days on the empty Best Picks plate worked out each past card\'s fight day as the Saturday on or after its last line. A line that moved just after midnight on fight night made that the next Saturday, so a book could look 11 days early instead of 4. It now uses the card\'s saved event date when it has one, and otherwise treats the small hours of Sunday as Saturday.',
+    where: 'AI Best Picks before any lines post (laptop)',
+  },
+  {
     id: '928', date: '2026-11-26', title: 'Line icons in the top bar and tabs',
     text: 'The top bar and the view tabs mixed emoji (⚡ 📺 📝 ✏️ 🔗 🎟 🎞 📈 📍 🕒) that drew in full colour and looked different on every computer, next to plain ↻ and ⋯ glyphs. They are now one set of thin line icons that take each button\'s colour, so AUTO-FETCH reads mint, FIGHT NIGHT and LAST CARD read gold, and the tabs dim and light with their labels. The auto-fetch spinner is a line icon too.',
     where: 'Top bar, the Betr Lines button, the view tabs and the line-archive status (laptop); the grade chip on the phone',
