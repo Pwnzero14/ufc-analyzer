@@ -60389,6 +60389,12 @@ html:not(#_):not(#__) body .ies.bp-prelines { max-width: 620px; gap: 10px; }
 .overflow-item:hover .oi, .overflow-item:focus-visible .oi { opacity: 1; }
 .overflow-item-danger .oi { color: var(--red, #ff5b78); }
 .inbox-badge .lic { width: 1.1em; height: 1.1em; vertical-align: -0.2em; }
+/* GLOW-UP 955 — ⚖ draws a balance scale (an iPhone shows ⚖ as a colour emoji): the judges' scores button on My Bets and the card it opens, the weigh-in and missed-weight chips, ⚖ MISS on AI Best Picks and Parlay Lab's tax marks. */
+.oc-judges > .lic { width: 13px; height: 13px; vertical-align: -2px; stroke-width: 2; }
+.jdg-head b > .lic { width: 1.2em; height: 1.2em; vertical-align: -0.22em; }
+:is(.weigh-in-ok, .weight-miss-badge, .bp-flag-miss, .sff-tax, .pss-tax) > .lic { width: 1.15em; height: 1.15em; stroke-width: 2.1; }
+.weigh-in-ok > .lic, .pss-tax > .lic { margin-right: 4px; }
+.pss-tax.unchecked > .lic { margin-right: 1px; }
 /* GLOW-UP 954 — the Fight Board's warning marks (⚠ corr on the lean list, ⚠ NEWS, ⚠ CHECK FIGHTER, and the AT RISK / SHAKY / ALL LINES PULLED line-watch chips) draw the warning triangle; ⚠ can show as a colour emoji on an iPhone. */
 :is(.lean-corr-flag, .news-warn-badge, .resolve-suspect-badge, .lw-chip) > .lic { width: 1.15em; height: 1.15em; stroke-width: 2.1; }
 /* GLOW-UP 951 — the tape's film marks draw a play triangle in place of ▶ (a colour emoji on some phones). */
