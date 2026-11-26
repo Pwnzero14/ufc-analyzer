@@ -5012,3 +5012,21 @@ html.is-phone-web :is(.bp-edge-suspect, .bpv-flag) > .lic { margin-right: 5px; }
 #cardDayPanel .cd-h > .lic { width: 1.4em; height: 1.4em; margin: -3px 0; vertical-align: -0.06em; stroke-width: 2; filter: drop-shadow(0 0 3px rgba(248,198,74,.30)); }
 #cardDayPanel .cd-all > .lic { width: 1.15em; height: 1.15em; vertical-align: -0.2em; stroke-width: 2.1; }
 #cardDayPanel .cd-now > .lic { width: 13px; height: 13px; vertical-align: -2px; stroke-width: 2.1; }
+
+/* GLOW-UP 963 — the Lean Over / Lean Under header, opened on the phone: the
+   tier chips shared the title row and covered the count (18, or all of the 1 at
+   360px), the title wrapped to two lines, and the chips and SLIM ROWS wrapped
+   their own words. The header now runs title + count / avg EV + "+EV n of m" /
+   the three tier chips on a row of their own / top play + SLIM ROWS. Closed it
+   keeps the first two rows, so opening it only adds rows below. */
+@media (max-width: 700px) {
+  /* three tracks: the title's width, the rest, and SLIM ROWS' width. The count
+     and "+EV" start the middle track so they line up; the top play shares the
+     title's width plus the rest, so the title and the button never add up past
+     the row on a 360px phone */
+  html.is-phone-web .lean-cmd-header > .lch-row { grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: "title count count" "ev evn evn" "tiers tiers tiers" "top top toggle" !important; }
+  html.is-phone-web .lean-cmd-header.pf-closed > .lch-row { grid-template-areas: "title count count" "ev evn evn" !important; }
+  html.is-phone-web .lean-cmd-header .lch-count { justify-self: start; }
+  html.is-phone-web .lean-cmd-header .lch-tiers { justify-self: start !important; }
+  html.is-phone-web .lean-cmd-header :is(.lch-title, .lch-tier, .lch-compact-toggle) { white-space: nowrap; }
+}
