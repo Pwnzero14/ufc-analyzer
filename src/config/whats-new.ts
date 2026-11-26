@@ -16,6 +16,11 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: 'trust-2026-11-26', date: '2026-11-26', title: 'TRUST retrained on Prochazka vs. Stirling (model v98)',
+    text: 'The learned confidence that orders the Locks was refit with UFC 334 and Prochazka vs. Stirling included. On the last 8 settled cards it went 89 of 139 (64%) against 88 of 139 before; only 3 legs changed sides (2 won, 1 lost), too few to judge.',
+    where: 'Best Picks › 🔒 Locks · 🎟 Trust Slips',
+  },
+  {
     id: '958', date: '2026-11-26', title: 'Display button: a drawn gear in place of ⚙',
     text: 'The display-density button (Compact View, History, Focus mode) used the ⚙ character, which an iPhone can draw as a grey emoji. It now draws a thin gear, a little larger and crisper, which turns a quarter when its menu opens.',
     where: 'The ⚙ button at the right end of the control bar. On the phone, tap the books / sort row to show it',
