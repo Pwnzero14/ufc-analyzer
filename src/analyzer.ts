@@ -44157,6 +44157,81 @@ function withFillWidths(html: string): string {
 
 // Cross-view navigation: jump from Best Picks / Line Movers to a fighter's
 // card — switches to All Fighters, expands the row, scrolls, and flashes it.
+// ── GLOW-UP 932 · BEST PICKS BY KEYBOARD ────────────────────────────────────
+// On AI Best Picks: ↓ / ↑ move a cursor down and up the pick rows (both columns,
+// in page order), Enter opens the fighter, A adds or removes the pick from My
+// Slate (the row's + button), C copies its slip line (the ⧉ button), Esc clears.
+// The cursor is remembered by the pick's slate key, so it survives the re-render
+// that A causes. Display and shortcuts only.
+let _bpCursorKey = '';
+function bpKbdRows(): HTMLElement[] {
+  return Array.from(document.querySelectorAll<HTMLElement>('#cardContainer .best-pick-row[data-jump]'))
+    .filter(r => r.offsetParent !== null);
+}
+function bpRowKey(r: HTMLElement): string {
+  return r.querySelector<HTMLElement>('.bp-slate-toggle')?.dataset['slateKey'] || `${r.dataset['jump'] || ''}|${r.querySelector('.best-pick-type')?.textContent || ''}`;
+}
+function bpKbdCurrent(): { rows: HTMLElement[]; i: number } {
+  const rows = bpKbdRows();
+  const i = _bpCursorKey ? rows.findIndex(r => bpRowKey(r) === _bpCursorKey) : -1;
+  return { rows, i };
+}
+function bpKbdPaint(scroll: boolean): void {
+  const { rows, i } = bpKbdCurrent();
+  document.querySelectorAll('.best-pick-row.bp-kbd-cursor').forEach(r => r.classList.remove('bp-kbd-cursor'));
+  const row = rows[i];
+  if (!row) return;
+  row.classList.add('bp-kbd-cursor');
+  if (scroll) {
+    const r = row.getBoundingClientRect();
+    const top = _chromeH + 12;
+    if (r.top < top || r.bottom > window.innerHeight - 12) {
+      window.scrollTo({ top: Math.max(0, r.top + window.scrollY - top - Math.max(0, (window.innerHeight - top - r.height) / 3)), behavior: 'smooth' });
+    }
+  }
+}
+/** Handles a key on Best Picks; true when it used it. */
+function bpKbdKey(ev: KeyboardEvent): boolean {
+  if (currentView !== 'bestpicks') return false;
+  const k = ev.key;
+  if (k !== 'ArrowDown' && k !== 'ArrowUp' && k !== 'Enter' && k !== 'a' && k !== 'A' && k !== 'c' && k !== 'C' && k !== 'Escape') return false;
+  if (ev.shiftKey && k !== 'A' && k !== 'C') return false;
+  const { rows, i } = bpKbdCurrent();
+  if (!rows.length) return false;
+  if (k === 'Escape') {
+    if (!_bpCursorKey) return false;
+    _bpCursorKey = '';
+    bpKbdPaint(false);
+    return true;
+  }
+  if (k === 'ArrowDown' || k === 'ArrowUp') {
+    const next = i < 0 ? (k === 'ArrowDown' ? 0 : rows.length - 1) : Math.min(rows.length - 1, Math.max(0, i + (k === 'ArrowDown' ? 1 : -1)));
+    _bpCursorKey = bpRowKey(rows[next]!);
+    bpKbdPaint(true);
+    return true;
+  }
+  const row = rows[i];
+  if (!row) return false; // Enter / A / C need a pick under the cursor
+  if (k === 'Enter') { jumpToFighterCard(row.dataset['jump'] || ''); return true; }
+  if (k === 'a' || k === 'A') {
+    const btn = row.querySelector<HTMLElement>('.bp-slate-toggle');
+    if (!btn) return false;
+    const adding = !btn.classList.contains('on');
+    btn.click();
+    showToast(`${prettyName(row.dataset['jump'] || '')}: ${adding ? 'added to' : 'removed from'} My Slate`);
+    // The board re-renders after a slate change; put the cursor back once it has.
+    [120, 400, 900].forEach(ms => window.setTimeout(() => bpKbdPaint(false), ms));
+    return true;
+  }
+  if (k === 'c' || k === 'C') {
+    const btn = row.querySelector<HTMLElement>('.bp-copy');
+    if (!btn) return false;
+    btn.click();
+    return true;
+  }
+  return false;
+}
+
 function jumpToFighterCard(name: string): void {
   if (!name) return;
   openStatusPane(null); // 574: a jump from a status-strip panel lands on the board, not under its drawer
@@ -57866,6 +57941,10 @@ function initAnalyzerCore(): void {
   document.addEventListener('keydown', (ev) => {
     const t = ev.target as HTMLElement | null;
     const typing = !!t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable);
+    // GLOW-UP 932 — Best Picks cursor keys, when no window or palette is open and not typing.
+    if (!typing && !ev.ctrlKey && !ev.metaKey && !ev.altKey
+      && !document.querySelector('.modal-overlay:not(.is-hidden), .cmd-palette:not(.is-hidden), .kbd-help:not(.is-hidden), .modal.open, #fighterModal.open')
+      && bpKbdKey(ev)) { ev.preventDefault(); return; }
     if (ev.key === 'Escape') { kbdHelp?.classList.add('is-hidden'); cmdPalette?.classList.add('is-hidden'); return; }
     // GLOW-UP 924 — Ctrl+K (⌘K on a Mac) opens the palette from anywhere, the search
     // box included, and closes it again. Bare K below still works off a text box.

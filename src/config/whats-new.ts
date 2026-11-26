@@ -16,6 +16,11 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: '932', date: '2026-11-26', title: 'Best Picks by keyboard',
+    text: 'On AI Best Picks, press ↓ and ↑ to move a gold cursor down and up the picks, across both columns. Enter opens that fighter\'s card, A adds the pick to My Slate or takes it back out (the row\'s + button), and C copies its slip line. Esc clears the cursor. The cursor stays on the same pick when the list redraws. Press ? for the full list of shortcuts.',
+    where: 'AI Best Picks (press 4), on a laptop',
+  },
+  {
     id: '931', date: '2026-11-26', title: 'Line icons in the More menu',
     text: 'The ⋯ More menu still used colour emoji for each item (📺 🗓 🎙 🧪 🛒 📊 💾 🧹 📥 🎬 and more), so it looked busy next to the top bar\'s new line icons and the phone\'s bottom bar. Every item now has a thin gold line icon of the same width, so the labels line up; Reset lines keeps a red warning icon. On the phone the tiles get the same icons, a little larger.',
     where: '⋯ More menu (laptop and phone)',
