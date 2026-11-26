@@ -4987,3 +4987,5 @@ html.is-phone-web body .header-overflow-panel .overflow-item > .oi { opacity: 1;
   html.is-phone-web:not(#_):not(#__) #cardContainer .dg .dg-head > .dg-tools > button:is(.dg-copy, .dg-reset):not(.dg-help) { flex: 0 0 40px !important; font-size: 13px !important; }
   html.is-phone-web:not(#_):not(#__) #cardContainer .dg .dg-head > .dg-tools > button.dg-ack:not(.dg-help) { flex: 1 1 auto !important; }
 }
+/* GLOW-UP 934: the sync pill's laptop icon */
+#phoneSyncPill .lic { width: 1.15em; height: 1.15em; vertical-align: -0.2em; margin-right: 1px; opacity: .85; }

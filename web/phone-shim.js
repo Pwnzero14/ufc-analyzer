@@ -180,8 +180,13 @@
       // In the header, where the laptop shows its extension status.
       (document.querySelector('.header-right') || document.body).appendChild(pillEl);
     }
-    pillEl.textContent = text;
-    pillEl.title = text; // 693: the full message when the chip ends in '…'
+    // 934: the 📱 tag is drawn as a line laptop icon, matching the header's
+    // other line icons (504/506); the text after it stays plain text.
+    const synced = text.startsWith('📱 ');
+    const label = synced ? text.slice(3) : text;
+    pillEl.textContent = label;
+    if (synced) pillEl.insertAdjacentHTML('afterbegin', '<svg class="lic" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5h14v10H5z"/><path d="M2.5 19h19"/></svg> ');
+    pillEl.title = label; // 693: the full message when the chip ends in '…'
     pillEl.classList.toggle('is-action', !!onTap);
     // 889: a message longer than the 📱 time tag gets its own row under the
     // title (phone.css 889) instead of running over UFC ANALYZER.
