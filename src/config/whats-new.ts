@@ -16,6 +16,11 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: '940', date: '2026-11-26', title: 'Fighter cards: line icons for streaks and the archive badge',
+    text: 'The 🔥 and ❄️ after a fighter\'s name (hot or cold streak) are now thin line icons, a flame in orange and a snowflake in ice blue, sized to the name so they no longer tower over it. Hover one to see the streak. The 📊 on the archive hit-rate badge is a small line bar chart too, so the fighter card has no colour emoji left.',
+    where: 'Board: each fighter card, after the name and on the archive hit-rate badge',
+  },
+  {
     id: '939', date: '2026-11-26', title: 'Fighter cards: drawn dots instead of 🔴 🟡 🟢',
     text: 'Two coloured emoji circles on each fighter card are now small drawn dots in the same colours: the opponent-strength dot after the record (red tough, gold solid, grey average, green soft) and the dot on the PRED FP card (how his average FP ranks on this card). On a laptop the record dot now sits on the record line instead of wrapping under it, and both dots explain themselves when you hover them.',
     where: 'Board: each fighter card, beside the record and on the PRED FP card',

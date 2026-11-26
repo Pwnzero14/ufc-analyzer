@@ -42777,7 +42777,10 @@ function buildFighterRow(f: AnalyzerFighter, oppEntry: AnalyzerFighter|null, fig
   const fpPct = peerPercentiles.avgFPPercentile;
   const avgFPPercentileLabel = toneDot(fpPct >= 75 ? 'red' : fpPct >= 50 ? 'gold' : 'green', `Average FP beats ${fpPct}% of the fighters on this card`);
   
-  const streakEmoji = db.streak?.type === 'hot' ? ' 🔥' : db.streak?.type === 'cold' ? ' ❄️' : '';
+  // 940: line icons in place of 🔥 / ❄️, with the streak as a tooltip.
+  const streakTip = (db.streak?.text || '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+  const streakEmoji = db.streak?.type === 'hot' ? ` <span class="streak-ic hot" role="img" aria-label="Hot streak ${streakTip}" title="Hot streak: ${streakTip}">${LINE_ICON.flame}</span>`
+    : db.streak?.type === 'cold' ? ` <span class="streak-ic cold" role="img" aria-label="Cold streak ${streakTip}" title="Cold streak: ${streakTip}">${LINE_ICON.snow}</span>` : '';
 
   // ── Sharp line movement detection ─────────────────────────────────────────
   // Flag any stat/platform where current line has moved ≥2 pts from opening
@@ -43646,7 +43649,7 @@ function buildFighterRow(f: AnalyzerFighter, oppEntry: AnalyzerFighter|null, fig
           }
           if (!parts.length) return '';
           const totalEvents = Math.max(...Object.values(stats).map(d => d.total));
-          return `<div class="archive-accuracy-badge" title="Archive hit rate for ${f.name} across ${totalEvents} settled event(s)">📊 ${parts.join(' · ')}</div>`;
+          return `<div class="archive-accuracy-badge" title="Archive hit rate for ${f.name} across ${totalEvents} settled event(s)">${LINE_ICON.bars} ${parts.join(' · ')}</div>`;
         })()}
         ${leanEvDetail != null ? `<div class="ev-label ${leanEvDetail.ev > 0 ? 'ev-pos' : leanEvDetail.ev < 0 ? 'ev-neg' : ''}" title="EV from ${Math.round(leanEvDetail.prob * 100)}% win prob${leanEvDetail.recalibrated ? ' (recalibrated from realized accuracy ↻)' : ''}. ${leanEvDetail.priceNote}${leanEvDetail.vig != null ? ` Vig ${leanEvDetail.vig}%.` : ''}">${leanEvDetail.isAssumedVig ? '~' : ''}EV: ${leanEvDetail.ev > 0 ? '+' : ''}${leanEvDetail.ev}%${leanEvDetail.recalibrated ? ' <span style="font-size:10px;opacity:0.6">↻</span>' : ''}${!leanEvDetail.isAssumedVig && leanEvDetail.vig != null ? ` <span style="color:${leanEvDetail.vig > 5 ? 'var(--red)' : leanEvDetail.vig > 3 ? 'var(--amber)' : 'var(--green)'};font-size:10px">(${leanEvDetail.vig}%)</span>` : ''}</div>` : ''}
         ${weightedAvg != null ? `<div class="weighted-avg-label">W.Avg: ${weightedAvg.toFixed(1)}</div>` : ''}
@@ -47361,6 +47364,10 @@ const LINE_ICON = {
   book: '<svg class="lic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h11a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6z"/><path d="M6 3v18M4 7.5h4M4 12h4M4 16.5h4M10.5 8h5"/></svg>',
   card: '<svg class="lic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18v12H3z"/><path d="M8.5 12a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM5.5 16a3 3 0 0 1 6 0M14 10h4M14 13.5h3"/></svg>',
   search: '<svg class="lic" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM16 16l4 4"/></svg>',
+  // 940: hot / cold streak after the name, and the archive hit-rate badge
+  flame: '<svg class="lic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21c3.9 0 6.5-2.6 6.5-6.2 0-3.6-2.6-5.6-3.8-8.8-1.6 1.6-2.2 3.1-2.3 4.6C11.3 9 10 7.2 10 4.5 7.5 6.3 5.5 9.6 5.5 14.8 5.5 18.4 8.1 21 12 21z"/></svg>',
+  snow: '<svg class="lic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v18M4.2 7.5l15.6 9M19.8 7.5l-15.6 9M9.5 4.5 12 7l2.5-2.5M9.5 19.5 12 17l2.5 2.5"/></svg>',
+  bars: '<svg class="lic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h16M7 16v-5M12 16V6M17 16v-8"/></svg>',
 } as const;
 
 /** 939: a small drawn status dot (replaces the 🔴 🟡 🟢 ⚪ emoji). */
