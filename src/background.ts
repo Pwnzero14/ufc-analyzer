@@ -24,6 +24,9 @@ import { TAPE_KEY, TAPE_URL, TAPE_REFRESH_MS, parseTapeIndex, isTapeCard } from 
 import { SOS_KEY, SOS_LIST_URL, SOS_RANKINGS_URL, SOS_MAX_RANKINGS, SOS_REFRESH_MS, SOS_MAX_PROFILES, isSosStore, sosCardKey, sosSameName, sosPickEvent, readTapologySos } from './services/tapology-sos.js';
 import type { SosFighter, SosPageRead, SosStore } from './services/tapology-sos.js';
 import type { LwEvent } from './services/line-watch.js';
+import { CTRL_TRACK, trackControl } from './services/control-tracker.js';
+import type { Trials } from './services/control-tracker.js';
+import type { PredictionEvent } from './types/index.js';
 import { buildFightNight, FIGHT_NIGHT_KEYS, FIGHT_NIGHT_RECAP_KEY } from './services/fight-night.js';
 import { methodCode } from './services/outcome-bets.js';
 import { fnNormName } from './services/fight-night.js';
@@ -5788,6 +5791,34 @@ async function alertPhoneForFightNight(fn: FightNightState): Promise<void> {
 // services/line-watch.ts; the result lives in line_watch_v1, which syncs to the
 // phone. Stops with the line refresh, 10 minutes before the first fight, because
 // from then on the books take lines down as each fight starts.
+let ctrlTrackerQueue = Promise.resolve();
+chrome.storage.onChanged.addListener((changes, area) => {
+  if (area !== 'local' || (!changes.lines_pick6 && !changes.prop_predictions_v1)) return;
+  const changed = changes.prop_predictions_v1;
+  const boards = (changed?.newValue ?? []) as PredictionEvent[];
+  const old = (changed?.oldValue ?? []) as PredictionEvent[];
+  const fresh = boards.filter(b=>!old.some(o=>o.event===b.event && o.generatedAt===b.generatedAt));
+  ctrlTrackerQueue = ctrlTrackerQueue.then(async () => {
+    const s = await chrome.storage.local.get([CTRL_TRACK,'upcoming_ufc_card','lines_pick6',LINE_WATCH_KEY,...(fresh.length?['line_history_archive_v1']:[])]);
+    const rows = (s[CTRL_TRACK] ?? {}) as Trials;
+    const now = Date.now();
+    let dirty = false;
+    // On clear or replacement the outgoing capture can be the earliest evidence.
+    for (const payload of [changes.lines_pick6?.oldValue,changes.lines_pick6?.newValue,s.lines_pick6]) {
+      if (payload) dirty = trackControl(rows,s.upcoming_ufc_card,payload,undefined,s[LINE_WATCH_KEY],now) || dirty;
+    }
+    const archive = s.line_history_archive_v1 as {cards?:Record<string,{label:string;series:Record<string,{p6?:unknown[]}>}>} | undefined;
+    for (const board of fresh) {
+      const seen = new Set<string>();
+      for (const c of Object.values(archive?.cards ?? {})) if (cardWeekKey(c.label)===cardWeekKey(board.event)) {
+        for (const [k,books] of Object.entries(c.series)) if (k.endsWith('|ctrl') && books.p6?.length) seen.add(fnNormName(k.slice(0,-5)));
+      }
+      dirty = trackControl(rows,s.upcoming_ufc_card,undefined,board,s[LINE_WATCH_KEY],now,seen) || dirty;
+    }
+    if (dirty) await chrome.storage.local.set({[CTRL_TRACK]:rows});
+  }).catch(err=>console.warn('[control opener tracker]',err));
+});
+
 async function runLineWatch(): Promise<void> {
   try {
     const raw = await chrome.storage.local.get([...LINE_WATCH_LINE_KEYS, 'upcoming_ufc_card', LINE_WATCH_KEY, USER_NAME_ALIASES_KEY]);

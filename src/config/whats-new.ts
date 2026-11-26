@@ -16,6 +16,11 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: '970', date: '2026-11-26', title: 'Track control estimates against Pick6',
+    text: 'The first eligible control estimate is frozen before the laptop captures a Pick6 line. Compare it with the first captured number, not a later move. Short, long and regional estimates have separate error counts.',
+    where: 'Archive: below Line Predictor',
+  },
+  {
     id: '969', date: '2026-11-26', title: 'Model v98: high FP lines go by how the favourite wins',
     text: 'On a high Pick6 (79.5+), Underdog (89.99+) or Betr (95.5+) FP line, a −160 or shorter favourite who wrestles and finishes now gets the FP over, and any other favourite gets the under. Wrestles and finishes means 1.95+ takedowns and 3:48+ control per 15 minutes over his last 8 fights, with 60% or more of his wins by finish. Since April favourites like that went over 32 of 41 on lines that high, and the other favourites 54 of 143. On the last 9 cards it would have changed 9 FP leans, and the new sides won 7 of them. The FP lean’s first reason says which call it is, and Best Picks lists the same side. Each side has its own rule switch, so it turns itself off if it stops beating the model’s own read. Every other FP line keeps the model’s read.',
     where: 'Fighter cards (FP lean), Best Picks, Archive › Rule Scoreboard',

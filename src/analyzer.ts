@@ -1,6 +1,7 @@
 import { FighterDB, FightResult, FightStats, CareerStats } from './types/index.js';
 import { clearedRound, type RoundHistory, type RoundMarket } from './analyzer/round-clear.js';
 import type { OppFightResult } from './types/index.js';
+import { CTRL_TRACK, type Trials } from './services/control-tracker.js';
 import { controlOpener, openerClock, regionalGrappling } from './services/control-opener.js';
 import type { LineWatchSettings, LineMovementEvent, WatchPlatform, WatchedStatType } from './types/index.js';
 import { FANTASY_SCORING, PRIZEPICKS_SCORING, NAME_ALIASES, USER_NAME_ALIASES_KEY, applyUserNameAliases, MODEL_VERSION, FP_CONFIDENCE_CEILING, PICKEM_PAYOUTS, SAME_FIGHT_TAX, SS_PROJECTION_BIAS, SS_MARKET_ANCHOR_WEIGHT, FP_SHRINK_K, FP_LEAGUE_MEAN_SHARED, FP_LEAGUE_MEAN_PP, foldLetters, SCOUT_AGREE_CONF, SCOUT_AGAINST_CONF, PROMO_AGREE_CONF, PROMO_AGAINST_CONF, PROMO_MIN_N, PROMO_MIN_RATE, FT_SS_BLOCKED_BOOKS } from './config/index.js';
@@ -23843,6 +23844,7 @@ function ledgerOutcomeStrip(outcomes: Array<'hit' | 'miss' | 'pending'>): string
 // The rail is DERIVED from the DOM after render rather than threaded through
 // both panels' markup, so a section added later joins it for free.
 const DATA_SECTION_GROUPS: Record<string, string> = {
+  'ctrl-open-track': 'Forecast',
   // GLOW-UP 464 L1 — line-accuracy and bankroll were missing here, so both fell
   // into an 'Other' group the rail printed between Forecast and Results.
   predictions: 'Forecast', learning: 'Forecast', 'line-accuracy': 'Forecast', 'engine-edges': 'Forecast',
@@ -23864,6 +23866,7 @@ const DATA_SECTION_GROUPS: Record<string, string> = {
 // Short rail labels — the section headers themselves are sentence-length by
 // design ("Fantasy Line Hit Rate (Current Roster)") and won't fit a chip.
 const DATA_SECTION_LABELS: Record<string, string> = {
+  'ctrl-open-track': 'CTRL openers',
   predictions: 'Predictions', learning: 'Learning', 'line-accuracy': 'vs Lines', 'engine-edges': 'vs DK',
   bankroll: 'Bankroll',
   events: 'Per-Event', 'ai-accuracy': 'AI Accuracy', grading: 'Grading',
@@ -25992,6 +25995,7 @@ function renderPredictionsHtml(
   // different VIEW - so opening ARCHIVE straight after a reload rendered zero
   // HELD chips. A cache another view owns is not a source; the store is.
   placedLegs: BestPicksPlacedRecord[] = [],
+  trackerHtml = '',
 ): string {
   const preds = _cachedPredictions ?? [];
   const log = _cachedLearningLog ?? [];
@@ -26995,6 +26999,7 @@ function renderPredictionsHtml(
   })();
 
   return `${cSec('predictions', '', '', 'Prop Line Predictions', predCount, predBody, 'margin-bottom:12px')}
+    ${trackerHtml}
     ${cSec('line-accuracy', '', '', 'Predictor vs Posted Lines', '', lineBt, 'margin-bottom:12px')}
     ${(() => { const ev = engineVsDkHtml(); return cSec('engine-edges', '', '', 'Engine vs DraftKings', `<span style="font-size:10px;color:var(--text-muted)">${ev.n} DK-priced lines${ev.hot ? ` · <b style="color:var(--green)">${ev.hot} with +5 pts</b>` : ''} · 🎲 engine against the de-vigged price</span>`, ev.html, 'margin-bottom:12px'); })()}
     ${cSec('learning', '', '', 'Learning Summary', learnCount, learnBody, 'margin-bottom:12px')}`;
@@ -34025,7 +34030,22 @@ your own ${c.own.hit}/${c.own.n} · taken ${c.taken.hit}/${c.taken.n} · skipped
     const evMap = (raw as Record<string, unknown>)[bestPicksEventKey()];
     return evMap && typeof evMap === 'object' ? Object.values(evMap as Record<string, BestPicksPlacedRecord>).filter(v => v && typeof v === 'object') : [];
   })();
-  const predictionsHtml = renderPredictionsHtml(allRows, cSec, placedForCard);
+  const trackerStore = await storageGet<Record<string, Trials>>([CTRL_TRACK]).catch((): Record<string, Trials> => ({}));
+  const trials = Object.values(trackerStore[CTRL_TRACK] ?? {})
+    .filter(t=>t.frozen!=null && t.est!=null).sort((a,b)=>b.frozen!-a.frozen!);
+  const clock = (s:number) => openerClock(s/60);
+  const groups = [['Short (<3:00)',trials.filter(t=>!t.regional && t.est!<180)],
+    ['Long (3:00+)',trials.filter(t=>!t.regional && t.est!>=180)],['Regional proxy',trials.filter(t=>t.regional)]] as const;
+  const trackSummary = groups.map(([label,group])=>{
+    const scored=group.filter(t=>t.open!=null);
+    return label+': '+(scored.length ? clock(Math.round(scored.reduce((a,t)=>a+Math.abs(t.est!-t.open!),0)/scored.length))+' avg miss' : 'no comparisons')+' ('+scored.length+')';
+  }).join(' · ');
+  const trialHtml = trials.slice(0,60).map(t=>'<div><b>'+escapeHtmlText(t.fighter)+'</b> vs '+escapeHtmlText(t.opponent)
+    +' · '+new Date(t.frozen!).toLocaleDateString()+' · Frozen '+clock(t.est!)+(t.regional?' (regional proxy)':'')
+    +(t.open==null?' · Waiting for Pick6':' · First captured '+clock(t.open)+' · Miss '+clock(Math.abs(t.est!-t.open)))+'</div>').join('');
+  const trackerHtml = cSec('ctrl-open-track','','','Pick6 Control Opener Tracker',trials.filter(t=>t.open!=null).length+' compared',
+    '<p>'+trackSummary+'</p>'+(trialHtml || 'Generate before a Pick6 control line is captured to start tracking.'),'margin-bottom:12px');
+  const predictionsHtml = renderPredictionsHtml(allRows, cSec, placedForCard, trackerHtml);
 
   const calibBody = calibCurveHtml
     ? calibCurveHtml
