@@ -18059,7 +18059,7 @@ function renderBestPicks(container: HTMLElement, renderSeq = 0): Promise<void> {
          off. A mode whose exit is inside the thing it hides is a one-way door. -->
     <span class="bpc-group bpc-chrome">
       <button class="bpc-btn bpc-focus${bpFocus ? ' on' : ''}" data-bp-focus="1" title="FOCUS collapses everything above the picks that is either reference material or restated on the rows: Slate Check, Learning Drilldown, Line Movers, the SHARED FIGHTS roll-up and the EXPOSURE strip. Measured on this card the panels alone were 979px, pushing the first pick row to y=1443 against a ~900px viewport: literally no pick visible without scrolling. The sort and filter chips stay visible in FOCUS (one compact row), so you can filter without leaving it. The folded panels keep rendering and keep their own state; this is a CSS collapse, so restoring is instant and nothing rebuilds. Slate Check's verdict survives regardless — the SLATE nn% chip in the tab bar is independent. A slate BLOCKER overrides this and forces the panel back, because hiding the thing that says your data is stale would be worse than the scrolling.">△ FOCUS</button>
-      <button class="bpc-btn bpc-compact${bpCompact ? ' on' : ''}" data-bp-compact="1" title="COMPACT trims each pick row: the factor chip rail is hidden and the reason is held to one line. Rows measured 67-93-99px on this board; compact holds them near 62 and uniform, so a column of 8 fits a standard viewport. Nothing is removed from the model — the factors are still in the row's tooltip and the reason still has its title text.">▤ COMPACT</button>
+      <button class="bpc-btn bpc-compact${bpCompact ? ' on' : ''}" data-bp-compact="1" title="COMPACT trims each pick row: the factor chip rail is hidden and the reason is held to one line. Rows measured 67-93-99px on this board; compact holds them near 62 and uniform, so a column of 8 fits a standard viewport. Nothing is removed from the model — the factors are still in the row's tooltip and the reason still has its title text.">${LINE_ICON.rows} COMPACT</button>
     </span>
     <span class="bpc-group">
       <span class="bpc-label">SORT</span>
@@ -38274,7 +38274,7 @@ function buildSlateViewHeader(shown: AnalyzerFighter[], total: number): HTMLElem
       <span class="sch-cov" title="Fighters covered per book, of ${shown.length} shown">
         ${cov.map(c => `<span class="sch-cov-book${c.n === 0 ? ' none' : c.n === shown.length ? ' full' : ''}">${c.label} <b>${c.n}</b></span>`).join('')}
       </span>
-      <button class="sch-compact-toggle${_slateCompact ? ' on' : ''}" data-slate-compact title="Slim every row to identity + lean (hide the line grid &amp; stat deck) for faster full-slate scanning">▤ ${_slateCompact ? 'FULL ROWS' : 'SLIM ROWS'}</button>
+      <button class="sch-compact-toggle${_slateCompact ? ' on' : ''}" data-slate-compact title="Slim every row to identity + lean (hide the line grid &amp; stat deck) for faster full-slate scanning">${LINE_ICON.rows} ${_slateCompact ? 'FULL ROWS' : 'SLIM ROWS'}</button>
     </div>`;
   return el;
 }
@@ -38308,8 +38308,8 @@ function buildLeanViewHeader(fighters: AnalyzerFighter[], dir: 'over' | 'under')
       </span>
       ${avgEv != null ? `<span class="lch-ev ${avgEv > 0 ? 'pos' : 'neg'}" title="Average EV across these leans">avg EV ${avgEv > 0 ? '+' : ''}${avgEv.toFixed(1)}%</span>` : ''}
       ${evCount ? `<span class="lch-evn" title="Leans whose EV is positive at the best placeable price, of those with an EV">+EV <b>${evPos}</b> of ${evCount}</span>` : ''}
-      ${top ? `<span class="lch-top" title="Highest-confidence play in this direction">⭐ ${top.name} · ${top.label} · ${Math.round(top.conf)}%</span>` : ''}
-      <button class="lch-compact-toggle${_leanCompact ? ' on' : ''}" data-lean-compact title="Slim these rows to identity + play + lean (hide the stat deck &amp; line grid) for faster directional scanning">▤ ${_leanCompact ? 'FULL ROWS' : 'SLIM ROWS'}</button>
+      ${top ? `<span class="lch-top" title="Highest-confidence play in this direction">${LINE_ICON.star} ${top.name} · ${top.label} · ${Math.round(top.conf)}%</span>` : ''}
+      <button class="lch-compact-toggle${_leanCompact ? ' on' : ''}" data-lean-compact title="Slim these rows to identity + play + lean (hide the stat deck &amp; line grid) for faster directional scanning">${LINE_ICON.rows} ${_leanCompact ? 'FULL ROWS' : 'SLIM ROWS'}</button>
     </div>`;
   return el;
 }
@@ -47420,6 +47420,8 @@ const LINE_ICON = {
   clipboard: '<svg class="lic" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4.5H5.5v16h13v-16H16"/><path d="M8.5 3h7v3h-7zM9 11h6M9 14.5h6M9 18h3.5"/></svg>',
   // 961: the lean panel's book chip — ⛔ when the book doesn't take the side (✔ uses check, the ⟳ counter uses spin)
   ban: '<svg class="lic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18z"/><path d="M5.6 5.6l12.8 12.8"/></svg>',
+  // 962: ▤ on the SLIM ROWS / COMPACT toggles (the lean header's ⭐ top play reuses star)
+  rows: '<svg class="lic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v14H4z"/><path d="M4 9.7h16M4 14.3h16"/></svg>',
 } as const;
 
 /** 941: two-letter monogram for the avatar while there is no headshot (was a 🏴 placeholder flag). */
