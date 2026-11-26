@@ -10687,7 +10687,7 @@ function sdBetsSig(st: FightNightState | null): string {
   return JSON.stringify([st.key, st.bouts.map(b => b.legs.map(l => [l.fighter, l.stat, l.dir, l.line, l.pick, l.outcome, l.stake])), st.slips.map(x => [x.id, x.state, x.legs?.length])]);
 }
 function sdRepaintAll(): void {
-  if (document.getElementById('fightRail')) window.setTimeout(renderFightRail, 0); // 925: bet rings
+  if (document.getElementById('fightRail')) window.setTimeout(renderFightRail, 0); // 927: bet rings
   document.querySelectorAll<HTMLElement>('.sd-panel').forEach((p) => {
     const build = _sdBuilders.get(`${p.dataset['scf']}|${p.dataset['scw']}`);
     if (!build) return;
@@ -44306,7 +44306,7 @@ function boardFightPairs(): HTMLElement[] {
   return Array.from(document.querySelectorAll<HTMLElement>('#cardContainer > .fight-pair'));
 }
 
-// ── GLOW-UP 925 · FIGHT RAIL ────────────────────────────────────────────────
+// ── GLOW-UP 927 · FIGHT RAIL ────────────────────────────────────────────────
 // A thin strip down the right edge of the laptop board: one dot per fight in card
 // order, each half coloured by that fighter's lean (▲ green, ▼ red, grey none), a
 // gold ring where you hold a bet on the fight, and the fight you are reading lit.
@@ -44402,7 +44402,7 @@ function initFightRail(): void {
   renderFightRail();
 }
 
-// ── GLOW-UP 925 · FOCUS MODE ────────────────────────────────────────────────
+// ── GLOW-UP 927 · FOCUS MODE ────────────────────────────────────────────────
 // One switch (⚙ menu, F, or Ctrl+K "Focus mode") folds what sits between the tabs
 // and the first fight: the status strip (Prop Radar, Slate, Learning), the column
 // header and the slate command bar. The slate pill in the tab row still shows the
@@ -57220,8 +57220,8 @@ function initAnalyzerCore(): void {
   });
   applyDensityMode();
   applyHistoryDensityMode();
-  initFocusMode(); // 925
-  initFightRail(); // 925
+  initFocusMode(); // 927
+  initFightRail(); // 927
 
   // Display-density gear popover
   const densityTrigger = document.getElementById('densityTrigger');
@@ -57491,7 +57491,7 @@ function initAnalyzerCore(): void {
       ['restoreStorageBtn', '📥', 'Restore backup', 'import storage'],
     ];
     const out: PaletteCmd[] = screens.map(([v, icon, label, words]) => ({ key: `v:${v}`, icon, label, meta: 'SCREEN', words, run: tab(v) }));
-    out.push({ key: 'a:focus', icon: '◎', label: _focusMode ? 'Focus mode: turn off' : 'Focus mode', meta: 'ACTION', words: 'focus hide fold strips clean board quiet', run: () => setFocusMode(!_focusMode) }); // 925
+    out.push({ key: 'a:focus', icon: '◎', label: _focusMode ? 'Focus mode: turn off' : 'Focus mode', meta: 'ACTION', words: 'focus hide fold strips clean board quiet', run: () => setFocusMode(!_focusMode) }); // 927
     for (const [id, icon, label, words] of actions) if (shown(id)) out.push({ key: `a:${id}`, icon, label, meta: 'ACTION', words, run: clickId(id) });
     // 576 — the Prop Radar, while its chip shows (the board, with lines posted).
     if (document.querySelector<HTMLElement>('.ss-chip[data-pane="radar"]')?.hidden === false) {
@@ -57598,7 +57598,7 @@ function initAnalyzerCore(): void {
     }
     if (ev.key === '?') { ev.preventDefault(); kbdHelp?.classList.toggle('is-hidden'); return; }
     if (ev.key === 'k' || ev.key === 'K') { ev.preventDefault(); openPalette(); return; }
-    if ((ev.key === 'f' || ev.key === 'F') && !ev.shiftKey) { ev.preventDefault(); setFocusMode(!_focusMode); return; } // 925
+    if ((ev.key === 'f' || ev.key === 'F') && !ev.shiftKey) { ev.preventDefault(); setFocusMode(!_focusMode); return; } // 927
     // GLOW-UP 570 — ← / → step through the card while a fight is open.
     if ((ev.key === 'ArrowRight' || ev.key === 'ArrowLeft') && !ev.shiftKey && !document.querySelector('.modal-overlay:not(.is-hidden), .cmd-palette:not(.is-hidden)')) {
       const pair = currentOpenFight();
