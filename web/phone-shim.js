@@ -38,6 +38,13 @@
     guardTimer = setTimeout(() => { try { localStorage.removeItem(GUARD_LS); } catch { /* private mode */ } }, 20000);
   };
   armGuard();
+  // 889: leaving the page (app switch, lock, closing the home-screen site) is
+  // not a crash. Only a page that dies while on screen keeps the flag, so a
+  // quick close and reopen no longer says the last screen crashed.
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden') { clearTimeout(guardTimer); try { localStorage.removeItem(GUARD_LS); } catch { /* private mode */ } }
+  });
+  addEventListener('pagehide', () => { clearTimeout(guardTimer); try { localStorage.removeItem(GUARD_LS); } catch { /* private mode */ } });
   addEventListener('click', (ev) => {
     const t = ev.target;
     if (t && t.closest && t.closest('#phoneTabBar button, #phoneDataSheet button, #phoneBoardSeg button, .tab-btn, #fightNightBtn')) armGuard();
@@ -173,9 +180,17 @@
       // In the header, where the laptop shows its extension status.
       (document.querySelector('.header-right') || document.body).appendChild(pillEl);
     }
-    pillEl.textContent = text;
-    pillEl.title = text; // 693: the full message when the chip ends in '…'
+    // 934: the 📱 tag is drawn as a line laptop icon, matching the header's
+    // other line icons (504/506); the text after it stays plain text.
+    const synced = text.startsWith('📱 ');
+    const label = synced ? text.slice(3) : text;
+    pillEl.textContent = label;
+    if (synced) pillEl.insertAdjacentHTML('afterbegin', '<svg class="lic" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5h14v10H5z"/><path d="M2.5 19h19"/></svg> ');
+    pillEl.title = label; // 693: the full message when the chip ends in '…'
     pillEl.classList.toggle('is-action', !!onTap);
+    // 889: a message longer than the 📱 time tag gets its own row under the
+    // title (phone.css 889) instead of running over UFC ANALYZER.
+    pillEl.classList.toggle('is-long', text.length > 16);
     pillEl.onclick = onTap || null;
   }
 
@@ -216,7 +231,7 @@
     }
     if (manifest) {
       await overlayOutbox();
-      if (crashedLast) pill('Reopened on the Board (the last screen crashed) · tap to sync', syncNow);
+      if (crashedLast) pill('⚠ Reopened on the Board · tap to sync', syncNow);
       else pill(`📱 ${ago(manifest.exportedAt).replace('synced ', '')}`, syncNow);
     }
     readyResolve();
@@ -390,6 +405,8 @@
       if (pressed) { pressed = false; return; } // the long-press already opened search
       if (b.dataset.view === 'data') { sheet.hidden = !sheet.hidden; return; }
       if (b.dataset.view === 'live') { sheet.hidden = true; document.getElementById('fightNightBtn')?.click(); return; }
+      // 877: Live is a full screen above the tab bar; another tab closes it.
+      document.getElementById('fightNightModal')?.classList.add('is-hidden');
       go(b.dataset.view);
     });
     // Long-press Board: quick search (fighters, screens, sections, actions).
@@ -416,6 +433,9 @@
       if (ev.key === 'Escape' && !sheet.hidden) closeData();
     });
     function sync() {
+      // 877: while Live (the Fight night screen) is open, its tab is the lit one.
+      const fn = document.getElementById('fightNightModal');
+      const live = !!fn && !fn.classList.contains('is-hidden');
       const active = document.querySelector('.view-tabs .tab-btn.active[data-view]')?.dataset.view || 'all';
       // GLOW-UP 535: phone.css scopes per-screen rules with html[data-phone-view]
       // (Best Picks, Archive and Calibration share panel classes).
@@ -423,6 +443,8 @@
       // layout; data-phone-screen names the screen itself.
       document.documentElement.dataset.phoneScreen = active;
       document.documentElement.dataset.phoneView = active === 'mybets' ? 'archive' : active;
+      // 888: no fighters loaded at all (between cards) lights the Board's plate.
+      document.documentElement.classList.toggle('phone-no-card', (document.getElementById('tabCountAll')?.textContent || '').trim() === '0');
       for (const b of seg.querySelectorAll('button')) {
         const v = b.dataset.view;
         b.classList.toggle('on', v === active);
@@ -432,7 +454,7 @@
       }
       for (const b of bar.querySelectorAll('button')) {
         const v = b.dataset.view;
-        b.classList.toggle('on', v === active || (v === 'all' && BOARD_VIEWS.includes(active)) || (v === 'data' && (active === 'calibration' || active === 'archive')));
+        b.classList.toggle('on', live ? v === 'live' : (v === active || (v === 'all' && BOARD_VIEWS.includes(active)) || (v === 'data' && (active === 'calibration' || active === 'archive'))));
         const t = TABS.find((x) => x.view === v);
         const c = b.querySelector('.ptb-count');
         if (t && t.count && c) { const n = (document.getElementById(t.count)?.textContent || '').trim(); c.textContent = /^\d+$/.test(n) && n !== '0' ? n : ''; }
@@ -440,8 +462,15 @@
     }
     const tabs = document.querySelector('.view-tabs');
     if (tabs) new MutationObserver(sync).observe(tabs, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ['class'] });
+    const fnModal = document.getElementById('fightNightModal');
+    if (fnModal) new MutationObserver(sync).observe(fnModal, { attributes: true, attributeFilter: ['class'] });
     sync();
   }
+  // 890: a fighter's lean notes show two lines; a tap opens the rest.
+  document.addEventListener('click', (ev) => {
+    const n = ev.target.closest && ev.target.closest('.fighter-detail .lean-panel > .ctrl-noplay, .fighter-detail .lean-panel > .ctrl-overonly-note');
+    if (n) n.classList.toggle('is-open');
+  });
   // Slate Check is a laptop-side readiness panel; on the phone it stays folded
   // until its SLATE chip is tapped.
   document.addEventListener('click', (ev) => {
@@ -449,6 +478,63 @@
   }, true);
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', buildTabBar, { once: true });
   else buildTabBar();
+
+  // ── GLOW-UP 888 · Between cards ──
+  // The laptop's no-lines welcome box (#emptyState) is hidden on the phone (it
+  // is all about fetching), which left the Board blank between cards. This
+  // phone plate sits below All / Over / Under and shows on the Board whenever
+  // no fighters are loaded (html.phone-no-card, set in sync above; phone.css
+  // 888), with two jumps to what still works between cards.
+  function buildBetweenCards() {
+    const es = document.getElementById('emptyState');
+    if (!es || document.getElementById('phoneBetweenCards')) return;
+    const el = document.createElement('section');
+    el.id = 'phoneBetweenCards';
+    el.className = 'pbc';
+    el.setAttribute('aria-label', 'Between cards');
+    el.innerHTML = '<div class="pbc-radar" aria-hidden="true"><i></i><b></b></div>'
+      + '<div class="pbc-kicker"><i></i>BETWEEN CARDS \u00b7 STANDING BY</div>'
+      + '<h2>Waiting on the next card</h2>'
+      + '<p>No lines are loaded yet. The laptop fetches them once the books post, and the board fills in here within about 15 minutes.</p>'
+      + '<div class="pbc-go"><button type="button" data-pbc-go="mybets">\u{1F39F} Last card recap</button><button type="button" data-pbc-go="calibration">\u{1F4C8} Calibration</button></div>';
+    const cc = document.getElementById('cardContainer');
+    if (cc && cc.parentElement === es.parentElement) cc.parentElement.insertBefore(el, cc);
+    else es.insertAdjacentElement('afterend', el);
+    el.addEventListener('click', (ev) => {
+      const b = ev.target.closest && ev.target.closest('[data-pbc-go]'); if (!b) return;
+      const v = b.getAttribute('data-pbc-go');
+      const btn = v === 'mybets' ? document.querySelector('#phoneTabBar button[data-view="mybets"]') : document.querySelector(`.view-tabs .tab-btn[data-view="${v}"]`);
+      if (btn) { btn.click(); window.scrollTo(0, 0); }
+    });
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', buildBetweenCards, { once: true });
+  else buildBetweenCards();
+
+  // ── GLOW-UP 909 · Picks / Parlay between cards match the Board plate ──
+  // Picks and Parlay Lab render their own small "BETWEEN CARDS" plate
+  // (.bc-ies, analyzer.ts) with no way forward. On the phone each one gets
+  // the Board plate's sweeping radar and the same two jumps (Last card recap,
+  // Calibration). Looks and navigation only.
+  function dressBetweenCards(root) {
+    (root || document).querySelectorAll('#cardContainer > .bc-ies:not([data-pbc])').forEach((el) => {
+      el.setAttribute('data-pbc', '1');
+      el.insertAdjacentHTML('afterbegin', '<div class="pbc-radar" aria-hidden="true"><i></i><b></b></div>');
+      el.insertAdjacentHTML('beforeend', '<div class="pbc-go"><button type="button" data-pbc-go="mybets">\u{1F39F} Last card recap</button><button type="button" data-pbc-go="calibration">\u{1F4C8} Calibration</button></div>');
+    });
+  }
+  document.addEventListener('click', (ev) => {
+    const b = ev.target.closest && ev.target.closest('.bc-ies [data-pbc-go]'); if (!b) return;
+    const v = b.getAttribute('data-pbc-go');
+    const btn = v === 'mybets' ? document.querySelector('#phoneTabBar button[data-view="mybets"]') : document.querySelector(`.view-tabs .tab-btn[data-view="${v}"]`);
+    if (btn) { btn.click(); window.scrollTo(0, 0); }
+  });
+  function watchBetweenCards() {
+    const cc = document.getElementById('cardContainer'); if (!cc) return;
+    dressBetweenCards();
+    new MutationObserver(() => dressBetweenCards()).observe(cc, { childList: true });
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', watchBetweenCards, { once: true });
+  else watchBetweenCards();
 
   // ── GLOW-UP 535 ──
   // The page's one-time "press ? for keyboard shortcuts" tip means nothing on a phone.
@@ -720,6 +806,80 @@
     const name = SCREEN_NAMES[document.documentElement.dataset.phoneScreen || document.documentElement.dataset.phoneView] || 'UFC Analyzer';
     // an unchanged title is left alone: rewriting it is a DOM change the observer would answer
     if (t && t.textContent !== name) t.textContent = name;
+  }
+
+  // ── GLOW-UP 921: one status row for the controls ──
+  // Book pills, Sort & Trend, the settings gear and the status chips (Prop
+  // Radar, Slate, Learning) took four rows (~170px) above the content. They now
+  // fold behind one tappable row that sums them up ("P6 28 · UD 28 · Card
+  // Order · Slate 36%"). Tap it to open them; once open they tuck away again
+  // when you scroll down into the content, without moving what you are reading.
+  const CTL_KEY = 'phone_ctl_open_v1';
+  const BOOK_SHORT = { p6: 'P6', ud: 'UD', betr: 'BT', dk: 'DK', pp: 'PP' };
+  function setCtlOpen(open, keepView) {
+    const row = document.getElementById('phoneCtlRow');
+    if (!row) return;
+    const anchorEl = keepView ? document.getElementById('cardContainer') : null;
+    const before = anchorEl ? anchorEl.getBoundingClientRect().top : 0;
+    document.documentElement.classList.toggle('pcr-open', open);
+    row.setAttribute('aria-expanded', open ? 'true' : 'false');
+    if (anchorEl) { const shift = anchorEl.getBoundingClientRect().top - before; if (shift) window.scrollBy(0, shift); }
+    try { localStorage.setItem(CTL_KEY, open ? '1' : '0'); } catch {}
+  }
+  function buildCtlRow() {
+    if (document.getElementById('phoneCtlRow')) return;
+    const top = document.querySelector('.filter-bar-top');
+    if (!top) return;
+    const row = document.createElement('button');
+    row.id = 'phoneCtlRow';
+    row.type = 'button';
+    row.setAttribute('aria-label', 'Books, sort, settings and slate status');
+    row.innerHTML = '<span class="pcr-books"></span><span class="pcr-sort"></span><span class="pcr-slate"></span><span class="pcr-car" aria-hidden="true">▾</span>';
+    row.addEventListener('click', () => setCtlOpen(!document.documentElement.classList.contains('pcr-open'), false));
+    top.insertBefore(row, top.firstChild);
+    let open = false;
+    try { open = localStorage.getItem(CTL_KEY) === '1'; } catch {}
+    setCtlOpen(open, false);
+    // Tuck the open controls away once the reader is well into the content.
+    let queued = false;
+    window.addEventListener('scroll', () => {
+      if (queued || !document.documentElement.classList.contains('pcr-open')) return;
+      queued = true;
+      requestAnimationFrame(() => {
+        queued = false;
+        const bar = document.querySelector('.filter-bar-bottom');
+        const dock = document.getElementById('statusDock');
+        if (document.querySelector('#sortTrendPopover:not([hidden])') || (dock && dock.querySelector('.ss-chip[aria-expanded="true"]'))) return;
+        const lowest = [bar, dock].filter((e) => e && e.offsetHeight).map((e) => e.getBoundingClientRect().bottom);
+        if (lowest.length && Math.max(...lowest) < -160) setCtlOpen(false, true);
+      });
+    }, { passive: true });
+    ctlSummary();
+  }
+  function ctlSummary() {
+    const row = document.getElementById('phoneCtlRow');
+    if (!row) return;
+    const put = (sel, text, attr) => {
+      const el = row.querySelector(sel);
+      if (el.textContent !== text) el.textContent = text;
+      el.hidden = !text;
+      if (attr !== undefined && el.dataset.tone !== attr) el.dataset.tone = attr;
+    };
+    const books = [...document.querySelectorAll('.platform-pills-row .platform-pill.active')].map((pill) => {
+      const key = Object.keys(BOOK_SHORT).find((k) => pill.classList.contains(k));
+      const n = (pill.querySelector('.pill-count') || {}).textContent || '';
+      return key && +n > 0 ? `${BOOK_SHORT[key]} ${n}` : '';
+    }).filter(Boolean);
+    put('.pcr-books', books.length ? books.join(' · ') : 'No lines yet');
+    const sortEl = document.getElementById('sortTrendActiveSort');
+    const ctl = document.querySelector('.filter-bar-bottom > .sort-trend-control');
+    // the page hides Sort & Trend with an inline display:none before lines post
+    put('.pcr-sort', sortEl && ctl && !/none/.test(ctl.getAttribute('style') || '') ? sortEl.textContent.trim() : '');
+    const chip = document.querySelector('#statusStrip .ss-chip[data-pane="slate"]:not([hidden])');
+    const dock = document.getElementById('statusDock');
+    const v = chip && dock && !dock.hidden ? ((chip.querySelector('.ss-v') || {}).textContent || '') : '';
+    const pct = /(\d+)%/.exec(v);
+    put('.pcr-slate', v ? `Slate ${pct ? pct[1] + '%' : v.split('·')[0].trim()}` : '', chip ? (chip.dataset.tone || '') : '');
   }
 
   // Data rail (Archive / Calibration): the page lands a jump (rail chip or
@@ -1050,6 +1210,7 @@
     foldMovers();
     foldDataScreen();
     navTitle();
+    ctlSummary();
     centerRailChip();
     sheetGestures();
   }
@@ -1127,6 +1288,7 @@
   }
   function start538() {
     buildNavBar();
+    buildCtlRow();
     installPhoneSearch();
     new MutationObserver(pfQueue).observe(document.body, { childList: true, subtree: true });
     new MutationObserver(pfQueue).observe(document.documentElement, { attributes: true, attributeFilter: ['data-phone-view'] });
@@ -1163,7 +1325,8 @@
   // (596) ⚖ judges' scores for a round spread leg.
   // (658) GRADE_LIVE: the Fight night window's ⚡ GRADE NOW.
   // (721) RUN_PREDICTIONS: the Predictions panel's ⚡ GENERATE ON LAPTOP.
-  const MSG_TYPES = ['RESOLVE_STUCK', 'RUN_CARD_WEEK', 'RELOAD_EXTENSION', 'SET_ROUND_SPREAD', 'GRADE_LIVE', 'RUN_PREDICTIONS'];
+  // (866) REPAIR_CACHE: Archive's ⟳ Repair from Cache, run on the laptop.
+  const MSG_TYPES = ['RESOLVE_STUCK', 'RUN_CARD_WEEK', 'RELOAD_EXTENSION', 'SET_ROUND_SPREAD', 'GRADE_LIVE', 'RUN_PREDICTIONS', 'REPAIR_CACHE'];
   const PENDING_LS = 'ufc_phone_bets_pending';
   const betBase = Object.create(null);
   const snapBets = () => { for (const k of [...BET_KEYS, ...SETTING_KEYS]) betBase[k] = JSON.stringify(store[k] ?? null); };

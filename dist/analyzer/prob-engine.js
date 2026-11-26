@@ -371,6 +371,15 @@ function drawJointFight(opts, rnd, cum, c) {
         const ctrl = Math.max(0, r.ctrlSecPerMin * t * g * fC);
         return { won, r1, ss, nonSig, td, kd, sub, ctrl, fb };
     });
+    // 866: non-sig strikes from both sides' control once both are drawn.
+    if (opts.nonSig)
+        for (const w of [0, 1]) {
+            const fn = opts.nonSig[w];
+            if (fn) {
+                const m = st[w];
+                m.nonSig = poissonDraw(Math.max(0, fn(m.ss, m.ctrl, Math.max(0, Math.min(t * 60 - m.ctrl, st[1 - w].ctrl)), t, m.td)), rnd);
+            }
+        }
     return { t, dec: pt.dec, winner, method, round, st };
 }
 function jointResValue(r, who, f) {

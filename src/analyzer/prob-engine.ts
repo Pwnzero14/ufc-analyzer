@@ -323,7 +323,12 @@ type JointOpts = { d: LenDist; r: [FighterRates, FighterRates]; pWinA: number; k
    *  to draw from instead of length × win chance × KO share, so the Scenario dial
    *  plays the same odds as the fantasy predictor (DK method / round prices, else
    *  the fight-time line). A finish's minute comes from `d` inside that round. */
-  ends?: JointEnd[] };
+  ends?: JointEnd[];
+  /** 866: each fighter's expected non-sig strikes for his SS, his control, the
+   *  control the other man has on him, the minutes and his takedowns (the
+   *  fantasy predictor's nonSigExpected). Missing = his flat per-minute pace. */
+  nonSig?: [NonSigFn | null, NonSigFn | null] };
+export type NonSigFn = (ss: number, ctrlSec: number, heldSec: number, t: number, td: number) => number;
 export type JointEnd = { winner: 0 | 1; method: 'KO/TKO' | 'SUB' | 'DEC'; round: number; p: number };
 type SimSide = { won: boolean; r1: number; ss: number; nonSig: number; td: number; kd: number; sub: number; ctrl: number; fb: number };
 type SimFight = { t: number; dec: boolean; winner: 0 | 1; method: string; round: number; st: SimSide[] };
@@ -378,6 +383,11 @@ function drawJointFight(opts: JointOpts, rnd: () => number, cum: number[], c: nu
     const ctrl = Math.max(0, r.ctrlSecPerMin * t * g * fC);
     return { won, r1, ss, nonSig, td, kd, sub, ctrl, fb };
   });
+  // 866: non-sig strikes from both sides' control once both are drawn.
+  if (opts.nonSig) for (const w of [0, 1] as const) {
+    const fn = opts.nonSig[w];
+    if (fn) { const m = st[w]; m.nonSig = poissonDraw(Math.max(0, fn(m.ss, m.ctrl, Math.max(0, Math.min(t * 60 - m.ctrl, st[1 - w].ctrl)), t, m.td)), rnd); }
+  }
   return { t, dec: pt.dec, winner, method, round, st };
 }
 function jointResValue(r: JointRes, who: 0 | 1, f: SimFight): number {

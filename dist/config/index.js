@@ -1013,7 +1013,40 @@ export const FP_LEAGUE_MEAN_PP = 50.8;
 //      (2-pick 3.5x to 2.55x; 4-pick 12x to 8.76x to 6.39x), PrizePicks by size, not per
 //      pair (2-pick 3x to 2x; 4-pick 10x to 8.75x with one pair, 5.25x with two). Both SS
 //      overs are taxed the same as both unders (the all-overs 4-picks were cut).
-export const MODEL_VERSION = 88;
+//   89 — an FP over on the fight's fantasy underdog is called under (pass 816). Fantasy
+//      points are mostly the win (winners over 51 of 66, losers 3 of 63 on Pick6 lines),
+//      and where a fighter's FP line sat 8+ under the opponent's on the same book the over
+//      hit 45 of 144 on every settled Pick6 line since April (29 cards; 22%, 23%, 38% by
+//      third). The live leans called that over 8 times and hit 2. Best Picks drops those
+//      overs. It has a rule switch like v85. Same study: a fighter's own FP average against
+//      the line predicts nothing, and a walk-forward role rule on the other FP cells only
+//      moved FP 47.5% to 51%, so nothing else in FP changes.
+//   90 — new senses on the round 1 SS lean (pass 818, services/senses.ts). A model that
+//      reads each fighter's pace round by round and takedown attempts for and against
+//      (data the fighter cache never kept, from the public UFCStats copy) checks the
+//      hand-set round 1 SS lean: a lean it disagrees with becomes no lean, and where the
+//      hand lean has nothing and the model gives the over under 40% or 60%+, the model
+//      gives the lean. It never flips a lean. Numbers in analyzer.ts above calcSSR1Lean.
+//   91 — the new-senses control model checks the control lean (pass 819). It adds control
+//      given up and time spent out of anyone's control to the 818 data and reads a control
+//      line as over or under. It can tell which lines go under but not which go over, so
+//      it only removes: a control lean it disagrees with (cut 0.45) becomes no lean. It
+//      never flips or adds one. Numbers in analyzer.ts inside calcCTRLLean.
+//   92 — the new-senses takedown model checks the TD lean (pass 820), after the v64 flip.
+//      A TD lean it disagrees with (cut 0.45) becomes no lean; it never calls a side
+//      itself. Numbers in analyzer.ts inside calcTDLean.
+//   93 — role swing (pass 825): an SS under or no-lean becomes an over when the fighter is
+//      the favourite with a win chance 25+ points above the average of his last fights
+//      (closing odds, src/data/odds-history.ts) and the opponent takes 4.5+ SS a minute.
+//      Rule id v93-ss, with a switch. Numbers in analyzer.ts above roleSwing.
+//   94 — step up (pass 826): the opposite swing. A win chance 25+ points below the average
+//      of his last fights, against an opponent who takes under 4.5 SS a minute: an SS
+//      no-lean becomes an under (rule id v94-ss, with a switch), an SS under gains 6
+//      confidence, an over is left alone. Numbers in analyzer.ts above stepUp.
+//   95 — the v93 role swing also calls the round 1 SS over (pass 827): same spot, a round 1
+//      under or no-lean becomes an over. Rule id v95-r1, with a switch. Numbers in
+//      analyzer.ts inside calcSSR1Lean.
+export const MODEL_VERSION = 97;
 /** GLOW-UP 649: a promoted source's pull on a lean's confidence (points). */
 export const PROMO_AGREE_CONF = 3;
 export const PROMO_AGAINST_CONF = 4;

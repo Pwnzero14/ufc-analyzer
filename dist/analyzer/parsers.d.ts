@@ -9,6 +9,7 @@ export interface OppStats {
     totStr?: number | null;
     td?: number | null;
     sub?: number | null;
+    rev?: number | null;
     ctrlSecs?: number | null;
 }
 export interface UFCFightHistory {

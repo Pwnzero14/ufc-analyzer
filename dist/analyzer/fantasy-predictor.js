@@ -81,14 +81,21 @@ export function scenarioStats(pace, t, won, method, pWin, tune = {}, round) {
     const ss = pull(pace.ss * t * fS * fb, h?.ss ?? 0);
     const ssK = pace.ss * t * fS * fb > 0 ? ss / (pace.ss * t * fS * fb) : 1;
     const ctrlSec = Math.min((tune.decHistCtrl ?? FPX_DEC_HIST_CTRL) ? pull(pace.ctrlSec * t * fC * fb, (h?.ctrl ?? 0)) : pace.ctrlSec * t * fC * fb, cap);
+    const td = (tune.decHistTd ?? FPX_DEC_HIST_TD) ? pull(pace.td * t * fT * fb, h?.td ?? 0) : pace.td * t * fT * fb;
     return {
         ss,
         // 666: his non-significant strikes (each 0.2 on UD / Pick6 / Betr) from his own
         // fights: so many per SS plus so many per minute of control, where ground and
         // pound and clinch work pile them up (nonSigFit). Without his history, the
         // old per-minute pace at the SS line's scale.
-        nonSig: tune.ns ? ss * tune.ns.a + (ctrlSec / 60) * tune.ns.b : pace.nonSig * t * fS * fb * ssK,
-        td: (tune.decHistTd ?? FPX_DEC_HIST_TD) ? pull(pace.td * t * fT * fb, h?.td ?? 0) : pace.td * t * fT * fb,
+        // 866: with both fighters' records, from the league model (his SS, his
+        // control, the minutes HE spends controlled, fight length, takedowns) times
+        // how far his own record runs above it and how much this opponent gives up
+        // (nonSigProfile). Being held down or on the fence still lets him pile up
+        // short shots; 666's fit only counted his own control.
+        nonSig: tune.nsp ? nonSigExpected(tune.nsp, ss, ctrlSec, heldCtrlSec(tune.oppCtrlPace ?? 0, t, pWin, won, ctrlSec, wp.ctrl), t, td)
+            : tune.ns ? ss * tune.ns.a + (ctrlSec / 60) * tune.ns.b : pace.nonSig * t * fS * fb * ssK,
+        td,
         ctrlSec,
         kd: pace.kd * t + (won && method === 'KO/TKO' ? 0.5 : 0),
         sub: pace.sub * t + (won && method === 'SUB' ? 1 : 0),
@@ -134,6 +141,63 @@ export function nonSigFit(hist, k = FPX_NS_K) {
     const w = rows.length / (rows.length + k);
     const cl = (v, hi) => Math.max(0, Math.min(hi, v));
     return { a: cl(w * a + (1 - w) * ratio, 3), b: cl(w * b, 8), n: rows.length };
+}
+// ── 866 · non-sig strikes from both records ──────────────────────────────
+// League model of a fighter's non-significant strikes, least squares over 17,598
+// UFC fighter-fights (UFCStats' Total minus Sig.): per SS, per minute of his
+// control, per minute HIS OPPONENT controls him (strikes from the bottom and off
+// the fence), per minute fought and per takedown. Then two shrunk factors: his
+// own non-sig vs what the model expected in his past fights (NS_K expected
+// strikes of prior), and what this opponent's past opponents landed on him vs
+// the model. Walk-forward on 9,688 fights since 2016, given each fight's SS and
+// control: miss 13.5 -> 8.2-8.6 per fight (both halves); from pre-fight paces
+// alone 13.2/13.6 -> 12.0/12.5.
+export const NS_LEAGUE = { ss: 0.114, ctrl: 6.52, held: 2.79, min: -0.479, td: -1.32 };
+export const NS_K = 30;
+export const FPX_NS_MUL = 1.05;
+export function nsLeague(ss, ctrlMin, heldMin, t, td) {
+    return Math.max(0, NS_LEAGUE.ss * ss + NS_LEAGUE.ctrl * ctrlMin + NS_LEAGUE.held * heldMin + NS_LEAGUE.min * t + NS_LEAGUE.td * td);
+}
+/** His non-sig factor and the opponent's give-up factor (1 = league). Null
+ *  when neither record has a usable fight. */
+export function nonSigProfile(own, opp, k = NS_K) {
+    const num = (v) => (v == null || !Number.isFinite(Number(v)) ? null : Number(v));
+    let fy = 0, fe = 0, n = 0, oy = 0, oe = 0, on = 0;
+    for (const h of own || []) {
+        const ss = num(h.sigStr), tot = num(h.totStr), c = num(h.ctrlSecs), oc = num(h.oppStats?.ctrlSecs), t = num(h.timeSecs);
+        if (ss == null || tot == null || c == null || oc == null || t == null || tot < ss || t <= 0)
+            continue;
+        fy += tot - ss;
+        fe += nsLeague(ss, c / 60, oc / 60, t / 60, num(h.td) ?? 0);
+        n++;
+    }
+    for (const h of opp || []) {
+        const ss = num(h.oppStats?.sigStr), tot = num(h.oppStats?.totStr), c = num(h.oppStats?.ctrlSecs), oc = num(h.ctrlSecs), t = num(h.timeSecs);
+        if (ss == null || tot == null || c == null || oc == null || t == null || tot < ss || t <= 0)
+            continue;
+        oy += tot - ss;
+        oe += nsLeague(ss, c / 60, oc / 60, t / 60, 0);
+        on++;
+    }
+    if (!n && !on)
+        return null;
+    return { own: (fy + k) / (fe + k), opp: (oy + k) / (oe + k), n, on };
+}
+/** Expected non-sig strikes for this SS, his control, the control he's under,
+ *  the minutes and his takedowns. */
+export function nonSigExpected(p, ss, ctrlSec, heldSec, t, td) {
+    return FPX_NS_MUL * nsLeague(ss, ctrlSec / 60, heldSec / 60, t, td) * p.own * p.opp;
+}
+/** The control seconds his opponent should have on him in this ending: the
+ *  opponent's matchup control pace over the minutes, more when the opponent
+ *  wins, never more than the minutes he isn't controlling himself. */
+export function heldCtrlSec(oppPace, t, pWin, won, ownCtrlSec, ctrlWinPace = WIN_PACE.ctrl) {
+    return Math.max(0, Math.min(t * 60 - ownCtrlSec, oppPace * t * winLossPace(ctrlWinPace, 1 - pWin)[won ? 1 : 0]));
+}
+/** His control per minute over his record (seconds). */
+export function ctrlPerMin(hist) {
+    const m = (hist || []).reduce((a, f) => a + (Number(f.timeSecs) || 0) / 60, 0);
+    return m > 0 ? (hist || []).reduce((a, f) => a + (Number(f.ctrlSecs) || 0), 0) / m : 0;
 }
 /** Fantasy points for one ending, UD/Pick6/Betr scoring and PrizePicks'. The
  *  60-second R1 finish bonus is left out here (see pQuickR1). */

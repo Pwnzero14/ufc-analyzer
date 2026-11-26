@@ -6,6 +6,547 @@
 //   open: a selector the window's OPEN button clicks (a More menu item, a tab).
 export const WHATS_NEW = [
     {
+        id: '912', date: '2026-11-25', title: 'Extension popup: Open page buttons and the auto-fetch schedule',
+        text: 'Each book with no lines yet now has an Open page button. It opens that book\'s UFC page in a new tab, and the lines are captured as the page loads. The capture panel now says when lines fetch on their own: "Auto-fetch every 4 hours, next at 8:35 PM" in fight week, "Auto-fetch turns on a week out, from Sat Nov 28" before that, and "Auto-fetch is running now" while one runs. The card line also shows how many fights the card has, and the popup fits without scrolling until you open a book.',
+        where: 'Chrome toolbar \u203a UFC Lines popup',
+    },
+    {
+        id: '911', date: '2026-11-25', title: 'Extension popup: the analyzer look, with lit book plates',
+        text: 'The toolbar popup now uses the analyzer\'s colours and type: the gold UFC LINES title, navy panels, and the same book colours and short codes as the board (P6, UD, BTR, PP, DK). The five plates at the top light up in each book\'s colour once it has lines. Above them is the card the analyzer is set to, with a chip like "In 4 days", "Tonight" or "Last card", and a pill that says when the laptop last synced the phone site (it turns red if the last push failed). Each book shows its fighter count and a chip per stat with how many lines it has, and opening a book shows its first six fighters with a column per stat.',
+        where: 'Chrome toolbar \u203a UFC Lines popup',
+    },
+    {
+        id: '910', date: '2026-11-25', title: 'Extension popup: wider, with book tiles',
+        text: 'The toolbar popup (UFC LINES) could open very narrow, so book names wrapped and ran into "No lines yet". It now has a fixed width of 400px. Each book is a small tile with its colour on the edge and a status chip on the right: a dashed "No lines yet" until it captures, then a coloured chip like "22 fighters \u00b7 4m ago". The two buttons fit on one line each.',
+        where: 'Chrome toolbar \u203a UFC Lines popup',
+    },
+    {
+        id: '909', date: '2026-11-25', title: 'Phone Picks and Parlay between cards match the Board',
+        text: 'Between cards, the Board showed a full plate with a sweeping radar and two buttons, but Picks and Parlay only had a small still radar and nothing to tap. They now match the Board: the same moving radar, plus Last card recap and Calibration buttons so you can jump straight to them.',
+        where: 'Picks / Parlay (between cards)',
+    },
+    {
+        id: '908', date: '2026-11-25', title: 'Phone board: verdict chips line up across a fight',
+        text: 'When one fighter in a pair had an archive HIT RATE table and the other didn\'t, the second fighter\'s verdict chips (like "SS 1\u25bc \u00b7 NO HISTORY") dropped to the bottom of the card under an empty gap, right on top of DETAILS. Both fighters\' chips now sit just under their lines at the same height, and only DETAILS stays at the bottom.',
+        where: 'Board \u203a fighter cards',
+    },
+    {
+        id: '907', date: '2026-11-25', title: 'Phone post-card digest: CLOSE tile as a slim strip',
+        text: 'The CLOSE tile at the bottom of the digest head (legs that were decided by the hook) used to take a full-width row as tall as the money tile, and most of it was empty. It is now a slim strip with the count and label on the left and the missed and hit split as two chips on the right.',
+        where: 'Archive / My Bets \u203a Post-card digest',
+    },
+    {
+        id: '906', date: '2026-11-25', title: 'Phone post-card digest: money by book as chips',
+        text: 'In THE READ \u203a CONTEXT, money by book used to be one sentence running over four lines, with the book names and dots blurring together. It is now a small label followed by a chip for each book: a green edge means the book was up on the card, a red edge means it was down.',
+        where: 'Archive / My Bets \u203a Post-card digest \u203a The read \u203a Context',
+    },
+    {
+        id: '905', date: '2026-11-25', title: 'Phone post-card digest: column tally as stat chips',
+        text: 'Under the MISSED and HIT columns, the tally for each stat ran as one long line of text spread over three lines. It is now a set of small stat chips, each showing the stat in its colour, the count, and the season record underneath. The MARGIN, A\u2013Z, STAT, FIGHT and CLV sort buttons are also taller, so they are easier to tap.',
+        where: 'Archive / My Bets \u203a Post-card digest \u203a Legs, one by one',
+    },
+    {
+        id: '904', date: '2026-11-25', title: 'Phone post-card digest: LAST CARD panel',
+        text: 'The LAST CARD strip above "Legs, one by one" ran its label, card name, killer note and numbers together as loose wrapped text. It is now a small panel: the card name, the killer note, then four tiles (killed and wasted, legs, slips, money). In the leg rows, "\u21c4 both" is a proper chip instead of a bare floating arrow, and the "1 sole" token is easier to read.',
+        where: 'Archive / My Bets \u203a Post-card digest',
+    },
+    {
+        id: '903', date: '2026-11-25', title: 'Phone post-card digest: KILLERS rows line up',
+        text: 'Each KILLERS row used to wrap wherever its text ran out, so the stake sat beside "1 sole" on one row and dropped to a second line on the next. Every row now has the same layout: the fighter, leg and count on top with the sole chip at the right, and the stake and would-have-won amount underneath in small type.',
+        where: 'Archive / My Bets \u203a Post-card digest \u203a Killers',
+    },
+    {
+        id: '902', date: '2026-11-25', title: 'Phone post-card digest: open SLIPS read at a glance',
+        text: 'Opened, the digest\'s SLIPS, KILLERS and FACETS heads put "close" on a second line under the summary. They now stay one row with a small close chip. Each slip row\'s edge now shows how it ended (green cashed, gold one away, red bust), and on a one-away slip the busted leg sits on the left with the payout on the right.',
+        where: 'Archive / My Bets \u203a Post-card digest \u203a Slips',
+    },
+    {
+        id: '901', date: '2026-11-25', title: 'Phone post-card digest: THE READ lines tidy',
+        text: 'In THE READ (HURT, WORKED, CONTEXT) the count beside each heading was set in the display face, so HURT\'s 7 looked like a bracket, and the \u25b2 won / \u25bc missed badges dropped onto their own line with a stray indent. On the phone the count is now a small numbered chip and each badge sits at the right end of its line.',
+        where: 'Archive / My Bets \u203a Post-card digest \u203a The read',
+    },
+    {
+        id: '900', date: '2026-11-25', title: 'Phone post-card digest: the card rail as tiles',
+        text: 'The digest\'s row of settled cards held one long pill per card (name, record, slips, money and date on one line), wider than the screen, so you saw a cut-off sliver on the left and one card running off the right. On the phone each card is now a small tile: the event on top, the record and slips under it, then money and date. Two and a bit show at once, they snap as you swipe, the open card glows gold, and wins and losses get a green or red edge.',
+        where: 'Archive \u203a Post-card digest',
+    },
+    {
+        id: '899', date: '2026-11-25', title: 'Phone post-card digest: folded sections match',
+        text: 'Folded, the digest\'s KILLERS, SLIPS and FACETS each looked different on the phone: two sat in a box with a second panel inside, SLIPS pushed its "open" onto a line of its own under an empty band, and FACETS was a bare bar. All three are now the same slim strip with a gold edge, the title, the one-line summary and an "open \u25b8" chip on the right. Opened sections look as before.',
+        where: 'Archive \u203a Post-card digest',
+    },
+    {
+        id: '898', date: '2026-11-25', title: 'Phone Archive cards: one-line titles, full summaries',
+        text: 'On the phone most closed Archive cards (BASE RATE BENCHMARK, MATCHUP READS SCORECARD, \u2026) broke their titles over two lines, and the summary pill under each was cut off after one line (MODEL 59% \u00b7 ALWAYS-UN\u2026). Titles now fit on one line, the summary shows over up to two lines, and the group tag is smaller so the summary gets the room. The cards close up too.',
+        where: 'Archive',
+    },
+    {
+        id: '897', date: '2026-11-25', title: 'Phone post-card digest: each leg on two tidy lines',
+        text: 'In the digest\'s LEGS, ONE BY ONE, each leg\'s pieces wrapped wherever they fell over two or three ragged lines: the book chip floated mid-row, the timing chip stretched across half the row, and killed or money tokens dropped below. On the phone each leg now reads as the name with its bet on the right, then one row of even chips (actual, book, clv, money, killed) with the timing chip at the end.',
+        where: 'Archive \u203a Post-card digest \u203a Legs, one by one',
+    },
+    {
+        id: '896', date: '2026-11-25', title: 'Phone post-card digest: tidy head and one tool row',
+        text: 'On the phone the POST-CARD DIGEST title broke over two lines beside a wrapped event name, and its tool buttons left \u21ba and \u2713 read stranded on a second row. Now NEW and the title sit on one line, the event and date on the next, and every tool shares one even row with \u2713 read set apart in gold. The WITH / AGAINST tile also loses its stray dot.',
+        where: 'Archive \u203a Post-card digest',
+    },
+    {
+        id: '895', date: '2026-11-25', title: 'Phone Recalibration: each stat\'s ranges as even tiles',
+        text: 'Under the Recalibration Engine table, FP, SS, TD and FT listed their confidence ranges as a ragged wrap of pills (50\u201354%: 56% (+4) \u2026). On the phone each stat is now a labelled row of even tiles, four across: the range on top, the recalibrated rate big, the shift under it, with a thin edge in the shift\'s colour.',
+        where: '\u{1F4C8} Data \u203a Calibration \u203a Recalibration Engine',
+    },
+    {
+        id: '894', date: '2026-11-24', title: 'Phone Calibration Trend: a line you can read',
+        text: 'On the phone the Calibration Trend line was a thin flat strip with tiny numbers, because the desktop drawing was squeezed into the screen and drawn on a 0 to 100 scale. The phone now gets its own taller drawing: the scale fits the scores (labelled on the left), each score is readable, the latest card glows, and the first and latest cards are named under the line. Desktop is unchanged.',
+        where: '\u{1F4C8} Data \u203a Calibration \u203a Calibration Trend',
+    },
+    {
+        id: '893', date: '2026-11-24', title: 'Breakdowns: waiting FightingStats reports as one chip per fight',
+        text: 'In \u{1F399} Breakdowns, the note about new FightingStats reports listed every file name in one long monospace run (UFC FN Allen vs Duncan \u2026 FightingStats Report \u00b7 UFC FN \u2026). It now names the event once and shows the first six fights as chips, then +N more.',
+        where: '\u22ef More \u203a Breakdowns',
+    },
+    {
+        id: '892', date: '2026-11-24', title: 'Phone Calibration Curve: numbers no longer run together',
+        text: 'On the phone, the hit-rate numbers under the Calibration Curve bars read as one string (58%57%66%69%\u2026) and the range labels touched. Smaller numbers and labels leave a clear gap under each bar.',
+        where: 'Phone \u203a Data \u203a Calibration \u203a Calibration Curve',
+    },
+    {
+        id: '891', date: '2026-11-24', title: 'Phone fighter details: Matchup Models & Career fits its column',
+        text: 'On the phone, in a fighter\u2019s DETAILS, the \u{1F9E0} MATCHUP MODELS & CAREER heading sits on two lines instead of three with an empty ruler, and the closed panels under it (SS and CTRL Matchup Analyzer, UFCStats Career Data, Lean Analysis) set their titles on two lines inside the panel instead of three running over its top edge.',
+        where: 'Phone \u203a Board \u203a a fighter\u2019s DETAILS',
+    },
+    {
+        id: '890', date: '2026-11-24', title: 'Phone fighter details: lean notes in two readable lines',
+        text: 'On the phone, the notes under each line in a fighter\u2019s DETAILS (No significant strikes read \u2026, More-only \u2026) were tiny italic paragraphs that made the column very long. Each now shows two lines at a readable size, and a tap on it opens the rest. The leans part of the panel is about 300px shorter per fighter.',
+        where: 'Phone \u203a Board \u203a a fighter\u2019s DETAILS',
+    },
+    {
+        id: '889', date: '2026-11-24', title: 'Phone: top-bar notices stay off the title; hit rates always show their number',
+        text: 'On the phone, a long notice in the top bar (Reopened on the Board, New data synced, Couldn\u2019t load data) gets its own row under UFC ANALYZER instead of being drawn over it. Closing or switching away from the site no longer counts as a crash, so Reopened on the Board only shows after a real one. On the Fight Board cards, each HIT RATE tile keeps its number on the right with shorter labels (FP PP, R1 SS, BODY, LEG instead of Fantasy_\u2026), and the verdict chip and NO HISTORY share one row.',
+        where: 'Phone \u203a top bar, Board fighter cards',
+    },
+    {
+        id: '888', date: '2026-11-24', title: 'Phone between cards: a radar plate instead of a blank board',
+        text: 'On the phone, when no fighters are loaded for the next card, the Board shows a radar plate under All / Over / Under: it says the next card\u2019s lines haven\u2019t posted yet, that the board fills in within about 15 minutes of the laptop fetching them, and has buttons to the last card\u2019s recap (My Bets) and Calibration. Before, the Board was blank. Picks and Parlay say BETWEEN CARDS in the same style instead of one grey line.',
+        where: 'Phone \u203a Board, Picks, Parlay (between cards)',
+    },
+    {
+        id: '887', date: '2026-11-24', title: 'Phone Calibration section titles on one line',
+        text: 'On the phone, the section cards in Data \u203a Calibration (Overconfidence Diagnosis, Platform Line Bias Tracker and the rest) fit their titles on one line instead of breaking over two, so the closed cards are shorter and more of the list fits on the screen.',
+        where: 'Phone \u203a Data \u203a Calibration',
+    },
+    {
+        id: '886', date: '2026-11-24', title: 'Phone Locks: who-agreed row uses the full width',
+        text: 'On the phone, each lock in Picks \u203a LOCKS runs its receipt line (the rule record and who agreed, \u2713 Santos \u2717 Cerminara \u2026) under the rank as well, so the names fit on one line instead of the last one dropping onto its own. The event label above the locks also shows more of the card name.',
+        where: 'Phone \u203a Picks \u203a Locks',
+    },
+    {
+        id: '885', date: '2026-11-24', title: 'Phone Picks command card, one row shorter',
+        text: 'On the phone, the command card above Best Picks drops a row: \u{1F3EA} BY BOOK now sits on the top row beside FOCUS and COMPACT instead of on a row of its own. The SHOW chips fade at the right edge, so you can tell CLEAN, FLAGGED and MY SPOTS are a swipe away.',
+        where: 'Phone \u203a Picks',
+    },
+    {
+        id: '884', date: '2026-11-24', title: 'Phone Best Picks rows: name gets the full width',
+        text: 'On the phone, each Best Picks row lets the name run to the right edge, so \u2605 TOP PICK sits beside the name instead of on a line of its own. The + and \u29C9 buttons move into the empty space beside the line, and the confidence bar runs under the line at full width. Compact view is unchanged.',
+        where: 'Phone \u203a Picks',
+    },
+    {
+        id: '883', date: '2026-11-24', title: 'Phone Best Picks readouts as one chip row',
+        text: 'On the phone, the readouts under Best Overs and Best Unders (tier count, average, line moves, average gap, +EV / \u2212EV) used to sit against the right edge and break over two ragged lines. They now start at the left as a row of matching chips. The 100% AGREED record also fits on one line, so its last number no longer drops onto a line of its own.',
+        where: 'Phone \u203a Picks',
+    },
+    {
+        id: '882', date: '2026-11-24', title: 'Phone Awaiting Settlement banner, tidier',
+        text: 'On the phone, the Awaiting Settlement banner in My Bets puts its title, Dismiss and Settle now on one row, and the props-waiting line runs the full width under them instead of wrapping in a narrow column. In Bet Check, the last stat tile (Close) fills its row instead of sitting in half of it.',
+        where: 'Phone \u203a My Bets',
+    },
+    {
+        id: '881', date: '2026-11-24', title: 'Phone windows open as sheets',
+        text: 'On the phone, Add bet, Card week, Breakdowns, Backups, Name fixes, the Betr reader, Rule tester, Dossier and Brain now open as sheets from under the status bar to the bottom edge, like What\u2019s New. The title and Close share the top row and stay put while you scroll, the board no longer shows through at the top, and Save bet / All done stay in reach at the bottom.',
+        where: 'Phone \u203a Add bet, Card week, Breakdowns, Backups, Name fixes, Betr reader, Rule tester, Dossier, Brain',
+    },
+    {
+        id: '880', date: '2026-11-24', title: 'Phone What\u2019s New as a sheet; Calibration chip readable',
+        text: 'On the phone, this What\u2019s New window now opens as a sheet that runs to the bottom edge. Each entry\u2019s number sits on a small line above its title, so the text uses the full width instead of a narrow strip, and Got it / See all sit in a strip at the bottom. In Data \u203a Calibration, the lit jump chip at the top (Curve) read as an empty box. It shows gold with its label again.',
+        where: 'Phone \u203a What\u2019s New, Data \u203a Calibration',
+    },
+    {
+        id: '879', date: '2026-11-24', title: 'Phone Parlay Lab title block, shorter',
+        text: 'On the phone, the Parlay Lab title block is shorter. The title shares its row with the legs-selected count, and the slip readout sits beside the subtitle instead of on a row of its own, so the ranked legs start about 30px higher.',
+        where: 'Phone \u203a Parlay',
+    },
+    {
+        id: '878', date: '2026-11-24', title: 'Phone fighter cards: full names, hit-rate tiles',
+        text: 'On the phone board, long surnames no longer get cut off (\u201cPROCHAZ\u2026\u201d now reads PROCHAZKA). The flag badge is a little smaller and the name sizes itself to the card. The archive hit-rate line under each fighter (FT 0% \u00b7 SS 33% \u00b7 \u2026) is now a HIT RATE grid of small tiles, two to a row and coloured the same way, instead of a ragged wrapped sentence.',
+        where: 'Phone \u203a Board \u203a fighter cards',
+    },
+    {
+        id: '877', date: '2026-11-24', title: 'Live is a full phone screen',
+        text: 'On the phone, the Live tab (\ud83d\udcfa Fight night) used to open as a floating window over a dimmed page, with the tab bar hidden. Now it fills the screen down to the tab bar, and Live lights up while it\u2019s open. Tap another tab to leave it. The title and Close share one row, the night scrolls in one piece, and Refresh / Grade now sit beside the status line in a slim strip at the bottom.',
+        where: 'Phone \u203a Live',
+    },
+    {
+        id: '876', date: '2026-11-24', title: 'Phone top bar as one deck',
+        text: 'On the phone, the bars above the fights (name, due light, recap chip, More, book pills, search, sort, status chips, All/Over/Under) now share one look: the same cut-corner shape and one height per row, with no box inside a box. \u201c1 DUE\u201d stays on one line, the sync time shows in full next to the name instead of being cut off, and the book pills and status chips fade at the edge where they scroll.',
+        where: 'Phone \u203a top of every tab',
+    },
+    {
+        id: '875', date: '2026-11-24', title: 'Tape index opens on the phone again',
+        text: 'On the phone, \ud83c\udf9e Tape index crashed the page ("A problem repeatedly occurred") because it drew every fighter\u2019s full table at once. Now it opens on a list of the card\u2019s bouts; tap a fighter to open their tape, and pick All fighters in the Fighter box to go back to the list. The laptop still shows every table.',
+        where: 'Phone \u203a \u22ef More \u203a \ud83c\udf9e Tape index',
+        open: '#tapeIndexBtn',
+    },
+    {
+        id: '874b', date: '2026-11-23', title: 'Phone More menu closes again',
+        text: 'After 874 the phone\u2019s \u22ef More menu stayed open all the time and \u22ef could not close it. Now \u22ef opens and closes it again, and tapping outside closes it.',
+        where: 'Phone \u203a \u22ef More',
+    },
+    {
+        id: '874', date: '2026-11-23', title: 'Phone More menu as tiles',
+        text: 'On the phone, the \u22ef More menu now spans the screen as two columns of tiles in the same four groups (Card day, Study, Upkeep, Backups), so the whole menu fits without scrolling under the tab bar. The Card day tiles (Add bet, Fight night, Card week, Breakdowns) are taller and gold, the rest sit quieter in blue, and the \ud83d\udce5 reports count is a pill in the Breakdowns tile\u2019s corner instead of wrapping onto two lines. Looks only: same buttons, same order, nothing on the laptop changed.',
+        where: 'Phone \u203a \u22ef More',
+        open: '#headerOverflowBtn',
+    },
+    {
+        id: '873', date: '2026-11-23', title: 'Older cards re-graded from their fight pages',
+        text: 'Once, after this update, your laptop settles every card that has rows with a book line (April on) again from its UFCStats fight pages. Older settle code missed reversals and, before September 6, mixed up some decisions and finishes (Woodson\u2019s split decision on Aug 29 was scored as a finish, Rebecki\u2019s round-1 KO on Aug 1 as a decision). It takes a few minutes; the line under \u27f3 Repair says how many rows it corrected. Also: the sticky HIT / MISSED bar in the Post-Card Digest no longer lets the rows show through it when you scroll.',
+        where: 'Data \u203a Archive',
+    },
+    {
+        id: '866', date: '2026-11-23', title: 'Repair from Cache from the phone',
+        text: 'Archive on the phone now has \u27f3 Repair on laptop. It asks your laptop to run Repair from Cache (it reads the laptop\u2019s UFCStats copies), the same way \u26a1 Generate on laptop works: Chrome must be open on the laptop, it starts on the next sync (about 2 minutes), and a line under the button says how the last run went once the result syncs back.',
+        where: 'Phone: Data \u203a Archive',
+    },
+    {
+        id: '871', date: '2026-11-23', title: 'Challenger: goes-the-distance model on Underdog full-distance lines',
+        text: 'A new tracking-only Challenger, \u201cGoes-the-distance model\u201d. On Underdog\u2019s full-distance fight-time lines (14.99 in a 3-round fight, 24.99 in a 5-rounder) a model built on the round-by-round data reads both fighters and calls the distance (over) when it gives it 60%+, the finish (under) below that. On 105 such fights since April, with a copy that hadn\u2019t seen them, it was right 67 times against 58 for always picking the distance. It never moves a lean; its record builds card by card.',
+        where: 'Archive > Challengers',
+    },
+    {
+        id: '870', date: '2026-11-23', title: 'Challenger: control model sure under on PrizePicks',
+        text: 'A new tracking-only Challenger, \u201cControl model sure under (PrizePicks)\u201d. When the control model gives a fighter\u2019s PrizePicks control line under a 25% chance to go over, it calls the under (PrizePicks is the only book that takes a control under). Those lines went under about 8 times in 10 on history and 34 of 45 on the 29 replay cards. It never moves a lean; it earns its own record card by card.',
+        where: 'Archive > Challengers',
+    },
+    {
+        id: '869', date: '2026-11-23', title: 'Second Opinion grades the strike model\u2019s SS unders',
+        text: 'The Second Opinion panel has a fourth card, v97 Full-fight strikes. It grades the SS unders the strike model adds where the SS lean said nothing (ADDED: hit rate and a dot strip per card), so you can see card by card whether the 28 of 35 from the replay holds on real lines. Its note says holding up, slipping or not holding once 8 have settled. The top line and the panel\u2019s summary add the same record. It starts with the next card. Display only.',
+        where: 'Archive > Second Opinion',
+    },
+    {
+        id: '868', date: '2026-11-23', title: 'SS strike model calls the sure unders (model v97)',
+        text: 'A new strike model reads every full-fight SS line from the same round-by-round, takedown-attempt and control data as the round 1, takedown and control checks. On its own it\u2019s a weak guide, but where it gives the over under 42% it is sharp, so it only does one thing: when the SS lean says nothing (NO LEAN) and the model is that sure, the lean becomes an SS UNDER with a \u201cStrike model\u201d reason. It never removes or flips a lean. Replayed on 30 cards with a copy that hadn\u2019t seen them: SS leans 101/169 \u2192 129/204, and the unders it added hit 28 of 35 (14 cards better, 1 worse). Also new: a tracking-only Challenger, \u201cBreakdowns against a weak FT lean\u201d, which takes the breakdowns\u2019 side when 2+ of them read the fight\u2019s length against an FT lean under 60 confidence. It never moves a lean. Run Generate Predictions to see the new SS leans.',
+        where: 'Fight card > SS lean; Archive > Challengers',
+    },
+    {
+        id: '867', date: '2026-11-21', title: 'Reason Scorecard and SS Stack Scorecard as readouts',
+        text: 'On a wide window the Reason Scorecard explainer reads as one column beside its tiles, with a strip under them that splits every tracked reason by verdict: add an edge, wrong way, no extra edge, still collecting. Each reason\u2019s \u201cits way\u201d rate sits on a bar with a white tick at the side alone (green when it beats it, red when it trails), the points gap is a chip, and the folded lists open from full-width bars. The SS Stack Scorecard puts its six tiles across the panel with a white tick at what the replay promised, groups the stacks under their card with that card\u2019s tally, and shows each leg as a gauge with its line at the middle tick (a fill past it went over), plus DK\u2019s distance price on a bar with a gold tick at 60%. The phone keeps its layout. Looks only.',
+        where: 'Archive > Reason Scorecard / SS Stack Scorecard (laptop)',
+    },
+    {
+        id: '866', date: '2026-11-21', title: 'Non-significant strikes count the control he is under',
+        text: 'Underdog, Pick6 and Betr pay 0.2 for every strike, significant or not. The predictor used to guess his non-significant strikes from his SS and his own control only, so a fighter pinned on the fence or held down who keeps digging short shots (Horiguchi: 17 SS but 158 total strikes while Almabayev held him 9:43) got almost nothing for it. Now the estimate comes from about 17,600 UFC fighter-fights: his SS, his control, the control his opponent should have on him, the minutes and his takedowns. On top of that, how far his own record runs above that, and how much this opponent gives up (Almabayev\u2019s opponents land 63% more than usual). It feeds the endings table, the most likely win and loss, the UD\u00b7P6 cards, the STR box in WHAT IF (its hint shows both factors) and the Scenario dial\u2019s FP legs. On 772 past UD/Pick6/Betr FP lines: right side 53.0% \u2192 54.1%, Brier .2563 \u2192 .2554, better in both halves of the season. Nights like Horiguchi\u2019s 141 still can\u2019t be called ahead from records: his decision win now shows about 43 non-sig strikes instead of 24. The board\u2019s leans don\u2019t change; FP TARGETS and the fantasy predictor\u2019s Challenger read the new numbers.',
+        where: 'Fight card > a fighter > \ud83e\uddee Fantasy line predictor (WHAT IF) and \ud83c\udfb2 Scenario dial',
+    },
+    {
+        id: '865', date: '2026-11-21', title: 'FP allowed counts reversals, fighter histories refresh after the card',
+        text: 'FP ALLOWED BY in Stat Head-to-Head (and the opponent rows the archive writes) left out the other fighter\u2019s reversals, 5 points each: Horiguchi showed 71.5 against Almabayev when he scored 76.47. Reversals now count, and fighters saved before this fix load again once. A fight that just ended could also be missing from one fighter\u2019s FP HISTORY while his opponent\u2019s showed it, because a tab opened before the card kept old copies until 6 PM or later. Now a fighter loads again as soon as the card\u2019s Fight night recap is saved (every fight has a result), and the check renews every minute.',
+        where: 'Open fight > FP > Stat Head-to-Head',
+    },
+    {
+        id: '864', date: '2026-11-21', title: 'Card week opens the night of the card',
+        text: 'Card week used to wait until midnight after a card before it would wrap it up. Now it counts the card as finished as soon as every fight has a result (the moment Fight night shows its NIGHT RECAP), so you can back up, settle, learn and clear the lines right after the main event. Autopilot still runs by itself the morning after.',
+        where: '\u22ef More > \ud83d\uddd3 Card week',
+    },
+    {
+        id: '863', date: '2026-11-21', title: 'Promotion Board and Rule Miner as readouts',
+        text: 'On a wide window the Promotion Board explainer reads as one column beside four tiles: what is in the model, what is ready, what is on pace (hitting 58%+ but short of 40 calls) and what is below the bar. Each record sits on a full-width bar with a white tick at 50% and a gold tick at the 58% promotion line, and a source short of its 40 calls shows a chip that fills toward them. Rule Miner records get full-width bars too, the held-out bar has a white tick at the side alone, and a new EDGE chip says by how many points the rule beat it.',
+        where: 'Archive > Promotion Board / Rule Miner (laptop)',
+    },
+    {
+        id: '862', date: '2026-11-21', title: 'Round spreads grade on finishes again, CTRL box takes m:ss',
+        text: 'ufc.com changed how it names its scorecard images on 11-21 (winner-def-loser instead of red-vs-blue), so a fight that ended in a finish couldn\u2019t tell which corner was which and a round spread on an earlier round sat on GRADE. The laptop now reads the corners from the card\u2019s ufc.com event page and grades it a few minutes after the scorecard goes up, as before. Fight photos ufc.com posts before a scorecard are skipped. In the fantasy predictor\u2019s WHAT IF row the CTRL box now reads minutes:seconds (0:49, 2:15); a plain number still means minutes, and the box shows the seconds it read (= 49s) so .49 can\u2019t pass for 0:49.',
+        where: 'My Bets (round spread legs) \u00b7 fighter panel > \ud83e\uddee FANTASY LINE PREDICTOR > WHAT IF',
+    },
+    {
+        id: '861', date: '2026-11-21', title: 'Round spreads take a minus on the phone',
+        text: 'In Add bet, a RND SPREAD line box opened the iPhone number pad, which has no minus or plus key, so -1.5 couldn\u2019t be typed. It now opens the regular keyboard, and a \u00b1 button beside it flips the sign: type 1.5, tap \u00b1 for -1.5, tap again for +1.5.',
+        where: '\uff0b Add bet > Fight result > RND SPREAD',
+    },
+    {
+        id: '860', date: '2026-11-21', title: 'Every KO and submission round combo in Add bet',
+        text: 'KO + RND and SUB + RND gain the two FanDuel round combos that were missing, R2,3,4 and R3,4,5, at the foot of the round list. Everything that was there stays as it was. A leg wins when the fighter wins by that method in any round on the list, and grades on settle like the rest.',
+        where: '\uff0b Add bet > Fight result > KO + RND / SUB + RND',
+    },
+    {
+        id: '859', date: '2026-11-21', title: 'Standings for the Rule Scoreboard and Challengers',
+        text: 'On a wide window the Rule Scoreboard and Challengers now open with a STANDINGS panel: every rule or Challenger on one row, grouped by where it stands (losing, too close, early, waiting and so on), with its hit rate on a small gauge (white tick at 50%, gold tick at what it promised or was built on) and its record. Click a row to jump to its card, which lights up when it lands. Card titles that were cut off now show in full.',
+        where: 'Archive > Rule Scoreboard / Challengers (laptop)',
+    },
+    {
+        id: '858', date: '2026-11-21', title: 'Matchup Reads and Second Opinion cards read in full',
+        text: 'On a wide window the Matchup Reads Scorecard and Second Opinion cards no longer cut their titles off: the tag and status sit on one line and the whole read is spelled out under them. Each record sits on its label line with the note under it at full card width, a read with no graded legs says NO GRADES YET instead of a dash, and the cards line up with their strips at the foot. The totals are now two tiles, and Matchup Reads shows a meter for how many of the 12 settled disagreements with the board its verdict has so far.',
+        where: 'Archive > Matchup Reads Scorecard / Second Opinion (laptop)',
+    },
+    {
+        id: '857b', date: '2026-11-21', title: 'Scenario Dial fits the phone again',
+        text: 'On the phone in portrait, an open fight\u2019s Scenario Dial was cut off at the first fighter\u2019s column: the ending chips, round bars, R1 table and Fight Theater stopped halfway. The dial now shows whole across both columns again.',
+        where: 'Phone > Board > open a fight > Scenario Dial',
+    },
+    {
+        id: '857', date: '2026-11-21', title: 'Base Rate Benchmark and Lean Stability as readouts',
+        text: 'Base Rate Benchmark: the six tiles now sit as the two tests they answer, SIDE (the model against taking the under on the same legs) and PICK (its unders against every posted line). On a wide window the stat table fills the width with a SIDE TEST and PICK TEST band over its columns, each hit rate is a big coloured number over a bar with a tick at 50%, and the edges are chips that glow when AHEAD or BEHIND. Each card row shows its side and pick edge as bars either side of zero. Lean Stability gets the same look as Model Versions: stat plates, big rates, full-width bars.',
+        where: 'Archive > Base Rate Benchmark / Lean Stability (laptop)',
+    },
+    {
+        id: '856', date: '2026-11-21', title: 'Model Versions as a leaderboard',
+        text: 'The Model Versions table now fills the width. Each version sits on a plate with a pip per card it ran, the board, overs and unders hit rates are big coloured numbers over a full-width bar with a tick at 50%, and the head-to-head column is a chip: = means the same sides as the version before, \u25b2 it won the legs where they split, \u25bc it lost them. A strip above the table shows each version\u2019s board hit rate from oldest to newest, with the best (12+ legs) and the latest called out, and the model running now gets a NOW row and an empty column until its first card is graded.',
+        where: 'Archive > Model Versions (laptop)',
+    },
+    {
+        id: '855', date: '2026-11-21', title: 'Prop Archive Grading as readouts',
+        text: 'The lean engine\u2019s A\u2013D curve and the Best Picks board\u2019s now sit side by side as two cards, so you can read one against the other: each grade on a plate, its hit rate as a big number, then the bar, the record and the edge. Platform x Stat Hit Rates is a grid of tiles in the same ranked order, each with the book and stat, the hit rate as a big number, the sample size, the edge and a bar. Looks only.',
+        where: 'Archive > Prop Archive Grading (laptop)',
+    },
+    {
+        id: '854', date: '2026-11-21', title: 'Per-Event Results and Platform Bias as readouts',
+        text: 'Per-Event Results: each card leads with its overs share on a plate, its numbers (overs, line moves, AI\u00d7CLV, biggest move) sit in labelled tiles, and the AI lean rate has its own readout on the right with the meter under it. Platform Bias: the five books are stat tiles (the share of lines that went over, the record and the average edge), and the table lines up under its header with the edge as a number beside its bar, the over % beside its bar, and the number of records in its own column. Looks only.',
+        where: 'Archive > Per-Event Results / Platform Bias (laptop)',
+    },
+    {
+        id: '853', date: '2026-11-21', title: 'Hit Rate boards as leaderboards; accuracy tiles fill the width',
+        text: 'The Fantasy, SS and TD Hit Rate lists had picked up the Best Picks row look, so the floor % was clipped inside a small medal, the top row wore a crown and the event count sat in a lit tile. Each row now reads as a leaderboard line: the floor % on a plate marked FLOOR, the name, then a bar from the floor (solid) up to what was observed (faded, with a white tick), the stat and the number of events. A long faded stretch means a short sample. AI Pick Accuracy and Board CLV tiles fill the width with the hit rate or the average CLV as a big number, the record in the corner and the over/under or beat/other splits as small tiles. Looks only.',
+        where: 'Archive > Hit Rate / AI Pick Accuracy / Board CLV (laptop)',
+    },
+    {
+        id: '852', date: '2026-11-21', title: '\u2715 removes a placed leg',
+        text: 'Every leg in My Placed Ledger has a small \u2715 beside its name. Tap it, confirm, and the leg is gone: from the ledger, My Bets, your record and the money totals. Use it for a bet you cashed out or recorded by mistake (zeroing the stake left the leg showing). Works on the phone too; the laptop picks the removal up from the outbox.',
+        where: 'My Bets > My Placed Ledger',
+    },
+    {
+        id: '851', date: '2026-11-21', title: 'Predictor vs Posted Lines, as a readout',
+        text: 'The three stat cards (SS, TD, FP) now lead with the line error as a big number, with the bias as a chip beside it (red when the model lines above the books, green below), the sample size in the corner and the bar against the result scatter underneath. The per-book table fills the width: each book\u2019s SS, TD and FP sit in their own tiles with a big error number and the bias next to it, and the book the model matches closest on a stat is lit green with \u2726. Looks only.',
+        where: 'Archive > Predictor vs Posted Lines (laptop)',
+    },
+    {
+        id: '850', date: '2026-11-20', title: 'Engine Backtest fixed; Engine vs DraftKings as a table',
+        text: 'Engine Backtest was broken: the Backups list shared its row style, which squeezed the calibrated reads column to one word per line. It has its own layout again, now as a readout: each stat in gold, raw skill, edge and reads hit as big numbers, the details as quiet lines under them, a green edge on TRUSTED stats and the raw numbers in a dashed row below. Engine vs DraftKings lines up as a table with a header: the DK line on a plate, price, fair chance, a bar with DK\u2019s fair chance of the over (white tick) against the engine\u2019s (dot) and the gap filled in the better side\u2019s colour, then the engine\u2019s chance, the side and gap, and EV. Lines worth a look glow green. Looks only.',
+        where: 'Archive > Engine Backtest / Engine vs DraftKings (laptop)',
+    },
+    {
+        id: '849', date: '2026-11-20', title: 'Best Picks explainers fold away; Trust Check as tiles',
+        text: 'The long how-it-works paragraphs under Locks, Trust Slips and 100% Agreed now fold into a small HOW THIS WORKS button. Tap it to open the explainer, set in the easy-reading face in two columns. Trust Check shows each TRUST band as its own tile: the band, its hit rate as a big number (green when it is on track with the test, red when it needs retraining, grey while it has too few legs), then the record and what the test promised, with the card bars to the side. Looks only.',
+        where: 'AI Best Picks > Locks / Trust Slips / 100% Agreed / Trust Check',
+    },
+    {
+        id: '848', date: '2026-11-20', title: 'Best Picks rows, sharper',
+        text: 'Each pick in Best Overs and Best Unders now reads as one plate. The play (side, stat and line) is a lit tile in its side\u2019s colour with a big number. WIN and EV are bright numbers with quiet labels. Every tag on the row shares one height and face, each in its own colour. The reason line uses the body face with its key number lit, and the model checks (MODEL, OPPONENT, DURATION and so on) join into one green and red verdict bar. Looks only; COMPACT rows keep their own layout. Also fixed: the \u21bb mark beside EV showed raw code in its tooltip instead of the points it moved.',
+        where: 'AI Best Picks > Best Overs / Best Unders (laptop)',
+    },
+    {
+        id: '847', date: '2026-11-20', title: 'A sharper read row under each fighter',
+        text: 'The tags under a fighter (breakdowns, scout, tape, brain, SOS) now share one height and face, each in its own colour, with dossier, the play and what you hold at the end of the row; the play tag glows in its side\u2019s colour. The opponent line is now a scouting bar: his name on a plate in the card\u2019s colour, then style, average fight time and takedown defence, and an ALLOWS row with what his opponents scored against him (FP when he wins, FP when he loses, strikes a fight, round 1 strikes), each as a small label over a bright number. On the shorter card of a fight the tags sit right under the stat tiles instead of below an empty band. Looks only.',
+        where: 'Fight Board, Lean Over and Lean Under (laptop)',
+    },
+    {
+        id: '846', date: '2026-11-19', title: 'Jump to any leg on your phone',
+        text: 'My Parlay Ledger shows a book-colored octagon and a button for each leg in slip order. Tap a number to find its fighter by market. Switch between counts and finish margins when a final stat is available.',
+        where: 'Phone > Bets > My Parlay Ledger',
+    },
+    {
+        id: '845', date: '2026-11-19', title: 'Clearer fighter details on iPhone',
+        text: 'The existing Fight Hub and two-column history panels have sharper cyan and amber accents. Line values get their own badges, and Prep Mode keeps the same matchup list when books have not posted.',
+        where: 'Phone > Fight Board > Details',
+    },
+    {
+        id: '844', date: '2026-11-19', title: 'A sharper floating Search on iPhone',
+        text: 'Search keeps its gold frame and cyan labels. It adds Clear and Close controls, highlights matching text, and shows when more results are below.',
+        where: 'Phone > Data > Search',
+    },
+    {
+        id: '843', date: '2026-11-19', title: 'Data and Tools is easier to reach on iPhone',
+        text: 'The Data tab opens a compact tray with tiles for Calibration and Archive, familiar tool shortcuts, and a full-width Search button just above the tab bar.',
+        where: 'Phone > Data',
+    },
+    {
+        id: '842', date: '2026-11-19', title: 'A clearer iPhone tab bar',
+        text: 'The six phone tabs now use matching line icons, with a gold highlight for the current view. The tabs and their shortcuts stay in the same places.',
+        where: 'Phone > Bottom tab bar',
+    },
+    {
+        id: '841', date: '2026-11-19', title: 'Easier taps on the phone Fight Board',
+        text: 'Details and More lines are easier to tell apart and have thumb-sized tap areas. The fighter cards and prop chips stay in the same spots.',
+        where: 'Phone > Fight Board',
+    },
+    {
+        id: '840', date: '2026-11-18', title: 'A sharper phone matchup card',
+        text: 'A shared matchup banner and brighter fighter nameplates make each fight easier to scan. When a fighter has posted lines but no history or projections, the collapsed card folds away the blank stat tiles.',
+        where: 'Phone > Fight Board',
+    },
+    {
+        id: '839', date: '2026-11-18', title: 'Phone Fight Board is easier to scan',
+        text: 'Prep Mode lists the upcoming matchups before books post. On a crowded card, each fighter shows four line chips first. Tap More lines to see the rest with their book tags and badges.',
+        where: 'Phone > Fight Board',
+    },
+    {
+        id: '838', date: '2026-11-18', title: "What's New clears the iPhone notch",
+        text: "The What's New notice now sits below the iPhone status bar.",
+        where: "More > What's New",
+    },
+    {
+        id: '837', date: '2026-11-18', title: 'A new look for the extension popup',
+        text: 'Open Analyzer and Auto-fetch lines are now at the top. The capture display shows how many books have lines and responds when you start a fetch. Expand a book to see its fighter preview with stat labels. Find the capture guide, export, and clear actions under Capture tools & export.',
+        where: 'Browser toolbar > UFC Lines',
+    },
+    {
+        id: '836', date: '2026-11-17', title: 'Submission threat: wrestlers take fewer takedowns',
+        text: 'Your pick, tested. A wrestler (2+ takedowns per 15 minutes) facing an opponent with 2 or more submission wins went under his takedown line 66% of the time over 671 fights since 2012 (62% for wrestlers in general), and 70% when the opponent is a real submission threat who still goes for them. Those wrestlers tried about 3 takedowns where they usually try 5. On this year\u2019s posted lines it was 65% under (49 fights). Control time did not change, and the submission path did not make fights end early more than the finish rates already say, so those were left out. The \ud83d\udcd3 chip\u2019s Matchup section shows a Sub threat note, and a new Challenger (wrestler vs submission threat \u2192 TD under) keeps its live record, also on the Matchup Reads Scorecard. No lean changes side until it proves itself.',
+        where: 'Fight Board \u203a \ud83d\udcd3 chip \u203a Matchup \u00b7 Archive \u203a Challengers',
+    },
+    {
+        id: '835', date: '2026-11-17', title: 'Second Opinion record',
+        text: 'The round-by-round models remove round 1 strikes, control and takedown leans they disagree with. A new card in the Archive grades both sides of that live: how the leans they kept did, and how the side they removed would have done. Each new lean read now remembers whether the model agreed, so it fills from Saturday\u2019s card on. No lean changed.',
+        where: 'Archive \u203a Scoreboards \u203a Second Opinion',
+    },
+    {
+        id: '834', date: '2026-11-17', title: 'Phone: top bar clear of the notch again',
+        text: 'On the phone the top bar (ALL CLEAR, NOT GRADED, \u22ef and the laptop pill) had slid up under the clock and notch, where the iPhone ignores taps. It sits below them again and answers taps. My Bets also stops waiting on grey boxes if the Rule Scoreboard ever fails: only that section drops out.',
+        where: 'Phone \u203a top bar \u00b7 Bets',
+    },
+    {
+        id: '834', date: '2026-11-17', title: 'Matchup verdict moves the strikes lean (MODEL v96)',
+        text: 'When the board leans a fighter\u2019s strikes UNDER but the matchup reads say over (a step-down spot, an opponent who took 80+ in each of his last two, or one who takes 5.5+ a minute) and no read says under, the lean now goes OVER. On this year\u2019s 29 cards those unders went over in 27 of 35 legs, and the model gate passed 10-0. No-leans and overs are left alone. The reason line says "Matchup verdict", and the rule has its own switch and row on the Rule Scoreboard and Matchup Reads Scorecard. Run Generate Predictions to apply it.',
+        where: 'Fight Board \u203a SS leans \u00b7 Archive \u203a Rule Scoreboard',
+    },
+    {
+        id: '833', date: '2026-11-17', title: 'Matchup Reads Scorecard',
+        text: 'A new scorecard grades every read from the matchup round after each card settles: the role swing, step up and round 1 role swing rules on their live legs, plus the verdict, step-down and market-long Challengers on every call. Each read shows its record, a dot per card, and how it did on legs where the board leaned the other way. Once 12 such legs settle it tells you whether a read has earned a lean change. Also fixed: the Rule Scoreboard had stopped loading since pass 825 (it now shows again), and round 1 strikes leans now count toward their rule records.',
+        where: 'Archive \u203a Scoreboards \u203a Matchup Reads Scorecard',
+    },
+    {
+        id: '832', date: '2026-11-17', title: 'Matchup verdict chip on the Fight Board',
+        text: 'The strikes verdict from the fighter card now shows beside the lean on the board and the phone: \u2694 SS 4\u25b2 means four tested reads say over, \u25bc means under. When the verdict and the SS lean point opposite ways the chip gets a gold edge and says vs lean, so a fight like Hooker v Ortega stands out at a glance. Click it for the matchup. It does not move the lean.',
+        where: 'Fight Board \u203a lean column \u00b7 phone board',
+    },
+    {
+        id: '831', date: '2026-11-17', title: 'Odds history refreshes every week',
+        text: 'The role swing, step up and round 1 role swing reads use each fighter\u2019s closing odds in his last fights. That file stopped at October 31, so the reads went quiet for anyone who fought after it. It now runs through November 14 (815 fighters), and the weekly refit rebuilds it after each card, filling new fights from the moneylines your laptop saves. No lean rule changed.',
+        where: 'Fight Board \u203a SS and R1 SS leans \u00b7 Fighter card \u203a Matchup',
+    },
+    {
+        id: '830', date: '2026-11-17', title: 'Matchup verdict: every tested strikes read on a fight, counted',
+        text: 'The fighter card\u2019s Matchup section now opens with one verdict line that counts the tested strikes reads on that fight: step-down spot, role swing, opponent taking a lot lately and open target say over; step up and hard target say under. Stacked reads did better than single ones. Since 2012 fighters went over their strike line 50% of the time with no reads, 60% with one over read, 63% with two and 74% with three or more; with one under read they went under 57%, and 64% with two. This year\u2019s posted lines ran the same way. It does not move a lean yet: two new Challengers save each verdict before the card and grade it after.',
+        where: 'Fighter card \u203a Matchup \u00b7 Challengers',
+    },
+    {
+        id: '829', date: '2026-11-17', title: 'New Challenger: the book favours a long fight',
+        text: 'A tracked rule for your point that the over 2.5 rounds price matters. In a 3-round fight where the Total Rounds market gives over 2.5 a 65% chance or more, a fighter who lands 4 or more strikes a minute against an opponent who takes 4 or more is called over on strikes. There is no history of round prices to test it on (they are saved only since November 6), so it does not move a lean: Challengers grades it card by card. Fight results say it should hit about 61% if the book is right about the length.',
+        where: 'Challengers',
+    },
+    {
+        id: '828', date: '2026-11-17', title: 'Decline watch note on the fighter card',
+        text: 'A new matchup note for the favourite when his opponent is 35 or older and was knocked out in one of his last two fights. Since 2012 favourites in that spot won by knockout 33% of the time (21% usually) and the fight went the distance 38% (49% usually). It is a note only: tested as a lean it gave no edge, because strikes went over 49% and the books already price the early finish into the fight-time line.',
+        where: 'Fighter card \u203a Matchup notes',
+    },
+    {
+        id: '827', date: '2026-11-17', title: 'Role swing also calls the round 1 strikes over (MODEL v95)',
+        text: 'The role swing from 825 was tested on every other prop. It carries to round 1 strikes: in the same spot (the favourite, a win chance 25 or more points above his last fights, an opponent who takes 4.5 or more strikes a minute) round 1 went over 69% of 102 fights since 2012, against 49% for other favourites facing that kind of opponent, and 6 of 6 legs on this year\u2019s posted lines. So a round 1 under or no-lean there becomes an OVER, with its own off switch on the Rule Scoreboard. It did not carry to fantasy points, takedowns, control or fight length, and the step up read did nothing for round 1 or takedowns once fighters were compared at the same win chance, so none of those were built. Press Generate Predictions after updating.',
+        where: 'Fight Board \u203a R1 SS lean \u00b7 Rule Scoreboard',
+    },
+    {
+        id: '826', date: '2026-11-17', title: 'Step up: a much tougher opponent than his last few (MODEL v94)',
+        text: 'The strikes lean now reads the opposite of the role swing. When a fighter\u2019s win chance is 25 or more points below the average of his last fights, and his opponent takes under 4.5 strikes a minute, a strikes line with no lean becomes an UNDER and an existing under gains a little confidence. An over is left alone, because flipping overs in this spot lost on posted lines. Fighters in that spot went over their strike line only about 40% of the time since 2012 (both before and after 2021). On this year\u2019s posted lines the board\u2019s own unders there hit 36 of 40, and the no-lean lines went under 30 of 46. The fighter card shows a Step up matchup note, and the rule has an off switch on the Rule Scoreboard. Press Generate Predictions after updating.',
+        where: 'Fight Board \u203a SS lean \u00b7 Fighter card \u203a Matchup notes \u00b7 Rule Scoreboard',
+    },
+    {
+        id: '825', date: '2026-11-16', title: 'Role swing: the favourite again after a run of tougher fights (MODEL v93)',
+        text: 'The strikes lean now reads the level of competition from the closing odds. When a fighter is the favourite with a win chance 25 or more points above the average of his last fights, and his opponent takes 4.5 or more strikes a minute, an SS under or no-lean becomes an OVER. That spot went over 67% of 103 fights since 2012 (63% in 2012-2020, 69% since 2021), and 13 of 17 legs on this year\u2019s posted lines. The swing alone did nothing, and the opposite swing, a step up of 25 or more points, went over only 41%. On this card it moves Dan Hooker\u2019s strikes to the over: about 63% to win after an average of 20% against Tsarukyan, Saint Denis and Parnasse, facing an opponent who takes 6.5 a minute. The rule has an off switch on the Rule Scoreboard like the other flips. Press Generate Predictions after updating.',
+        where: 'Fight Board \u203a SS lean \u00b7 Rule Scoreboard',
+    },
+    {
+        id: '824', date: '2026-11-16', title: 'Step-down spot: a favourite against a hittable, durable opponent',
+        text: 'Your Hooker read, tested. A favourite facing an opponent who takes 4.5 or more strikes a minute, has no knockout win or knockdown in his last 5 and is hard to put away went over his strike line 65% of the time (164 fights since 2012, the same in 2012-2020 and 2021 on), and still 60% when the book had already raised the line above his average. The opponent sliding, moving up in weight or being a submission man did nothing on its own. The app now spots it: the \ud83d\udcd3 chip\u2019s Matchup section opens with a Step-down spot note, the SS lean lists it in its reasons, and a new Challenger (step-down SS over) keeps its live record. Real 2026 lines held only 8 such fights, so the lean keeps its side until the Challenger proves it on posted lines.',
+        where: 'Fighter cards \u203a \ud83d\udcd3 chip \u00b7 Challengers',
+    },
+    {
+        id: '823', date: '2026-11-16', title: 'Fight map: where the fight will happen',
+        text: 'The brain panel now opens with a Fight map for the bout: a bar showing how much of the fight each man should spend in control and how much stays open (on the feet or scrambling), a one-line read of whose fight it is, takedown tries each way and who is likelier to land more in round 1. It reads both fighters\u2019 last 6 UFC fights: what each usually takes and what the other usually gives up. Graded on 2021-on fights it had not seen: the control share missed by 14 points on average (16 for a flat guess), the man it gave 10 or more points more control had more 77% of the time, and the round 1 call was right 70% when it said 60% or more. Fighters with under 3 UFC fights get no map. Display only: it does not move a lean.',
+        where: 'Fighter cards \u203a \ud83d\udcd3 chip',
+    },
+    {
+        id: '822', date: '2026-11-16', title: 'Matchup notes: when two identities meet',
+        text: 'The \ud83d\udcd3 chip on a fighter card now carries a \u2694 when his identity and his opponent\u2019s clash in a way that tested, and the brain panel opens with a Matchup section that says what usually happens. A fighter who gets held down against one who holds people down: the holder controlled a quarter or more of the fight 61% of the time. A hard-to-hold-down fighter against a holder: only 27%. Facing a hard-to-hit fighter, opponents landed 5 or more a minute 15% of the time; facing one who takes a lot of strikes, 52%. The \u201che always struggles with wrestlers\u201d kind of read was tested first and does not repeat, so it is not shown. Display only.',
+        where: 'Fighter cards \u203a \ud83d\udcd3 chip',
+    },
+    {
+        id: '821', date: '2026-11-16', title: 'Fighter identity in the brain',
+        text: 'The brain now knows what kind of fighter each man is from the round-by-round data: fast starter, slow starter, builds late, holds people down, gets held down, hard to hold down, hard or easy to take down, hard to hit, takes a lot of strikes. Each tag reads his last 6 UFC fights and shows the numbers behind it. A tag was kept only if tagged fighters did the same thing again in their next fight, in both 2012-2020 and 2021 on; three that did not (fades late among them) were dropped. About 600 fighters get at least one, so many more fighter cards now carry the \ud83d\udcd3 chip. Display only: it does not move a lean.',
+        where: 'Fighter cards \u203a \ud83d\udcd3 chip, \ud83e\udeaa Dossier',
+    },
+    {
+        id: '820', date: '2026-11-16', title: 'Model v92: takedown leans get the same second opinion',
+        text: 'The round-by-round data knows how often each fighter shoots for a takedown, how many land, and how well his opponent stops them. A third model trained on about 25 thousand past takedown lines now checks every takedown lean, the way v90 checks round 1 strikes and v91 checks control. When it disagrees, that fighter shows no takedown lean and the reason says why. It never picks a side by itself. On 29 cards it had not seen, takedown leans went from 167 of 241 (69%) to 149 of 202 (74%), the overs from 24 of 47 to 16 of 28. The leans it removed had hit 20 of 39, a coin flip. This is a smaller step than the last two because takedown leans were already the strongest on the board.',
+        where: 'Fighter cards (TD lean and its reasons), Best Picks',
+    },
+    {
+        id: '819', date: '2026-11-16', title: 'Model v91: control time leans get a second opinion',
+        text: 'Control time overs were the weakest lean on the board: 21 of 51 on the last 29 cards. The round-by-round data from 818 now also keeps how much control each fighter gives up, and a second model trained on every UFC fight since 2015 reads each control line with it, along with takedown attempts and pace on both sides. It turned out to be good at spotting control lines that go under and no better than a coin at finding overs, so it only takes leans away: when it disagrees with a control lean, that fighter shows no control lean and the reason says why. It never flips a lean or adds one. On 29 cards it had not seen, control leans went from 86 of 142 (61%) to 76 of 109 (70%), the overs from 21 of 51 to 13 of 24. The 33 leans it removed had hit 10. Expect fewer control overs on the board.',
+        where: 'Fighter cards (CTRL lean and its reasons), Best Picks',
+    },
+    {
+        id: '818', date: '2026-11-15', title: 'Model v90: new senses on round 1 strikes',
+        text: 'The analyzer used to know a fight’s totals and round 1 strikes. It now also reads, for every fighter, how many strikes he lands and takes in each round (who starts fast, who builds, who fades) and how often he and his opponents shoot for takedowns, not only how many land. A model trained on about 48 thousand past round 1 lines reads those and checks every round 1 SS lean. When it disagrees with the lean, the fighter gets no round 1 lean (those leans had hit 11 of 35). When the old read had nothing and the model is sure, it gives the lean and says why. It never flips a lean. Replayed on the 29 cards since April with a copy that had not seen them, round 1 SS leans went from 76 of 131 (58%) to 102 of 149 (68%), overs from 48% to 61%, better on 17 cards and worse on 3. Full-fight SS was tested the same way and the lines held, so SS is unchanged. Press Generate Predictions to pick it up.',
+        where: 'Fighter cards (R1 SS lean and its reasons), Best Picks',
+    },
+    {
+        id: '817', date: '2026-11-15', title: 'Fit and finish: narrow windows, More menu, Ranked Legs',
+        text: 'Five touch-ups. On a narrow laptop window (about 1440px or less) the top bar now stays on one line and the lean column on the fight cards stays inside the card instead of being cut off. The row of line tiles on a fight card shows a gold \u203a on its right edge while there are more tiles to scroll to. The More menu is two columns in four groups: Card day, Study, Upkeep and Backups. In Parlay Lab\u2019s Ranked Legs the pick now sits next to the fighter and the confidence is a full-width bar, so the list reads like a ranking. In Best Picks the reason text no longer loses its last letters where it wraps. Looks only: nothing moved between menus and no pick changed.',
+        where: 'Board, \u22ef More, Parlay Lab \u203a Ranked Legs, AI Best Picks',
+    },
+    {
+        id: '816', date: '2026-11-15', title: 'Model v89: no FP overs on the fantasy underdog',
+        text: 'A lean accuracy study of every saved lean (536 graded, 14 cards) found the stat leans are doing their job (TD unders 76%, R1 SS unders 76%, SS unders 68%, FT 64%) and fantasy points are the weak spot at 47.5%. Fantasy points are mostly the win: winners cleared their FP line 51 of 66 times, losers 3 of 63. So when a fighter\u2019s FP line sits 8 or more under the opponent\u2019s on the same book, the book has him losing, and the over there hit only 45 of 144 on every Pick6 line since April. The model called that over 8 times and hit 2. From v89 that over is called under, Best Picks never lists it, and the rule has its own row on the Rule Scoreboard with a switch that turns it off if it stops winning. Nothing else in FP changed: a fighter\u2019s own FP average against the line turned out to predict nothing, and a bigger role rule didn\u2019t hold up on cards it hadn\u2019t seen.',
+        where: 'Fighter cards (FP lean), Best Picks, Archive \u203a Rule Scoreboard',
+    },
+    {
+        id: '815', date: '2026-11-15', title: 'Archive: one row per group on the ALL tab',
+        text: 'On the Archive\u2019s ALL tab the 40 section buttons used to run together in one wrapped strip. Each group (Scoreboards, Forecast, Results, My Bets, Hit Rates, Model) now has its own row behind a label in its colour, and the buttons are quieter until you point at one. Laptop only. Looks only.',
+        where: 'Archive \u203a ALL',
+        open: '[data-view="archive"]',
+    },
+    {
+        id: '814', date: '2026-11-15', title: 'Empty screens say why they are empty',
+        text: 'When Lean Over, Lean Under or AI Best Picks has nothing to show, and when Fight Night has no card or no bets yet, you now get a small gold-edged plate that says what is missing and when it fills, instead of one grey line. Looks and wording only.',
+        where: 'Lean Over, Lean Under, AI Best Picks, \u22ef More \u203a Fight night',
+    },
+    {
+        id: '813', date: '2026-11-15', title: 'Breakdowns: the record as tiles',
+        text: 'In the Breakdowns window, the long record sentence above Breakdown Leans and Scout Reads is now four tiles: the overall record in gold, then the splits (every source agreed, model agreed, model the other way; for scout reads: backed the model, went against it, no model lean), each with its hit rate and a meter. The record by stat sits underneath as small chips. Looks only: the same numbers as before.',
+        where: '\u22ef More \u203a \ud83c\udf99 Breakdowns',
+        open: '#breakdownsBtn',
+    },
+    {
+        id: '812', date: '2026-11-15', title: 'My Bets: no sideways scroll, past cards in columns, a clearer Bankroll',
+        text: 'My Bets and the Archive no longer slide sideways (the page was a little wider than the screen, which left an empty strip on the right). In the Parlay Ledger the past-card rows now line up in columns: legs, date, results strip, money and record sit in the same place on every row, so you can read down a column. Bankroll has brighter tiles with bigger numbers, and the chart is taller with a faint grid, a glowing line and the latest point marked. Looks only: no bet, grade or number changed.',
+        where: 'My Bets \u203a Parlay Ledger and Bankroll',
+    },
+    {
+        id: '811', date: '2026-11-15', title: 'Phone: the fights start higher on the screen',
+        text: 'On the phone, the bars above the Fight Board (title, books, search, sort, status, All / Over / Under and the slate line) are packed tighter, so the first fight starts about 95px higher. Nothing moved or changed colour; the bars and buttons are just a little shorter.',
+        where: 'Phone \u203a Board',
+    },
+    {
+        id: '810', date: '2026-11-15', title: 'Best Picks: Stack Slips as tiles, and a clearer pick readout',
+        text: 'Stack Slips are now tiles like the Parlay Lab slips: the book and size on top, the EV in big numbers, the legs and any moved lines underneath, what it pays and needs, its past record, and a full-width LOAD button. In Best Overs and Best Unders the number plate on each row now names the pick (\u25b2 FT, \u25bc SS) above a brighter line, and the housekeeping chips (timing, price, line age, your record) are quiet grey so the edge and the warning chips stand out. FP Targets already matched, so it is unchanged. Looks only: no pick, price or grade changed.',
+        where: 'AI Best Picks \u203a Stack Slips, Best Overs, Best Unders',
+        open: '[data-view="bestpicks"]',
+    },
+    {
+        id: '809', date: '2026-11-15', title: 'Parlay Lab\u2019s lower half in the board look',
+        text: 'The bottom of Parlay Lab got the same look as the rest of the analyzer. The three suggested parlays sit side by side as slips with a big score and a LOAD button. Synergy Pairs and the Same-Fight Finder are two across instead of full-width strips. In the DK SGP Finder each fight is a console row, the open fight shows its slips as tiles with the chance to hit in big gold numbers, and the price boxes and Check your slip menus match the app. Small grey text is bigger and brighter. Looks only: no pick, price or grade changed.',
+        where: 'Parlay Lab \u203a below Ranked Legs',
+        open: '[data-view="parlaylab"]',
+    },
+    {
         id: '808', date: '2026-11-15', title: 'Card week counts a Generate you ran by hand',
         text: 'If you run \u26a1 Generate Predictions yourself, the Predictions step in 🗓 Card week now shows DONE for that card, even when UFCStats hasn\u2019t listed the next card yet. Before, the step only counted a run Card week did itself, so it stayed on READY.',
     },
