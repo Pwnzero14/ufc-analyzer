@@ -42773,7 +42773,9 @@ function buildFighterRow(f: AnalyzerFighter, oppEntry: AnalyzerFighter|null, fig
   const archetypeAlertHtml = archetypeProfile.matchupAlert !== 'none'
     ? `<span class="style-matchup-chip" title="${formatMatchupAlertLabel(archetypeProfile.matchupAlert)}" style="margin-left:4px;font-size:10px;padding:1px 6px;background:rgba(255,100,100,0.12);border-color:rgba(255,100,100,0.32);color:#ff8f8f">${formatMatchupAlertLabel(archetypeProfile.matchupAlert)}</span>`
     : '';
-  const avgFPPercentileLabel = peerPercentiles.avgFPPercentile >= 75 ? '🔴' : peerPercentiles.avgFPPercentile >= 50 ? '🟡' : '🟢';
+  // 939: a drawn dot in place of the 🔴 🟡 🟢 emoji, same colours, now with a tooltip.
+  const fpPct = peerPercentiles.avgFPPercentile;
+  const avgFPPercentileLabel = toneDot(fpPct >= 75 ? 'red' : fpPct >= 50 ? 'gold' : 'green', `Average FP beats ${fpPct}% of the fighters on this card`);
   
   const streakEmoji = db.streak?.type === 'hot' ? ' 🔥' : db.streak?.type === 'cold' ? ' ❄️' : '';
 
@@ -43524,7 +43526,7 @@ function buildFighterRow(f: AnalyzerFighter, oppEntry: AnalyzerFighter|null, fig
         <div class="fighter-avatar-wrap" title="Head-to-head vs ${prettyName(f.opponent || 'opponent')}"><div class="fighter-avatar"><span class="fighter-avatar-flag">${db.country || '🏴'}</span><img class="fighter-avatar-img" alt="" /></div><span class="fighter-avatar-country">${db.country || ''}</span></div>
         <div>
           ${fiSplit ? '<div class="fi-head">' : ''}<div class="fighter-name" title="${prettyName(f.name)}">${prettyName(f.name)}${streakEmoji}</div>
-          <div class="fighter-record">${db.record || '—'} · ${db.style || '...'}${(() => { const oppStrength = calcOpponentStrengthScore(oppEntry?.db ?? null); const emoji = oppStrength.score >= 1.45 ? '🔴' : oppStrength.score >= 0.75 ? '🟡' : oppStrength.score > -0.2 ? '⚪' : '🟢'; return oppEntry?.db?.loaded ? ` <span title="${oppStrength.label}" style="font-size:11px;opacity:0.85">${emoji}</span>` : ''; })()}</div>
+          <div class="fighter-record">${db.record || '—'} · ${db.style || '...'}${(() => { const oppStrength = calcOpponentStrengthScore(oppEntry?.db ?? null); const tone = oppStrength.score >= 1.45 ? 'red' : oppStrength.score >= 0.75 ? 'gold' : oppStrength.score > -0.2 ? 'grey' : 'green'; return oppEntry?.db?.loaded ? ` ${toneDot(tone, oppStrength.label.replace(/^[^A-Za-z]+/, ''))}` : ''; })()}</div>
           ${buildFormDotsHtml(db.history || [])}${physChipHtml(db, oppEntry?.db ?? null, oppEntry?.name ?? f.opponent ?? null)}
           <div style="display:flex;align-items:center;gap:4px;flex-wrap:wrap;margin-top:4px">${archetypeBadgeHtml}${archetypeAlertHtml}${comebackBadgeHtml(db.history)}${ssStackBadgeHtml(f)}${fpTargetBadgeHtml(f)}<span class="stt-slot" data-stt="${f.name.replace(/"/g, '&quot;')}">${statTargetBadgesHtml(f)}</span>${offForecastSlotHtml(f)}${fanIntelBadgeHtml(f.name)}${playbookCheckChipHtml(f, oppEntry ?? null)}${apexChipHtml(f)}${signalStackChipHtml(f, oppEntry ?? null)}</div>
           ${fiSplit ? '</div><div class="fi-wide">' : ''}${sameFighterPromptHtml(f)}
@@ -47360,6 +47362,12 @@ const LINE_ICON = {
   card: '<svg class="lic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18v12H3z"/><path d="M8.5 12a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM5.5 16a3 3 0 0 1 6 0M14 10h4M14 13.5h3"/></svg>',
   search: '<svg class="lic" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM16 16l4 4"/></svg>',
 } as const;
+
+/** 939: a small drawn status dot (replaces the 🔴 🟡 🟢 ⚪ emoji). */
+function toneDot(tone: 'red' | 'gold' | 'green' | 'grey', title: string): string {
+  const t = title.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+  return `<i class="tone-dot td-${tone}" role="img" aria-label="${t}" title="${t}"></i>`;
+}
 
 function setIconSpinnerState(icon: HTMLElement | null, isSpinning: boolean): void {
   if (!icon) return;

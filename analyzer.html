@@ -60389,6 +60389,10 @@ html:not(#_):not(#__) body .ies.bp-prelines { max-width: 620px; gap: 10px; }
 .overflow-item:hover .oi, .overflow-item:focus-visible .oi { opacity: 1; }
 .overflow-item-danger .oi { color: var(--red, #ff5b78); }
 .inbox-badge .lic { width: 1.1em; height: 1.1em; vertical-align: -0.2em; }
+/* GLOW-UP 939 — drawn status dots in place of the 🔴 🟡 🟢 ⚪ emoji (opponent strength, FP rank). */
+.tone-dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; vertical-align: 0.08em; flex: none; font-style: normal; background: currentColor; box-shadow: 0 0 0 2px color-mix(in srgb, currentColor 22%, transparent); }
+.tone-dot.td-red { color: #ff5b78; } .tone-dot.td-gold { color: #f8c64a; } .tone-dot.td-green { color: #3ee08f; } .tone-dot.td-grey { color: #9aa8c8; }
+.stat-card-meta > .tone-dot { margin-right: 5px; }
 /* GLOW-UP 938 — fighter-card chips (tape, brain, dossier): line icons in the chip's own colour. */
 :is(.tape-chip, .brain-chip, .ds-chip) > .lic { width: 1.15em; height: 1.15em; margin-right: 1px; vertical-align: -0.22em; opacity: .9; }
 .brain-chip i > .lic { width: 1em; height: 1em; vertical-align: -0.15em; }
