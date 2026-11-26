@@ -47382,6 +47382,18 @@ const LINE_ICON = {
   flame: '<svg class="lic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21c3.9 0 6.5-2.6 6.5-6.2 0-3.6-2.6-5.6-3.8-8.8-1.6 1.6-2.2 3.1-2.3 4.6C11.3 9 10 7.2 10 4.5 7.5 6.3 5.5 9.6 5.5 14.8 5.5 18.4 8.1 21 12 21z"/></svg>',
   snow: '<svg class="lic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v18M4.2 7.5l15.6 9M19.8 7.5l-15.6 9M9.5 4.5 12 7l2.5-2.5M9.5 19.5 12 17l2.5 2.5"/></svg>',
   bars: '<svg class="lic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h16M7 16v-5M12 16V6M17 16v-8"/></svg>',
+  // 947: the quick-search rows (screens, saved searches, sections and the strip panes)
+  grid: '<svg class="lic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h6.5v6.5H4zM13.5 4H20v6.5h-6.5zM4 13.5h6.5V20H4zM13.5 13.5H20V20h-6.5z"/></svg>',
+  up: '<svg class="lic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5.5 19.5 18h-15z"/></svg>',
+  down: '<svg class="lic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 18.5 4.5 6h15z"/></svg>',
+  bolt: '<svg class="lic" viewBox="0 0 24 24" aria-hidden="true"><path d="M13 2 4 14h7l-1 8 9-12h-7l1-8z"/></svg>',
+  trend: '<svg class="lic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 17l6-6 4 4 8-8"/><path d="M15 7h6v6"/></svg>',
+  archive: '<svg class="lic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h18v4H3z"/><path d="M5 8v12h14V8M10 12h4"/></svg>',
+  bookmark: '<svg class="lic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12v18l-6-4.5L6 21z"/></svg>',
+  check: '<svg class="lic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18z"/><path d="M8 12.5l2.8 2.8L16 9.5"/></svg>',
+  radar: '<svg class="lic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18z"/><path d="M12 7a5 5 0 1 0 5 5M12 12l6-6"/></svg>',
+  swap: '<svg class="lic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h15M15 4l4 4-4 4M20 16H5M9 12l-4 4 4 4"/></svg>',
+  section: '<svg class="lic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16v6H4zM4 14.5h16M4 19h10"/></svg>',
 } as const;
 
 /** 941: two-letter monogram for the avatar while there is no headshot (was a 🏴 placeholder flag). */
@@ -57984,44 +57996,48 @@ function initAnalyzerCore(): void {
   const shown = (id: string): boolean => { const el = document.getElementById(id); return !!el && getComputedStyle(el).display !== 'none'; };
   const paletteCmds = (): PaletteCmd[] => {
     const screens: Array<[string, string, string, string]> = [
-      ['all', '◉', 'Fight Board', 'all fighters card board'], ['over', '▲', 'Lean Over', 'overs'], ['under', '▼', 'Lean Under', 'unders'],
-      ['bestpicks', '⚡', 'AI Best Picks', 'picks confidence'], ['parlaylab', '🔗', 'Parlay Lab', 'slip parlay legs'],
-      ['mybets', '🎟', 'My Bets', 'ledger placed parlays bankroll exposure'], ['calibration', '📈', 'Calibration', 'accuracy model'], ['archive', '🗂', 'Archive', 'results history'],
+      ['all', LINE_ICON.grid, 'Fight Board', 'all fighters card board'], ['over', LINE_ICON.up, 'Lean Over', 'overs'], ['under', LINE_ICON.down, 'Lean Under', 'unders'],
+      ['bestpicks', LINE_ICON.bolt, 'AI Best Picks', 'picks confidence'], ['parlaylab', LINE_ICON.chain, 'Parlay Lab', 'slip parlay legs'],
+      ['mybets', LINE_ICON.ticket, 'My Bets', 'ledger placed parlays bankroll exposure'], ['calibration', LINE_ICON.trend, 'Calibration', 'accuracy model'], ['archive', LINE_ICON.archive, 'Archive', 'results history'],
     ];
-    const actions: Array<[string, string, string, string]> = [
-      ['addBetBtn', '＋', 'Add bet', 'save outside bet dk fanduel fanatics kalshi betr sportsbook novig thescore caesars betmgm mgm point deduction'], ['fightNightBtn', '📺', 'Fight night', 'live tracker'],
-      ['breakdownsBtn', '🎙', 'Breakdowns', 'youtube analysts video notes predictions'],
-      ['lineShopBtn', '🛒', 'Line Shop', 'odds value compare books'], ['reportCardBtn', '📊', 'Report card', 'event breakdown'],
-      ['cardWeekBtn', '🗓', 'Card week', 'settle learning clear predictions'], ['nameFixBtn', '🔗', 'Name fixes', 'spelling alias'],
-      ['whatsNewBtn', '📝', "What's new", 'updates'], ['reloadLaptopBtn', '↻', 'Reload laptop', 'extension update refresh'], ['exportBtn', '📄', 'Export leans', 'csv'],
-      ['backupStorageBtn', '💾', 'Backup', 'download storage'], ['backupTidyBtn', '🧹', 'Tidy backups', 'delete old'],
-      ['cardCaptureBtn', '🎬', 'Save card capture', 'card night pages replay ufcstats scorecards'],
-      ['restoreStorageBtn', '📥', 'Restore backup', 'import storage'],
+    // GLOW-UP 947: a row shows the same line icon as its tab or More-menu button
+    // (the button's own drawing when it has one), never an emoji.
+    const svgIn = (sel: string): string => document.querySelector(sel)?.querySelector('svg.lic')?.outerHTML ?? '';
+    const actions: Array<[string, string, string]> = [
+      ['addBetBtn', 'Add bet', 'save outside bet dk fanduel fanatics kalshi betr sportsbook novig thescore caesars betmgm mgm point deduction'], ['fightNightBtn', 'Fight night', 'live tracker'],
+      ['breakdownsBtn', 'Breakdowns', 'youtube analysts video notes predictions'],
+      ['lineShopBtn', 'Line Shop', 'odds value compare books'], ['reportCardBtn', 'Report card', 'event breakdown'],
+      ['cardWeekBtn', 'Card week', 'settle learning clear predictions'], ['nameFixBtn', 'Name fixes', 'spelling alias'],
+      ['whatsNewBtn', "What's new", 'updates'], ['reloadLaptopBtn', 'Reload laptop', 'extension update refresh'], ['exportBtn', 'Export leans', 'csv'],
+      ['backupStorageBtn', 'Backup', 'download storage'], ['backupTidyBtn', 'Tidy backups', 'delete old'],
+      ['cardCaptureBtn', 'Save card capture', 'card night pages replay ufcstats scorecards'],
+      ['restoreStorageBtn', 'Restore backup', 'import storage'],
       // 924: tools that were on the More menu but not here.
-      ['ruleTestBtn', '🧪', 'Rule tester', 'test rule archive playbook condition backtest'],
-      ['tapeIndexBtn', '🎞', 'Tape index', 'fightingstats film bouts video tape'],
-      ['autoScrapeBtn', '⚡', 'Auto-fetch lines', 'fetch scrape pick6 underdog prizepicks refresh lines'],
-      ['refreshBtn', '↻', 'Refresh board', 'reload rebuild'],
+      ['ruleTestBtn', 'Rule tester', 'test rule archive playbook condition backtest'],
+      ['tapeIndexBtn', 'Tape index', 'fightingstats film bouts video tape'],
+      ['autoScrapeBtn', 'Auto-fetch lines', 'fetch scrape pick6 underdog prizepicks refresh lines'],
+      ['refreshBtn', 'Refresh board', 'reload rebuild'],
     ];
-    const out: PaletteCmd[] = screens.map(([v, icon, label, words]) => ({ key: `v:${v}`, icon, label, meta: 'SCREEN', words, run: tab(v) }));
+    const out: PaletteCmd[] = screens.map(([v, icon, label, words]) => ({ key: `v:${v}`, icon: svgIn(`.tab-btn[data-view="${v}"]`) || icon, label, meta: 'SCREEN', words, run: tab(v) }));
     // 935: saved searches, one entry each.
-    for (const q of readSavedSearches()) out.push({ key: `s:${q}`, icon: '★', label: `Search: ${q}`, meta: 'SAVED', words: `saved search filter ${q}`, run: () => applySavedSearch(q) });
-    out.push({ key: 'a:focus', icon: '◎', label: _focusMode ? 'Focus mode: turn off' : 'Focus mode', meta: 'ACTION', words: 'focus hide fold strips clean board quiet', run: () => setFocusMode(!_focusMode) }); // 927
-    for (const [id, icon, label, words] of actions) if (shown(id)) out.push({ key: `a:${id}`, icon, label, meta: 'ACTION', words, run: clickId(id) });
+    for (const q of readSavedSearches()) out.push({ key: `s:${q}`, icon: LINE_ICON.bookmark, label: `Search: ${q}`, meta: 'SAVED', words: `saved search filter ${q}`, run: () => applySavedSearch(q) });
+    out.push({ key: 'a:focus', icon: LINE_ICON.target, label: _focusMode ? 'Focus mode: turn off' : 'Focus mode', meta: 'ACTION', words: 'focus hide fold strips clean board quiet', run: () => setFocusMode(!_focusMode) }); // 927
+    // Refresh is the one button with no drawing (its ↻ is text), so it gets the refresh arrow.
+    for (const [id, label, words] of actions) if (shown(id)) out.push({ key: `a:${id}`, icon: svgIn(`#${id}`) || LINE_ICON.spin, label, meta: 'ACTION', words, run: clickId(id) });
     // 924: Slate Check, while the board shows it.
     if (document.getElementById('qaMiniVerdict')) {
-      out.push({ key: 'a:slate', icon: '✓', label: 'Slate Check', meta: 'ACTION', words: 'ready lines coverage stale blockers status', run: () => { if (_statusOpen !== 'slate') openStatusPane('slate'); window.scrollTo({ top: 0, behavior: 'smooth' }); } });
+      out.push({ key: 'a:slate', icon: LINE_ICON.check, label: 'Slate Check', meta: 'ACTION', words: 'ready lines coverage stale blockers status', run: () => { if (_statusOpen !== 'slate') openStatusPane('slate'); window.scrollTo({ top: 0, behavior: 'smooth' }); } });
     }
     // 576 — the Prop Radar, while its chip shows (the board, with lines posted).
     if (document.querySelector<HTMLElement>('.ss-chip[data-pane="radar"]')?.hidden === false) {
-      out.push({ key: 'a:radar', icon: '📡', label: 'Prop Radar', meta: 'ACTION', words: 'every prop grid leans card overview', run: () => { if (_statusOpen !== 'radar') openStatusPane('radar'); window.scrollTo({ top: 0, behavior: 'smooth' }); } });
+      out.push({ key: 'a:radar', icon: LINE_ICON.radar, label: 'Prop Radar', meta: 'ACTION', words: 'every prop grid leans card overview', run: () => { if (_statusOpen !== 'radar') openStatusPane('radar'); window.scrollTo({ top: 0, behavior: 'smooth' }); } });
     }
     // 577 — the Compare drawer, once two fighters are pinned.
     if (_cmp.pins.length === 2) {
-      out.push({ key: 'a:compare', icon: '⇄', label: 'Compare drawer', meta: 'ACTION', words: `side by side ${_cmp.pins.join(' ')}`, run: () => setCompareOpen(true) });
+      out.push({ key: 'a:compare', icon: LINE_ICON.swap, label: 'Compare drawer', meta: 'ACTION', words: `side by side ${_cmp.pins.join(' ')}`, run: () => setCompareOpen(true) });
     }
     for (const [id, label, view] of PALETTE_SECTIONS) {
-      out.push({ key: `s:${id}`, icon: '§', label, meta: view === 'mybets' ? 'MY BETS' : view === 'calibration' ? 'CALIBRATION' : 'ARCHIVE', words: `${id} ${DATA_SECTION_LABELS[id] || ''}`, run: () => goToSection(view, id) });
+      out.push({ key: `s:${id}`, icon: LINE_ICON.section, label, meta: view === 'mybets' ? 'MY BETS' : view === 'calibration' ? 'CALIBRATION' : 'ARCHIVE', words: `${id} ${DATA_SECTION_LABELS[id] || ''}`, run: () => goToSection(view, id) });
     }
     return out;
   };
@@ -58064,7 +58080,7 @@ function initAnalyzerCore(): void {
         paletteRun.push(() => jumpToFighterCard(name)); paletteKeys.push(k);
         return `
       <div class="cmd-item cmd-item-cmd" data-i="${paletteRun.length - 1}">
-        <span class="cmd-item-icon" aria-hidden="true">🥊</span>
+        <span class="bp-avatar bp-avatar-sm"><span class="bp-avatar-flag bp-avatar-initials" aria-hidden="true">${tpEsc(fighterInitials(name))}</span><img class="bp-avatar-img" data-name="${name}" alt="" /></span>
         <span class="cmd-item-name">${prettyName(name)}</span>
         <span class="cmd-item-meta">RECENT · FIGHTER</span>
       </div>`;
