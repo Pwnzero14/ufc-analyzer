@@ -47354,6 +47354,11 @@ const LINE_ICON = {
   inbox: '<svg class="lic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 13h4l1.5 3h5l1.5-3h4"/><path d="M4 13l2.5-8h11l2.5 8v6H4z"/></svg>',
   term: '<svg class="lic" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 9l3 3-3 3"/><path d="M13 15h4"/><path d="M4 5h16v14H4z"/></svg>',
   x: '<svg class="lic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>',
+  // 938: the fighter-card chips (🎞 tape, 📓 brain, 🪪 dossier, 🔎 scouting)
+  film: '<svg class="lic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16v16H4z"/><path d="M8 4v16M16 4v16M4 9h4M4 15h4M16 9h4M16 15h4"/></svg>',
+  book: '<svg class="lic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h11a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6z"/><path d="M6 3v18M4 7.5h4M4 12h4M4 16.5h4M10.5 8h5"/></svg>',
+  card: '<svg class="lic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18v12H3z"/><path d="M8.5 12a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM5.5 16a3 3 0 0 1 6 0M14 10h4M14 13.5h3"/></svg>',
+  search: '<svg class="lic" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM16 16l4 4"/></svg>',
 } as const;
 
 function setIconSpinnerState(icon: HTMLElement | null, isSpinning: boolean): void {
@@ -54024,7 +54029,7 @@ function brainChipHtml(f: AnalyzerFighter): string {
     keys ? `Keys: ${keys[1]}` : '',
     e.notes?.length ? `${e.notes.length} brain note${e.notes.length === 1 ? '' : 's'} name him.` : '',
   ].filter(Boolean);
-  return `<div class="bd-chips"><button type="button" class="brain-chip brain-${tone}" data-brain-open="${tpEsc(f.name)}" title="${tpEsc(`From the brain. ${bits.join(' ')} Open for everything the brain has on him.`)}">📓 ${tpEsc(label)}${e.scouting ? '<i>🔎</i>' : ''}${mu ? '<i>⚔</i>' : ''}${e.notes?.length ? `<small>${e.notes.length}</small>` : ''}</button></div>`;
+  return `<div class="bd-chips"><button type="button" class="brain-chip brain-${tone}" data-brain-open="${tpEsc(f.name)}" title="${tpEsc(`From the brain. ${bits.join(' ')} Open for everything the brain has on him.`)}">${LINE_ICON.book} ${tpEsc(label)}${e.scouting ? `<i>${LINE_ICON.search}</i>` : ''}${mu ? '<i>⚔</i>' : ''}${e.notes?.length ? `<small>${e.notes.length}</small>` : ''}</button></div>`;
 }
 /** 695: the brain's sections on him (arc, scouting, notes), shared by 📓 BRAIN and the 🪪 dossier. */
 function brainBodyHtml(name: string): string | null {
@@ -54085,7 +54090,7 @@ function bindBrain(): void {
 // The 🪪 chip on a fighter card opens it, on the laptop and the phone. Display only.
 const DS_TREND_N = 10;
 function dossierChipHtml(f: AnalyzerFighter): string {
-  return `<div class="bd-chips"><button type="button" class="ds-chip" data-dossier-open="${tpEsc(f.name)}" title="${tpEsc(`Everything the analyzer knows about ${prettyName(f.name)} on one screen: his read, his output against tonight's lines, every past prop line on him, your bets on him, his tape and the brain's notes.`)}">🪪 DOSSIER</button></div>`;
+  return `<div class="bd-chips"><button type="button" class="ds-chip" data-dossier-open="${tpEsc(f.name)}" title="${tpEsc(`Everything the analyzer knows about ${prettyName(f.name)} on one screen: his read, his output against tonight's lines, every past prop line on him, your bets on him, his tape and the brain's notes.`)}">${LINE_ICON.card} DOSSIER</button></div>`;
 }
 /** A 10-cell lit meter, `v` from 0 to 1. */
 function dsMeter(v: number | null, tone: string): string {
@@ -54425,13 +54430,13 @@ function tapeChipHtml(f: AnalyzerFighter): string {
   if (!s) return '';
   const film = s.films ? `<i class="tape-film">▶${s.films}</i>` : '';
   if (!s.bouts) {
-    return `<div class="bd-chips"><button type="button" class="tape-chip" data-tape-open="${tpEsc(f.name)}" title="${tpEsc(`No UFC fights with full stats on the tape index yet (${s.rows} career bouts listed${s.films ? `, ${s.films} with film` : ''}). Open his tape.`)}">🎞 TAPE${film}</button></div>`;
+    return `<div class="bd-chips"><button type="button" class="tape-chip" data-tape-open="${tpEsc(f.name)}" title="${tpEsc(`No UFC fights with full stats on the tape index yet (${s.rows} career bouts listed${s.films ? `, ${s.films} with film` : ''}). Open his tape.`)}">${LINE_ICON.film} TAPE${film}</button></div>`;
   }
   const tip = `Last ${s.bouts} UFC fight${s.bouts === 1 ? '' : 's'} on the FightingStats tape index (${tpN(s.mins, 0)} min): `
     + `he lands ${tpN(s.standRate[0])} sig strikes per standing minute and takes ${tpN(s.standRate[1])}; `
     + `${tpPct(s.standShare)} of that time was standing; ${tpN(s.td15[0])} takedowns and ${tpN(s.ctrl15[0])} min of control per 15, ${tpN(s.td15[1])} and ${tpN(s.ctrl15[1])} against. `
     + `${s.films ? `${s.films} of his ${s.rows} bouts have film. ` : ''}Open his tape and his opponent's. Display only.`;
-  return `<div class="bd-chips"><button type="button" class="tape-chip" data-tape-open="${tpEsc(f.name)}" title="${tpEsc(tip)}">🎞 <b>${tpN(s.standRate[0])}</b><span>/</span><em>${tpN(s.standRate[1])}</em> <small>STAND/MIN</small> · ${tpPct(s.standShare)} UP${film}</button></div>`;
+  return `<div class="bd-chips"><button type="button" class="tape-chip" data-tape-open="${tpEsc(f.name)}" title="${tpEsc(tip)}">${LINE_ICON.film} <b>${tpN(s.standRate[0])}</b><span>/</span><em>${tpN(s.standRate[1])}</em> <small>STAND/MIN</small> · ${tpPct(s.standShare)} UP${film}</button></div>`;
 }
 
 function tapeSideHtml(name: string, s: TapeSummary | null): string {

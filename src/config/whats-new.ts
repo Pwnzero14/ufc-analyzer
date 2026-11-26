@@ -16,6 +16,11 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: '938', date: '2026-11-26', title: 'Fighter card chips get line icons',
+    text: 'The tape, PROFILE and DOSSIER chips on every fighter card still used colour emoji (🎞 📓 🪪), which look different on every computer and clash with the chip colours. They now use the same thin line icons as the top bar: a film strip, a notebook and an ID card, each drawn in its chip\'s own colour. The small 🔎 that marks a scouting report on PROFILE is a line magnifier now too.',
+    where: 'Board: the chip row on each fighter card, laptop and phone',
+  },
+  {
     id: '937', date: '2026-11-26', title: 'Laptop 1100–1320px: search gets its own row, tabs fit',
     text: 'On a laptop window between about 1100 and 1320px wide, the five book pills, the search box, Jump to and BETR LINES shared one row, so the search box was squeezed to about 100px ("Search fight…") and Jump to was hidden. At 1101px the view tabs also ran past the bar and cut DATA in half. Now the book pills keep the first row and the search box gets a full-width second row with Jump to and BETR LINES at its end, and the tabs tighten a little so they all fit. Wider windows are unchanged.',
     where: 'Laptop: the two control bars at the top, windows 1101–1320px wide',
