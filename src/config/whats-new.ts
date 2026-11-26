@@ -16,6 +16,11 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: '933', date: '2026-11-26', title: 'Best Picks by keyboard',
+    text: 'On AI Best Picks, press ↓ and ↑ to move a gold cursor down and up the picks, across both columns. Enter opens that fighter\'s card, A adds the pick to My Slate or takes it back out (the row\'s + button), and C copies its slip line. Esc clears the cursor. The cursor stays on the same pick when the list redraws. Press ? for the full list of shortcuts.',
+    where: 'AI Best Picks (press 4), on a laptop',
+  },
+  {
     id: '932', date: '2026-11-26', title: 'Phone: digest toolbar fits again',
     text: 'Since its buttons were spelled out (SEASON, % OF LINE, SLIM ROWS), the post-card digest toolbar no longer fit one phone row: the buttons ran into each other and ✓ read hung off the edge of the card. It now wraps onto a second row, with the copy and reset buttons kept small and ✓ read filling the rest.',
     where: 'Phone: Bets, the post-card digest',
