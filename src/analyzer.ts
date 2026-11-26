@@ -47400,6 +47400,8 @@ const LINE_ICON = {
   // 949: the SS verdict chip and rival-model dissent (⚔), and the warning chips (⚠)
   swords: '<svg class="lic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 4.5 15 15M13 17l4-4M16.5 16.5l3 3M19.5 4.5 9 15M11 17l-4-4M7.5 16.5l-3 3"/></svg>',
   warn: '<svg class="lic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.8 21.2 19.8H2.8z"/><path d="M12 10v4.6M12 17.3v.01"/></svg>',
+  // 951: the tape's film marks (▶ renders as a colour emoji on some phones)
+  play: '<svg class="lic lic-play" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5z" fill="currentColor"/></svg>',
 } as const;
 
 /** 941: two-letter monogram for the avatar while there is no headshot (was a 🏴 placeholder flag). */
@@ -54484,7 +54486,7 @@ function tapeChipHtml(f: AnalyzerFighter): string {
   if (!t) return '';
   const s = tapeSummary(t, 5);
   if (!s) return '';
-  const film = s.films ? `<i class="tape-film">▶${s.films}</i>` : '';
+  const film = s.films ? `<i class="tape-film">${LINE_ICON.play}${s.films}</i>` : '';
   if (!s.bouts) {
     return `<div class="bd-chips"><button type="button" class="tape-chip" data-tape-open="${tpEsc(f.name)}" title="${tpEsc(`No UFC fights with full stats on the tape index yet (${s.rows} career bouts listed${s.films ? `, ${s.films} with film` : ''}). Open his tape.`)}">${LINE_ICON.film} TAPE${film}</button></div>`;
   }
@@ -54518,7 +54520,7 @@ function tapeRowsHtml(t: TapeFighter): string {
     const st = r.st;
     const res = `<b class="tape-res tape-${r.result === 'W' ? 'w' : r.result === 'L' ? 'l' : 'o'}">${tpEsc(r.result || '–')}</b>`;
     const method = `${tpEsc(r.method.replace(/\s*\(.*\)$/, ''))}${r.round ? ` R${r.round}` : ''}`;
-    const film = r.film ? `<a class="tape-play" href="${tpEsc(r.film)}" target="_blank" rel="noopener" title="${tpEsc(`Watch ${t.name} vs ${r.opp}`)}">▶</a>` : '';
+    const film = r.film ? `<a class="tape-play" href="${tpEsc(r.film)}" target="_blank" rel="noopener" title="${tpEsc(`Watch ${t.name} vs ${r.opp}`)}">${LINE_ICON.play}</a>` : '';
     const stats = st
       ? `${pairTd(st.sigL)}<td class="n">${tpN(st.standRate[0])}<span>·${tpN(st.standRate[1])}</span></td>${pairTd(st.tdL)}<td class="n">${tpClock(st.ctrl[0])}<span>·${tpClock(st.ctrl[1])}</span></td><td class="n">${st.kd[0]}<span>·${st.kd[1]}</span></td><td class="n ${st.diff[0] == null ? '' : st.diff[0] > 0 ? 'pos' : st.diff[0] < 0 ? 'neg' : ''}">${st.diff[0] == null ? '—' : `${st.diff[0] > 0 ? '+' : ''}${st.diff[0]}`}</td>`
       : '<td class="n dim" colspan="6">no UFCStats numbers</td>';
@@ -54716,7 +54718,7 @@ function tixFighterHtml(t: TapeFighter): string {
   };
   const body = rows.map(({ r }) => {
     const rc = r.result === 'W' ? 'w' : r.result === 'L' ? 'l' : 'o';
-    const film = r.film ? `<a class="tix-play" href="${tpEsc(r.film)}" target="_blank" rel="noopener" title="${tpEsc(`Watch ${t.name} vs ${r.opp}`)}">▶</a>` : '';
+    const film = r.film ? `<a class="tix-play" href="${tpEsc(r.film)}" target="_blank" rel="noopener" title="${tpEsc(`Watch ${t.name} vs ${r.opp}`)}">${LINE_ICON.play}</a>` : '';
     return `<tr><td class="tix-opp"><b>${tpEsc(r.opp)}</b><small>${tpEsc(r.event)}${r.date ? ` · ${tpEsc(r.date)}` : ''}</small></td><td class="tix-res"><b class="tix-${rc}">${tpEsc(r.result || '–')}</b><small>${tpEsc(r.method)}${r.round ? ` · R${r.round}` : ''}</small></td>${cells(r.st)}<td class="tix-film tix-gl">${film}</td></tr>`;
   }).join('');
   return `<section class="tix-fighter"><div class="tix-fh"><h4>${tpEsc(prettyName(t.name))}</h4><small>${rows.length} of ${t.rows.length} bouts</small></div>${rows.length
