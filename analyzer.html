@@ -60389,6 +60389,8 @@ html:not(#_):not(#__) body .ies.bp-prelines { max-width: 620px; gap: 10px; }
 .overflow-item:hover .oi, .overflow-item:focus-visible .oi { opacity: 1; }
 .overflow-item-danger .oi { color: var(--red, #ff5b78); }
 .inbox-badge .lic { width: 1.1em; height: 1.1em; vertical-align: -0.2em; }
+/* GLOW-UP 967 — 965 let the fighter page's paired panels scroll, but the Lean Analysis panels kept overflow: hidden from a stronger theme rule (.fighter-row .detail-panel:has(> .lean-reason + .lean-verdict) with seven :not()s), so they still stopped dead at 420px. Opening Full rationale made it worse: on the preview card Lean Analysis (FP) hid about 1,170px of its reasons and Lean Analysis (TD) about 275px. They scroll like the rest now. */
+.fighter-detail .detail-grid > .panel-pair > .detail-panel:has(> .lean-reason + .lean-verdict) { overflow-x: hidden !important; overflow-y: auto !important; }
 /* GLOW-UP 966 — Model Rivalry's model cards keep the side and % (▼ UNDER, 70% · 50.7) in a 78px column beside the model name. In a narrow column, the phone's two-fighter view or a 1200px laptop, that didn't fit: each card ran past the panel and lost its right edge (on the phone, half of UNDER and the projection). Below 200px the side and % now drop under the note on one line, so the card fits. The cards' wrapper is the size container (inline styles are kept, since older rules match them). */
 .mr-panel .mr-cards { container-type: inline-size; }
 @container (max-width: 199px) {
