@@ -60389,6 +60389,11 @@ html:not(#_):not(#__) body .ies.bp-prelines { max-width: 620px; gap: 10px; }
 .overflow-item:hover .oi, .overflow-item:focus-visible .oi { opacity: 1; }
 .overflow-item-danger .oi { color: var(--red, #ff5b78); }
 .inbox-badge .lic { width: 1.1em; height: 1.1em; vertical-align: -0.2em; }
+/* GLOW-UP 958 — the display-density button draws a gear in place of ⚙ (an iPhone can draw ⚙ as a grey emoji). It turns a quarter when its menu opens. */
+.density-trigger > .lic-gear { width: 16px; height: 16px; stroke-width: 1.8; transition: transform .3s ease; }
+.density-trigger[aria-expanded="true"] > .lic-gear { transform: rotate(90deg); }
+html.is-phone-web #densityTrigger > .lic-gear { width: 20px; height: 20px; }
+@media (prefers-reduced-motion: reduce) { .density-trigger > .lic-gear { transition: none; } }
 /* GLOW-UP 957 — the pre-event report card's head draws line icons in place of 📊 📋 ⬇ (📋 and 📊 are colour emoji, and an iPhone can draw ⬇ as a blue emoji box). */
 #reportModal .modal-title > .lic { width: 1.15em; height: 1.15em; vertical-align: -0.17em; margin-right: 3px; stroke-width: 2.1; }
 #reportModal :is(#reportCopyBtn, #reportDownloadBtn) > .lic { width: 1.3em; height: 1.3em; vertical-align: -0.28em; margin-right: 2px; }
@@ -60765,7 +60770,7 @@ html:not(#_) .filter-bar-center .search-input.search-wide { flex: 0 1 220px; min
   <button id="qaMiniVerdict" class="qa-mini-verdict" type="button" hidden></button>
   <div class="density-control">
     <button id="densityTrigger" class="density-trigger" type="button" aria-haspopup="menu" aria-expanded="false" aria-label="Display density options" title="Display density options">
-      <span aria-hidden="true">⚙</span>
+      <svg class="lic lic-gear" viewBox="0 0 24 24" aria-hidden="true"><path d="M10.3 5.0L10.5 2.5L13.4 2.5L13.6 5.0A7.2 7.2 0 0 1 15.7 5.8L17.7 4.2L19.7 6.2L18.1 8.2A7.2 7.2 0 0 1 19.0 10.3L21.4 10.5L21.4 13.4L19.0 13.6A7.2 7.2 0 0 1 18.1 15.7L19.7 17.7L17.7 19.7L15.7 18.1A7.2 7.2 0 0 1 13.6 19.0L13.4 21.4L10.5 21.4L10.3 19.0A7.2 7.2 0 0 1 8.2 18.1L6.2 19.7L4.2 17.7L5.8 15.7A7.2 7.2 0 0 1 5.0 13.6L2.5 13.4L2.5 10.5L5.0 10.3A7.2 7.2 0 0 1 5.8 8.2L4.2 6.2L6.2 4.2L8.2 5.8A7.2 7.2 0 0 1 10.3 5.0z"/><circle cx="12" cy="12" r="2.8"/></svg>
       <span id="densityTriggerDot" class="density-trigger-dot" aria-hidden="true" hidden></span>
     </button>
     <div id="densityPopover" class="density-popover" role="menu" hidden>
