@@ -60240,6 +60240,38 @@ html:not(#_):not(#__) .fvl-strip > .fvl-rule { left: 0; right: 0; }
   html:not(.is-phone-web):not(#_):not(#__) body .fight-pair:not(:has(> .fighter-row.expanded)) > .fighter-row > .fighter-main > .platform-lines { grid-row: 4; }
 }
 
+/* GLOW-UP 927 — focus mode: the board starts with the fights */
+body.focus-mode #statusDock,
+body.focus-mode #fighterHeaderRow,
+body.focus-mode #visitBriefing,
+body.focus-mode .slate-cmd-header { display: none !important; }
+
+/* GLOW-UP 927 — fight rail: one dot per fight down the right edge (laptop) */
+.fight-rail {
+  position: fixed; right: 6px; top: 50%; transform: translateY(-50%); z-index: 40;
+  display: flex; flex-direction: column; align-items: center; gap: 7px;
+  padding: 8px 4px; border-radius: 10px;
+  background: rgba(7, 11, 22, 0.72); border: 1px solid rgba(94, 229, 224, 0.16);
+  backdrop-filter: blur(6px);
+}
+.fight-rail[hidden] { display: none; }
+.fr-dot {
+  position: relative; display: flex; width: 12px; height: 12px; padding: 0; border: 0; border-radius: 50%;
+  overflow: hidden; cursor: pointer; background: none; opacity: 0.72;
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.18);
+  transition: transform 0.15s ease, opacity 0.15s ease, box-shadow 0.15s ease;
+}
+.fr-dot.fr-big { width: 15px; height: 15px; }
+.fr-half { flex: 1; height: 100%; }
+.fr-half.fr-over { background: var(--green, #2ee59d); }
+.fr-half.fr-under { background: var(--red, #ff5d6c); }
+.fr-half.fr-none { background: #3a4766; }
+.fr-dot.fr-bet { box-shadow: 0 0 0 2px var(--gold, #f8c64a); opacity: 0.9; }
+.fr-dot:hover, .fr-dot:focus-visible { transform: scale(1.35); opacity: 1; outline: none; }
+.fr-dot.is-here { opacity: 1; transform: scale(1.25); box-shadow: 0 0 0 2px #e6f6ff, 0 0 10px rgba(94, 229, 224, 0.6); }
+.fr-dot.fr-bet.is-here { box-shadow: 0 0 0 2px var(--gold, #f8c64a), 0 0 0 4px rgba(230, 246, 255, 0.85); }
+@media (min-width: 1100px) { body.has-fight-rail #cardContainer { padding-right: 44px !important; } }
+@media (max-width: 1099px) { .fight-rail { display: none !important; } }
 /* GLOW-UP 924 — command palette hint beside the search box */
 .filter-bar-center { display: flex; align-items: center; gap: 8px; }
 .cmd-hint {
@@ -60603,6 +60635,7 @@ html:not(#_):not(#__) body .ies.bp-prelines { max-width: 620px; gap: 10px; }
       <span class="density-popover-label">Display density</span>
       <button id="densityToggleBtn" class="density-btn density-popover-item" title="Toggle between compact and detailed fighter cards">Compact View</button>
       <button id="historyDensityToggleBtn" class="density-btn density-popover-item" title="Toggle history panel readability">History: Compact</button>
+      <button id="focusModeBtn" class="density-btn density-popover-item" title="Fold the status strip, column header and slate bar so the board starts with the fights (F)">Focus mode: Off</button>
     </div>
   </div>
 </div>
@@ -61098,6 +61131,7 @@ html:not(#_):not(#__) body .ies.bp-prelines { max-width: 620px; gap: 10px; }
     <div class="kbd-help-row"><span class="kbd-key">1</span>–<span class="kbd-key">6</span> All · Over · Under · Best Picks · Parlay · My Bets</div>
     <div class="kbd-help-row"><span class="kbd-key">K</span> or <span class="kbd-key">Ctrl K</span> Quick search: fighters, screens, sections, tools</div>
     <div class="kbd-help-row"><span class="kbd-key">←</span> <span class="kbd-key">→</span> Previous / next fight (while a fight is open)</div>
+    <div class="kbd-help-row"><span class="kbd-key">F</span> Focus mode: fold the status strip and slate bar</div>
     <div class="kbd-help-row"><span class="kbd-key">?</span> Toggle this help</div>
     <div class="kbd-help-row"><span class="kbd-key">Esc</span> Close</div>
   </div>

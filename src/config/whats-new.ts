@@ -36,6 +36,11 @@ export const WHATS_NEW: WhatsNewEntry[] = [
     where: 'Top bar, the Betr Lines button, the view tabs and the line-archive status (laptop); the grade chip on the phone',
   },
   {
+    id: '927', date: '2026-11-26', title: 'Focus mode and a fight rail on the laptop board',
+    text: 'Focus mode folds what sits between the tabs and the first fight: the status strip (Prop Radar, Slate, Learning), the column header and the slate command bar, so the board starts with the fights. Turn it on in the ⚙ menu, press F, or type "focus" in Ctrl+K; the slate pill in the tab row still shows the verdict, and the browser remembers your choice. On a laptop window 1100px or wider, the board also has a fight rail down the right edge: one dot per fight in card order, each half coloured by that fighter\'s lean (green over, red under, grey none), a gold ring on fights where you hold a bet, and a bright ring on the fight you are reading. Hover a dot to see the fight and both leans; click it to jump there.',
+    where: 'Board on a laptop · ⚙ menu > Focus mode, or F',
+  },
+  {
     id: '926', date: '2026-11-25', title: 'Best Picks before lines: when books post, and Fetch now',
     text: 'Before any book posts lines, AI Best Picks showed one grey line. It now names the card and shows the day each book\'s lines usually first show up here (for example "Underdog Sun Nov 29, 6d out"), worked out from the line archive. It also gives the auto-fetch schedule ("Auto-fetch turns on a week out, from Sat Nov 28" or "every 4 hours, next at 8:36 PM") and a Fetch lines now button on the laptop. A book whose usual day has passed shows its day in gold.',
     where: 'AI Best Picks, before lines post',
