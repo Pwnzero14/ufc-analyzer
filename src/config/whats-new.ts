@@ -21,6 +21,11 @@ export const WHATS_NEW: WhatsNewEntry[] = [
     where: 'The search box at the top of the board (laptop) · Ctrl+K',
   },
   {
+    id: '934', date: '2026-11-26', title: 'Phone: last two emoji in the header go',
+    text: 'The phone\'s sync tag in the top corner showed a 📱 emoji ("📱 3h ago"), and the Breakdowns tile in More showed 📥 beside the count of new scouting reports. Both are now the same thin line icons as the rest of the top bar: a laptop for "data from the laptop", and an inbox tray for reports waiting.',
+    where: 'Phone: the sync tag in the header; More › Breakdowns (laptop and phone)',
+  },
+  {
     id: '933', date: '2026-11-26', title: 'Best Picks by keyboard',
     text: 'On AI Best Picks, press ↓ and ↑ to move a gold cursor down and up the picks, across both columns. Enter opens that fighter\'s card, A adds the pick to My Slate or takes it back out (the row\'s + button), and C copies its slip line. Esc clears the cursor. The cursor stays on the same pick when the list redraws. Press ? for the full list of shortcuts.',
     where: 'AI Best Picks (press 4), on a laptop',
