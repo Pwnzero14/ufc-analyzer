@@ -16,6 +16,11 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: '965', date: '2026-11-26', title: 'Control-time estimates in Prep Mode',
+    text: 'Generate predictions to see an estimated control time in the predictor and fight cards. It uses recorded control, opponent history and matchup style. Regional evidence is marked separately; thin matchups stay blank. A posted line takes priority.',
+    where: 'Line Predictor and Fight Board: Prep Mode, Control Time History and Allowed',
+  },
+  {
     id: '964', date: '2026-11-26', title: 'See which round cleared the line',
     text: 'Strike, takedown and control-time history now show the first round that beat the comparison line. Ties and misses stay unmarked. If the total cleared but the round cannot be verified, the row says Round unknown.',
     where: 'Fight Board: expanded fighter history and opponent allowed panels',

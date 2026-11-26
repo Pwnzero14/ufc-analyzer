@@ -456,6 +456,8 @@ export interface PropPrediction {
   /** 720 — Time Machine line model projections for props the predictor has no number
    *  for: Pick6 Control minutes and PrizePicks FP. Raw model output, no calibration. */
   ctrl?: number | null;
+  /** Research only: evidence-checked control opener in minutes, separate from the raw model. */
+  ctrlOpener?: import('../services/control-opener.js').ControlOpener | null;
   ppFp?: number | null;
 }
 
