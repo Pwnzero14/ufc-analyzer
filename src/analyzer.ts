@@ -3120,7 +3120,7 @@ function ssStacksHtml(fighters: AnalyzerFighter[], bets: Map<string, string> = n
   };
   const rec = [SS_STACK_STATS.r1, SS_STACK_STATS.r2, SS_STACK_STATS.r3];
   const cards = list.map(s => { const mine = [s.a, s.b].filter(l => betOf(l.f)); return `<div class="ssk-fight${s.rank === 1 ? ' strong' : ''}${mine.length ? ' bet-against' : ''}">
-      <div class="ssk-head"><span class="ssk-name">${last(s.a.f.name)} vs ${last(s.b.f.name)}</span>${mine.length ? `<span class="ssk-betflag" title="${mine.map(l => `You hold ${prettyName(l.f.name)} ${betOf(l.f)}`).join('. ')}. Stacking the overs here would bet against yourself.">⚠ VS YOUR BET</span>` : ''}${s.risk ? scratchRiskChipHtml(s.a.f.name, s.b.f.name) : ''}<span class="ssk-tier" title="On your 12 past full cards the #${s.rank} stack hit ${rec[s.rank - 1]}">${s.rank === 1 ? 'TOP STACK' : `#${s.rank}`} · past ${rec[s.rank - 1]}</span></div>
+      <div class="ssk-head"><span class="ssk-name">${last(s.a.f.name)} vs ${last(s.b.f.name)}</span>${mine.length ? `<span class="ssk-betflag" title="${mine.map(l => `You hold ${prettyName(l.f.name)} ${betOf(l.f)}`).join('. ')}. Stacking the overs here would bet against yourself.">${LINE_ICON.warn} VS YOUR BET</span>` : ''}${s.risk ? scratchRiskChipHtml(s.a.f.name, s.b.f.name) : ''}<span class="ssk-tier" title="On your 12 past full cards the #${s.rank} stack hit ${rec[s.rank - 1]}">${s.rank === 1 ? 'TOP STACK' : `#${s.rank}`} · past ${rec[s.rank - 1]}</span></div>
       <div class="ssk-legs">${leg(s.a)}${leg(s.b)}</div>
       <div class="ssk-meter" title="The higher of the two fighters' finish rates over their last 8 fights. One finisher is enough to end it early, and both overs need rounds."><span class="ssk-k">finish risk</span><span class="ssk-bar"><span style="width:${Math.round(s.finMax * 100)}%"></span></span><b>${pct(s.finMax)}</b>${s.unders ? `<span class="ssk-pen" title="${s.unders} of the two SS leans say under; each counts against the stack">${s.unders} under lean${s.unders === 1 ? '' : 's'}</span>` : ''}${s.pDist != null ? `<span class="ssk-dist" title="DraftKings' fight-goes-the-distance price, de-vigged. Shown for reference; the ranking uses finish rates. Logged with each card's stacks so the Archive's SS Stack Scorecard can test it.">DK distance ${pct(s.pDist)}</span>` : ''}</div>
     </div>`; }).join('');
@@ -3278,7 +3278,7 @@ function ssStackSlipsHtml(list: SsStack[], ulist: SsUnderStack[], fighters: Anal
     const need = Math.round(100 / r.mult);
     const live = r.live && r.live[1] ? ` · live ${r.live[0]}/${r.live[1]}` : '';
     return `<div class="ssk-slip" title="${r.label} of ${r.what}: ${r.legs}. Pays about ${r.mult}x (${r.payNote}), so it needs to cash ${need}% of the time. ${r.est ? `It's two pairs from different fights, so its chance is estimated: ${r.est.note} = about ${Math.round(r.est.p * 100)}%, ${ev >= 0 ? '+' : ''}${ev}% per entry at that chance. Both records are small samples.` : `On past cards it cashed ${h} of ${n} (${pct(h, n)}): ${ev >= 0 ? '+' : ''}${ev}% per entry at that rate. A small sample: treat it as a record, not a promise.`}${live ? ` Since the log started: ${r.live![0]} of ${r.live![1]}.` : ''}">`
-      + `<span class="ssk-sbook">${r.label}</span><span class="ssk-slegs">${r.legs}${r.shaky ? ' <b class="ssk-sshaky" title="Line Watch: two or more books are pulling lines in one of these fights. A scratch voids both legs of its stack.">⚠ SHAKY</b>' : ''}${r.moved ? ` <b class="ssk-smoved" title="Lines that moved since they opened: ${r.moved}. Good or bad sign is what that kind of move did for this side on past cards (the side a line moves toward has tended to keep winning). The record was built on the lines as posted.">↕ ${r.moved}</b>` : ''}</span>`
+      + `<span class="ssk-sbook">${r.label}</span><span class="ssk-slegs">${r.legs}${r.shaky ? ` <b class="ssk-sshaky" title="Line Watch: two or more books are pulling lines in one of these fights. A scratch voids both legs of its stack.">${LINE_ICON.warn} SHAKY</b>` : ''}${r.moved ? ` <b class="ssk-smoved" title="Lines that moved since they opened: ${r.moved}. Good or bad sign is what that kind of move did for this side on past cards (the side a line moves toward has tended to keep winning). The record was built on the lines as posted.">↕ ${r.moved}</b>` : ''}</span>`
       + `<span class="ssk-spay"><b>${r.assumed ? '~' : ''}${r.mult}x</b> needs ${need}%</span>`
       + `<span class="ssk-srec">${r.est ? `est ${Math.round(r.est.p * 100)}% (two pairs)` : `past ${h}/${n} · ${pct(h, n)}`}${live}</span>`
       + `<span class="ssk-sev ${ev >= 0 ? 'pos' : 'neg'}">${ev >= 0 ? '+' : ''}${ev}%</span>`
@@ -3291,7 +3291,7 @@ function ssStackSlipsHtml(list: SsStack[], ulist: SsUnderStack[], fighters: Anal
 }
 /** 792: the fights left out because Line Watch has their lines pulled. */
 function sskSkippedHtml(): string {
-  return _sskSkipped.length ? `<div class="ssk-skipped" title="Line Watch: every book pulled every line for one corner of these fights, so they may be off. They are left out of the stacks and the next fights moved up.">⚠ LEFT OUT, LINES PULLED: ${_sskSkipped.map(x => x.replace(/</g, '&lt;')).join(' · ')}</div>` : '';
+  return _sskSkipped.length ? `<div class="ssk-skipped" title="Line Watch: every book pulled every line for one corner of these fights, so they may be off. They are left out of the stacks and the next fights moved up.">${LINE_ICON.warn} LEFT OUT, LINES PULLED: ${_sskSkipped.map(x => x.replace(/</g, '&lt;')).join(' · ')}</div>` : '';
 }
 
 // 546d — STACK LOG + SCORECARD. Each card's top 3 stacks are saved as shown
@@ -16001,7 +16001,7 @@ function historyReadHtml(f: AnalyzerFighter, stat: HistoryReadStat, lean: LeanRe
   const lo = Math.min(p0, pEnd), hi = Math.max(p0, pEnd);
   // 714: name a weak over on the fight panel too (the lean keeps its side).
   const weakWhy = dir === 'over' ? weakOverReasons(f, stat, line, null) : [];
-  const weakOverPanel = weakWhy.length ? `<div class="hr-weak" title="Overs with any of these hit 36% on real 2026 lines against 46% without, 38% vs 45% on past fights since 2017. The lean keeps its side."><span class="bp-weakover">⚠ WEAK OVER</span> ${weakWhy.join(' · ')}</div>` : '';
+  const weakOverPanel = weakWhy.length ? `<div class="hr-weak" title="Overs with any of these hit 36% on real 2026 lines against 46% without, 38% vs 45% on past fights since 2017. The lean keeps its side."><span class="bp-weakover">${LINE_ICON.warn} WEAK OVER</span> ${weakWhy.join(' · ')}</div>` : '';
   const tip = `History read: ${statLbl} posted lines with none of these signals went over ${p0}% since March. Each signal that applies to this fighter moves that by what it was worth on settled lines, ending at ${pEnd}%. It tied the model when tested as a pick on its own, so read it as a check on the lean, not a pick.`;
   return `<div class="hr-read ${tag.cls}" title="${tip}">
       <div class="hr-head"><span class="hr-k">HISTORY READ</span><span class="hr-v">lines like this went over <b>${pEnd}%</b></span><span class="hr-tag">${tag.txt}</span></div>
@@ -16320,7 +16320,7 @@ function baseAlarmStripHtml(): string {
     const fr = (x: { h: number; n: number }): string => (x.n ? x.h / x.n : 0).toFixed(3);
     const cards = a.cards.map(c => `<span class="bra-card" title="${tpEsc(c.ek)}"><em>${day(c.date)}</em> leans&nbsp;<b>${c.model.h}/${c.model.n}</b> · always&nbsp;under&nbsp;<b>${c.under.h}/${c.under.n}</b>${c.overs.n ? ` · overs&nbsp;${c.overs.h}/${c.overs.n}` : ''}<span class="bra-m" aria-hidden="true"><i class="m" style="--v:${fr(c.model)}"></i><i class="u" style="--v:${fr(c.under)}"></i></span></span>`).join('');
     const tip = `${lbl} leans did worse than simply taking the under on the same legs on each of the last ${ALARM_RUN} graded cards. The two agree on every under lean, so the gap is its ${lbl} overs losing. Worth going lighter on ${lbl} overs until a card brings it level. Archive › Scoreboards › Base Rate Benchmark has the full table. Display only: no lean changes.`;
-    return `<div class="bra-row" title="${tpEsc(tip)}"><span class="bra-k">⚠ ${lbl}</span><span class="bra-t">leans behind always-under ${ALARM_RUN} cards running</span>${cards}</div>`;
+    return `<div class="bra-row" title="${tpEsc(tip)}"><span class="bra-k">${LINE_ICON.warn} ${lbl}</span><span class="bra-t">leans behind always-under ${ALARM_RUN} cards running</span>${cards}</div>`;
   }).join('');
   return `<section class="bra-strip" aria-label="Base-rate alarm">${rows}</section>`;
 }
@@ -16487,7 +16487,7 @@ function trustSlipsStripHtml(fighters: AnalyzerFighter[], data: { log: TsLog; re
       : '';
     return `<div class="ts-book"><div class="ts-bh"><span class="ts-bk">${esc(bookLbl.toUpperCase())}</span>${b.best ? `<span class="ts-best" title="The size with the best expected return on this book">BEST ${b.best}-PICK</span>` : '<span class="ts-best is-none" title="No size on this book returns more than it costs at these chances">NO EDGE</span>'}</div><div class="ts-legs">${legs}</div>${swapHtml}<div class="ts-sizes">${sizes}</div></div>`;
   }).join('');
-  return `<section class="lk-strip ts-strip" aria-label="Trust slips"><div class="lk-head"><span class="lk-title">${LINE_ICON.ticket} TRUST SLIPS</span><span class="lk-ev">ONE LEG PER FIGHT · LEARNED CONFIDENCE</span>${recTxt}</div><div class="ts-grid">${cards}</div>${_tsSkipped.length ? `<div class="ts-skip" title="Line Watch: every book pulled every line for one corner of these fights, so they may be off. The next legs moved up.">⚠ LEFT OUT, LINES PULLED: ${_tsSkipped.map(esc).join(' · ')}</div>` : ''}<details class="lk-foot lk-how"><summary>How this works</summary><div class="lk-how-body">Each book's legs ranked by TRUST, the learned confidence behind the locks (R1 SS, TD and FP; PrizePicks FP isn't on its scale), one leg per fight so no two ride on the same bout. A 2-pick is legs 1 and 2, a 3-pick legs 1 to 3. "Cash" is the chance every leg hits, with TRUST pulled a little toward 50% because it runs high at the top. Gold: the best size on that book. A fight whose lines every book pulled is left out; one where books are pulling some lines gets ⚠ SHAKY and a leg to swap in. The lean's own side only; check the line in the book before you enter.</div></details></section>`;
+  return `<section class="lk-strip ts-strip" aria-label="Trust slips"><div class="lk-head"><span class="lk-title">${LINE_ICON.ticket} TRUST SLIPS</span><span class="lk-ev">ONE LEG PER FIGHT · LEARNED CONFIDENCE</span>${recTxt}</div><div class="ts-grid">${cards}</div>${_tsSkipped.length ? `<div class="ts-skip" title="Line Watch: every book pulled every line for one corner of these fights, so they may be off. The next legs moved up.">${LINE_ICON.warn} LEFT OUT, LINES PULLED: ${_tsSkipped.map(esc).join(' · ')}</div>` : ''}<details class="lk-foot lk-how"><summary>How this works</summary><div class="lk-how-body">Each book's legs ranked by TRUST, the learned confidence behind the locks (R1 SS, TD and FP; PrizePicks FP isn't on its scale), one leg per fight so no two ride on the same bout. A 2-pick is legs 1 and 2, a 3-pick legs 1 to 3. "Cash" is the chance every leg hits, with TRUST pulled a little toward 50% because it runs high at the top. Gold: the best size on that book. A fight whose lines every book pulled is left out; one where books are pulling some lines gets ⚠ SHAKY and a leg to swap in. The lean's own side only; check the line in the book before you enter.</div></details></section>`;
 }
 
 // 765c — 🧭 TRUST CHECK: the leans' TRUST graded card by card, by band, against what the
@@ -16507,7 +16507,7 @@ function trustCheckStripHtml(): string {
     const tier = b.drift ? 'weak tc-drift' : b.all.n < TRUST_DRIFT_MIN_N ? 'thin' : p >= b.exp - 5 ? 'trust' : '';
     const bars = b.cards.slice(-8).map(c => `<i style="height:${3 + Math.round(c.hit / Math.max(1, c.n) * 13)}px" title="${esc(c.ek)} (${esc(c.date)}): ${c.hit} of ${c.n}"></i>`).join('');
     const tip = `Leans with TRUST ${b.key} on the ${chk.cards} graded card${chk.cards === 1 ? '' : 's'} since 11-12: ${b.all.hit} of ${b.all.n} hit (${p}%). The test promised ${b.exp}%. Last ${TRUST_DRIFT_CARDS} cards: ${b.recent.hit} of ${b.recent.n}${b.recent.n ? ` (${pct(b.recent)}%)` : ''}.${b.drift ? ` That is more than ${TRUST_DRIFT_PTS} points short on ${TRUST_DRIFT_MIN_N}+ legs: TRUST needs retraining.` : b.all.n < TRUST_DRIFT_MIN_N ? ` Under ${TRUST_DRIFT_MIN_N} legs, too few to read.` : ''}`;
-    return `<span class="sr-cell tc-cell ${tier}" style="--exp:${b.exp};--act:${p}" title="${esc(tip)}"><b>${b.key}</b> <em>${p}%</em> <span class="tc-meta"><span class="tc-n">${b.all.hit}/${b.all.n}</span> <small class="tc-exp">vs ${b.exp}</small></span><span class="tc-bars" aria-hidden="true">${bars}</span>${b.drift ? ' <strong class="tc-warn">⚠ RETRAIN</strong>' : ''}<span class="tc-track" aria-hidden="true"><i class="tc-fill"></i><i class="tc-mark"></i></span></span>`;
+    return `<span class="sr-cell tc-cell ${tier}" style="--exp:${b.exp};--act:${p}" title="${esc(tip)}"><b>${b.key}</b> <em>${p}%</em> <span class="tc-meta"><span class="tc-n">${b.all.hit}/${b.all.n}</span> <small class="tc-exp">vs ${b.exp}</small></span><span class="tc-bars" aria-hidden="true">${bars}</span>${b.drift ? ` <strong class="tc-warn">${LINE_ICON.warn} RETRAIN</strong>` : ''}<span class="tc-track" aria-hidden="true"><i class="tc-fill"></i><i class="tc-mark"></i></span></span>`;
   }).join('');
   return `<section class="sr-strip tc-strip" aria-label="Trust check"><span class="sr-title">${LINE_ICON.compass} TRUST CHECK</span><span class="sr-sub">${chk.cards} CARD${chk.cards === 1 ? '' : 'S'} SINCE 11-12</span>${cells}</section>`;
 }
@@ -18007,7 +18007,7 @@ function renderBestPicks(container: HTMLElement, renderSeq = 0): Promise<void> {
             : ` Your leg was entered at ${heldLine} and the board is now calling ${boardLine}, which is the BAD side of the move: any result in (${lo}, ${hi}) loses BOTH. This is a genuine squeeze, not just line vintage.`;
       }
       const cls = isMiddle ? 'bp-placed-conflict bp-placed-middle' : 'bp-placed-conflict';
-      const glyph = isMiddle ? '⇅ MIDDLE' : `⚠ PLACED ${opposed.map(label).join(', ')}`;
+      const glyph = isMiddle ? '⇅ MIDDLE' : `${LINE_ICON.warn} PLACED ${opposed.map(label).join(', ')}`;
       return `<span class="${cls}" title="You already have money on ${prettyName(f.name)} the OTHER way — placed ${opposed.map(label).join(', ')}${sameStat.length === 1 && sameStat[0].line != null ? ` at ${sameStat[0].line}` : ''}, while this pick is ${dir.toUpperCase()} ${EFFECTIVE_LEAN_STAT_LABEL[src] || src.toUpperCase()}${boardLine != null ? ` ${boardLine}` : ''}.${windowNote}">${glyph}</span>`;
     }
     return `<span class="bp-placed-other" title="You've already placed a different stat on ${prettyName(f.name)}: ${other.map(label).join(', ')}. Same fighter, so this adds exposure to one outcome rather than diversifying.">● PLACED ${other.map(label).join(', ')}</span>`;
@@ -18080,7 +18080,7 @@ function renderBestPicks(container: HTMLElement, renderSeq = 0): Promise<void> {
       <button class="bpc-chip bpc-clean${bestPicksCleanOnly ? ' on' : ''}" data-bp-cleanonly="1" title="Only picks carrying no caveat — no ⚠ PROJ SAYS (projection opposes its own lean), no ⚠ NEEDS ROUNDS (volume over against a finisher), and not negative EV. The picks that need no explanation.">CLEAN <i>${bpCleanCount}</i></button>
       <button class="bpc-chip bpc-flagged${bestPicksFlaggedOnly ? ' on' : ''}" data-bp-flaggedonly="1" title="Only picks carrying at least one caveat — ⚠ PROJ SAYS, ⚠ NEEDS ROUNDS, or negative EV. Note this widens sharply once real prices post (negative EV alone can flag a third of the board); when it does, use 2+ CAVEATS for the picks whose objections actually compound.">FLAGGED <i>${(overs.length + unders.length) - bpCleanCount}</i></button>
       ${bpMySpotsList || bestPicksMySpotsOnly ? `<button class="bpc-chip bpc-myspots${bestPicksMySpotsOnly ? ' on' : ''}" data-bp-myspots="1" title="Only picks on a side and stat your own settled record says you do well on: 10+ legs and a hit rate (shrunk toward 50/50 so a thin bucket cannot claim its extremes) 5+ points over your season. Your spots: ${bpMySpotsList || 'none yet'}. Click again to clear.">★ MY SPOTS <i>${bpMySpotsCount}</i></button>` : ''}
-      ${bpSevereCount > 0 ? `<button class="bpc-chip bpc-severe${bestPicksSevereOnly ? ' on' : ''}" data-bp-severeonly="1" title="Picks carrying TWO OR MORE caveats at once — e.g. negative EV AND the projection arguing against its own lean, or a volume over that needs rounds against a finisher AND prices badly. One objection is a note; two stacking is the actual review queue. Hidden when nothing on the board qualifies.">⚠⚠ 2+ CAVEATS <i>${bpSevereCount}</i></button>` : ''}
+      ${bpSevereCount > 0 ? `<button class="bpc-chip bpc-severe${bestPicksSevereOnly ? ' on' : ''}" data-bp-severeonly="1" title="Picks carrying TWO OR MORE caveats at once — e.g. negative EV AND the projection arguing against its own lean, or a volume over that needs rounds against a finisher AND prices badly. One objection is a note; two stacking is the actual review queue. Hidden when nothing on the board qualifies.">${LINE_ICON.warn} 2+ CAVEATS <i>${bpSevereCount}</i></button>` : ''}
     </span>
     <span class="bpc-group">
       <span class="bpc-label">VIEW</span>
@@ -18193,7 +18193,7 @@ function renderBestPicks(container: HTMLElement, renderSeq = 0): Promise<void> {
       const riskTag = wmPick
         ? ` <span class="bp-flag bp-flag-miss" title="${/^Official/.test(wmPick.source) ? tpEsc(wmPick.source) : `Missed weight${wmPick.lbsOver != null ? ` by ${wmPick.lbsOver} lb` : ''}`} — projections already adjusted, but volatility risk is elevated">⚖ MISS</span>`
         : _newsAlertFighters.has(f.name.toLowerCase())
-        ? ` <span class="bp-flag bp-flag-news" title="Recent injury/withdrawal news on this fighter — check headlines before entering">⚠ NEWS</span>`
+        ? ` <span class="bp-flag bp-flag-news" title="Recent injury/withdrawal news on this fighter — check headlines before entering">${LINE_ICON.warn} NEWS</span>`
         : '';
 
       // GLOW-UP 200 L2 — this pick won its fight on model SCORE while the side it
@@ -18216,11 +18216,11 @@ function renderBestPicks(container: HTMLElement, renderSeq = 0): Promise<void> {
       // the two numbers silently fight each other.
       const durCoupled = durationCoupledMap.get(f.name);
       const durTag = durCoupled
-        ? `<div class="bp-dur-split" title="This OVER needs rounds, and ${prettyName(durCoupled.oppName)} is a finisher — ${durCoupled.oppFinishPct}% finish rate${durCoupled.oppAvgMins != null ? `, ${durCoupled.oppAvgMins.toFixed(1)}m career average` : ''}.${durCoupled.needMins != null ? ` This line needs roughly ${durCoupled.needMins.toFixed(1)} min at his own strike rate.` : ''} An early finish takes this under regardless of who is winning, so it is NOT independent of the other side of this fight. Demoted 8pts.">⚠ NEEDS ROUNDS</div>`
+        ? `<div class="bp-dur-split" title="This OVER needs rounds, and ${prettyName(durCoupled.oppName)} is a finisher — ${durCoupled.oppFinishPct}% finish rate${durCoupled.oppAvgMins != null ? `, ${durCoupled.oppAvgMins.toFixed(1)}m career average` : ''}.${durCoupled.needMins != null ? ` This line needs roughly ${durCoupled.needMins.toFixed(1)} min at his own strike rate.` : ''} An early finish takes this under regardless of who is winning, so it is NOT independent of the other side of this fight. Demoted 8pts.">${LINE_ICON.warn} NEEDS ROUNDS</div>`
         : '';
       const projConflict = projOpposesLean(reason, el.lean, line, el.avg);
       const projTag = projConflict
-        ? `<div class="bp-proj-split${projConflict.gap >= 12 ? ' is-wide' : ''}" title="This pick's own projection (${projConflict.proj}) sits ${projConflict.gap.toFixed(1)} on the ${projConflict.implies} side of the ${line} line — the projection argues ${projConflict.implies}, the pick is ${(el.lean || '').toUpperCase()}. Not necessarily wrong: projection-vs-line contributes at most ±2.5 to the lean score, so hit-rate, opponent and matchup terms can outvote it. Gaps under ${PROJ_CONFLICT_MIN_GAP} are not flagged at all — the score cannot fully express them either. Worth checking manually before entering.">⚠ PROJ SAYS ${projConflict.implies} <b>${projConflict.gap.toFixed(1)}</b></div>`
+        ? `<div class="bp-proj-split${projConflict.gap >= 12 ? ' is-wide' : ''}" title="This pick's own projection (${projConflict.proj}) sits ${projConflict.gap.toFixed(1)} on the ${projConflict.implies} side of the ${line} line — the projection argues ${projConflict.implies}, the pick is ${(el.lean || '').toUpperCase()}. Not necessarily wrong: projection-vs-line contributes at most ±2.5 to the lean score, so hit-rate, opponent and matchup terms can outvote it. Gaps under ${PROJ_CONFLICT_MIN_GAP} are not flagged at all — the score cannot fully express them either. Worth checking manually before entering.">${LINE_ICON.warn} PROJ SAYS ${projConflict.implies} <b>${projConflict.gap.toFixed(1)}</b></div>`
         : '';
       const splitNote = evd && evd.ev <= -3 && tier.label !== 'Low'
         ? `<div class="bp-ev-split" title="${tier.label.toUpperCase()} tier grades signal strength and sample depth; EV prices the calibrated ${Math.round(evd.prob * 100)}% hit probability against ${evd.priceKind === 'posted' ? 'the posted odds' : evd.priceKind === 'slip' ? 'what your usual slip on this book pays' : 'an assumed price'} (${(evd.breakEven * 100).toFixed(1)}% to break even). Strong directional lean, but the price doesn't clear breakeven: a lean, not a value play.">LEAN ✓ · VALUE ✗</div>`
@@ -18604,7 +18604,7 @@ function renderBestPicks(container: HTMLElement, renderSeq = 0): Promise<void> {
         : i === 0
         ? ` <span class="bp-top-pick${topFlags.length ? ' qualified' : ''}" title="${topFlags.length
             ? `Ranked #1 by the current sort — but that sort is score-and-demotions, not a quality check, so read this before it anchors your slip. ${topFlags.length} thing${topFlags.length === 1 ? '' : 's'} to weigh: ${topFlags.join('; ')}. Being #1 does not mean unqualified.`
-            : 'Ranked #1 by the current sort, and carrying no caveat: no projection conflict, no rounds dependency, EV above breakeven off a real posted price.'}">★<span class="bp-tp-txt"> TOP PICK</span>${topFlags.length ? `<i class="bp-tp-warn">⚠${topFlags.length}</i>` : ''}</span>`
+            : 'Ranked #1 by the current sort, and carrying no caveat: no projection conflict, no rounds dependency, EV above breakeven off a real posted price.'}">★<span class="bp-tp-txt"> TOP PICK</span>${topFlags.length ? `<i class="bp-tp-warn">${LINE_ICON.warn}${topFlags.length}</i>` : ''}</span>`
         : '';
       // ── GLOW-UP 306B · an edge too large to BE an edge ─────────────────────
       // The COLUMN header has flagged a stretched average delta since GLOW-UP 199
@@ -18628,7 +18628,7 @@ function renderBestPicks(container: HTMLElement, renderSeq = 0): Promise<void> {
       const edgeRatio = (bpEdge != null && line != null && line > 0) ? Math.abs(bpEdge) / line : null;
       const edgeSuspect = edgeRatio != null && edgeRatio >= EDGE_SUSPECT_RATIO;
       const edgeSuspectChip = edgeSuspect
-        ? `<span class="bp-edge-suspect" title="The model projects ${bpProj != null ? bpProj.toFixed(1) : '?'} against a ${line} line — a gap of ${Math.abs(bpEdge as number).toFixed(1)}, which is ${Math.round((edgeRatio as number) * 100)}% of the line itself. Books do not miss by that margin. Treat this as a LINE to re-read before an edge to take: the usual causes are a combo prop summing BOTH fighters, a stat-scale mismatch between books, or an average built on too little history. Deliberately not hidden — occasionally the number really is soft, and that is your call, not the board's.">⚠ CHECK LINE</span>`
+        ? `<span class="bp-edge-suspect" title="The model projects ${bpProj != null ? bpProj.toFixed(1) : '?'} against a ${line} line — a gap of ${Math.abs(bpEdge as number).toFixed(1)}, which is ${Math.round((edgeRatio as number) * 100)}% of the line itself. Books do not miss by that margin. Treat this as a LINE to re-read before an edge to take: the usual causes are a combo prop summing BOTH fighters, a stat-scale mismatch between books, or an average built on too little history. Deliberately not hidden — occasionally the number really is soft, and that is your call, not the board's.">${LINE_ICON.warn} CHECK LINE</span>`
         : '';
       // ── GLOW-UP 306C · the sample the pick rests on ────────────────────────
       // Losene Keita was the #1 under on this board at 72% WIN / +37% EV. His
@@ -18815,7 +18815,7 @@ function renderBestPicks(container: HTMLElement, renderSeq = 0): Promise<void> {
             : opposed
               ? ` Negative means the projections behind this column point AGAINST its own picks on average — not a few contrarian rows, the whole column. The individual ⚠ PROJ SAYS chips are the same fact per row; this is what they sum to. The lean can still be right (projection-vs-line moves the score by at most ±2.5) but a column that argues with itself is worth reading before pressing.`
               : ``);
-        return `<span class="bph-avgd${cls}" title="${tip.replace(/"/g, '&quot;')}">${stretched ? '⚠ ' : opposed ? '⚠ ' : ''}avg Δ ${avgD > 0 ? '+' : ''}${avgD.toFixed(1)}</span>`;
+        return `<span class="bph-avgd${cls}" title="${tip.replace(/"/g, '&quot;')}">${stretched || opposed ? `${LINE_ICON.warn} ` : ''}avg Δ ${avgD > 0 ? '+' : ''}${avgD.toFixed(1)}</span>`;
       })()
     }${
       // GLOW-UP 187 (L5): "best" ranks by model, not by price — 5 of 7 picks
@@ -18920,7 +18920,7 @@ function renderBestPicks(container: HTMLElement, renderSeq = 0): Promise<void> {
     return `<div class="bp-exposure">
       <span class="bpx-label">EXPOSURE</span>
       <span class="bpx-item" title="Distinct fights these ${shown.length} picks touch. Fewer fights than picks means repeated exposure to the same outcomes.">${distinctFights} fight${distinctFights === 1 ? '' : 's'} · ${shown.length} picks</span>
-      <span class="bpx-item${concentrated ? ' warn' : ''}" title="${concentrated ? `${maxFight} of ${shown.length} picks ride on ${maxFightLabel} — that fight going the wrong way takes a large share of the board with it. Correlated, not diversified.` : `Heaviest single fight is ${maxFightLabel} with ${maxFight} pick${maxFight === 1 ? '' : 's'}.`}">${concentrated ? '⚠ ' : ''}MAX <b>${maxFight}</b> on ${maxFightLabel}</span>
+      <span class="bpx-item${concentrated ? ' warn' : ''}" title="${concentrated ? `${maxFight} of ${shown.length} picks ride on ${maxFightLabel} — that fight going the wrong way takes a large share of the board with it. Correlated, not diversified.` : `Heaviest single fight is ${maxFightLabel} with ${maxFight} pick${maxFight === 1 ? '' : 's'}.`}">${concentrated ? `${LINE_ICON.warn} ` : ''}MAX <b>${maxFight}</b> on ${maxFightLabel}</span>
       <span class="bpx-books" title="Where these picks would be placed — one group per app you'd open">${bookChips}</span>${
       // ── GLOW-UP 305 L10 · how much of this board's EV is a placeholder ──────
       // The strip prices the board by book and by fight but never said how much
@@ -18935,7 +18935,7 @@ function renderBestPicks(container: HTMLElement, renderSeq = 0): Promise<void> {
         const assumed = priced.filter(x => x.m.assumedVig).length;
         if (!assumed) return '';
         const pct = Math.round((assumed / priced.length) * 100);
-        return `<span class="bpx-item${pct >= 50 ? ' warn' : ''}" title="${assumed} of ${priced.length} priced picks rest on an assumed price: a sportsbook side with no posted odds (priced at -110), or a pick'em book whose payouts aren't confirmed yet (estimated until your slips there show what it pays). Those numbers estimate the shape of an edge rather than its size. ${pct >= 50 ? 'Most of this board is unpriced, so read the headline average EV as provisional.' : 'The majority of the board is priced from real numbers.'}">${pct >= 50 ? '⚠ ' : ''}<b>${assumed}</b>/${priced.length} assumed price</span>`;
+        return `<span class="bpx-item${pct >= 50 ? ' warn' : ''}" title="${assumed} of ${priced.length} priced picks rest on an assumed price: a sportsbook side with no posted odds (priced at -110), or a pick'em book whose payouts aren't confirmed yet (estimated until your slips there show what it pays). Those numbers estimate the shape of an edge rather than its size. ${pct >= 50 ? 'Most of this board is unpriced, so read the headline average EV as provisional.' : 'The majority of the board is priced from real numbers.'}">${pct >= 50 ? `${LINE_ICON.warn} ` : ''}<b>${assumed}</b>/${priced.length} assumed price</span>`;
       })()
     }
     </div>`;
@@ -19009,7 +19009,7 @@ function renderBestPicks(container: HTMLElement, renderSeq = 0): Promise<void> {
       }).join('');
       const heavy = v.picks.length >= 3;
       return `<div class="bpfr-fight${heavy ? ' heavy' : ''}">
-        <div class="bpfr-head"><span class="bpfr-name">${v.label}</span>${corrChip}<span class="bpfr-count" title="${v.picks.length} of the ${shown.length} picks on the board ride on this one fight (${overN} over, ${underN} under)">${heavy ? '⚠ ' : ''}${v.picks.length} picks</span></div>
+        <div class="bpfr-head"><span class="bpfr-name">${v.label}</span>${corrChip}<span class="bpfr-count" title="${v.picks.length} of the ${shown.length} picks on the board ride on this one fight (${overN} over, ${underN} under)">${heavy ? `${LINE_ICON.warn} ` : ''}${v.picks.length} picks</span></div>
         <div class="bpfr-legs">${legs}</div>
       </div>`;
     }).join('');
@@ -19082,7 +19082,7 @@ function renderBestPicks(container: HTMLElement, renderSeq = 0): Promise<void> {
       ${avgEv != null ? `<span class="bpv-ev ${avgEv > 0 ? 'pos' : 'neg'}" title="Mean calibrated EV across the ${evs.length} priced picks. Not a return estimate — the average edge you're taking.">avg EV <b>${avgEv > 0 ? '+' : ''}${avgEv.toFixed(1)}%</b></span>` : ''}
       <span class="bpv-sep"></span>
       ${flagged > 0
-        ? `<button class="bpv-flag" data-bp-flaggedonly="1" title="${flagged} pick(s) carry a caveat — projection opposing its own lean, a volume over needing rounds, or negative EV. Click to review only those.">⚠ ${flagged} need review</button>`
+        ? `<button class="bpv-flag" data-bp-flaggedonly="1" title="${flagged} pick(s) carry a caveat — projection opposing its own lean, a volume over needing rounds, or negative EV. Click to review only those.">${LINE_ICON.warn} ${flagged} need review</button>`
         : `<span class="bpv-clean" title="No pick carries a caveat">✓ all clean</span>`}
       ${negEv > 0 ? `<span class="bpv-neg" title="${negEv} pick(s) price below breakeven — the model likes the signal, the odds don't pay for it">${negEv} −EV</span>` : ''}
       ${inversions > 0
@@ -19189,7 +19189,7 @@ function renderBestPicks(container: HTMLElement, renderSeq = 0): Promise<void> {
       const g = groups.get(k)!;
       const lines = g.map(({ f, m, dir }) => {
         const stat = m.src === 'ss_r1' ? 'R1 SS' : m.src.toUpperCase();
-        const flag = !m.clean ? `<span class="bpbb-flag" title="${m.projConflict ? 'Projection opposes this lean' : m.needsRounds ? 'Volume over against a finisher — needs rounds' : 'Negative EV at the posted price'}">⚠</span>` : '';
+        const flag = !m.clean ? `<span class="bpbb-flag" title="${m.projConflict ? 'Projection opposes this lean' : m.needsRounds ? 'Volume over against a finisher — needs rounds' : 'Negative EV at the posted price'}">${LINE_ICON.warn}</span>` : '';
         return `<div class="bpbb-line" data-jump="${f.name}" title="Jump to ${prettyName(f.name)}'s card">
           <span class="bpbb-dir ${dir}">${dir.toUpperCase()}</span>
           <span class="bpbb-name">${prettyName(f.name)}</span>
@@ -19264,7 +19264,7 @@ function renderBestPicks(container: HTMLElement, renderSeq = 0): Promise<void> {
     }
     const sharedFightCount = [...slateFightCounts.values()].filter(c => c > 1).length;
     const sharedWarn = sharedFightCount > 0
-      ? `<span class="bps-warn" title="Legs marked ⚠ below come from the same fight — one result swings multiple legs at once">⚠ ${sharedFightCount} shared fight${sharedFightCount === 1 ? '' : 's'}</span>`
+      ? `<span class="bps-warn" title="Legs marked with the warning sign below come from the same fight — one result swings multiple legs at once">${LINE_ICON.warn} ${sharedFightCount} shared fight${sharedFightCount === 1 ? '' : 's'}</span>`
       : '';
     const presentBooks = BP_SLATE_BOOK_ORDER.filter(b => groups.has(b));
     const bookTallies = presentBooks.map(b => `<span class="bps-tally-book plat-${b}">${BP_SLATE_BOOK_ABBR[b]} ${groups.get(b)!.length}</span>`).join('');
@@ -19280,7 +19280,7 @@ function renderBestPicks(container: HTMLElement, renderSeq = 0): Promise<void> {
         const key = p.key || `${p.name}|${p.dir.toLowerCase()}|${p.source}`;
         const fk = slateFightKeyOf(p);
         const corrWarn = fk && (slateFightCounts.get(fk) || 0) > 1
-          ? ` <span class="bps-corr" title="Another checked leg comes from this same fight — correlated legs on one slip">⚠</span>`
+          ? ` <span class="bps-corr" title="Another checked leg comes from this same fight — correlated legs on one slip">${LINE_ICON.warn}</span>`
           : '';
         // GLOW-UP 170: ○ PLACE ↔ ● PLACED toggle per leg; a placed leg loses
         // its ✕ (un-place first) so removal is always a deliberate two-step.
@@ -19306,7 +19306,7 @@ function renderBestPicks(container: HTMLElement, renderSeq = 0): Promise<void> {
             // prices the fight short (PrizePicks posts a lower FT line than
             // Underdog on the same fight, and the lowest overstated it).
             const ft = ftLines.length ? Math.max(...ftLines) : null;
-            if (ft != null && ft <= 9.5) parts.push(`<span class="bps-ck bad" title="Every book posting fight time prices this fight at ${ft} minutes or less (${ftLines.join(' / ')}). An FP OVER needs time: early finishes are the most common way an FP OVER misses.">⚠ short fight · FT ≤ ${ft}</span>`);
+            if (ft != null && ft <= 9.5) parts.push(`<span class="bps-ck bad" title="Every book posting fight time prices this fight at ${ft} minutes or less (${ftLines.join(' / ')}). An FP OVER needs time: early finishes are the most common way an FP OVER misses.">${LINE_ICON.warn} short fight · FT ≤ ${ft}</span>`);
           }
           const body = parts.filter(Boolean).join('');
           return body ? `<div class="bps-check">${body}</div>` : '';
@@ -21261,7 +21261,7 @@ function weakOverChipHtml(f: AnalyzerFighter, lean: LeanResult | null | undefine
   if (!lean || lean.lean !== 'over') return '';
   const why = weakOverReasons(f, stat, line, platform);
   if (!why.length) return '';
-  return `<span class="bp-weakover" title="Weak over: ${why.join('; ')}. Overs with any of these hit 30% on real 2026 lines against 46% without and 34-37% vs 40-44% on past fights since 2017 (style caveats from 718 applied). The lean keeps its side.">⚠ WEAK OVER</span>`;
+  return `<span class="bp-weakover" title="Weak over: ${why.join('; ')}. Overs with any of these hit 30% on real 2026 lines against 46% without and 34-37% vs 40-44% on past fights since 2017 (style caveats from 718 applied). The lean keeps its side.">${LINE_ICON.warn} WEAK OVER</span>`;
 }
 
 // 627 · THIN OVER. FP, SS and TD overs below 62 confidence that no shipped rule

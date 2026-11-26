@@ -60389,6 +60389,8 @@ html:not(#_):not(#__) body .ies.bp-prelines { max-width: 620px; gap: 10px; }
 .overflow-item:hover .oi, .overflow-item:focus-visible .oi { opacity: 1; }
 .overflow-item-danger .oi { color: var(--red, #ff5b78); }
 .inbox-badge .lic { width: 1.1em; height: 1.1em; vertical-align: -0.2em; }
+/* GLOW-UP 950 — AI Best Picks: every ⚠ flag (CHECK LINE, WEAK OVER, NEWS, PROJ SAYS, need review, RETRAIN…) draws the warning triangle. */
+:is(.bp-edge-suspect, .bp-weakover, .bp-flag-news, .bp-dur-split, .bp-proj-split, .bpv-flag, .tc-warn, .bpc-severe, .bp-placed-conflict, .bps-warn, .bps-ck, .bra-k) > .lic { width: 1.15em; height: 1.15em; }
 /* GLOW-UP 949 — the SS verdict chip, Rival models dissent, Stat split and the paired-props chip: line icons in place of ⚔ ⚠. */
 :is(.verdict-chip, .conflict-warn, .fight-spine-corr) > .lic { width: 1.15em; height: 1.15em; }
 .fight-spine-corr > .lic { stroke-width: 2.1; }
