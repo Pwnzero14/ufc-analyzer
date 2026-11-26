@@ -60295,6 +60295,18 @@ html:not(#_):not(#__) body .ies.bp-prelines { max-width: 620px; gap: 10px; }
 }
 .bp-prelines .bpp-fetch:hover { background: linear-gradient(180deg, rgba(248,198,74,.28), rgba(248,198,74,.1)); }
 .bp-prelines .bpp-fetch:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+/* ═══ GLOW-UP 927 — Line icons in the top bar and tabs ════════════════════
+   One stroke set in place of emoji (⚡ 📺 📝 ✏️ 🔗 🎟 🎞 📈 📍 🕒), so the icons
+   take the button's colour and look the same on every OS. */
+.lic {
+  width: 1.1em; height: 1.1em; flex: none; vertical-align: -0.18em;
+  fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round;
+}
+#autoScrapeIcon { display: inline-flex; vertical-align: -0.18em; }
+#autoScrapeIcon .lic { vertical-align: 0; }
+.tab-btn .lic { width: 1em; height: 1em; margin-right: 2px; opacity: .85; }
+.tab-btn.active .lic, .tab-btn:hover .lic { opacity: 1; }
+.status-chunk .lic { width: 1em; height: 1em; margin-right: 4px; opacity: .8; }
 </style>
 </head>
 <body>
@@ -60335,11 +60347,11 @@ html:not(#_):not(#__) body .ies.bp-prelines { max-width: 620px; gap: 10px; }
       <span id="extLabel" class="ext-label-muted">No extension data</span><span id="openingLinesCount" style="font-size:10px;color:var(--text-muted);margin-left:4px"></span>
     </div>
     <button class="btn btn-ghost auto-fetch-btn" id="autoScrapeBtn" title="Auto-opens Pick6 + Underdog tabs, scrapes lines, and loads them automatically">
-      <span id="autoScrapeIcon">⚡</span> AUTO-FETCH LINES
+      <span id="autoScrapeIcon"><svg class="lic" viewBox="0 0 24 24" aria-hidden="true"><path d="M13 2 4 14h7l-1 8 9-12h-7l1-8z"/></svg></span> AUTO-FETCH LINES
     </button>
     <button class="btn update-ready-btn" id="updateReadyBtn" type="button" hidden>↻ UPDATE READY</button>
-    <button class="fight-night-chip" id="fightNightChip" type="button" hidden>📺 <span class="fnc-label">FIGHT NIGHT</span> <span class="fnc-n"></span></button>
-    <button class="grade-chip" id="gradeChip" type="button" hidden>📝 <span class="gc-label">LAST CARD</span> <span class="gc-v"></span></button>
+    <button class="fight-night-chip" id="fightNightChip" type="button" hidden><svg class="lic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16v11H4z"/><path d="M8 3l4 4 4-4"/></svg> <span class="fnc-label">FIGHT NIGHT</span> <span class="fnc-n"></span></button>
+    <button class="grade-chip" id="gradeChip" type="button" hidden><svg class="lic" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4h6v3H9z"/><path d="M7 5H5v16h14V5h-2"/><path d="M9 14l2 2 4-4"/></svg> <span class="gc-label">LAST CARD</span> <span class="gc-v"></span></button>
     <button class="btn btn-ghost refresh-btn" id="refreshBtn">
       <span id="refreshIcon">↻</span> Refresh
     </button>
@@ -60487,7 +60499,7 @@ html:not(#_):not(#__) body .ies.bp-prelines { max-width: 620px; gap: 10px; }
     <input type="text" id="fighterSearch" class="search-input search-wide" placeholder="Search fighters, events, or configs" title="Search by name, or filter with operators: conf:70+ · lean:over · td:under · split:yes" autocomplete="off">
   </div>
   <div class="filter-bar-actions">
-    <button id="manualEntryBtn" class="manual-entry-btn">✏️ BETR LINES</button>
+    <button id="manualEntryBtn" class="manual-entry-btn"><svg class="lic" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 4l5 5L9 20H4v-5L15 4z"/><path d="M13 6l5 5"/></svg> BETR LINES</button>
   </div>
 </div>
 <!-- Pick6 crawl diagnostic (2026-09-17) — shown only while a recent crawl record exists -->
@@ -60531,17 +60543,17 @@ html:not(#_):not(#__) body .ies.bp-prelines { max-width: 620px; gap: 10px; }
     <button class="tab-btn active" data-view="all">All Fighters <span class="tab-count" id="tabCountAll">—</span></button>
     <button class="tab-btn" data-view="over">▲ Lean Over <span class="tab-count" id="tabCountOver">—</span></button>
     <button class="tab-btn" data-view="under">▼ Lean Under <span class="tab-count" id="tabCountUnder">—</span></button>
-    <button class="tab-btn tab-btn-primary" data-view="bestpicks">⚡ AI Best Picks <span class="tab-count" id="tabCountBestPicks">—</span></button>
-    <button class="tab-btn" data-view="parlaylab">🔗 Parlay Lab</button>
-    <button class="tab-btn" data-view="mybets" title="Your bets: Card Exposure, Placed and Parlay ledgers, Bankroll (6)">🎟 My Bets</button>
-    <button class="tab-btn tab-tape" id="tapeTabBtn" type="button" title="The FightingStats tape index for the card: every bout of every fighter, searchable, with film (GLOW-UP 633)">🎞 Tape</button>
+    <button class="tab-btn tab-btn-primary" data-view="bestpicks"><svg class="lic" viewBox="0 0 24 24" aria-hidden="true"><path d="M13 2 4 14h7l-1 8 9-12h-7l1-8z"/></svg> AI Best Picks <span class="tab-count" id="tabCountBestPicks">—</span></button>
+    <button class="tab-btn" data-view="parlaylab"><svg class="lic" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></svg> Parlay Lab</button>
+    <button class="tab-btn" data-view="mybets" title="Your bets: Card Exposure, Placed and Parlay ledgers, Bankroll (6)"><svg class="lic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8a2 2 0 0 0 0 4v0a2 2 0 0 1 0 4v2h18v-2a2 2 0 0 1 0-4 2 2 0 0 1 0-4V6H3z"/><path d="M14 6v12"/></svg> My Bets</button>
+    <button class="tab-btn tab-tape" id="tapeTabBtn" type="button" title="The FightingStats tape index for the card: every bout of every fighter, searchable, with film (GLOW-UP 633)"><svg class="lic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16v16H4z"/><path d="M8 4v16M16 4v16M4 9h4M4 15h4M16 9h4M16 15h4"/></svg> Tape</button>
     <div class="data-tabs-wrap">
       <button class="tab-btn data-tabs-trigger" id="dataTabsTrigger" type="button" aria-haspopup="menu" aria-expanded="false" title="Calibration and Archive views">
         <span id="dataTabsLabel">Data</span>
         <span class="data-tabs-caret" aria-hidden="true">▾</span>
       </button>
       <div class="data-tabs-popover" id="dataTabsPopover" role="menu" hidden>
-        <button class="tab-btn" data-view="calibration">📈 Calibration</button>
+        <button class="tab-btn" data-view="calibration"><svg class="lic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 17l6-6 4 4 8-8"/><path d="M15 7h6v6"/></svg> Calibration</button>
         <button class="tab-btn" data-view="archive">Archive</button>
       </div>
     </div>
