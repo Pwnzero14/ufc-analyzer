@@ -60240,6 +60240,21 @@ html:not(#_):not(#__) .fvl-strip > .fvl-rule { left: 0; right: 0; }
   html:not(.is-phone-web):not(#_):not(#__) body .fight-pair:not(:has(> .fighter-row.expanded)) > .fighter-row > .fighter-main > .platform-lines { grid-row: 4; }
 }
 
+/* GLOW-UP 924 — command palette hint beside the search box */
+.filter-bar-center { display: flex; align-items: center; gap: 8px; }
+.cmd-hint {
+  display: inline-flex; align-items: center; gap: 6px; flex: none;
+  height: 28px; padding: 0 8px 0 10px; border-radius: 6px; cursor: pointer;
+  background: rgba(94, 229, 224, 0.06); border: 1px solid rgba(94, 229, 224, 0.22);
+  color: var(--text-muted); font-family: 'JetBrains Mono', monospace; font-size: 10px; letter-spacing: 0.06em; text-transform: uppercase;
+  transition: border-color 0.15s ease, color 0.15s ease, background 0.15s ease;
+}
+.cmd-hint:hover, .cmd-hint:focus-visible { color: #cfeffd; border-color: rgba(94, 229, 224, 0.55); background: rgba(94, 229, 224, 0.12); outline: none; }
+.cmd-hint-keys {
+  padding: 2px 6px; border-radius: 4px; color: #e6f6ff; font-weight: 700; letter-spacing: 0.04em; text-transform: none;
+  background: rgba(255, 255, 255, 0.06); border: 1px solid rgba(255, 255, 255, 0.14); border-bottom-width: 2px;
+}
+@media (max-width: 900px) { .cmd-hint { display: none; } }
 /* ═══ GLOW-UP 923 — Cancel fight moves into a ⋯ menu, with Undo ════════════
    The red "× Cancel fight" beside every fight label is now a quiet ⋯ button
    that opens a one-item menu; the confirming toast carries an Undo. */
@@ -60508,6 +60523,8 @@ html:not(#_):not(#__) body .ies.bp-prelines { max-width: 620px; gap: 10px; }
          used to carry moves to the title so the operators stay discoverable rather
          than being deleted along with the truncation. -->
     <input type="text" id="fighterSearch" class="search-input search-wide" placeholder="Search fighters, events, or configs" title="Search by name, or filter with operators: conf:70+ · lean:over · td:under · split:yes" autocomplete="off">
+    <!-- GLOW-UP 924: the command palette's shortcut, on screen -->
+    <button type="button" id="cmdPaletteHint" class="cmd-hint"><span class="cmd-hint-label">Jump to</span><span class="cmd-hint-keys">Ctrl K</span></button>
   </div>
   <div class="filter-bar-actions">
     <button id="manualEntryBtn" class="manual-entry-btn"><svg class="lic" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 4l5 5L9 20H4v-5L15 4z"/><path d="M13 6l5 5"/></svg> BETR LINES</button>
@@ -61074,7 +61091,7 @@ html:not(#_):not(#__) body .ies.bp-prelines { max-width: 620px; gap: 10px; }
     <div class="kbd-help-title">⌨ Keyboard Shortcuts</div>
     <div class="kbd-help-row"><span class="kbd-key">/</span> Focus search</div>
     <div class="kbd-help-row"><span class="kbd-key">1</span>–<span class="kbd-key">6</span> All · Over · Under · Best Picks · Parlay · My Bets</div>
-    <div class="kbd-help-row"><span class="kbd-key">K</span> Quick search: fighters, screens, sections, actions</div>
+    <div class="kbd-help-row"><span class="kbd-key">K</span> or <span class="kbd-key">Ctrl K</span> Quick search: fighters, screens, sections, tools</div>
     <div class="kbd-help-row"><span class="kbd-key">←</span> <span class="kbd-key">→</span> Previous / next fight (while a fight is open)</div>
     <div class="kbd-help-row"><span class="kbd-key">?</span> Toggle this help</div>
     <div class="kbd-help-row"><span class="kbd-key">Esc</span> Close</div>

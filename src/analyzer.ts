@@ -23758,6 +23758,25 @@ const DATA_SECTION_LABELS: Record<string, string> = {
 // itself is unchanged.
 const MY_BETS_SECTIONS = ['bet-check', 'card-exposure', 'placed-ledger', 'parlay-ledger', 'bankroll', 'season-buckets', 'vs-board', 'vs-model', 'why-tags', 'same-fight-score'];
 /** Every Archive / Calibration section the quick search can open: id, title, screen. */
+/** GLOW-UP 924 — how well a palette query matches a label: 0 = no match.
+ *  Whole label start 100 · a word start 80 · initials ("rt" → Rule tester) 70 ·
+ *  anywhere 50 · letters in order ("rltst") 10. */
+function paletteScore(q: string, label: string): number {
+  const l = label.toLowerCase();
+  if (!q || !l) return 0;
+  if (l.startsWith(q)) return 100;
+  const words = l.split(/[^a-z0-9]+/).filter(Boolean);
+  if (words.some(w => w.startsWith(q)) || l.includes(` ${q}`)) return 80;
+  if (q.length >= 2 && !q.includes(' ') && words.map(w => w[0]).join('').startsWith(q)) return 70;
+  if (l.includes(q)) return 50;
+  if (q.length >= 3 && !q.includes(' ')) {
+    let i = 0;
+    for (const ch of l) if (ch === q[i]) i++;
+    if (i === q.length) return 10;
+  }
+  return 0;
+}
+
 const PALETTE_SECTIONS: Array<[string, string, string]> = [
   ['bet-check', 'Bet Check', 'mybets'], ['card-exposure', 'Card Exposure', 'mybets'], ['placed-ledger', 'My Placed Ledger', 'mybets'], ['parlay-ledger', 'My Parlay Ledger', 'mybets'],
   ['bankroll', 'Bankroll', 'mybets'], ['season-buckets', 'Season by Bucket', 'mybets'], ['vs-board', 'You vs the Board', 'mybets'], ['vs-model', 'You vs the Model', 'mybets'], ['why-tags', 'Why I Took It', 'mybets'],
@@ -57551,9 +57570,18 @@ function initAnalyzerCore(): void {
       ['backupStorageBtn', '💾', 'Backup', 'download storage'], ['backupTidyBtn', '🧹', 'Tidy backups', 'delete old'],
       ['cardCaptureBtn', '🎬', 'Save card capture', 'card night pages replay ufcstats scorecards'],
       ['restoreStorageBtn', '📥', 'Restore backup', 'import storage'],
+      // 924: tools that were on the More menu but not here.
+      ['ruleTestBtn', '🧪', 'Rule tester', 'test rule archive playbook condition backtest'],
+      ['tapeIndexBtn', '🎞', 'Tape index', 'fightingstats film bouts video tape'],
+      ['autoScrapeBtn', '⚡', 'Auto-fetch lines', 'fetch scrape pick6 underdog prizepicks refresh lines'],
+      ['refreshBtn', '↻', 'Refresh board', 'reload rebuild'],
     ];
     const out: PaletteCmd[] = screens.map(([v, icon, label, words]) => ({ key: `v:${v}`, icon, label, meta: 'SCREEN', words, run: tab(v) }));
     for (const [id, icon, label, words] of actions) if (shown(id)) out.push({ key: `a:${id}`, icon, label, meta: 'ACTION', words, run: clickId(id) });
+    // 924: Slate Check, while the board shows it.
+    if (document.getElementById('qaMiniVerdict')) {
+      out.push({ key: 'a:slate', icon: '✓', label: 'Slate Check', meta: 'ACTION', words: 'ready lines coverage stale blockers status', run: () => { if (_statusOpen !== 'slate') openStatusPane('slate'); window.scrollTo({ top: 0, behavior: 'smooth' }); } });
+    }
     // 576 — the Prop Radar, while its chip shows (the board, with lines posted).
     if (document.querySelector<HTMLElement>('.ss-chip[data-pane="radar"]')?.hidden === false) {
       out.push({ key: 'a:radar', icon: '📡', label: 'Prop Radar', meta: 'ACTION', words: 'every prop grid leans card overview', run: () => { if (_statusOpen !== 'radar') openStatusPane('radar'); window.scrollTo({ top: 0, behavior: 'smooth' }); } });
@@ -57568,29 +57596,66 @@ function initAnalyzerCore(): void {
     return out;
   };
   let paletteRun: Array<() => void> = [];
+  // GLOW-UP 924 — the last few things opened come back first on an empty box.
+  const RECENT_KEY = 'cmd_palette_recent_v1';
+  const readRecent = (): string[] => { try { const v = JSON.parse(localStorage.getItem(RECENT_KEY) || '[]'); return Array.isArray(v) ? v.filter((x) => typeof x === 'string').slice(0, 5) : []; } catch { return []; } };
+  const noteRecent = (key: string): void => { try { localStorage.setItem(RECENT_KEY, JSON.stringify([key, ...readRecent().filter(k => k !== key)].slice(0, 5))); } catch { /* private window: no recents */ } };
+  const paletteKeys: string[] = [];
   const renderPalette = (q: string): void => {
     if (!cmdResults) return;
     const ql = q.trim().toLowerCase();
-    const fighters = allFighters
-      .filter(f => !ql || f.name.toLowerCase().includes(ql) || (f.opponent || '').toLowerCase().includes(ql))
+    const recent = ql ? [] : readRecent();
+    const fighters = (ql
+      ? allFighters.map((f, i) => ({ f, i, s: Math.max(paletteScore(ql, f.name), paletteScore(ql, f.opponent || '') >= 50 ? 1 : 0) }))
+          // Fighters need a real match: letters-in-order hits names too easily ("rule" ⊂ Akbar Abdullaev).
+          .filter(x => x.s === 1 || x.s >= 50).sort((a, b) => b.s - a.s || a.i - b.i).map(x => x.f)
+      : allFighters.filter(f => !recent.includes(`f:${f.name}`)))
       .slice(0, ql ? 8 : 12);
-    // A name match ranks above a keyword match ("placed" → My Placed Ledger before My Bets).
-    const cmds = paletteCmds().filter(c => ql
-      ? ql.split(/\s+/).every(w => `${c.label} ${c.words} ${c.meta}`.toLowerCase().includes(w))
-      : c.meta === 'SCREEN' || ['a:addBetBtn', 'a:fightNightBtn', 'a:lineShopBtn', 'a:reportCardBtn'].includes(c.key))
-      .map((c, i) => ({ c, i, r: ql && c.label.toLowerCase().includes(ql) ? 0 : 1 }))
-      .sort((x, y) => x.r - y.r || x.i - y.i).map(x => x.c)
+    // 924: ranked by how well the label matches (start, word start, initials such as
+    // "rt" for Rule tester, then anywhere), and the keywords still count.
+    const cmds = paletteCmds()
+      .map((c, i) => ({ c, i, s: ql ? Math.max(paletteScore(ql, c.label), ql.split(/\s+/).every(w => `${c.label} ${c.words} ${c.meta}`.toLowerCase().includes(w)) ? 3 : 0) : 0 }))
+      .filter(x => ql ? x.s > 0 : (!recent.includes(x.c.key) && (x.c.meta === 'SCREEN' || ['a:addBetBtn', 'a:fightNightBtn', 'a:lineShopBtn', 'a:ruleTestBtn'].includes(x.c.key))))
+      .sort((x, y) => y.s - x.s || x.i - y.i).map(x => x.c)
       .slice(0, ql ? 10 : 12);
     // Typing a name puts fighters first; anything else, the screens and actions.
-    const fighterFirst = !!ql && fighters.length > 0 && fighters.some(f => f.name.toLowerCase().startsWith(ql) || f.name.toLowerCase().includes(` ${ql}`));
+    const bestCmd = ql ? Math.max(0, ...cmds.map(c => paletteScore(ql, c.label))) : 0;
+    const bestFighter = ql ? Math.max(0, ...fighters.map(f => paletteScore(ql, f.name))) : 0;
+    const fighterFirst = !!ql && fighters.length > 0 && bestFighter > bestCmd;
     paletteRun = [];
+    paletteKeys.length = 0;
+    // Recents (empty box only), in the order they were last opened.
+    const allCmds = recent.length ? paletteCmds() : [];
+    const recentHtml = recent.map((k) => {
+      if (k.startsWith('f:')) {
+        const f = allFighters.find(x => `f:${x.name}` === k);
+        if (!f) return '';
+        const name = f.name;
+        paletteRun.push(() => jumpToFighterCard(name)); paletteKeys.push(k);
+        return `
+      <div class="cmd-item cmd-item-cmd" data-i="${paletteRun.length - 1}">
+        <span class="cmd-item-icon" aria-hidden="true">🥊</span>
+        <span class="cmd-item-name">${prettyName(name)}</span>
+        <span class="cmd-item-meta">RECENT · FIGHTER</span>
+      </div>`;
+      }
+      const c = allCmds.find(x => x.key === k);
+      if (!c) return '';
+      paletteRun.push(c.run); paletteKeys.push(k);
+      return `
+      <div class="cmd-item cmd-item-cmd" data-i="${paletteRun.length - 1}">
+        <span class="cmd-item-icon" aria-hidden="true">${c.icon}</span>
+        <span class="cmd-item-name">${c.label}</span>
+        <span class="cmd-item-meta">RECENT · ${c.meta}</span>
+      </div>`;
+    }).join('');
     const fighterHtml = fighters.map((f) => {
       const cl = f.lean?.lean;
       const leanChip = (cl === 'over' || cl === 'under') && f.lean?.conf
         ? `<span class="cmd-item-lean ${cl}">${cl === 'over' ? '▲' : '▼'} ${f.lean.conf}%</span>`
         : '';
       const name = f.name;
-      paletteRun.push(() => jumpToFighterCard(name));
+      paletteRun.push(() => jumpToFighterCard(name)); paletteKeys.push(`f:${name}`);
       return `
       <div class="cmd-item" data-name="${f.name}" data-i="${paletteRun.length - 1}">
         <span class="bp-avatar bp-avatar-sm"><span class="bp-avatar-flag">${f.db?.country || '🥊'}</span><img class="bp-avatar-img" data-name="${f.name}" alt="" /></span>
@@ -57599,7 +57664,7 @@ function initAnalyzerCore(): void {
       </div>`;
     }).join('');
     const cmdHtml = cmds.map((c) => {
-      paletteRun.push(c.run);
+      paletteRun.push(c.run); paletteKeys.push(c.key);
       return `
       <div class="cmd-item cmd-item-cmd" data-i="${paletteRun.length - 1}">
         <span class="cmd-item-icon" aria-hidden="true">${c.icon}</span>
@@ -57607,15 +57672,21 @@ function initAnalyzerCore(): void {
         <span class="cmd-item-meta">${c.meta}</span>
       </div>`;
     }).join('');
-    const html = fighterFirst ? fighterHtml + cmdHtml : cmdHtml + fighterHtml;
+    const html = recentHtml + (fighterFirst ? fighterHtml + cmdHtml : cmdHtml + fighterHtml);
     cmdResults.innerHTML = html || '<div class="cmd-item-empty">Nothing matches</div>';
     const items = Array.from(cmdResults.querySelectorAll<HTMLElement>('.cmd-item'));
     cmdSel = Math.min(cmdSel, Math.max(0, items.length - 1));
     items[cmdSel]?.classList.add('sel');
     hydrateAvatarImgs(cmdResults);
     items.forEach(el => {
-      el.addEventListener('click', () => { closePalette(); paletteRun[Number(el.dataset['i'])]?.(); });
+      el.addEventListener('click', () => { runPaletteItem(Number(el.dataset['i'])); });
     });
+  };
+  const runPaletteItem = (i: number): void => {
+    closePalette();
+    const k = paletteKeys[i];
+    if (k) noteRecent(k);
+    paletteRun[i]?.();
   };
   (window as any).__openPalette = (): void => openPalette();
   const openPalette = (): void => {
@@ -57639,10 +57710,19 @@ function initAnalyzerCore(): void {
     else if (ev.key === 'ArrowUp') { ev.preventDefault(); movePaletteSel(-1); }
     else if (ev.key === 'Enter') {
       const sel = cmdResults?.querySelectorAll<HTMLElement>('.cmd-item')[cmdSel];
-      if (sel?.dataset['i']) { closePalette(); paletteRun[Number(sel.dataset['i'])]?.(); }
+      if (sel?.dataset['i']) runPaletteItem(Number(sel.dataset['i']));
     } else if (ev.key === 'Escape') { closePalette(); }
   });
   cmdPalette?.addEventListener('click', (e) => { if (e.target === cmdPalette) closePalette(); });
+  // 924: the hint beside the search box says the shortcut and opens the palette.
+  const cmdHint = document.getElementById('cmdPaletteHint');
+  if (cmdHint) {
+    const mac = /Mac|iPhone|iPad/i.test(navigator.platform || navigator.userAgent || '');
+    const keys = cmdHint.querySelector('.cmd-hint-keys');
+    if (keys) keys.textContent = mac ? '⌘K' : 'Ctrl K';
+    cmdHint.title = `Jump to any fighter, screen, section or tool (${mac ? '⌘K' : 'Ctrl+K'}, or K)`;
+    cmdHint.addEventListener('click', () => openPalette());
+  }
 
   // ── Keyboard shortcuts: "/" search, 1-5 views, "?" help overlay ───────────
   const kbdHelp = document.getElementById('kbdHelp');
@@ -57651,6 +57731,13 @@ function initAnalyzerCore(): void {
     const t = ev.target as HTMLElement | null;
     const typing = !!t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable);
     if (ev.key === 'Escape') { kbdHelp?.classList.add('is-hidden'); cmdPalette?.classList.add('is-hidden'); return; }
+    // GLOW-UP 924 — Ctrl+K (⌘K on a Mac) opens the palette from anywhere, the search
+    // box included, and closes it again. Bare K below still works off a text box.
+    if ((ev.ctrlKey || ev.metaKey) && !ev.altKey && !ev.shiftKey && (ev.key === 'k' || ev.key === 'K')) {
+      ev.preventDefault();
+      if (cmdPalette && !cmdPalette.classList.contains('is-hidden')) closePalette(); else openPalette();
+      return;
+    }
     if (typing || ev.ctrlKey || ev.metaKey || ev.altKey) return;
     if (ev.key === '/') {
       ev.preventDefault();

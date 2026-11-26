@@ -41,6 +41,11 @@ export const WHATS_NEW: WhatsNewEntry[] = [
     where: 'My Bets: the post-card digest toolbar',
   },
   {
+    id: '924', date: '2026-11-25', title: 'Quick search opens with Ctrl+K, and finds more',
+    text: 'The quick search box (press K) now also opens with Ctrl+K, or \u2318K on a Mac, even while you are typing in the search box, and the same keys close it. A Jump to button beside the search box shows the shortcut and opens it with a click. Rule tester, Tape index, Auto-fetch lines, Refresh and Slate Check are now in it. Matching is smarter: "rule" finds Rule tester, and initials work too, so "rt" finds Rule tester and "fn" finds Fight night. The last five things you opened come back at the top when the box is empty.',
+    where: 'Ctrl+K anywhere \u00b7 Jump to, beside the search box', open: '#cmdPaletteHint',
+  },
+  {
     id: '923', date: '2026-11-25', title: 'Cancel fight moves into a menu, with Undo',
     text: 'A red "× Cancel fight" button sat next to every fight label on the board, one slip away from hiding two fighters. Each label now has a quiet ⋯ button instead; Cancel fight is inside it, with a line saying what it does. After you cancel, the toast has an Undo button for six seconds, and the cancelled fights list still has Restore as before. The phone, which can\'t cancel fights, shows no ⋯.',
     where: 'Board: the ⋯ next to each fight label (laptop)',
