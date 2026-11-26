@@ -16,6 +16,11 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: '930', date: '2026-11-26', title: 'Research a fight before the books post',
+    text: 'Prep Mode shows saved estimated openers for fantasy points, significant strikes, round-one strikes and takedowns. Open the fight to see the same line markers and over counts as a posted prop, against both fighter history and opponent allowance. EST. means a prediction, not a book line. Missing forecasts stay blank.',
+    where: 'Fight Board > Prep Mode, on phone and desktop',
+  },
+  {
     id: '929', date: '2026-11-26', title: 'Best Picks before lines: book days no longer slip a week',
     text: 'The "usually first seen here" days on the empty Best Picks plate worked out each past card\'s fight day as the Saturday on or after its last line. A line that moved just after midnight on fight night made that the next Saturday, so a book could look 11 days early instead of 4. It now uses the card\'s saved event date when it has one, and otherwise treats the small hours of Sunday as Saturday.',
     where: 'AI Best Picks before any lines post (laptop)',
@@ -39,6 +44,11 @@ export const WHATS_NEW: WhatsNewEntry[] = [
     id: '925', date: '2026-11-25', title: 'Digest buttons say what they do',
     text: 'The post-card digest\'s toolbar used short codes: SZN, % and SLIM. They now read SEASON, % OF LINE and SLIM ROWS, so you don\'t have to hover to learn them. The keyboard shortcuts (s, p, l) are unchanged.',
     where: 'My Bets: the post-card digest toolbar',
+  },
+  {
+    id: '924', date: '2026-11-25', title: 'Quick search opens with Ctrl+K, and finds more',
+    text: 'The quick search box (press K) now also opens with Ctrl+K, or \u2318K on a Mac, even while you are typing in the search box, and the same keys close it. A Jump to button beside the search box shows the shortcut and opens it with a click. Rule tester, Tape index, Auto-fetch lines, Refresh and Slate Check are now in it. Matching is smarter: "rule" finds Rule tester, and initials work too, so "rt" finds Rule tester and "fn" finds Fight night. The last five things you opened come back at the top when the box is empty.',
+    where: 'Ctrl+K anywhere \u00b7 Jump to, beside the search box', open: '#cmdPaletteHint',
   },
   {
     id: '923', date: '2026-11-25', title: 'Cancel fight moves into a menu, with Undo',
