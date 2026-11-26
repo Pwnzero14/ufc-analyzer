@@ -16,6 +16,11 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: '944', date: '2026-11-26', title: 'Parlay Lab: line icons instead of 🎯 🎲',
+    text: 'The DK SGP FINDER and SAME-FIGHT FINDER titles in Parlay Lab, and the 🎲 lift chip on each same-fight pair, used colour emoji. They now use thin line icons in the same colour as their text: a target and a die. The engine column in the season stats gets the same die.',
+    where: 'Parlay Lab: the finder titles and the lift chip on each pair',
+  },
+  {
     id: '943', date: '2026-11-26', title: 'AI Best Picks: line icons instead of emoji',
     text: 'The strip titles in AI Best Picks (📊 STAT RECORD, 🧭 TRUST CHECK, 🔒 LOCKS, 🎟 TRUST SLIPS, 🐾 DOG PAIRS, ⛓ CORRELATED PAIRS), the 🏪 line-shop tag and BY BOOK button, and the ⏱ BET NOW / ⏳ WAIT tags used colour emoji. They now use the same thin line icons as the rest of the app, drawn in each label\'s own colour: bars, a compass, a padlock, a ticket, a paw, a chain link, a shop front, a clock and an hourglass.',
     where: 'AI Best Picks: strip titles, stack labels and the tags on each pick',
