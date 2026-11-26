@@ -16,6 +16,11 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: '934', date: '2026-11-26', title: 'Saved searches',
+    text: 'The search box takes filters like conf:70+ lean:under td:under, but it forgot them each time. Now a ☆ shows at the end of the box while you type. Click it to pin that search, up to 5. A ★ button beside the box then lists your pinned searches: click one to run it (click it again to clear) or × to unpin it. Each one is also in Ctrl+K. Esc in the box clears it. They are saved in this browser.',
+    where: 'The search box at the top of the board (laptop) · Ctrl+K',
+  },
+  {
     id: '933', date: '2026-11-26', title: 'Best Picks by keyboard',
     text: 'On AI Best Picks, press ↓ and ↑ to move a gold cursor down and up the picks, across both columns. Enter opens that fighter\'s card, A adds the pick to My Slate or takes it back out (the row\'s + button), and C copies its slip line. Esc clears the cursor. The cursor stays on the same pick when the list redraws. Press ? for the full list of shortcuts.',
     where: 'AI Best Picks (press 4), on a laptop',
