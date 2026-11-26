@@ -16,6 +16,11 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: '961', date: '2026-11-26', title: 'Book chip on a lean: a drawn tick, slash and cycle arrow',
+    text: 'The book chip in each lean panel (the one you tap to switch books, like Pick6 34.5) marked a book that takes the side with ✔ and one that doesn\'t with ⛔, and its 1/2 count ended in ⟳. ✔ can show as an emoji on an iPhone and ⛔ is a red emoji everywhere. The chip now draws a thin ringed tick, a ringed slash and a circular arrow in its own colour.',
+    where: 'Open any fighter: the green book chip under each lean, above the ▲ ▼ buttons',
+  },
+  {
     id: '960', date: '2026-11-26', title: 'Fighter page heads: drawn icons in place of ⚡ 📊 📈 🧠 📜 📋',
     text: 'The section heads on a fighter\'s page used emoji: ⚡ Leans, 📊 Stat Head-to-Head, 📈 Career Trend, 🧠 Matchup Models & Career, 📜 Decision History and 📋 Ending Report Card. Each now draws a thin line icon in the head\'s gold: a bolt, a bar chart, a rising line, a brain, a rewind clock and a clipboard. The SIGNAL ONLY button draws the bolt too, and a grid once it reads SHOW ALL.',
     where: 'Open any fighter: the heads down the page, and the SIGNAL ONLY button above the leans',

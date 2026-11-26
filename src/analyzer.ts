@@ -37753,10 +37753,10 @@ function buildPlacementChip(f: AnalyzerFighter, source: string, dir: string | nu
   const best = leanBestBook(f, source, dir);
   const blockedTxt = blocked.length ? ` · Blocked: ${blocked.join(', ')}` : '';
   if (best.book == null) {
-    return `<span class="place-chip blocked" title="No book takes this ${dir.toUpperCase()}${blockedTxt || ' (no line posted)'}">⛔ NO BOOK</span>`;
+    return `<span class="place-chip blocked" title="No book takes this ${dir.toUpperCase()}${blockedTxt || ' (no line posted)'}">${LINE_ICON.ban} NO BOOK</span>`;
   }
   const label = LEAN_BOOK_LABEL[best.book] || best.book;
-  return `<span class="place-chip ok" title="Best placeable entry for this ${dir.toUpperCase()}: ${label} ${best.line}${ok.length > 1 ? ` · Also takes it: ${ok.filter(o => !o.startsWith(label)).join(', ')}` : ''}${blockedTxt}">✔ ${label} ${best.line}</span>`;
+  return `<span class="place-chip ok" title="Best placeable entry for this ${dir.toUpperCase()}: ${label} ${best.line}${ok.length > 1 ? ` · Also takes it: ${ok.filter(o => !o.startsWith(label)).join(', ')}` : ''}${blockedTxt}">${LINE_ICON.check} ${label} ${best.line}</span>`;
 }
 
 // GLOW-UP 195 — the line-grid source keys → canonical book keys.
@@ -38066,9 +38066,9 @@ function buildBookPlacementControl(f: AnalyzerFighter, source: string, dir: 'ove
   return `<span class="book-place" data-book-place="${key.replace(/"/g, '&quot;')}">`
     + `<button type="button" class="place-chip book-cycle ${takes ? 'ok' : 'blocked'}${isBest ? ' is-best' : ''}"`
     + ` data-book-cycle="${key.replace(/"/g, '&quot;')}" title="${tip.replace(/"/g, '&quot;')}">`
-    + `${takes ? '✔' : '⛔'} ${label} ${cur.line}`
+    + `${takes ? LINE_ICON.check : LINE_ICON.ban} ${label} ${cur.line}`
     + `${isBest ? '<u>★</u>' : ''}`
-    + `${books.length > 1 ? `<i>${idx + 1}/${books.length} ⟳</i>` : ''}`
+    + `${books.length > 1 ? `<i>${idx + 1}/${books.length} ${LINE_ICON.spin}</i>` : ''}`
     + `</button>`
     + buildSidePicker(f, source, dir, cur.bk)
     + `</span>`;
@@ -47418,6 +47418,8 @@ const LINE_ICON = {
   brain: '<svg class="lic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5.2v14"/><path d="M12 5.2a2.7 2.7 0 0 0-5-1.2 3 3 0 0 0-2.7 4.3 3.1 3.1 0 0 0 .2 5.4 3 3 0 0 0 3.2 4.6A2.4 2.4 0 0 0 12 19.2"/><path d="M12 5.2a2.7 2.7 0 0 1 5-1.2 3 3 0 0 1 2.7 4.3 3.1 3.1 0 0 1-.2 5.4 3 3 0 0 1-3.2 4.6 2.4 2.4 0 0 1-4.3.9"/><path d="M8 11.5c1.6 0 2.9.9 3.4 2.3M16 11.5c-1.6 0-2.9.9-3.4 2.3"/></svg>',
   history: '<svg class="lic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.4-5.7L4 8.7"/><path d="M4 4v4.7h4.7"/><path d="M12 8v4.3l3 1.9"/></svg>',
   clipboard: '<svg class="lic" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4.5H5.5v16h13v-16H16"/><path d="M8.5 3h7v3h-7zM9 11h6M9 14.5h6M9 18h3.5"/></svg>',
+  // 961: the lean panel's book chip — ⛔ when the book doesn't take the side (✔ uses check, the ⟳ counter uses spin)
+  ban: '<svg class="lic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18z"/><path d="M5.6 5.6l12.8 12.8"/></svg>',
 } as const;
 
 /** 941: two-letter monogram for the avatar while there is no headshot (was a 🏴 placeholder flag). */
