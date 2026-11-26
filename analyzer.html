@@ -60389,6 +60389,13 @@ html:not(#_):not(#__) body .ies.bp-prelines { max-width: 620px; gap: 10px; }
 .overflow-item:hover .oi, .overflow-item:focus-visible .oi { opacity: 1; }
 .overflow-item-danger .oi { color: var(--red, #ff5b78); }
 .inbox-badge .lic { width: 1.1em; height: 1.1em; vertical-align: -0.2em; }
+/* GLOW-UP 966 — Model Rivalry's model cards keep the side and % (▼ UNDER, 70% · 50.7) in a 78px column beside the model name. In a narrow column, the phone's two-fighter view or a 1200px laptop, that didn't fit: each card ran past the panel and lost its right edge (on the phone, half of UNDER and the projection). Below 200px the side and % now drop under the note on one line, so the card fits. The cards' wrapper is the size container (inline styles are kept, since older rules match them). */
+.mr-panel .mr-cards { container-type: inline-size; }
+@container (max-width: 199px) {
+  .mr-cards > .mr-card { flex-direction: column; gap: 5px !important; }
+  .mr-cards .mr-card-side { min-width: 0 !important; text-align: left !important; display: flex; align-items: baseline; flex-wrap: wrap; gap: 2px 8px; }
+  .mr-cards .mr-card-side > div { margin-top: 0 !important; }
+}
 /* GLOW-UP 965 — the fighter page's paired panels (SS and CTRL Matchup Analyzer, UFCStats Career Data, Archetype Learner, Similar Opponent History, Opponent Activity Context, Lean Analysis, Model Rivalry) stop at 420px like every detail panel, but a theme rule gave them overflow: hidden, so whatever ran past 420px was cut off with no way to reach it. On a 1440px laptop that was up to 750px of a panel (more at 1200px): the opponent's half of the Matchup Analyzer and its Final Summary, the career panel's last rows and its View on UFCStats link, most of Similar Opponent History. They scroll now, like the history panels. On the phone an opened panel shows in full instead (web/phone.css). */
 .fighter-detail .detail-grid > .panel-pair > .detail-panel { overflow-x: hidden; overflow-y: auto; }
 /* GLOW-UP 964 — the fighter page's last emoji marks draw line icons: a reason that opens with the scout read (🔎), short notice (⚡) or a hot or cold streak (🔥 ❄️), the Loss methods ⚠ KO/TKO warning and the ↗ View on UFCStats link. Each lead keeps the emoji's colour cue. */
