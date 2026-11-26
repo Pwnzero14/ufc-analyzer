@@ -60244,6 +60244,72 @@ html:not(#_):not(#__) .fvl-strip > .fvl-rule { left: 0; right: 0; }
   background: rgba(255, 255, 255, 0.06); border: 1px solid rgba(255, 255, 255, 0.14); border-bottom-width: 2px;
 }
 @media (max-width: 900px) { .cmd-hint { display: none; } }
+/* ═══ GLOW-UP 923 — Cancel fight moves into a ⋯ menu, with Undo ════════════
+   The red "× Cancel fight" beside every fight label is now a quiet ⋯ button
+   that opens a one-item menu; the confirming toast carries an Undo. */
+html:not(#_):not(#__) .fight-group-header .fight-more-btn {
+  flex: none; display: inline-grid; place-items: center; width: 26px; height: 22px; padding: 0;
+  border: 1px solid transparent; border-radius: 6px; background: none; cursor: pointer;
+  font: 700 15px/1 'Space Grotesk', sans-serif; letter-spacing: .04em; color: var(--text3, #7d8db0);
+  opacity: .6; transition: opacity .15s, color .15s, border-color .15s, background .15s;
+}
+html:not(#_):not(#__) .fight-group-header .fight-more-btn:hover,
+html:not(#_):not(#__) .fight-group-header .fight-more-btn[aria-expanded="true"] { opacity: 1; color: var(--text, #e6ecff); border-color: rgba(120,160,220,.3); background: rgba(120,160,220,.08); }
+html:not(#_):not(#__) .fight-group-header .fight-more-btn:focus-visible { opacity: 1; outline: 2px solid var(--gold, #f8c64a); outline-offset: 2px; }
+.fight-menu {
+  position: fixed; z-index: 10050; min-width: 230px; padding: 6px; border-radius: 10px;
+  background: linear-gradient(170deg, rgba(20,26,44,.98), rgba(10,14,26,.99));
+  border: 1px solid rgba(120,160,220,.26); box-shadow: 0 14px 40px rgba(0,0,0,.6), inset 0 1px 0 rgba(255,255,255,.05);
+}
+.fight-menu-item {
+  display: grid; gap: 3px; width: 100%; padding: 9px 11px; border: 0; border-radius: 7px; background: none;
+  text-align: left; cursor: pointer; color: var(--text, #e6ecff);
+}
+.fight-menu-item:hover, .fight-menu-item:focus-visible { background: rgba(255,58,96,.1); outline: none; }
+.fight-menu-item .fm-label { font: 700 12px/1.2 'Space Grotesk', sans-serif; letter-spacing: .08em; text-transform: uppercase; color: var(--red, #ff3a60); }
+.fight-menu-item .fm-hint { font: 500 11px/1.35 'JetBrains Mono', monospace; color: var(--text3, #7d8db0); }
+.toast.has-action { display: inline-flex; align-items: center; gap: 14px; white-space: normal; }
+.toast .toast-action {
+  flex: none; padding: 5px 12px; border-radius: 6px; cursor: pointer;
+  border: 1px solid rgba(248,198,74,.55); background: rgba(248,198,74,.12); color: var(--gold, #f8c64a);
+  font: 700 11px/1 'JetBrains Mono', monospace; letter-spacing: .12em; text-transform: uppercase;
+}
+.toast .toast-action:hover { background: rgba(248,198,74,.22); }
+.toast .toast-action:focus-visible { outline: 2px solid var(--gold, #f8c64a); outline-offset: 2px; }
+.toast:not(.show) .toast-action { pointer-events: none; }
+.toast.has-action.show::after { animation-duration: var(--toast-ms, 3s); }
+/* ═══ GLOW-UP 926 — Best Picks before lines post ═══════════════════════════
+   The empty plate names the card, shows the day each book's lines usually
+   first show up (from the line archive), the auto-fetch schedule and a
+   Fetch lines now button (laptop). */
+html:not(#_):not(#__) body .ies.bp-prelines { max-width: 620px; gap: 10px; }
+.bp-prelines .bpp-sub { margin-top: 6px; font: 700 10px/1 'JetBrains Mono', monospace; letter-spacing: .16em; text-transform: uppercase; color: var(--text3); }
+.bp-prelines .bpp-books { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+.bp-prelines .bpp-book {
+  --bk: 140,180,255;
+  display: grid; gap: 3px; min-width: 96px; padding: 8px 12px 9px; border-radius: 3px 11px;
+  background: linear-gradient(180deg, rgba(var(--bk), .1), rgba(var(--bk), .03)); box-shadow: inset 0 0 0 1px rgba(var(--bk), .35), inset 0 2px 0 rgba(var(--bk), .6);
+  text-align: left;
+}
+.bp-prelines .bpp-book.plat-p6 { --bk: 77,176,255; }
+.bp-prelines .bpp-book.plat-ud { --bk: 157,136,255; }
+.bp-prelines .bpp-book.plat-pp { --bk: 255,120,190; }
+.bp-prelines .bpp-book.plat-betr { --bk: 94,229,160; }
+.bp-prelines .bpp-book.plat-dk { --bk: 120,220,90; }
+.bp-prelines .bpp-book b { font: 700 10px/1 'JetBrains Mono', monospace; letter-spacing: .12em; text-transform: uppercase; color: rgb(var(--bk)); }
+.bp-prelines .bpp-book span { font: 600 14px/1.2 'Space Grotesk', sans-serif; color: var(--text); }
+.bp-prelines .bpp-book i { font: 500 10px/1 'JetBrains Mono', monospace; font-style: normal; color: var(--text3); }
+.bp-prelines .bpp-book.late span { color: var(--gold); }
+.bp-prelines .bpp-foot { margin-top: 6px; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 10px 14px; }
+.bp-prelines .bpp-sched, .bp-prelines .bpp-note { font: 500 11.5px/1.4 'JetBrains Mono', monospace; color: var(--text2); }
+.bp-prelines .bpp-sched[hidden] { display: none; }
+.bp-prelines .bpp-fetch {
+  padding: 8px 14px; border-radius: 3px 11px; cursor: pointer; border: 1px solid rgba(248,198,74,.6);
+  background: linear-gradient(180deg, rgba(248,198,74,.18), rgba(248,198,74,.06)); color: var(--gold);
+  font: 700 11px/1 'JetBrains Mono', monospace; letter-spacing: .12em; text-transform: uppercase;
+}
+.bp-prelines .bpp-fetch:hover { background: linear-gradient(180deg, rgba(248,198,74,.28), rgba(248,198,74,.1)); }
+.bp-prelines .bpp-fetch:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
 </style>
 </head>
 <body>
