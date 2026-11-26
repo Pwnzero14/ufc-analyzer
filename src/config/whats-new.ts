@@ -21,6 +21,11 @@ export const WHATS_NEW: WhatsNewEntry[] = [
     where: 'AI Best Picks (press 4), on a laptop',
   },
   {
+    id: '932', date: '2026-11-26', title: 'Phone: digest toolbar fits again',
+    text: 'Since its buttons were spelled out (SEASON, % OF LINE, SLIM ROWS), the post-card digest toolbar no longer fit one phone row: the buttons ran into each other and ✓ read hung off the edge of the card. It now wraps onto a second row, with the copy and reset buttons kept small and ✓ read filling the rest.',
+    where: 'Phone: Bets, the post-card digest',
+  },
+  {
     id: '931', date: '2026-11-26', title: 'Line icons in the More menu',
     text: 'The ⋯ More menu still used colour emoji for each item (📺 🗓 🎙 🧪 🛒 📊 💾 🧹 📥 🎬 and more), so it looked busy next to the top bar\'s new line icons and the phone\'s bottom bar. Every item now has a thin gold line icon of the same width, so the labels line up; Reset lines keeps a red warning icon. On the phone the tiles get the same icons, a little larger.',
     where: '⋯ More menu (laptop and phone)',
