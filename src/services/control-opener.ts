@@ -4,6 +4,7 @@ import type { TapeRow } from './tape-index.js';
 type Style = 'grappler' | 'striker' | 'balanced';
 export interface ControlOpener {
   minutes: number;
+  rawSeconds?: number;
   source: 'model' | 'history' | 'regional';
   own: number;
   allowed: number;
@@ -64,10 +65,19 @@ export function controlOpener(own: Side, opp: Side, duration: number, tm: number
     source = 'regional';
   } else return null;
   const seconds = Math.round(minutes * 60);
-  return { minutes: Math.max(90, seconds) / 60, source, own: a.n, allowed: b.n };
+  return { minutes: Math.max(90, seconds) / 60, rawSeconds: seconds, source, own: a.n, allowed: b.n };
 }
 
 export function openerClock(minutes: number): string {
   const sec = Math.round(minutes * 60);
   return Math.floor(sec / 60) + ':' + String(sec % 60).padStart(2, '0');
+}
+
+export function controlFloorExplanation(e: ControlOpener): string {
+  const raw = e.rawSeconds;
+  if (raw == null || !Number.isInteger(raw) || raw < 0 || Math.max(90, raw) !== Math.round(e.minutes * 60))
+    return 'This prediction did not save a verifiable pre-floor estimate.';
+  const clock = openerClock(raw / 60);
+  return raw < 90 ? `Calculated ${clock}. The 1:30 minimum raised the estimate to 1:30.`
+    : `Calculated ${clock}. The 1:30 minimum did not change it.`;
 }
