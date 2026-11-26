@@ -21,6 +21,21 @@ export const WHATS_NEW: WhatsNewEntry[] = [
     where: 'Board on a laptop · ⚙ menu > Focus mode, or F',
   },
   {
+    id: '926', date: '2026-11-25', title: 'Best Picks before lines: when books post, and Fetch now',
+    text: 'Before any book posts lines, AI Best Picks showed one grey line. It now names the card and shows the day each book\'s lines usually first show up here (for example "Underdog Sun Nov 29, 6d out"), worked out from the line archive. It also gives the auto-fetch schedule ("Auto-fetch turns on a week out, from Sat Nov 28" or "every 4 hours, next at 8:36 PM") and a Fetch lines now button on the laptop. A book whose usual day has passed shows its day in gold.',
+    where: 'AI Best Picks, before lines post',
+  },
+  {
+    id: '925', date: '2026-11-25', title: 'Digest buttons say what they do',
+    text: 'The post-card digest\'s toolbar used short codes: SZN, % and SLIM. They now read SEASON, % OF LINE and SLIM ROWS, so you don\'t have to hover to learn them. The keyboard shortcuts (s, p, l) are unchanged.',
+    where: 'My Bets: the post-card digest toolbar',
+  },
+  {
+    id: '923', date: '2026-11-25', title: 'Cancel fight moves into a menu, with Undo',
+    text: 'A red "× Cancel fight" button sat next to every fight label on the board, one slip away from hiding two fighters. Each label now has a quiet ⋯ button instead; Cancel fight is inside it, with a line saying what it does. After you cancel, the toast has an Undo button for six seconds, and the cancelled fights list still has Restore as before. The phone, which can\'t cancel fights, shows no ⋯.',
+    where: 'Board: the ⋯ next to each fight label (laptop)',
+  },
+  {
     id: '922', date: '2026-11-25', title: 'Phone: bigger tap targets',
     text: 'On the phone, 85 tappable chips on the Board were under 24px tall: DOSSIER, PROFILE, SOS, TAPE and the 5R rounds chip. They are now 28px pills with the label centred, so they are easier to hit with a thumb. On Bets, the small ✕ remove, ＋ why and ⚖ judges buttons keep their look but now catch a tap 36px tall, so ledger rows stay the same height. The ＋ and ✕ next to each other only grew taller, so a tap meant for one never lands on the other.',
     where: 'Phone: fight cards on the Board, ledger rows on Bets',
