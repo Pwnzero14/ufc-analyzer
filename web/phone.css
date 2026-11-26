@@ -5003,3 +5003,12 @@ html.is-phone-web:not(#_) .fight-pair .lean-cell > .verdict-chip { min-width: ma
 
 /* GLOW-UP 950 — on the phone CHECK LINE and "need review" lay out as flex with no gap, which drops the space after the triangle. */
 html.is-phone-web :is(.bp-edge-suspect, .bpv-flag) > .lic { margin-right: 5px; }
+
+/* GLOW-UP 953 — the Card Day panel's marks are line icons: ⏱ on the title and
+   BET NOW, 📝 LAST CARD, 🔒 LOCKS, ↕ MOVED and ⚡ All picks were emoji, or
+   characters an iPhone draws as emoji. Gold like the words beside them, with
+   the same soft glow as the title and heads. */
+#cardDayPanel .cd-title > .lic { width: 1em; height: 1em; vertical-align: -0.13em; stroke-width: 2.2; filter: drop-shadow(0 0 5px rgba(248,198,74,.45)); }
+#cardDayPanel .cd-h > .lic { width: 1.4em; height: 1.4em; margin: -3px 0; vertical-align: -0.06em; stroke-width: 2; filter: drop-shadow(0 0 3px rgba(248,198,74,.30)); }
+#cardDayPanel .cd-all > .lic { width: 1.15em; height: 1.15em; vertical-align: -0.2em; stroke-width: 2.1; }
+#cardDayPanel .cd-now > .lic { width: 13px; height: 13px; vertical-align: -2px; stroke-width: 2.1; }
