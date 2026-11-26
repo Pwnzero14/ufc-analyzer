@@ -11809,7 +11809,7 @@ function dogPairsHtml(fighters: AnalyzerFighter[]): string {
   }).join('');
   const live = _dogLive ? ` · live ${_dogLive.all[0]}/${_dogLive.all[1]}${_dogLive.beats[1] ? `, beats-ML rows ${_dogLive.beats[0]}/${_dogLive.beats[1]}` : ''}` : '';
   return `<div class="bp-ss-stacks bp-dgp">
-    <div class="ssk-label dgp-label" title="Each underdog from +100 to +250 with Pick6 FP lines on both fighters: the favourite's FP under plus the underdog's FP over, a Pick6 2-pick at ${mult}x with no same-fight tax. It cashed in ${DOG_PAIR_STATS.dogWins[0]} of ${DOG_PAIR_STATS.dogWins[1]} underdog wins on Pick6 lines since April, so it pays like the underdog at about ${am(real)}. BEATS ML: the moneyline is shorter than that, so the pair pays more for the same win. CLOSE: up to +${DOG_PAIR_CLOSE_ML}. ML PAYS MORE: past that. Blind, the pair hit ${DOG_PAIR_STATS.all[0]}/${DOG_PAIR_STATS.all[1]} (33%); with the two FP lines within 15 points ${DOG_PAIR_STATS.close[0]}/${DOG_PAIR_STATS.close[1]} (40%). Use it when you think the underdog wins.">🐾 DOG PAIRS · PICK6 <i>${list.length}</i><span class="ssk-sub">fav FP ▼ + dog FP ▲ at ${mult}x · real about ${am(real)} (${DOG_PAIR_STATS.dogWins[0]}/${DOG_PAIR_STATS.dogWins[1]} of dog wins)${live}</span></div>
+    <div class="ssk-label dgp-label" title="Each underdog from +100 to +250 with Pick6 FP lines on both fighters: the favourite's FP under plus the underdog's FP over, a Pick6 2-pick at ${mult}x with no same-fight tax. It cashed in ${DOG_PAIR_STATS.dogWins[0]} of ${DOG_PAIR_STATS.dogWins[1]} underdog wins on Pick6 lines since April, so it pays like the underdog at about ${am(real)}. BEATS ML: the moneyline is shorter than that, so the pair pays more for the same win. CLOSE: up to +${DOG_PAIR_CLOSE_ML}. ML PAYS MORE: past that. Blind, the pair hit ${DOG_PAIR_STATS.all[0]}/${DOG_PAIR_STATS.all[1]} (33%); with the two FP lines within 15 points ${DOG_PAIR_STATS.close[0]}/${DOG_PAIR_STATS.close[1]} (40%). Use it when you think the underdog wins.">${LINE_ICON.paw} DOG PAIRS · PICK6 <i>${list.length}</i><span class="ssk-sub">fav FP ▼ + dog FP ▲ at ${mult}x · real about ${am(real)} (${DOG_PAIR_STATS.dogWins[0]}/${DOG_PAIR_STATS.dogWins[1]} of dog wins)${live}</span></div>
     <div class="dgp-rows">${rows}</div>
   </div>`;
 }
@@ -11841,7 +11841,7 @@ function correlatedFpPairsHtml(fighters: AnalyzerFighter[]): string {
     return targetRowHtml(html, [targetSlatePick(p.u, 'fp', 'under', p.bk, p.fpLine), targetSlatePick(p.o, g.stat, 'over', p.bk, g.line)]);
   };
   return `<div class="bp-ss-stacks bp-cfp">
-    <div class="ssk-label" title="The favourite's FP under (or the pick'em fighter the book put the under on) paired with the opponent's FP over on the same book, so both legs fit one slip. 708: only two shapes show, the ones that paid on ${CFP_SHAPE.fights} past fights with FP lines on both fighters at Pick6, Underdog or Betr. Lines within 10% of each other with the under on the higher line: both hit ${CFP_SHAPE.closeRec} (57%), against 28% for that pair once the lines are further apart. Lines 10%+ apart with the under on the lower line: both hit ${CFP_SHAPE.apartRec} (52%). The SS and TD partner legs are gone: with the FP under they hit ${CFP_SHAPE.ssBoth} and ${CFP_SHAPE.tdBoth}, below the 33% a 3x two-pick needs. A card can show fewer pairs, or none. The chance shown leans on the shape's record. Display only.">⛓ CORRELATED PAIRS <i>${pairs.length}</i><span class="ssk-sub">FP under + opponent's FP over, only where the two lines line up · past both hit: within 10% ${CFP_SHAPE.closeRec} (57%), 10%+ apart ${CFP_SHAPE.apartRec} (52%)</span></div>
+    <div class="ssk-label" title="The favourite's FP under (or the pick'em fighter the book put the under on) paired with the opponent's FP over on the same book, so both legs fit one slip. 708: only two shapes show, the ones that paid on ${CFP_SHAPE.fights} past fights with FP lines on both fighters at Pick6, Underdog or Betr. Lines within 10% of each other with the under on the higher line: both hit ${CFP_SHAPE.closeRec} (57%), against 28% for that pair once the lines are further apart. Lines 10%+ apart with the under on the lower line: both hit ${CFP_SHAPE.apartRec} (52%). The SS and TD partner legs are gone: with the FP under they hit ${CFP_SHAPE.ssBoth} and ${CFP_SHAPE.tdBoth}, below the 33% a 3x two-pick needs. A card can show fewer pairs, or none. The chance shown leans on the shape's record. Display only.">${LINE_ICON.chain} CORRELATED PAIRS <i>${pairs.length}</i><span class="ssk-sub">FP under + opponent's FP over, only where the two lines line up · past both hit: within 10% ${CFP_SHAPE.closeRec} (57%), 10%+ apart ${CFP_SHAPE.apartRec} (52%)</span></div>
     <div class="ssk-legs cfp-legs">${pairs.map(row).join('')}</div>
   </div>`;
 }
@@ -16305,7 +16305,7 @@ function statRecordStripHtml(): string {
     return `<span class="sr-cell ${c.tier}" title="${lbl} ${side} leans on the last ${st.cards} cards: ${c.hit} of ${c.n} hit${c.tier === 'thin' ? '' : ` (${c.pct}%)`}. ${why}"><b>${lbl}</b> <i class="${c.lean === 'over' ? 'ov' : 'un'}">${c.lean === 'over' ? '▲' : '▼'}</i> ${c.hit}/${c.n}${c.tier === 'thin' ? '' : ` <em>${c.pct}%</em>`}</span>`;
   }).join('');
   const all = Math.round(st.hit / Math.max(1, st.n) * 100);
-  return `<section class="sr-strip" aria-label="Stat record, last ${st.cards} cards" title="The model's leans on the last ${st.cards} graded cards (${esc(md(st.from))} to ${esc(md(st.to))}): each fighter's lead stat as it stood before the card, and any stat that led for him earlier that week, graded on its line: ${st.hit} of ${st.n} (${all}%). These are the records behind the WIN % on each pick. Checked on 9 past cards: board picks in a gold cell hit 62% (29 of 47) on the next card, in a grey cell 43% (15 of 35). Display only, it moves no pick."><span class="sr-title">📊 STAT RECORD</span><span class="sr-sub">LAST ${st.cards} CARDS</span>${cells}</section>`;
+  return `<section class="sr-strip" aria-label="Stat record, last ${st.cards} cards" title="The model's leans on the last ${st.cards} graded cards (${esc(md(st.from))} to ${esc(md(st.to))}): each fighter's lead stat as it stood before the card, and any stat that led for him earlier that week, graded on its line: ${st.hit} of ${st.n} (${all}%). These are the records behind the WIN % on each pick. Checked on 9 past cards: board picks in a gold cell hit 62% (29 of 47) on the next card, in a grey cell 43% (15 of 35). Display only, it moves no pick."><span class="sr-title">${LINE_ICON.bars} STAT RECORD</span><span class="sr-sub">LAST ${st.cards} CARDS</span>${cells}</section>`;
 }
 
 // PASS 709 — BASE-RATE ALARM: one amber line over Best Picks for each stat whose leans
@@ -16339,7 +16339,7 @@ function locksStripHtml(fighters: AnalyzerFighter[], data: { r: LockReceipts; li
     return `<i style="height:${3 + Math.round(h / Math.max(1, LOCK_COUNT) * 15)}px" title="${esc(c.event)} (${esc(c.date)}): ${h} of ${g.length} locks hit"></i>`;
   }).join('');
   const head = `<div class="lk-head">
-      <span class="lk-title">🔒 LOCKS</span>
+      <span class="lk-title">${LINE_ICON.lock} LOCKS</span>
       <span class="lk-ev">${esc((upcomingEventName || '').toUpperCase())}</span>
       <span class="lk-rec">${rec
         ? `<span title="The locks on the last ${r!.cards.length} card${r!.cards.length === 1 ? '' : 's'}, each taken from the last read before the prelims and graded on its line. Every placeable lean on those cards is the baseline to beat.">LOCK RECORD <b>${rec.hit}–${rec.n - rec.hit}</b> · ${pct(rec)}%</span><span class="lk-cards" aria-label="Locks that hit, card by card">${bars}</span>`
@@ -16487,7 +16487,7 @@ function trustSlipsStripHtml(fighters: AnalyzerFighter[], data: { log: TsLog; re
       : '';
     return `<div class="ts-book"><div class="ts-bh"><span class="ts-bk">${esc(bookLbl.toUpperCase())}</span>${b.best ? `<span class="ts-best" title="The size with the best expected return on this book">BEST ${b.best}-PICK</span>` : '<span class="ts-best is-none" title="No size on this book returns more than it costs at these chances">NO EDGE</span>'}</div><div class="ts-legs">${legs}</div>${swapHtml}<div class="ts-sizes">${sizes}</div></div>`;
   }).join('');
-  return `<section class="lk-strip ts-strip" aria-label="Trust slips"><div class="lk-head"><span class="lk-title">🎟 TRUST SLIPS</span><span class="lk-ev">ONE LEG PER FIGHT · LEARNED CONFIDENCE</span>${recTxt}</div><div class="ts-grid">${cards}</div>${_tsSkipped.length ? `<div class="ts-skip" title="Line Watch: every book pulled every line for one corner of these fights, so they may be off. The next legs moved up.">⚠ LEFT OUT, LINES PULLED: ${_tsSkipped.map(esc).join(' · ')}</div>` : ''}<details class="lk-foot lk-how"><summary>How this works</summary><div class="lk-how-body">Each book's legs ranked by TRUST, the learned confidence behind the locks (R1 SS, TD and FP; PrizePicks FP isn't on its scale), one leg per fight so no two ride on the same bout. A 2-pick is legs 1 and 2, a 3-pick legs 1 to 3. "Cash" is the chance every leg hits, with TRUST pulled a little toward 50% because it runs high at the top. Gold: the best size on that book. A fight whose lines every book pulled is left out; one where books are pulling some lines gets ⚠ SHAKY and a leg to swap in. The lean's own side only; check the line in the book before you enter.</div></details></section>`;
+  return `<section class="lk-strip ts-strip" aria-label="Trust slips"><div class="lk-head"><span class="lk-title">${LINE_ICON.ticket} TRUST SLIPS</span><span class="lk-ev">ONE LEG PER FIGHT · LEARNED CONFIDENCE</span>${recTxt}</div><div class="ts-grid">${cards}</div>${_tsSkipped.length ? `<div class="ts-skip" title="Line Watch: every book pulled every line for one corner of these fights, so they may be off. The next legs moved up.">⚠ LEFT OUT, LINES PULLED: ${_tsSkipped.map(esc).join(' · ')}</div>` : ''}<details class="lk-foot lk-how"><summary>How this works</summary><div class="lk-how-body">Each book's legs ranked by TRUST, the learned confidence behind the locks (R1 SS, TD and FP; PrizePicks FP isn't on its scale), one leg per fight so no two ride on the same bout. A 2-pick is legs 1 and 2, a 3-pick legs 1 to 3. "Cash" is the chance every leg hits, with TRUST pulled a little toward 50% because it runs high at the top. Gold: the best size on that book. A fight whose lines every book pulled is left out; one where books are pulling some lines gets ⚠ SHAKY and a leg to swap in. The lean's own side only; check the line in the book before you enter.</div></details></section>`;
 }
 
 // 765c — 🧭 TRUST CHECK: the leans' TRUST graded card by card, by band, against what the
@@ -16498,7 +16498,7 @@ function trustCheckStripHtml(): string {
   const promise = TRUST_BANDS.map(b => `${b.key} ${b.exp}%`).join(', ');
   if (!chk.cards) {
     const ghosts = TRUST_BANDS.map(b => `<span class="sr-cell thin tc-cell" style="--exp:${b.exp}" title="Leans with TRUST ${b.key}. The test promised ${b.exp}% on 28 unseen cards; the real rate fills in here once a card is graded."><b>${b.key}</b> <em>—</em> <span class="tc-meta"><small class="tc-exp">vs ${b.exp}</small></span><span class="tc-track" aria-hidden="true"><i class="tc-mark"></i></span></span>`).join('');
-    return `<section class="sr-strip tc-strip" aria-label="Trust check"><span class="sr-title">🧭 TRUST CHECK</span><span class="sr-sub">STARTS AFTER THE NEXT GRADED CARD</span>${ghosts}<span class="sr-cell thin tc-note" title="Every lean saved since 11-12 carries its TRUST. Once a card is graded, each band's hit rate shows here against what the test promised on 28 unseen cards (${promise}).">PROMISED ON 28 UNSEEN CARDS</span></section>`;
+    return `<section class="sr-strip tc-strip" aria-label="Trust check"><span class="sr-title">${LINE_ICON.compass} TRUST CHECK</span><span class="sr-sub">STARTS AFTER THE NEXT GRADED CARD</span>${ghosts}<span class="sr-cell thin tc-note" title="Every lean saved since 11-12 carries its TRUST. Once a card is graded, each band's hit rate shows here against what the test promised on 28 unseen cards (${promise}).">PROMISED ON 28 UNSEEN CARDS</span></section>`;
   }
   const pct = (c: { n: number; hit: number }): number => Math.round(c.hit / Math.max(1, c.n) * 100);
   const cells = chk.bands.map(b => {
@@ -16509,7 +16509,7 @@ function trustCheckStripHtml(): string {
     const tip = `Leans with TRUST ${b.key} on the ${chk.cards} graded card${chk.cards === 1 ? '' : 's'} since 11-12: ${b.all.hit} of ${b.all.n} hit (${p}%). The test promised ${b.exp}%. Last ${TRUST_DRIFT_CARDS} cards: ${b.recent.hit} of ${b.recent.n}${b.recent.n ? ` (${pct(b.recent)}%)` : ''}.${b.drift ? ` That is more than ${TRUST_DRIFT_PTS} points short on ${TRUST_DRIFT_MIN_N}+ legs: TRUST needs retraining.` : b.all.n < TRUST_DRIFT_MIN_N ? ` Under ${TRUST_DRIFT_MIN_N} legs, too few to read.` : ''}`;
     return `<span class="sr-cell tc-cell ${tier}" style="--exp:${b.exp};--act:${p}" title="${esc(tip)}"><b>${b.key}</b> <em>${p}%</em> <span class="tc-meta"><span class="tc-n">${b.all.hit}/${b.all.n}</span> <small class="tc-exp">vs ${b.exp}</small></span><span class="tc-bars" aria-hidden="true">${bars}</span>${b.drift ? ' <strong class="tc-warn">⚠ RETRAIN</strong>' : ''}<span class="tc-track" aria-hidden="true"><i class="tc-fill"></i><i class="tc-mark"></i></span></span>`;
   }).join('');
-  return `<section class="sr-strip tc-strip" aria-label="Trust check"><span class="sr-title">🧭 TRUST CHECK</span><span class="sr-sub">${chk.cards} CARD${chk.cards === 1 ? '' : 'S'} SINCE 11-12</span>${cells}</section>`;
+  return `<section class="sr-strip tc-strip" aria-label="Trust check"><span class="sr-title">${LINE_ICON.compass} TRUST CHECK</span><span class="sr-sub">${chk.cards} CARD${chk.cards === 1 ? '' : 'S'} SINCE 11-12</span>${cells}</section>`;
 }
 
 // PASS 766 — ≡ 100% AGREED (services/full-agree.ts): every prop where all of the analyzer's
@@ -18084,7 +18084,7 @@ function renderBestPicks(container: HTMLElement, renderSeq = 0): Promise<void> {
     </span>
     <span class="bpc-group">
       <span class="bpc-label">VIEW</span>
-      <button class="bpc-chip bpc-bybook${bestPicksByBook ? ' on' : ''}" data-bp-bybook="1" title="Show an entry plan: the same picks regrouped by the app you'd actually place them in, so you can work book by book instead of jumping between them.">🏪 BY BOOK</button>
+      <button class="bpc-chip bpc-bybook${bestPicksByBook ? ' on' : ''}" data-bp-bybook="1" title="Show an entry plan: the same picks regrouped by the app you'd actually place them in, so you can work book by book instead of jumping between them.">${LINE_ICON.store} BY BOOK</button>
     </span>
   </div>`;
 
@@ -18311,9 +18311,9 @@ function renderBestPicks(container: HTMLElement, renderSeq = 0): Promise<void> {
           const spread = Math.abs(worst[1] - best[1]);
           const dirWord = el.lean === 'over' ? 'lowest' : 'highest';
           if (Math.abs(best[1] - line) >= 1.5) {
-            lineShopTag = ` <span class="best-pick-lineshop warn" title="${best[0]} offers ${best[1]} — better for an ${el.lean.toUpperCase()} than the ${line} shown here (${dirWord} line wins). Worth entering there instead.">🏪 ${best[0]} ${best[1]}</span>`;
+            lineShopTag = ` <span class="best-pick-lineshop warn" title="${best[0]} offers ${best[1]} — better for an ${el.lean.toUpperCase()} than the ${line} shown here (${dirWord} line wins). Worth entering there instead.">${LINE_ICON.store} ${best[0]} ${best[1]}</span>`;
           } else if (spread >= 0.5) {
-            lineShopTag = ` <span class="best-pick-lineshop best" title="This is the best of ${available.length} books for an ${el.lean.toUpperCase()} (${dirWord} line wins) — ${available.map(x => `${x[0]} ${x[1]}`).join(' · ')}. Spread between best and worst is ${spread.toFixed(1)}, which is what the shopping saved you.">🏪 best of ${available.length} · ${spread.toFixed(1)}</span>`;
+            lineShopTag = ` <span class="best-pick-lineshop best" title="This is the best of ${available.length} books for an ${el.lean.toUpperCase()} (${dirWord} line wins) — ${available.map(x => `${x[0]} ${x[1]}`).join(' · ')}. Spread between best and worst is ${spread.toFixed(1)}, which is what the shopping saved you.">${LINE_ICON.store} best of ${available.length} · ${spread.toFixed(1)}</span>`;
           }
         }
       }
@@ -18501,8 +18501,8 @@ function renderBestPicks(container: HTMLElement, renderSeq = 0): Promise<void> {
             const statLbl = EFFECTIVE_LEAN_STAT_LABEL[el._source || 'fp'] || String(el._source || '').toUpperCase();
             const why = `${statLbl} lines at ${LEAN_BOOK_LABEL[clipBook as string] || clipBook} moved ${bpTiming.rising ? 'up' : 'down'} on ${share}% of the ${moved} moves in your archive (${d.n} lines, average ${d.mean > 0 ? '+' : ''}${d.mean.toFixed(2)} from open to close)`;
             return bpTiming.tag === 'now'
-              ? `<span class="bp-timing now" title="${why}, so this ${(el.lean || '').toUpperCase()} usually gets its best number early. On past cards, betting these at the open beat waiting by ~0.3 points a bet.">⏱ BET NOW</span>`
-              : `<span class="bp-timing wait" title="${why}, so this ${(el.lean || '').toUpperCase()} usually gets a better number closer to the card. On past cards, waiting beat betting at the open by ~0.3 points a bet. The tag goes away once the line moves.">⏳ WAIT</span>`;
+              ? `<span class="bp-timing now" title="${why}, so this ${(el.lean || '').toUpperCase()} usually gets its best number early. On past cards, betting these at the open beat waiting by ~0.3 points a bet.">${LINE_ICON.clock} BET NOW</span>`
+              : `<span class="bp-timing wait" title="${why}, so this ${(el.lean || '').toUpperCase()} usually gets a better number closer to the card. On past cards, waiting beat betting at the open by ~0.3 points a bet. The tag goes away once the line moves.">${LINE_ICON.hourglass} WAIT</span>`;
           })()
         : '';
       // 558 — the under on the highest posted line is the measured edge (64%), so an
@@ -47364,6 +47364,14 @@ const LINE_ICON = {
   book: '<svg class="lic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h11a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6z"/><path d="M6 3v18M4 7.5h4M4 12h4M4 16.5h4M10.5 8h5"/></svg>',
   card: '<svg class="lic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18v12H3z"/><path d="M8.5 12a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM5.5 16a3 3 0 0 1 6 0M14 10h4M14 13.5h3"/></svg>',
   search: '<svg class="lic" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM16 16l4 4"/></svg>',
+  // 943: AI Best Picks strip titles and tags
+  compass: '<svg class="lic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18z"/><path d="M15.5 8.5l-2 5-5 2 2-5z"/></svg>',
+  lock: '<svg class="lic" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 11h14v10H5z"/><path d="M8 11V7.5a4 4 0 0 1 8 0V11"/></svg>',
+  ticket: '<svg class="lic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h18v3a2 2 0 0 0 0 4v3H3v-3a2 2 0 0 0 0-4z"/><path d="M14.5 8v1.5M14.5 11.25v1.5M14.5 14.5V16"/></svg>',
+  store: '<svg class="lic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10h16M5 10l1.5-5h11L19 10M5 10v10h14V10M10 20v-5h4v5"/></svg>',
+  hourglass: '<svg class="lic" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h10M7 21h10M8 3c0 4.5 8 4.5 8 9s-8 4.5-8 9M16 3c0 4.5-8 4.5-8 9s8 4.5 8 9"/></svg>',
+  chain: '<svg class="lic" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></svg>',
+  paw: '<svg class="lic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.5c-3 0-5-1.5-5-3.5 0-2.4 2.6-4.5 5-4.5s5 2.1 5 4.5c0 2-2 3.5-5 3.5z"/><ellipse cx="5.6" cy="10.8" rx="1.6" ry="2"/><ellipse cx="9.3" cy="6.6" rx="1.6" ry="2.1"/><ellipse cx="14.7" cy="6.6" rx="1.6" ry="2.1"/><ellipse cx="18.4" cy="10.8" rx="1.6" ry="2"/></svg>',
   // 940: hot / cold streak after the name, and the archive hit-rate badge
   flame: '<svg class="lic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21c3.9 0 6.5-2.6 6.5-6.2 0-3.6-2.6-5.6-3.8-8.8-1.6 1.6-2.2 3.1-2.3 4.6C11.3 9 10 7.2 10 4.5 7.5 6.3 5.5 9.6 5.5 14.8 5.5 18.4 8.1 21 12 21z"/></svg>',
   snow: '<svg class="lic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v18M4.2 7.5l15.6 9M19.8 7.5l-15.6 9M9.5 4.5 12 7l2.5-2.5M9.5 19.5 12 17l2.5 2.5"/></svg>',
