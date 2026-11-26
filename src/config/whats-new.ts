@@ -16,6 +16,11 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: '935', date: '2026-11-26', title: 'Saved searches',
+    text: 'The search box takes filters like conf:70+ lean:under td:under, but it forgot them each time. Now a ☆ shows at the end of the box while you type. Click it to pin that search, up to 5. A ★ button beside the box then lists your pinned searches: click one to run it (click it again to clear) or × to unpin it. Each one is also in Ctrl+K. Esc in the box clears it. They are saved in this browser.',
+    where: 'The search box at the top of the board (laptop) · Ctrl+K',
+  },
+  {
     id: '934', date: '2026-11-26', title: 'Phone: last two emoji in the header go',
     text: 'The phone\'s sync tag in the top corner showed a 📱 emoji ("📱 3h ago"), and the Breakdowns tile in More showed 📥 beside the count of new scouting reports. Both are now the same thin line icons as the rest of the top bar: a laptop for "data from the laptop", and an inbox tray for reports waiting.',
     where: 'Phone: the sync tag in the header; More › Breakdowns (laptop and phone)',

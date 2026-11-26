@@ -44232,6 +44232,128 @@ function bpKbdKey(ev: KeyboardEvent): boolean {
   return false;
 }
 
+// ── GLOW-UP 935 · SAVED SEARCHES ────────────────────────────────────────────
+// The search box takes filters (conf:70+ lean:under td:under split:yes …) but
+// forgot them. A ☆ at the end of the box pins what is typed (up to 5). A small
+// "★ N" button beside the box opens the pinned list: click one to run it (again
+// to clear), × to unpin. Each pin is also an entry in Ctrl+K. The bar has no room
+// for a row of chips at 1400px, hence the menu. Saved per browser in saved_searches_v1.
+const SAVED_SEARCH_KEY = 'saved_searches_v1';
+const SAVED_SEARCH_MAX = 5;
+function readSavedSearches(): string[] {
+  try {
+    const v = JSON.parse(localStorage.getItem(SAVED_SEARCH_KEY) || '[]');
+    return Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string' && !!x.trim()).slice(0, SAVED_SEARCH_MAX) : [];
+  } catch { return []; }
+}
+function writeSavedSearches(list: string[]): void {
+  try { localStorage.setItem(SAVED_SEARCH_KEY, JSON.stringify(list.slice(0, SAVED_SEARCH_MAX))); } catch { /* private window: not remembered */ }
+}
+function searchBox(): HTMLInputElement | null { return document.getElementById('fighterSearch') as HTMLInputElement | null; }
+function applySavedSearch(q: string): void {
+  const box = searchBox();
+  if (!box) return;
+  box.value = box.value.trim() === q ? '' : q;
+  box.dispatchEvent(new Event('input', { bubbles: true }));
+}
+function renderSavedSearches(): void {
+  const box = searchBox();
+  const btn = document.getElementById('savedSearchBtn') as HTMLButtonElement | null;
+  const menu = document.getElementById('savedSearchMenu');
+  const pin = document.getElementById('searchPinBtn') as HTMLButtonElement | null;
+  if (!box || !btn || !menu || !pin) return;
+  const list = readSavedSearches();
+  const q = box.value.trim();
+  const saved = !!q && list.includes(q);
+  pin.hidden = !q;
+  pin.classList.toggle('on', saved);
+  pin.textContent = saved ? '★' : '☆';
+  const full = !saved && list.length >= SAVED_SEARCH_MAX;
+  pin.title = saved ? 'Unpin this search' : full ? `Pin this search (replaces the oldest of ${SAVED_SEARCH_MAX})` : 'Pin this search';
+  pin.setAttribute('aria-label', pin.title);
+  pin.setAttribute('aria-pressed', saved ? 'true' : 'false');
+  btn.hidden = !list.length;
+  btn.classList.toggle('on', saved);
+  btn.innerHTML = `<span aria-hidden="true">★</span> ${list.length}`;
+  btn.title = `${list.length} saved search${list.length === 1 ? '' : 'es'}`;
+  btn.setAttribute('aria-label', btn.title);
+  if (!list.length) { menu.hidden = true; btn.setAttribute('aria-expanded', 'false'); }
+  const esc = (x: string): string => x.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]!));
+  menu.innerHTML = `<div class="svm-head">Saved searches</div>` + list.map((x, i) => `<div class="sv-chip${x === q ? ' on' : ''}" role="none"><button type="button" class="sv-run" role="menuitem" data-i="${i}" title="${x === q ? 'Running now: click to clear' : 'Run this search'}"><span class="sv-star" aria-hidden="true">★</span>${esc(x)}</button><button type="button" class="sv-x" data-x="${i}" title="Unpin" aria-label="Unpin ${esc(x)}">×</button></div>`).join('')
+    + `<div class="svm-foot">${list.length}/${SAVED_SEARCH_MAX} · also in Ctrl+K</div>`;
+}
+function initSavedSearches(): void {
+  const box = searchBox();
+  if (!box || document.getElementById('searchPinBtn')) return;
+  const pin = document.createElement('button');
+  pin.type = 'button';
+  pin.id = 'searchPinBtn';
+  pin.className = 'search-pin';
+  pin.hidden = true;
+  box.insertAdjacentElement('afterend', pin);
+  const btn = document.createElement('button');
+  btn.type = 'button';
+  btn.id = 'savedSearchBtn';
+  btn.className = 'saved-search-btn';
+  btn.hidden = true;
+  btn.setAttribute('aria-haspopup', 'menu');
+  btn.setAttribute('aria-expanded', 'false');
+  pin.insertAdjacentElement('afterend', btn);
+  const menu = document.createElement('div');
+  menu.id = 'savedSearchMenu';
+  menu.className = 'saved-search-menu';
+  menu.setAttribute('role', 'menu');
+  menu.hidden = true;
+  document.body.appendChild(menu);
+  const close = (): void => { menu.hidden = true; btn.setAttribute('aria-expanded', 'false'); };
+  btn.addEventListener('click', (ev) => {
+    ev.stopPropagation();
+    if (!menu.hidden) { close(); return; }
+    renderSavedSearches();
+    const r = btn.getBoundingClientRect();
+    menu.hidden = false;
+    menu.style.top = `${Math.round(r.bottom + 6)}px`;
+    menu.style.left = `${Math.round(Math.max(8, Math.min(r.left, window.innerWidth - menu.offsetWidth - 8)))}px`;
+    btn.setAttribute('aria-expanded', 'true');
+  });
+  document.addEventListener('click', (ev) => { if (!menu.hidden && !menu.contains(ev.target as Node) && ev.target !== btn) close(); });
+  document.addEventListener('keydown', (ev) => { if (ev.key === 'Escape' && !menu.hidden) close(); });
+  window.addEventListener('scroll', () => { if (!menu.hidden) close(); }, { passive: true });
+  pin.addEventListener('click', () => {
+    const q = box.value.trim();
+    if (!q) return;
+    let list = readSavedSearches();
+    if (list.includes(q)) {
+      list = list.filter(x => x !== q);
+      showToast('Search unpinned');
+    } else {
+      list = [...list, q];
+      if (list.length > SAVED_SEARCH_MAX) list = list.slice(list.length - SAVED_SEARCH_MAX);
+      showToast(`Pinned "${q}": find it under ★ beside the search box, or in Ctrl+K`);
+    }
+    writeSavedSearches(list);
+    renderSavedSearches();
+  });
+  menu.addEventListener('click', (ev) => {
+    ev.stopPropagation();
+    const t = ev.target as HTMLElement | null;
+    const list = readSavedSearches();
+    const x = t?.closest<HTMLElement>('.sv-x');
+    if (x) {
+      writeSavedSearches(list.filter((_, i) => i !== Number(x.dataset['x'])));
+      renderSavedSearches();
+      return;
+    }
+    const run = t?.closest<HTMLElement>('.sv-run');
+    const q = run ? list[Number(run.dataset['i'])] : undefined;
+    if (q) { applySavedSearch(q); close(); }
+  });
+  box.addEventListener('keydown', (ev) => {
+    if (ev.key === 'Escape' && box.value) { box.value = ''; box.dispatchEvent(new Event('input', { bubbles: true })); }
+  });
+  renderSavedSearches();
+}
+
 function jumpToFighterCard(name: string): void {
   if (!name) return;
   openStatusPane(null); // 574: a jump from a status-strip panel lands on the board, not under its drawer
@@ -57714,7 +57836,9 @@ function initAnalyzerCore(): void {
   document.getElementById('fighterSearch')?.addEventListener('input', (e) => {
     currentSearch = (e.target as HTMLInputElement).value || '';
     renderFighters();
+    renderSavedSearches(); // 935: the ☆ follows what is typed
   });
+  initSavedSearches(); // 935
 
   // Sort
   bindExclusiveButtons('.sort-btn[data-sort]', (btn) => {
@@ -57788,6 +57912,8 @@ function initAnalyzerCore(): void {
       ['refreshBtn', '↻', 'Refresh board', 'reload rebuild'],
     ];
     const out: PaletteCmd[] = screens.map(([v, icon, label, words]) => ({ key: `v:${v}`, icon, label, meta: 'SCREEN', words, run: tab(v) }));
+    // 935: saved searches, one entry each.
+    for (const q of readSavedSearches()) out.push({ key: `s:${q}`, icon: '★', label: `Search: ${q}`, meta: 'SAVED', words: `saved search filter ${q}`, run: () => applySavedSearch(q) });
     out.push({ key: 'a:focus', icon: '◎', label: _focusMode ? 'Focus mode: turn off' : 'Focus mode', meta: 'ACTION', words: 'focus hide fold strips clean board quiet', run: () => setFocusMode(!_focusMode) }); // 927
     for (const [id, icon, label, words] of actions) if (shown(id)) out.push({ key: `a:${id}`, icon, label, meta: 'ACTION', words, run: clickId(id) });
     // 924: Slate Check, while the board shows it.
