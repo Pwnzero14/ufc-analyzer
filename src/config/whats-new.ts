@@ -16,6 +16,11 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: '962', date: '2026-11-26', title: 'Board headers: a drawn star and rows icon in place of ⭐ ▤',
+    text: 'The Lean Over and Lean Under headers marked their top play with ⭐, a colour emoji, while the All Fighters header already drew a thin gold star. Both now draw the same star. The SLIM ROWS buttons on those headers and the COMPACT button on AI Best Picks drew ▤, a small text box. They now draw a thin rows icon.',
+    where: 'The header above the Lean Over / Lean Under and All Fighters lists (on the phone, tap the header to open it) and the AI Best Picks controls',
+  },
+  {
     id: '961', date: '2026-11-26', title: 'Book chip on a lean: a drawn tick, slash and cycle arrow',
     text: 'The book chip in each lean panel (the one you tap to switch books, like Pick6 34.5) marked a book that takes the side with ✔ and one that doesn\'t with ⛔, and its 1/2 count ended in ⟳. ✔ can show as an emoji on an iPhone and ⛔ is a red emoji everywhere. The chip now draws a thin ringed tick, a ringed slash and a circular arrow in its own colour.',
     where: 'Open any fighter: the green book chip under each lean, above the ▲ ▼ buttons',
