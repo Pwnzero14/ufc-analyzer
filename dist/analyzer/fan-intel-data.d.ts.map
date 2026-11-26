@@ -1,1 +1,1 @@
-{"version":3,"file":"fan-intel-data.d.ts","sourceRoot":"","sources":["../../src/analyzer/fan-intel-data.ts"],"names":[],"mappings":"AAEA,OAAO,KAAK,EAAE,QAAQ,EAAE,MAAM,gBAAgB,CAAC;AAE/C,eAAO,MAAM,iBAAiB,eAAe,CAAC;AAC9C,eAAO,MAAM,SAAS,EAAE,MAAM,CAAC,MAAM,EAAE,QAAQ,CA8jI9C,CAAC"}
+{"version":3,"file":"fan-intel-data.d.ts","sourceRoot":"","sources":["../../src/analyzer/fan-intel-data.ts"],"names":[],"mappings":"AAEA,OAAO,KAAK,EAAE,QAAQ,EAAE,MAAM,gBAAgB,CAAC;AAE/C,eAAO,MAAM,iBAAiB,eAAe,CAAC;AAC9C,eAAO,MAAM,SAAS,EAAE,MAAM,CAAC,MAAM,EAAE,QAAQ,CAg5I9C,CAAC"}
