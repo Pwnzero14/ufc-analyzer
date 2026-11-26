@@ -4976,3 +4976,6 @@ html.is-phone-web:not(#_):not(#__) :is(.why-btn, .plc-remove)::after { width: 10
 html.is-phone-web:not(#_):not(#__) .lgr-search { min-height: 36px; }
 /* GLOW-UP 923: the fight ⋯ menu only holds Cancel fight, a laptop-only edit (see 535) */
 html.is-phone-web .fight-group-header .fight-more-btn { display: none !important; }
+/* GLOW-UP 931: the More tiles' line icons, sized to the 32px icon box */
+html.is-phone-web body .header-overflow-panel .overflow-item > .oi .lic { width: 19px; height: 19px; }
+html.is-phone-web body .header-overflow-panel .overflow-item > .oi { opacity: 1; }

@@ -16,6 +16,11 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: '931', date: '2026-11-26', title: 'Line icons in the More menu',
+    text: 'The ⋯ More menu still used colour emoji for each item (📺 🗓 🎙 🧪 🛒 📊 💾 🧹 📥 🎬 and more), so it looked busy next to the top bar\'s new line icons and the phone\'s bottom bar. Every item now has a thin gold line icon of the same width, so the labels line up; Reset lines keeps a red warning icon. On the phone the tiles get the same icons, a little larger.',
+    where: '⋯ More menu (laptop and phone)',
+  },
+  {
     id: '930', date: '2026-11-26', title: 'Research a fight before the books post',
     text: 'Prep Mode shows saved estimated openers for fantasy points, significant strikes, round-one strikes and takedowns. Open the fight to see the same line markers and over counts as a posted prop, against both fighter history and opponent allowance. EST. means a prediction, not a book line. Missing forecasts stay blank.',
     where: 'Fight Board > Prep Mode, on phone and desktop',
