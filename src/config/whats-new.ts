@@ -15,6 +15,7 @@ export interface WhatsNewEntry {
 }
 
 export const WHATS_NEW: WhatsNewEntry[] = [
+  { id: '964', date: '2026-11-26', title: 'Fighter page: the last emoji marks are icons', text: 'A reason that opens with the scout read, short notice or a hot or cold streak now starts with a drawn icon in that colour instead of 🔎 ⚡ 🔥 ❄️, which can show as colour emoji on an iPhone. The ⚠ KO/TKO warning under Loss methods and the View on UFCStats link draw icons too.', where: 'Fighter page › lean panels and Full rationale, Loss methods, the career panel link' },
   {
     id: '964', date: '2026-11-26', title: 'See which round cleared the line',
     text: 'Strike, takedown and control-time history now show the first round that beat the comparison line. Ties and misses stay unmarked. If the total cleared but the round cannot be verified, the row says Round unknown.',
