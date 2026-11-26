@@ -16,6 +16,11 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: '947', date: '2026-11-26', title: 'Quick search gets line icons',
+    text: 'The quick search box (K on the laptop, the magnifier on the phone) showed a colour emoji beside every screen and action: 🛒 Line Shop, 💾 Backup, 🧹 Tidy backups, 🧪 Rule tester, 📈 Calibration, 🗂 Archive, a § for every section and a 🥊 glove for recent fighters. Each row now shows the same gold line icon as its tab or its More-menu button, so the two always match. Saved searches get a bookmark, Focus mode a target, Slate Check a tick, Prop Radar a radar and Compare two arrows. A fighter you opened recently shows their initials and headshot like the other fighter rows, and the laptop search box has a drawn magnifier in place of 🔍.',
+    where: 'Quick search: press K on the laptop, or tap the magnifier on the phone',
+  },
+  {
     id: '946', date: '2026-11-26', title: 'Breakdown, scout and Apex marks get line icons',
     text: 'The marks for outside reads used emoji everywhere they appear: 🎙 for the YouTube breakdowns (the pick chip and LEAN chips on fighter cards, the ✓ 2/2 tag and BACKED filter in AI Best Picks, the BACKED mark and filter in Parlay Lab, the bet-check chips), 🔎 for the FightingStats scout reads, and 🏟 for the Apex venue chip. They are now thin line icons in each chip\'s own colour: a microphone, a magnifier and an arena bowl. The Archive\'s Apex Unders and promotion rows use them too.',
     where: 'Board fighter cards, AI Best Picks, Parlay Lab, Bet check and the Archive',
