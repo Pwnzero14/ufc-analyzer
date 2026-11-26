@@ -10687,6 +10687,7 @@ function sdBetsSig(st: FightNightState | null): string {
   return JSON.stringify([st.key, st.bouts.map(b => b.legs.map(l => [l.fighter, l.stat, l.dir, l.line, l.pick, l.outcome, l.stake])), st.slips.map(x => [x.id, x.state, x.legs?.length])]);
 }
 function sdRepaintAll(): void {
+  if (document.getElementById('fightRail')) window.setTimeout(renderFightRail, 0); // 925: bet rings
   document.querySelectorAll<HTMLElement>('.sd-panel').forEach((p) => {
     const build = _sdBuilders.get(`${p.dataset['scf']}|${p.dataset['scw']}`);
     if (!build) return;
@@ -44304,6 +44305,131 @@ function restoreLastPlace(): void {
 function boardFightPairs(): HTMLElement[] {
   return Array.from(document.querySelectorAll<HTMLElement>('#cardContainer > .fight-pair'));
 }
+
+// ── GLOW-UP 925 · FIGHT RAIL ────────────────────────────────────────────────
+// A thin strip down the right edge of the laptop board: one dot per fight in card
+// order, each half coloured by that fighter's lean (▲ green, ▼ red, grey none), a
+// gold ring where you hold a bet on the fight, and the fight you are reading lit.
+// Click a dot to jump to that fight. Read from the board as it stands, so it
+// follows cancels, filters and re-renders. Display only.
+let _railSig = '';
+let _railTimer = 0;
+function railLeanCls(name: string): string {
+  const f = allFighters.find(x => x.name === name);
+  const l = f ? getEffectiveLean(f) : null;
+  return l?.lean === 'over' ? 'over' : l?.lean === 'under' ? 'under' : 'none';
+}
+function railLeanTxt(name: string): string {
+  const f = allFighters.find(x => x.name === name);
+  const l = f ? getEffectiveLean(f) : null;
+  const sur = displaySurname(prettyName(name));
+  if (!l || (l.lean !== 'over' && l.lean !== 'under')) return `${sur} no lean`;
+  return `${sur} ${l.lean === 'over' ? '▲' : '▼'}${l.conf ? ` ${Math.round(Number(l.conf))}%` : ''}`;
+}
+function railBetCount(a: string, b: string): number {
+  const st = _sdBets?.st;
+  if (!st) return 0;
+  const nA = fnNormName(a), nB = fnNormName(b);
+  const bout = st.bouts.find(x => { const p = fnNormName(x.f1), q = fnNormName(x.f2); return (fnSameFighter(p, nA) && fnSameFighter(q, nB)) || (fnSameFighter(p, nB) && fnSameFighter(q, nA)); });
+  return bout?.legs?.length ?? 0;
+}
+function renderFightRail(): void {
+  let rail = document.getElementById('fightRail');
+  const pairs = currentView === 'all' ? boardFightPairs() : [];
+  if (pairs.length < 2) {
+    if (rail) rail.hidden = true;
+    document.body.classList.remove('has-fight-rail');
+    _railSig = '';
+    return;
+  }
+  sdBetsLoad();
+  const items = pairs.map((pair) => {
+    const rows = pair.querySelectorAll<HTMLElement>(':scope > .fighter-row');
+    const a = rows[0]?.dataset['name'] || '';
+    const b = rows[1]?.dataset['name'] || '';
+    const head = pair.previousElementSibling?.classList.contains('fight-group-header') ? pair.previousElementSibling as HTMLElement : null;
+    const badge = (head?.querySelector('.fight-badge')?.textContent || '').trim();
+    return { a, b, badge, la: railLeanCls(a), lb: railLeanCls(b), bets: railBetCount(a, b) };
+  });
+  const sig = JSON.stringify(items);
+  if (!rail) {
+    rail = document.createElement('nav');
+    rail.id = 'fightRail';
+    rail.className = 'fight-rail';
+    rail.setAttribute('aria-label', 'Fights on the card');
+    document.body.appendChild(rail);
+    rail.addEventListener('click', (ev) => {
+      const dot = (ev.target as HTMLElement | null)?.closest<HTMLElement>('.fr-dot');
+      if (!dot) return;
+      const pair = boardFightPairs()[Number(dot.dataset['i'])];
+      if (!pair) return;
+      const head = pair.previousElementSibling?.classList.contains('fight-group-header') ? pair.previousElementSibling as HTMLElement : pair;
+      const top = head.getBoundingClientRect().top + window.scrollY - (_chromeH + _fhrH + 4);
+      window.scrollTo({ top: Math.max(0, top), behavior: 'smooth' });
+    });
+    window.addEventListener('scroll', () => { if (!_railTimer) _railTimer = window.setTimeout(() => { _railTimer = 0; markFightRailHere(); }, 120); }, { passive: true });
+  }
+  rail.hidden = false;
+  document.body.classList.add('has-fight-rail');
+  if (sig !== _railSig) {
+    _railSig = sig;
+    rail.innerHTML = items.map((it, i) => {
+      const tip = `${it.badge ? `${it.badge.charAt(0)}${it.badge.slice(1).toLowerCase()} · ` : `Fight ${i + 1} · `}${railLeanTxt(it.a)} vs ${railLeanTxt(it.b)}${it.bets ? ` · ${it.bets} bet${it.bets === 1 ? '' : 's'}` : ''}`;
+      const big = i === 0 || /co-?main/i.test(it.badge);
+      return `<button type="button" class="fr-dot${big ? ' fr-big' : ''}${it.bets ? ' fr-bet' : ''}" data-i="${i}" title="${tip.replace(/"/g, '&quot;')}" aria-label="${tip.replace(/"/g, '&quot;')}"><span class="fr-half fr-${it.la}"></span><span class="fr-half fr-${it.lb}"></span></button>`;
+    }).join('');
+  }
+  markFightRailHere();
+}
+function markFightRailHere(): void {
+  const rail = document.getElementById('fightRail');
+  if (!rail || rail.hidden) return;
+  // The fight whose header has reached the pinned bars (where a jump lands it).
+  const line = _chromeH + _fhrH + 24;
+  const pairs = boardFightPairs();
+  let here = 0;
+  pairs.forEach((p, i) => {
+    const head = p.previousElementSibling?.classList.contains('fight-group-header') ? p.previousElementSibling as HTMLElement : p;
+    if (head.getBoundingClientRect().top <= line) here = i;
+  });
+  rail.querySelectorAll<HTMLElement>('.fr-dot').forEach((d, i) => d.classList.toggle('is-here', i === here));
+}
+function initFightRail(): void {
+  const box = document.getElementById('cardContainer');
+  if (!box) return;
+  let t = 0;
+  new MutationObserver(() => { window.clearTimeout(t); t = window.setTimeout(renderFightRail, 200); }).observe(box, { childList: true });
+  renderFightRail();
+}
+
+// ── GLOW-UP 925 · FOCUS MODE ────────────────────────────────────────────────
+// One switch (⚙ menu, F, or Ctrl+K "Focus mode") folds what sits between the tabs
+// and the first fight: the status strip (Prop Radar, Slate, Learning), the column
+// header and the slate command bar. The slate pill in the tab row still shows the
+// verdict. Remembered per browser.
+const FOCUS_KEY = 'ui_focus_mode_v1';
+let _focusMode = false;
+function applyFocusMode(): void {
+  document.body.classList.toggle('focus-mode', _focusMode);
+  publishChromeHeight(); // the column header folds, so the pinned offset changes
+  const btn = document.getElementById('focusModeBtn');
+  if (btn) {
+    btn.textContent = _focusMode ? 'Focus mode: On' : 'Focus mode: Off';
+    btn.classList.toggle('active', _focusMode);
+  }
+  updateDensityTriggerDot();
+}
+function setFocusMode(on: boolean): void {
+  _focusMode = on;
+  try { localStorage.setItem(FOCUS_KEY, on ? '1' : '0'); } catch { /* private window: not remembered */ }
+  applyFocusMode();
+  showToast(on ? 'Focus mode on: status strip and slate bar folded (F to undo)' : 'Focus mode off');
+}
+function initFocusMode(): void {
+  try { _focusMode = localStorage.getItem(FOCUS_KEY) === '1'; } catch { _focusMode = false; }
+  document.getElementById('focusModeBtn')?.addEventListener('click', () => setFocusMode(!_focusMode));
+  applyFocusMode();
+}
 // ── GLOW-UP 572 · Fight Hub: one stat at a time ────────────────────────────
 // An open fight ran about 10,500px on the laptop (12 screens): the leans, the
 // engine, nine stat histories, the trend timeline and the models, every one
@@ -50076,12 +50202,13 @@ function updateDensityTriggerDot(): void {
   const dot = document.getElementById('densityTriggerDot');
   const trigger = document.getElementById('densityTrigger');
   if (!dot || !trigger) return;
-  const nonDefault = currentDensity === 'compact' || currentHistoryDensity === 'readable';
+  const nonDefault = currentDensity === 'compact' || currentHistoryDensity === 'readable' || _focusMode;
   dot.hidden = !nonDefault;
   if (nonDefault) {
     const labels: string[] = [];
     if (currentDensity === 'compact') labels.push('Compact View');
     if (currentHistoryDensity === 'readable') labels.push('History: Readable');
+    if (_focusMode) labels.push('Focus mode');
     trigger.title = `Active: ${labels.join(' · ')}`;
   } else {
     trigger.title = 'Display density options';
@@ -57093,6 +57220,8 @@ function initAnalyzerCore(): void {
   });
   applyDensityMode();
   applyHistoryDensityMode();
+  initFocusMode(); // 925
+  initFightRail(); // 925
 
   // Display-density gear popover
   const densityTrigger = document.getElementById('densityTrigger');
@@ -57362,6 +57491,7 @@ function initAnalyzerCore(): void {
       ['restoreStorageBtn', '📥', 'Restore backup', 'import storage'],
     ];
     const out: PaletteCmd[] = screens.map(([v, icon, label, words]) => ({ key: `v:${v}`, icon, label, meta: 'SCREEN', words, run: tab(v) }));
+    out.push({ key: 'a:focus', icon: '◎', label: _focusMode ? 'Focus mode: turn off' : 'Focus mode', meta: 'ACTION', words: 'focus hide fold strips clean board quiet', run: () => setFocusMode(!_focusMode) }); // 925
     for (const [id, icon, label, words] of actions) if (shown(id)) out.push({ key: `a:${id}`, icon, label, meta: 'ACTION', words, run: clickId(id) });
     // 576 — the Prop Radar, while its chip shows (the board, with lines posted).
     if (document.querySelector<HTMLElement>('.ss-chip[data-pane="radar"]')?.hidden === false) {
@@ -57468,6 +57598,7 @@ function initAnalyzerCore(): void {
     }
     if (ev.key === '?') { ev.preventDefault(); kbdHelp?.classList.toggle('is-hidden'); return; }
     if (ev.key === 'k' || ev.key === 'K') { ev.preventDefault(); openPalette(); return; }
+    if ((ev.key === 'f' || ev.key === 'F') && !ev.shiftKey) { ev.preventDefault(); setFocusMode(!_focusMode); return; } // 925
     // GLOW-UP 570 — ← / → step through the card while a fight is open.
     if ((ev.key === 'ArrowRight' || ev.key === 'ArrowLeft') && !ev.shiftKey && !document.querySelector('.modal-overlay:not(.is-hidden), .cmd-palette:not(.is-hidden)')) {
       const pair = currentOpenFight();
