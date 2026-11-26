@@ -47406,6 +47406,8 @@ const LINE_ICON = {
   arrowsH: '<svg class="lic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 12h17M7.5 8l-4 4 4 4M16.5 8l4 4-4 4"/></svg>',
   arrowDown: '<svg class="lic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4.5v15M6.5 14l5.5 5.5 5.5-5.5"/></svg>',
   arrowsV: '<svg class="lic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5v17M8 7.5l4-4 4 4M8 16.5l4 4 4-4"/></svg>',
+  // 953: the phone's Card Day panel — 📝 LAST CARD (its ⏱ 🔒 ↕ ⚡ reuse clock, lock, arrowsV and bolt)
+  pen: '<svg class="lic" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 4.5H4.5v15h15V13"/><path d="M17.5 3.5l3 3L12 15l-4 1 1-4z"/></svg>',
 } as const;
 
 /** 941: two-letter monogram for the avatar while there is no headshot (was a 🏴 placeholder flag). */
@@ -54418,7 +54420,7 @@ async function paintCardDay(): Promise<void> {
       const done = res != null && res !== x.line;
       const hit = done ? (x.dir === 'over' ? res! > x.line : res! < x.line) : null;
       const v = done ? (x.stat === 'ft' ? `${Math.floor(Math.round(res! * 60) / 60)}:${String(Math.round(res! * 60) % 60).padStart(2, '0')}` : String(Math.round(res! * 10) / 10)) : '';
-      const nowTag = !done && nowLocks.includes(i + 1) ? '<i class="cd-now" title="⏱ BET NOW: this book usually moves the line against this side before the card">⏱</i>' : '';
+      const nowTag = !done && nowLocks.includes(i + 1) ? `<i class="cd-now" title="BET NOW: this book usually moves the line against this side before the card">${LINE_ICON.clock}</i>` : '';
       return `<div class="cd-row" data-jump="${esc(x.fighter)}"><span class="cd-n">${i + 1}</span><span class="cd-who">${esc(prettyName(x.fighter))}</span><span class="cd-prop">${side(x.stat, x.dir)} ${x.line}</span><span class="cd-bk">${esc(bookLbl(x.book))}</span>${nowTag}${done ? `<span class="cd-res ${hit ? 'hit' : 'miss'}" title="Result ${v} against ${x.line}">${v} ${hit ? '✓' : '✗'}</span>` : `<span class="cd-conf" title="Confidence">${Math.round(x.conf)}</span>`}</div>`;
     }).join('');
 
@@ -54457,24 +54459,24 @@ async function paintCardDay(): Promise<void> {
         const note = st ? null : brainCardFor(feed, day);
         if (!st && note?.graded) st = { state: 'graded', text: `✓ GRADED ${note.graded.slice(5)}`, tip: `${finished.event} is graded in the brain.` };
         const ev = finished.event.replace(/^UFC Fight Night:\s*/i, '').replace(/^(UFC \d+):.*$/i, '$1');
-        if (st) last = `<div class="cd-last" data-state="${st.state}" title="${esc(st.tip)}"><span class="cd-h">📝 LAST CARD</span><b>${esc(st.text)}</b><span class="cd-lev">${esc(ev)}</span></div>`;
+        if (st) last = `<div class="cd-last" data-state="${st.state}" title="${esc(st.tip)}"><span class="cd-h">${LINE_ICON.pen} LAST CARD</span><b>${esc(st.text)}</b><span class="cd-lev">${esc(ev)}</span></div>`;
       }
     } catch { last = ''; }
 
     const evName = (cardEventName(up?.event || upcomingEventName || '', up?.fighters) || '').replace(/^UFC Fight Night:\s*/i, '').replace(/^(UFC \d+):\s*/i, '$1 · ');
     const nowN = nowRows0.length + nowLocks.length;
     const sum = [`${locks.length} lock${locks.length === 1 ? '' : 's'}`, `${moves.length} moved`, `${nowN} bet now`].join(' · ');
-    const nowHead = `⏱ BET NOW${nowLocks.length ? ` <span class="cd-hn">+ lock${nowLocks.length === 1 ? '' : 's'} ${nowLocks.join(', ')}</span>` : ''}${nowRows0.length > CARD_DAY_ROWS ? ` <span class="cd-hn">${CARD_DAY_ROWS} of ${nowRows0.length}</span>` : ''}`;
-    const moveHead = `↕ MOVED SINCE YESTERDAY${moves.length > CARD_DAY_ROWS ? ` <span class="cd-hn">${CARD_DAY_ROWS} of ${moves.length}</span>` : ''}`;
+    const nowHead = `${LINE_ICON.clock} BET NOW${nowLocks.length ? ` <span class="cd-hn">+ lock${nowLocks.length === 1 ? '' : 's'} ${nowLocks.join(', ')}</span>` : ''}${nowRows0.length > CARD_DAY_ROWS ? ` <span class="cd-hn">${CARD_DAY_ROWS} of ${nowRows0.length}</span>` : ''}`;
+    const moveHead = `${LINE_ICON.arrowsV} MOVED SINCE YESTERDAY${moves.length > CARD_DAY_ROWS ? ` <span class="cd-hn">${CARD_DAY_ROWS} of ${moves.length}</span>` : ''}`;
     const block = (h: string, tip: string, rows: string, empty: string): string =>
       `<div class="cd-block"><div class="cd-h" title="${esc(tip)}">${h}</div>${rows || `<div class="cd-empty">${empty}</div>`}</div>`;
-    const html = `<button type="button" class="cd-head" data-cd-fold aria-label="Fold or open the card day panel"><span class="cd-title">⏱ ${win.label}</span><span class="cd-ev">${esc(evName.toUpperCase())}</span><span class="cd-sum">${esc(sum)}</span><i class="cd-caret">▾</i></button>
+    const html = `<button type="button" class="cd-head" data-cd-fold aria-label="Fold or open the card day panel"><span class="cd-title">${LINE_ICON.clock} ${win.label}</span><span class="cd-ev">${esc(evName.toUpperCase())}</span><span class="cd-sum">${esc(sum)}</span><i class="cd-caret">▾</i></button>
       <div class="cd-body">
         ${last}
-        ${block('🔒 LOCKS', `The ${CARD_DAY_LOCKS} most confident leans a book will take, one per fight: the top of the 🔒 LOCKS strip on Picks, which has their records. Results show as the fights finish.`, lockRows, 'No locks yet: the books have not posted enough lines.')}
+        ${block(`${LINE_ICON.lock} LOCKS`, `The ${CARD_DAY_LOCKS} most confident leans a book will take, one per fight: the top of the 🔒 LOCKS strip on Picks, which has their records. Results show as the fights finish.`, lockRows, 'No locks yet: the books have not posted enough lines.')}
         ${block(moveHead, 'Lines on the leans that moved in the last 24 hours (or since the book posted them, if later): each lean\'s biggest move at any book, biggest first. BETTER: the move made your side cheaper. WORSE: it made it dearer.', moveRows, 'No line on a lean has moved since yesterday.')}
         ${block(nowHead, 'Leans whose book usually moves its line against them before the card, so this number is likely the best one (the ⏱ BET NOW tag on Picks). Highest confidence first; a lock that is BET NOW wears ⏱ on its row above.', nowRows, nowLocks.length ? 'No other lean is tagged BET NOW.' : 'No lean is tagged BET NOW right now.')}
-        <button type="button" class="cd-all" data-cd-picks>⚡ All picks</button>
+        <button type="button" class="cd-all" data-cd-picks>${LINE_ICON.bolt} All picks</button>
       </div>`;
     host.classList.toggle('folded', cardDayFolded());
     host.dataset['days'] = String(win.days);

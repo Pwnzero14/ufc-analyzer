@@ -16,6 +16,11 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: '953', date: '2026-11-26', title: 'Card Day panel: drawn icons in place of ⏱ 📝 🔒 ↕ ⚡',
+    text: 'The phone\'s Card Day panel marked its parts with emoji, or characters an iPhone turns into emoji: ⏱ on the title and BET NOW, 📝 on LAST CARD, 🔒 on LOCKS, ↕ on MOVED SINCE YESTERDAY and ⚡ on All picks. They now draw thin gold icons that match the words beside them: a clock, a pen on a page, a padlock, an up-down arrow and a bolt. A lock that is also BET NOW wears the same clock on its row.',
+    where: 'Phone: the Card Day panel at the top of the Board in card week',
+  },
+  {
     id: '952', date: '2026-11-26', title: 'AI Best Picks: drawn arrows for SAME FIGHT, corr and pair',
     text: 'The pairing marks in AI Best Picks used arrow characters an iPhone can turn into blue emoji boxes: ↔ on SAME FIGHT, corr, pair and SHARED FIGHTS, ⬇ on a demoted corr pick, and ↕ on a line move in SS STACKS. They now draw thin arrows in each chip\'s colour: a two-way arrow for a linked pair, a down arrow for a pick demoted for correlation, and an up-down arrow for a moved line.',
     where: 'AI Best Picks: the chips under each pick\'s name, SHARED FIGHTS and SS STACKS',
