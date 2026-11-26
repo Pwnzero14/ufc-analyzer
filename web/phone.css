@@ -4979,3 +4979,11 @@ html.is-phone-web .fight-group-header .fight-more-btn { display: none !important
 /* GLOW-UP 931: the More tiles' line icons, sized to the 32px icon box */
 html.is-phone-web body .header-overflow-panel .overflow-item > .oi .lic { width: 19px; height: 19px; }
 html.is-phone-web body .header-overflow-panel .overflow-item > .oi { opacity: 1; }
+/* GLOW-UP 932: the digest toolbar's spelled-out labels (925) no longer fit one
+   phone row; the buttons overlapped and ✓ read ran off the card. Let it wrap. */
+@media (max-width: 700px) {
+  html.is-phone-web:not(#_):not(#__) #cardContainer .dg .dg-head > .dg-tools { flex-wrap: wrap !important; row-gap: 6px !important; }
+  html.is-phone-web:not(#_):not(#__) #cardContainer .dg .dg-head > .dg-tools > button:not(.dg-help) { padding: 0 8px !important; }
+  html.is-phone-web:not(#_):not(#__) #cardContainer .dg .dg-head > .dg-tools > button:is(.dg-copy, .dg-reset):not(.dg-help) { flex: 0 0 40px !important; font-size: 13px !important; }
+  html.is-phone-web:not(#_):not(#__) #cardContainer .dg .dg-head > .dg-tools > button.dg-ack:not(.dg-help) { flex: 1 1 auto !important; }
+}
