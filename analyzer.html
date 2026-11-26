@@ -60287,6 +60287,24 @@ body.focus-mode .slate-cmd-header { display: none !important; }
   background: rgba(255, 255, 255, 0.06); border: 1px solid rgba(255, 255, 255, 0.14); border-bottom-width: 2px;
 }
 @media (max-width: 900px) { .cmd-hint { display: none; } }
+/* GLOW-UP 936 — between 1101 and 1320px the five book pills, search, Jump to and
+   BETR LINES didn't fit one row: BETR LINES sat past the window's edge and the
+   page scrolled sideways. There the book pills take the first row and the search
+   group gets the second at full width, with BETR LINES at its end. Then the box
+   no longer shrinks to ~100px (935) and Jump to has room to come back. */
+@media (min-width: 901px) and (max-width: 1320px) {
+  html:not(#_):not(#__):not(.is-phone-web) .filter-bar-top { flex-wrap: wrap; row-gap: 8px; }
+  html:not(#_):not(#__):not(.is-phone-web) .filter-bar-top .platform-pills-row { flex: 1 0 100%; }
+  html:not(#_):not(#__):not(.is-phone-web) .filter-bar-top .filter-bar-center { flex: 1 1 auto; min-width: 0; margin-left: 0; padding-left: 0; }
+  html:not(#_):not(#__):not(.is-phone-web) .filter-bar-top #fighterSearch { flex: 1 1 auto; min-width: 0; width: auto; max-width: none; }
+  html:not(#_):not(#__):not(.is-phone-web) .filter-bar-top .filter-bar-actions { flex: none; }
+  html:not(#_):not(#__):not(.is-phone-web) .filter-bar-top .cmd-hint { display: inline-flex; }
+}
+/* 936 also: below about 1240px the view tabs ran ~60px past the bar (Data went
+   off the edge). Tighter tab padding there keeps them on the bar. */
+@media (min-width: 901px) and (max-width: 1240px) {
+  html:not(#_):not(#__):not(.is-phone-web) .filter-bar-bottom .view-tabs > .tab-btn { padding-left: 9px !important; padding-right: 9px !important; }
+}
 /* ═══ GLOW-UP 923 — Cancel fight moves into a ⋯ menu, with Undo ════════════
    The red "× Cancel fight" beside every fight label is now a quiet ⋯ button
    that opens a one-item menu; the confirming toast carries an Undo. */

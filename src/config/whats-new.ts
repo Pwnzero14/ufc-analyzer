@@ -16,6 +16,11 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: '936', date: '2026-11-26', title: 'Laptop 1100–1320px: search gets its own row, tabs fit',
+    text: 'On a laptop window between about 1100 and 1320px wide, the five book pills, the search box, Jump to and BETR LINES shared one row, so the search box was squeezed to about 100px ("Search fight…") and Jump to was hidden. At 1101px the view tabs also ran past the bar and cut DATA in half. Now the book pills keep the first row and the search box gets a full-width second row with Jump to and BETR LINES at its end, and the tabs tighten a little so they all fit. Wider windows are unchanged.',
+    where: 'Laptop: the two control bars at the top, windows 1101–1320px wide',
+  },
+  {
     id: '935', date: '2026-11-26', title: 'Saved searches',
     text: 'The search box takes filters like conf:70+ lean:under td:under, but it forgot them each time. Now a ☆ shows at the end of the box while you type. Click it to pin that search, up to 5. A ★ button beside the box then lists your pinned searches: click one to run it (click it again to clear) or × to unpin it. Each one is also in Ctrl+K. Esc in the box clears it. They are saved in this browser.',
     where: 'The search box at the top of the board (laptop) · Ctrl+K',
