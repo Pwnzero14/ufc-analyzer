@@ -60389,6 +60389,11 @@ html:not(#_):not(#__) body .ies.bp-prelines { max-width: 620px; gap: 10px; }
 .overflow-item:hover .oi, .overflow-item:focus-visible .oi { opacity: 1; }
 .overflow-item-danger .oi { color: var(--red, #ff5b78); }
 .inbox-badge .lic { width: 1.1em; height: 1.1em; vertical-align: -0.2em; }
+/* GLOW-UP 960 — the fighter page's section heads draw line icons in place of ⚡ 📊 📈 🧠 📜 📋 (an iPhone shows them as colour emoji), and SIGNAL ONLY draws a bolt (a grid once it reads SHOW ALL). Each head's icon and label share one .dsh-t box, so the head's flex gap doesn't push them apart or wrap the icon onto its own line. */
+.detail-section-head > .dsh-t > .lic { width: 1.35em; height: 1.35em; vertical-align: -0.3em; stroke-width: 2; }
+.detail-section-head.dsh-models > .dsh-t > .lic { filter: drop-shadow(0 0 5px rgba(248,198,74,.6)); }
+:is(.fpx-dh-h, .fpx-rc > summary) > b > .lic { width: 1.3em; height: 1.3em; vertical-align: -0.28em; stroke-width: 2.1; }
+.detail-signal-toggle > .lic { width: 1.2em; height: 1.2em; vertical-align: -0.24em; stroke-width: 2.1; }
 /* GLOW-UP 959 — the line-age chip on AI Best Picks, the phone's opponent fight-time chip and the Slate check countdown draw a clock in place of ⏱ (an iPhone can draw ⏱ as a colour emoji). */
 .bp-age > .lic { width: 1.15em; height: 1.15em; margin-right: 1px; stroke-width: 2.1; }
 .qa-tlock > .lic { width: 1.15em; height: 1.15em; vertical-align: -0.2em; margin-right: 2px; stroke-width: 2.1; }

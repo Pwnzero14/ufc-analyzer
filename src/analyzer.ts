@@ -3992,7 +3992,7 @@ function buildCareerTrendHtml(
   _ctBuilders.set(key, build);
   const html = build();
   _ctDrawn.set(key, html);
-  return `<div class="detail-section-head dsh-trend">📈 Career Trend — ${ctEsc(prettyName(f.name))}</div>${html}`;
+  return `<div class="detail-section-head dsh-trend"><div class="dsh-t">${LINE_ICON.trend} Career Trend — ${ctEsc(prettyName(f.name))}</div></div>${html}`;
 }
 
 function calcRestCycleFactor(history: FightResult[]): { score: number; label: string; daysSince: number } {
@@ -9897,7 +9897,7 @@ function fpxReportCardHtml(): string {
     return `<span class="fpx-rc-v${tag}" title="${tag === ' hi' ? 'runs high: ' : tag === ' lo' ? 'runs low: ' : ''}predicted ${x[0].toFixed(d)}${u}, landed ${x[1].toFixed(d)}${u}">${x[0].toFixed(d)}${u} <i>→</i> ${x[1].toFixed(d)}${u}</span>`;
   };
   const rows = R.rows.map(([lab, n, ss, td, ctrl, fp, ov]) => `<div class="fpx-rc-row ${lab.startsWith('WIN') ? 'w' : 'l'}"><span class="fpx-end"><i>${lab.split(' ')[0]}</i> ${lab.split(' ').slice(1).join(' ')}</span><span>${n}</span>${pair(ss, 0, 5)}${pair(td, 1, 0.4)}${pair(ctrl, 1, 0.7)}${pair(fp, 1, 5)}${ov ? pair(ov, 0, 8, '%') : '<span class="fpx-rc-v">—</span>'}</div>`).join('');
-  return `<details class="fpx-rc"><summary><b>📋 ENDING REPORT CARD</b><span>${R.fights} past fights · FP off by ${R.fpMae} a fight (${R.fpMaeWas} before 624) · SS off by ${R.ssMae} (${R.ssMaeWas})</span></summary>
+  return `<details class="fpx-rc"><summary><b>${LINE_ICON.clipboard} ENDING REPORT CARD</b><span>${R.fights} past fights · FP off by ${R.fpMae} a fight (${R.fpMaeWas} before 624) · SS off by ${R.ssMae} (${R.ssMaeWas})</span></summary>
     <div class="fpx-rc-body"><div class="fpx-rc-row head"><span>ending that happened</span><span>fights</span><span>SS</span><span>TD</span><span>CTRL m</span><span>FP UD·P6</span><span>% lines over</span></div>${rows}</div>
     <div class="fpx-rc-foot">Each row: what this panel's model said for the ending that actually happened (predicted → landed), on past fights with prop lines, using each fighter's posted SS / TD lines and matchup control. Gold = runs high, blue = runs low. Known leans: takedowns run high in knockout wins (cutting them lowered the FP too far and made the line read worse, so it stays), SS run about 6 high in decision wins, and later-round submission wins clear the line less often than shown. Before 624 a round 2-3 finish scored as if the whole fight ran at finishing pace (KO R2+ wins 121.6 vs 106.0 landed, SUB R2+ 123.0 vs 96.2).</div>
   </details>`;
@@ -9940,7 +9940,7 @@ function fpxDecHistHtml(f: AnalyzerFighter, opp: AnalyzerFighter | null, fm: Fpx
   const lineNote = dw ? fm.posted.map(x => ({ x, e: x.sim.ends[dw.key] })).filter(o => o.e?.hist).map(({ x, e }) => `${x.book} ${x.line} <b>${pct(e.hist!.model)}</b> → <b>${pct(e.pOver)}</b> (${e.hist!.over}/${e.hist!.fights} cleared it), projection ${e.hist!.mid.toFixed(1)} → <b>${e.mid.toFixed(1)}</b> (they averaged ${e.hist!.mean.toFixed(1)})`).join(' · ') : '';
   const pull = dw && base && dh.win ? `<div class="fpx-dh-note">Decision-win row: <b>${Math.round(base.ss)}</b> SS and <b>${base.td.toFixed(1)}</b> TD at his line pace → <b>${Math.round(dw.stats.ss)}</b> SS and <b>${dw.stats.td.toFixed(1)}</b> TD once these fights count (${dh.win.n.toFixed(1)} fights of weight against ${FPX_DEC_HIST_K} for the lines; these fights ran at ~${Math.round(dh.win.ss * dw.t)} SS and ${(dh.win.td * dw.t).toFixed(1)} TD).${lineNote ? ` At each line, from the paces → once these fights count (full-length decisions only): ${lineNote}.` : ''}</div>` : '';
   return `<div class="fpx-dh">
-    <div class="fpx-dh-h"><b>📜 DECISION HISTORY</b><span>each fight: SS · FP at ${ls.map(l => l.book).join(' · ')}${ls.some(l => l.line != null) ? ' (green over, red under its line)' : ' scoring'} · newest first · newer fights count more (half weight every ${FPX_DEC_HIST_HALF_LIFE} years)</span></div>
+    <div class="fpx-dh-h"><b>${LINE_ICON.history} DECISION HISTORY</b><span>each fight: SS · FP at ${ls.map(l => l.book).join(' · ')}${ls.some(l => l.line != null) ? ' (green over, red under its line)' : ' scoring'} · newest first · newer fights count more (half weight every ${FPX_DEC_HIST_HALF_LIFE} years)</span></div>
     <div class="fpx-dh-row w"><span class="fpx-end"><i>WIN</i> Decision</span><div>${block(`${me}'s decision wins`, wMe)}${them ? block(`${them}'s decision losses (what the winner scored)`, wThem) : ''}${pull}</div></div>
     <div class="fpx-dh-row l"><span class="fpx-end"><i>LOSS</i> Decision</span><div>${block(`${me}'s decision losses`, lMe)}${them ? block(`${them}'s decision wins (what the loser scored)`, lThem) : ''}<div class="fpx-dh-note">Shown only: pulling the loss row toward this history read worse on past lines.</div></div></div>
   </div>`;
@@ -43883,8 +43883,8 @@ function buildFighterRow(f: AnalyzerFighter, oppEntry: AnalyzerFighter|null, fig
   ].filter(Boolean).join('');
 
   _pendingDetailBuilders.set(row, () => `<div class="detail-grid">
-        <div class="detail-signal-bar">${leanPanelsHtml ? `<button class="detail-signal-toggle" type="button" data-signal-toggle title="Hide reference panels — show only the actionable leans">⚡ SIGNAL ONLY</button>` : ''}</div>
-        ${leanPanelsHtml ? `<div class="detail-leans-section"><div class="detail-section-head">⚡ Leans — the play${(() => {
+        <div class="detail-signal-bar">${leanPanelsHtml ? `<button class="detail-signal-toggle" type="button" data-signal-toggle title="Hide reference panels — show only the actionable leans">${LINE_ICON.bolt} SIGNAL ONLY</button>` : ''}</div>
+        ${leanPanelsHtml ? `<div class="detail-leans-section"><div class="detail-section-head"><div class="dsh-t">${LINE_ICON.bolt} Leans — the play</div>${(() => {
           const plays = (leanPanelsHtml.match(/lean-panel lp-(?:over|under)/g) || []).length;
           const passes = (leanPanelsHtml.match(/lean-panel lp-none/g) || []).length;
           return `<span class="lp-count" title="Panels where the model calls a side, and panels where it passes"><b class="${plays ? 'on' : ''}">${plays} ${plays === 1 ? 'play' : 'plays'}</b><i>${passes} ${passes === 1 ? 'pass' : 'passes'}</i></span>`;
@@ -43892,7 +43892,7 @@ function buildFighterRow(f: AnalyzerFighter, oppEntry: AnalyzerFighter|null, fig
         ${(() => { try { return buildProbEngineHtml(f, oppEntry); } catch { return ''; } })()}
         ${(() => { try { return buildScenarioDialHtml(f, oppEntry); } catch { return ''; } })()}
         ${(() => { try { return buildFantasyPredictorHtml(f, oppEntry); } catch { return ''; } })()}
-        <div class="detail-section-head">📊 Stat Head-to-Head — ${prettyName(f.name)} vs ${prettyName(oppName || 'Opponent')}</div>
+        <div class="detail-section-head"><div class="dsh-t">${LINE_ICON.bars} Stat Head-to-Head — ${prettyName(f.name)} vs ${prettyName(oppName || 'Opponent')}</div></div>
         <div class="stat-pair" data-stat="fp">
         <div class="detail-panel"><div class="detail-panel-title">FP History vs Line ${ownEst?.fp != null && activeLine == null ? prepOpenerBadge(ownEst.fp) : `(${platformLabel})`}${trendChip(fpTrend,`${_twLabel} avg: ${fpTrend.recentAvg} · Career: ${fpTrend.careerAvg}`)}</div>${historyHTML}${synthFor(researchFp, h => getFightFantasyValueForPlatform(h, historyPlatform))}${activeLine?`<div class="panel-meta"><div class="panel-meta-line"></div>${buildPanelMetaChips([{ tag: platformKeyShort(getSourceActivePlatformKey(f, 'fp')), raw: activeLine }])}</div>`:''}</div>
         <div class="detail-panel"><div class="detail-panel-title">⚔️ Opp FP Scored vs ${f.name}${oppCompareFpLine != null ? ` · ${oppName} line ${oppCompareFpLine}` : prepOpenerBadge(oppEst?.fp)}</div>${oppFights.length?oppFPHistory:'<div class="history-empty">Clear cache &amp; reload to fetch</div>'}</div>
@@ -43942,7 +43942,7 @@ function buildFighterRow(f: AnalyzerFighter, oppEntry: AnalyzerFighter|null, fig
         ${buildFightTimeSummaryPanel(db, oppEntry?.db || null, platformStatLine(f, 'ft'))}
         </div>
         ${(() => { try { return buildCareerTrendHtml(f, fights, oppEntry?.db?.history || [], historyPlatform, { ss: ssLine ?? null, fp: activeLine ?? null, td: tdLine ?? null }); } catch (e) { console.warn('[career trend]', e); return ''; } })()}
-        <div class="detail-section-head dsh-models">🧠 Matchup Models &amp; Career</div>
+        <div class="detail-section-head dsh-models"><div class="dsh-t">${LINE_ICON.brain} Matchup Models &amp; Career</div></div>
         <div class="panel-pair">
         ${ssAnalysisHtml}
         ${ctrlAnalysisHtml}
@@ -44126,7 +44126,7 @@ function expandRowDetailPanel(row: HTMLElement): void {
       sigToggle.addEventListener('click', (e) => {
         e.stopPropagation();
         const on = grid.classList.toggle('signal-only');
-        sigToggle.textContent = on ? '◱ SHOW ALL' : '⚡ SIGNAL ONLY';
+        sigToggle.innerHTML = on ? `${LINE_ICON.grid} SHOW ALL` : `${LINE_ICON.bolt} SIGNAL ONLY`;
         sigToggle.classList.toggle('active', on);
       });
     }
@@ -47414,6 +47414,10 @@ const LINE_ICON = {
   clapper: '<svg class="lic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10h16v10H4z"/><path d="M4 10 3.3 6.4 18.9 3.3l.7 3.6zM8 5.6l2.2 3.1M12.5 4.7l2.2 3.1"/></svg>',
   mask: '<svg class="lic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 5c2.5 1 5 1.3 7.5 1.3S17 6 19.5 5v6a7.5 7.5 0 0 1-15 0z"/><path d="M8 10.5c.6-.6 1.9-.6 2.5 0M13.5 10.5c.6-.6 1.9-.6 2.5 0M9 14.5a4 4 0 0 0 6 0"/></svg>',
   calc: '<svg class="lic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12v18H6z"/><path d="M9 6.5h6v3H9zM9 13h.01M12 13h.01M15 13h.01M9 16.5h.01M12 16.5h.01M15 16.5h.01"/></svg>',
+  // 960: the fighter page's section heads — 🧠 MATCHUP MODELS & CAREER, 📜 DECISION HISTORY, 📋 ENDING REPORT CARD (⚡ 📊 📈 reuse bolt, bars and trend)
+  brain: '<svg class="lic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5.2v14"/><path d="M12 5.2a2.7 2.7 0 0 0-5-1.2 3 3 0 0 0-2.7 4.3 3.1 3.1 0 0 0 .2 5.4 3 3 0 0 0 3.2 4.6A2.4 2.4 0 0 0 12 19.2"/><path d="M12 5.2a2.7 2.7 0 0 1 5-1.2 3 3 0 0 1 2.7 4.3 3.1 3.1 0 0 1-.2 5.4 3 3 0 0 1-3.2 4.6 2.4 2.4 0 0 1-4.3.9"/><path d="M8 11.5c1.6 0 2.9.9 3.4 2.3M16 11.5c-1.6 0-2.9.9-3.4 2.3"/></svg>',
+  history: '<svg class="lic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.4-5.7L4 8.7"/><path d="M4 4v4.7h4.7"/><path d="M12 8v4.3l3 1.9"/></svg>',
+  clipboard: '<svg class="lic" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4.5H5.5v16h13v-16H16"/><path d="M8.5 3h7v3h-7zM9 11h6M9 14.5h6M9 18h3.5"/></svg>',
 } as const;
 
 /** 941: two-letter monogram for the avatar while there is no headshot (was a 🏴 placeholder flag). */
