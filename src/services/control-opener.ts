@@ -64,7 +64,7 @@ export function controlOpener(own: Side, opp: Side, duration: number, tm: number
     source = 'regional';
   } else return null;
   const seconds = Math.round(minutes * 60);
-  return seconds > 0 ? { minutes: seconds / 60, source, own: a.n, allowed: b.n } : null;
+  return { minutes: Math.max(90, seconds) / 60, source, own: a.n, allowed: b.n };
 }
 
 export function openerClock(minutes: number): string {

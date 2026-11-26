@@ -4,6 +4,9 @@ const h = (ctrlSecs, allowed, td=2, sub=0) => ({ timeSecs:600, ctrlSecs, td:0, s
 const own={history:[h(120,30),h(240,60)],style:'grappler'};
 const opp={history:[h(90,150),h(10,210),h(70,15,0)],style:'striker'};
 const empty={history:[],style:'grappler'};
+const low={history:[h(5,5),h(5,5)],style:'balanced'};
+assert.equal(controlOpener(low,low,10,null,false).minutes,1.5);
+assert.equal(controlOpener(own,opp,12,2,false).minutes > 1.5,true);
 assert.equal(controlOpener(empty,opp,12,2,false),null);
 assert.equal(controlOpener(empty,{...opp,history:opp.history.slice(0,2)},12,2,true),null);
 assert.equal(controlOpener(empty,{...opp,history:[h(12,12,0),h(13,45,0),h(0,40,0)]},12,2,true),null);

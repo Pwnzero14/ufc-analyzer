@@ -17,7 +17,7 @@ export interface WhatsNewEntry {
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
     id: '965', date: '2026-11-26', title: 'Control-time estimates in Prep Mode',
-    text: 'Generate predictions to see an estimated control time in the predictor and fight cards. It uses recorded control, opponent history and matchup style. Regional evidence is marked separately; thin matchups stay blank. A posted line takes priority.',
+    text: 'Generate predictions to see an estimated control time in the predictor and fight cards. It uses recorded control, opponent history and matchup style. Regional evidence is marked separately; thin matchups stay blank. Estimates start at 1:30. A posted line takes priority.',
     where: 'Line Predictor and Fight Board: Prep Mode, Control Time History and Allowed',
   },
   {
