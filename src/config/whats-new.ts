@@ -16,6 +16,11 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: '955', date: '2026-11-26', title: 'A drawn balance scale in place of ⚖',
+    text: 'Every ⚖ mark used the scale emoji, which an iPhone draws as a grey picture: the judges\' scores button beside a round leg on My Bets and the R1 JUDGES card it opens, the weigh-in and ⚖ MISS chips on the Fight Board, ⚖ MISS on AI Best Picks, and the tax marks on Parlay Lab (a pair\'s tax, SAME-FIGHT TAX on a slip). They now draw a thin balance scale in each mark\'s own colour.',
+    where: 'My Bets: the button after a round leg\'s result. Also the Fight Board weigh-in chips, AI Best Picks and Parlay Lab',
+  },
+  {
     id: '954', date: '2026-11-26', title: 'Fight Board: a drawn warning triangle in place of ⚠',
     text: 'The Fight Board\'s warning marks used the ⚠ character, which an iPhone can turn into a yellow emoji: ⚠ corr on the Lean Over and Lean Under lists (the opponent leans the same way), ⚠ NEWS, ⚠ CHECK FIGHTER, and the AT RISK, SHAKY and ALL LINES PULLED line chips. They now draw a thin triangle in each chip\'s own colour, the same one AI Best Picks uses.',
     where: 'Fight Board: corr under the rank on Lean Over and Lean Under, and the chips on a fighter\'s card',
