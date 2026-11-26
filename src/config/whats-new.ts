@@ -15,6 +15,7 @@ export interface WhatsNewEntry {
 }
 
 export const WHATS_NEW: WhatsNewEntry[] = [
+  { id: '964', date: '2026-11-26', title: 'Fighter page: the last emoji marks are icons', text: 'A reason that opens with the scout read, short notice or a hot or cold streak now starts with a drawn icon in that colour instead of 🔎 ⚡ 🔥 ❄️, which can show as colour emoji on an iPhone. The ⚠ KO/TKO warning under Loss methods and the View on UFCStats link draw icons too.', where: 'Fighter page › lean panels and Full rationale, Loss methods, the career panel link' },
   {
     id: '963', date: '2026-11-26', title: 'Phone: the Lean Over / Under header no longer hides its count',
     text: 'Opened on the phone, the header above the Lean Over and Lean Under lists put the High / Med / Low chips in the title row, where they covered the count (the 18, or all of the 1 on a narrow phone) and pushed LEAN UNDER onto two lines. The chips now get a row of their own under the title, its count and the avg EV line, and the chips and SLIM ROWS keep their words on one line. Closed, the header still shows two lines, with +EV n of m moved down beside avg EV.',

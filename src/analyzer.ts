@@ -15887,7 +15887,7 @@ function buildLeanFactorBlock(reasons: LeanReason[] | undefined, leanDir: string
   // Prose keeps the DIRECTIONAL arrows (↑ up / ↓ down) — that's what the raw
   // reason text describes. Only the chips speak in for/against terms.
   const proseRows = all.map(r =>
-    `<div class="lean-point"><span class="lean-point-icon ${r.icon === 'pos' ? 'pos' : r.icon === 'neg' ? 'neg' : ''}">${r.icon === 'pos' ? '↑' : r.icon === 'neg' ? '↓' : '→'}</span><span>${r.text}${rs ? reasonBadge(rs.stat, r, rs.names) : ''}</span></div>`
+    `<div class="lean-point"><span class="lean-point-icon ${r.icon === 'pos' ? 'pos' : r.icon === 'neg' ? 'neg' : ''}">${r.icon === 'pos' ? '↑' : r.icon === 'neg' ? '↓' : '→'}</span><span>${reasonLeadHtml(r.text)}${rs ? reasonBadge(rs.stat, r, rs.names) : ''}</span></div>`
   ).join('');
   // One factor is not a summary — show the prose plainly instead of hiding a
   // single line behind a disclosure that costs a click to read.
@@ -40668,7 +40668,7 @@ function buildStyleMatchupPanel(db: FighterDB, oppDB: FighterDB | null, ssLine: 
   // Style matchup edge reasons
   const edgeHtml = oppStyle && oppDB
     ? styleMatchupEdge(myStyle, oppStyle, db, oppDB).edges.map(e =>
-        `<div class="lean-point"><span class="lean-point-icon ${e.icon === 'pos' ? 'pos' : e.icon === 'neg' ? 'neg' : ''}">${e.icon === 'pos' ? '↑' : e.icon === 'neg' ? '↓' : '→'}</span><span>${e.text}</span></div>`
+        `<div class="lean-point"><span class="lean-point-icon ${e.icon === 'pos' ? 'pos' : e.icon === 'neg' ? 'neg' : ''}">${e.icon === 'pos' ? '↑' : e.icon === 'neg' ? '↓' : '→'}</span><span>${reasonLeadHtml(e.text)}</span></div>`
       ).join('')
     : '';
 
@@ -40756,7 +40756,7 @@ function buildFightTimeSummaryPanel(db: FighterDB, oppDB: FighterDB | null, ftLi
   </div>` : '';
 
   const lossHtml = losses.length ? `<div class="finish-split-section">
-    <div class="finish-split-header">Loss methods (${losses.length})${lKO > 0 ? ` <span style="color:#ff6060">⚠ ${lKO} KO/TKO</span>` : ''}</div>
+    <div class="finish-split-header">Loss methods (${losses.length})${lKO > 0 ? ` <span class="fs-ko-warn" style="color:#ff6060">${LINE_ICON.warn} ${lKO} KO/TKO</span>` : ''}</div>
     ${bar(lKO, losses.length, 'ko-bar-loss', 'KO/TKO')}${bar(lSUB, losses.length, 'sub-bar', 'SUB')}${bar(lDEC, losses.length, 'dec-bar', 'DEC')}
   </div>` : '';
 
@@ -42701,14 +42701,14 @@ function buildFighterRow(f: AnalyzerFighter, oppEntry: AnalyzerFighter|null, fig
   const topDriversHTML = topDrivers.length > 0 ? `
     <div class="top-drivers ${lean.lean}">
       <div class="top-drivers-head">Why ${lean.lean === 'over' ? 'OVER' : 'UNDER'} · Top ${topDrivers.length} driver${topDrivers.length > 1 ? 's' : ''}</div>
-      ${topDrivers.map((r, i) => `<div class="top-driver"><span class="top-driver-rank">${i + 1}</span><span class="top-driver-text">${r.text}</span></div>`).join('')}
+      ${topDrivers.map((r, i) => `<div class="top-driver"><span class="top-driver-rank">${i + 1}</span><span class="top-driver-text">${reasonLeadHtml(r.text)}</span></div>`).join('')}
     </div>` : '';
 
   // 660: each reason's record from the Reason Scorecard, once it has one.
   const rsStat = (lean as EffectiveLean)._source || 'fp';
   const reasonRow = (r: LeanReason) => `<div class="lean-point">
     <span class="lean-point-icon ${r.icon==='pos'?'pos':r.icon==='neg'?'neg':''}">${r.icon==='pos'?'↑':r.icon==='neg'?'↓':'→'}</span>
-    <span>${r.text}${reasonBadge(rsStat, r, [f.name, f.opponent || ''])}</span>
+    <span>${reasonLeadHtml(r.text)}${reasonBadge(rsStat, r, [f.name, f.opponent || ''])}</span>
   </div>`;
 
   const leanDirWord = lean.lean === 'over' ? 'OVER' : lean.lean === 'under' ? 'UNDER' : '';
@@ -43982,7 +43982,7 @@ function buildFighterRow(f: AnalyzerFighter, oppEntry: AnalyzerFighter|null, fig
           <div class="stat-row"><span class="stat-label">FP STD DEV</span><span class="stat-val ${db.fpStdDev!=null&&db.fpStdDev<15?'good':db.fpStdDev!=null&&db.fpStdDev<25?'mid':'low'}">${db.fpStdDev!=null?db.fpStdDev:'...'}</span></div>
           <div class="stat-row"><span class="stat-label">CONSISTENCY %</span><span class="stat-val ${consistencyClass}">${fpConsistency!=null?fpConsistency+'%':'...'}</span></div>
           ${db.fiveRoundRate!=null&&db.fiveRoundRate>0?`<div class="stat-row"><span class="stat-label">5-ROUND FIGHT RATE</span><span class="stat-val mid">${Math.round(db.fiveRoundRate*100)}%</span></div>`:''}
-          ${db.detailUrl?`<div class="panel-link-wrap"><a href="${db.detailUrl}" target="_blank" class="panel-link">↗ View on UFCStats</a></div>`:''}
+          ${db.detailUrl?`<div class="panel-link-wrap"><a href="${db.detailUrl}" target="_blank" class="panel-link">${LINE_ICON.external} View on UFCStats</a></div>`:''}
         </div>
         ${buildArchetypeLearnerPanel(f.name, db, oppEntry?.db || null, f.moneyline ?? null)}
         </div>
@@ -47422,6 +47422,8 @@ const LINE_ICON = {
   ban: '<svg class="lic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18z"/><path d="M5.6 5.6l12.8 12.8"/></svg>',
   // 962: ▤ on the SLIM ROWS / COMPACT toggles (the lean header's ⭐ top play reuses star)
   rows: '<svg class="lic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v14H4z"/><path d="M4 9.7h16M4 14.3h16"/></svg>',
+  // 964: the fighter page's ↗ View on UFCStats link (the reason leads 🔎 ⚡ 🔥 ❄️ reuse search, bolt, flame and snow; the Loss methods ⚠ reuses warn)
+  external: '<svg class="lic" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9"/><path d="M18 14v6H4V6h6"/></svg>',
 } as const;
 
 /** 941: two-letter monogram for the avatar while there is no headshot (was a 🏴 placeholder flag). */
@@ -53064,6 +53066,16 @@ const RS_VERDICT: Record<ReasonRow['verdict'], [string, string]> = {
   same: ['NO EXTRA EDGE', 'Within 1.5 standard errors of simply betting that side: so far it adds nothing.'],
   few: ['COLLECTING', `Fewer than ${REASON_MIN} graded calls.`],
 };
+// GLOW-UP 964: a reason's leading emoji (🔎 scout read, ⚡ short notice,
+// 🔥 hot streak, ❄️ cold streak) is drawn as a line icon where the reason is
+// shown as HTML. The text itself keeps the emoji for titles and plain text.
+function reasonLeadHtml(text: string): string {
+  const m = /^(🔎|⚡|🔥|❄️?) /u.exec(text);
+  if (!m) return text;
+  const [ic, kind] = m[1] === '🔎' ? [LINE_ICON.search, 'scout'] : m[1] === '⚡' ? [LINE_ICON.bolt, 'short'] : m[1] === '🔥' ? [LINE_ICON.flame, 'hot'] : [LINE_ICON.snow, 'cold'];
+  return `${ic.replace('class="lic"', `class="lic rs-lead rs-${kind}"`)} ${text.slice(m[0].length)}`;
+}
+
 /** A small record badge on a reason line, once that reason has a verdict. */
 function reasonBadge(stat: string, r: LeanReason, names: string[]): string {
   const k = reasonLookup(stat, reasonEntry(r.icon, r.text, names));
