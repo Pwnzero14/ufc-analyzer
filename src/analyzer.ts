@@ -43526,7 +43526,7 @@ function buildFighterRow(f: AnalyzerFighter, oppEntry: AnalyzerFighter|null, fig
   row.innerHTML = `
     <div class="fighter-main">
       <div class="fighter-info">
-        <div class="fighter-avatar-wrap" title="Head-to-head vs ${prettyName(f.opponent || 'opponent')}"><div class="fighter-avatar"><span class="fighter-avatar-flag">${db.country || '🏴'}</span><img class="fighter-avatar-img" alt="" /></div><span class="fighter-avatar-country">${db.country || ''}</span></div>
+        <div class="fighter-avatar-wrap" title="Head-to-head vs ${prettyName(f.opponent || 'opponent')}"><div class="fighter-avatar"><span class="fighter-avatar-flag fighter-avatar-initials" aria-hidden="true">${tpEsc(fighterInitials(f.name))}</span><img class="fighter-avatar-img" alt="" /></div><span class="fighter-avatar-country">${db.country || ''}</span></div>
         <div>
           ${fiSplit ? '<div class="fi-head">' : ''}<div class="fighter-name" title="${prettyName(f.name)}">${prettyName(f.name)}${streakEmoji}</div>
           <div class="fighter-record">${db.record || '—'} · ${db.style || '...'}${(() => { const oppStrength = calcOpponentStrengthScore(oppEntry?.db ?? null); const tone = oppStrength.score >= 1.45 ? 'red' : oppStrength.score >= 0.75 ? 'gold' : oppStrength.score > -0.2 ? 'grey' : 'green'; return oppEntry?.db?.loaded ? ` ${toneDot(tone, oppStrength.label.replace(/^[^A-Za-z]+/, ''))}` : ''; })()}</div>
@@ -47369,6 +47369,15 @@ const LINE_ICON = {
   snow: '<svg class="lic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v18M4.2 7.5l15.6 9M19.8 7.5l-15.6 9M9.5 4.5 12 7l2.5-2.5M9.5 19.5 12 17l2.5 2.5"/></svg>',
   bars: '<svg class="lic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h16M7 16v-5M12 16V6M17 16v-8"/></svg>',
 } as const;
+
+/** 941: two-letter monogram for the avatar while there is no headshot (was a 🏴 placeholder flag). */
+function fighterInitials(name: string): string {
+  const parts = prettyName(name).replace(/[^\p{L}\s'-]/gu, ' ').split(/\s+/).filter(Boolean);
+  if (!parts.length) return '?';
+  const first = parts[0]!.charAt(0);
+  const last = parts.length > 1 ? parts[parts.length - 1]!.charAt(0) : '';
+  return (first + last).toUpperCase();
+}
 
 /** 939: a small drawn status dot (replaces the 🔴 🟡 🟢 ⚪ emoji). */
 function toneDot(tone: 'red' | 'gold' | 'green' | 'grey', title: string): string {

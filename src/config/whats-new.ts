@@ -16,6 +16,11 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: '941', date: '2026-11-26', title: 'Fighter avatars show initials until the headshot loads',
+    text: 'When a fighter\'s headshot hasn\'t loaded (offline, a slow connection, or a fighter with no UFC photo), the avatar showed the same grey 🏴 flag for everyone. The analyzer never knew the country, so it was only a placeholder. It now shows the fighter\'s initials in gold, so you can still tell the two corners apart at a glance. The photo replaces them as soon as it loads.',
+    where: 'Board: the avatar beside each fighter\'s name, laptop and phone',
+  },
+  {
     id: '940', date: '2026-11-26', title: 'Fighter cards: line icons for streaks and the archive badge',
     text: 'The 🔥 and ❄️ after a fighter\'s name (hot or cold streak) are now thin line icons, a flame in orange and a snowflake in ice blue, sized to the name so they no longer tower over it. Hover one to see the streak. The 📊 on the archive hit-rate badge is a small line bar chart too, so the fighter card has no colour emoji left.',
     where: 'Board: each fighter card, after the name and on the archive hit-rate badge',
