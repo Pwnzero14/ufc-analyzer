@@ -21,6 +21,11 @@ export const WHATS_NEW: WhatsNewEntry[] = [
     where: 'Laptop: the two control bars at the top, windows 1101–1320px wide',
   },
   {
+    id: '936', date: '2026-11-26', title: 'Copy a slip as a picture',
+    text: 'My Slate (on AI Best Picks) and the Parlay Lab slip now have an ▣ IMAGE button next to COPY. It draws the slip as a clean dark card: the card name and date, each book in its own colour, and every leg with its side, line and stat. Then it puts the picture on the clipboard, ready to paste into Discord or your notes. It never shows stakes or payouts. If the browser will not take a picture on the clipboard, it downloads a PNG instead.',
+    where: 'AI Best Picks › My Slate · Parlay Lab, next to COPY',
+  },
+  {
     id: '935', date: '2026-11-26', title: 'Saved searches',
     text: 'The search box takes filters like conf:70+ lean:under td:under, but it forgot them each time. Now a ☆ shows at the end of the box while you type. Click it to pin that search, up to 5. A ★ button beside the box then lists your pinned searches: click one to run it (click it again to clear) or × to unpin it. Each one is also in Ctrl+K. Esc in the box clears it. They are saved in this browser.',
     where: 'The search box at the top of the board (laptop) · Ctrl+K',

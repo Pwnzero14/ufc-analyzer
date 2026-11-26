@@ -106,6 +106,7 @@ import type { VmLeg, VmModelLeg, VmCell, VmVerdict } from './services/vs-model.j
 import type { WeighIns, WeighFighter } from './services/weigh-ins.js';
 import { lineBreakdownHtml } from './services/line-breakdown.js';
 import { cagesideSlip, handleCagesideClick } from './analyzer/cageside-slip.js';
+import { copySlipImage, type SlipImageGroup } from './analyzer/slip-image.js';
 if (document.documentElement.classList.contains('is-phone-web')) {
   document.addEventListener('click', handleCagesideClick);
 }
@@ -19330,6 +19331,7 @@ function renderBestPicks(container: HTMLElement, renderSeq = 0): Promise<void> {
         <span class="bps-books">${bookTallies}</span>
         ${sharedWarn}
         <button class="bps-copy-all" data-slate-copyall="1" title="Copy every leg in the tray as slip-ready lines, grouped in book order">⧉ COPY ALL</button>
+        <button class="bps-copy-all bps-copy-img" data-slate-copyimg="1" title="Copy My Slate as a picture, ready to paste into Discord or your notes">▣ IMAGE</button>
         <button class="bps-clear" data-slate-clear="1" title="Empty the queued picks — placed records stay">CLEAR</button>
         <span class="bps-chevron">${bestPicksSlateOpen ? '▼' : '▲'}</span>
       </div>
@@ -19589,10 +19591,24 @@ function renderBestPicks(container: HTMLElement, renderSeq = 0): Promise<void> {
       copySlipLegs(btn, [...trayUnionNow().values()].filter(p => (p.book || 'unbooked') === book));
     });
   });
-  container.querySelectorAll<HTMLElement>('.bps-copy-all').forEach(btn => {
+  container.querySelectorAll<HTMLElement>('.bps-copy-all:not(.bps-copy-img)').forEach(btn => {
     btn.addEventListener('click', (e) => {
       e.stopPropagation();
       copySlipLegs(btn, [...trayUnionNow().values()]);
+    });
+  });
+  // GLOW-UP 936: the whole tray as a picture, grouped by book like COPY ALL.
+  container.querySelectorAll<HTMLElement>('[data-slate-copyimg]').forEach(btn => {
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const legs = [...trayUnionNow().values()];
+      if (!legs.length) return;
+      const byBook = new Map<string, BestPicksSlatePick[]>();
+      for (const p of legs) { const b = p.book || 'unbooked'; const a = byBook.get(b) || []; a.push(p); byBook.set(b, a); }
+      const groups: SlipImageGroup[] = [...byBook.entries()]
+        .sort((a, b) => BP_SLATE_BOOK_ORDER.indexOf(a[0]) - BP_SLATE_BOOK_ORDER.indexOf(b[0]))
+        .map(([b, list]) => ({ book: b, label: list[0]!.bookLabel || (b === 'unbooked' ? 'No book' : b), legs: list.map(p => ({ name: p.pretty, dir: p.dir, line: p.line, stat: p.statLabel, opponent: p.opponent })) }));
+      void slipImageCopy(btn, { title: 'MY SLATE', groups });
     });
   });
 
@@ -22425,7 +22441,7 @@ function renderParlayLab(container: HTMLElement): void {
     return withBook.map(x => x.text).join('\n');
   };
   const copySlipBtn = selectedPairs.length
-    ? `<button class="parlay-copy-slip" data-parlay-copyslip="1" title="Copy all ${selectedPairs.length} leg${selectedPairs.length === 1 ? '' : 's'} as slip-ready lines">⧉ COPY SLIP</button>`
+    ? `<button class="parlay-copy-slip" data-parlay-copyslip="1" title="Copy all ${selectedPairs.length} leg${selectedPairs.length === 1 ? '' : 's'} as slip-ready lines">⧉ COPY SLIP</button><button class="parlay-copy-slip parlay-copy-img" data-parlay-copyimg="1" title="Copy this slip as a picture, ready to paste into Discord or your notes">▣ IMAGE</button>`
     : '';
   // GLOW-UP 181: place the whole slip into the Parlay Ledger (Data view).
   // Needs 2+ legs — a parlay by definition.
@@ -23290,6 +23306,22 @@ function renderParlayLab(container: HTMLElement): void {
     btn.addEventListener('click', (e) => {
       e.stopPropagation();
       parlayFlashCopy(btn, parlaySlipClipAll(), '✓ COPIED');
+    });
+  });
+  // GLOW-UP 936: the slip as a picture, grouped by book in the COPY SLIP order.
+  container.querySelectorAll<HTMLElement>('[data-parlay-copyimg]').forEach(btn => {
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const byBook = new Map<string, SlipImageGroup>();
+      for (const { leg: l, fighter: lf } of selectedPairs) {
+        const pk = parlayLegBook(l, lf) || 'zzz';
+        const g = byBook.get(pk) || { book: pk, label: pk === 'zzz' ? 'No book' : (PL_BOOK_NAME[pk] || pk), legs: [] };
+        const oppOk = l.opponent && l.opponent !== '?';
+        g.legs.push({ name: prettyName(l.fighter), dir: l.direction.toUpperCase(), line: Number.isFinite(Number(l.line)) ? Number(l.line) : null, stat: PL_STAT_CLIP[l.stat] || l.stat.toUpperCase(), opponent: oppOk ? prettyName(l.opponent) : null });
+        byBook.set(pk, g);
+      }
+      const order = (b: string): number => { const i = PL_BOOK_ORDER.indexOf(b); return i < 0 ? 99 : i; };
+      void slipImageCopy(btn, { title: 'PARLAY SLIP', groups: [...byBook.values()].sort((a, b) => order(a.book) - order(b.book)) });
     });
   });
 
@@ -44352,6 +44384,23 @@ function initSavedSearches(): void {
     if (ev.key === 'Escape' && box.value) { box.value = ''; box.dispatchEvent(new Event('input', { bubbles: true })); }
   });
   renderSavedSearches();
+}
+
+/** GLOW-UP 936 — draw a slip, put it on the clipboard (or download it), flash the button. */
+async function slipImageCopy(btn: HTMLElement, spec: { title: string; groups: SlipImageGroup[] }): Promise<void> {
+  const original = btn.textContent || '';
+  btn.textContent = '…';
+  try {
+    const how = await copySlipImage({ ...spec, event: upcomingEventName || undefined, date: _upcomingCardDate() || undefined });
+    btn.textContent = how === 'copied' ? '✓ COPIED' : '✓ SAVED';
+    btn.classList.add('copied');
+    showToast(how === 'copied' ? `${spec.title === 'MY SLATE' ? 'My Slate' : 'Slip'} copied as a picture: paste it into Discord or your notes` : 'This browser would not put a picture on the clipboard, so it downloaded as a PNG');
+  } catch {
+    btn.textContent = original;
+    showToast('Could not draw the slip picture');
+    return;
+  }
+  setTimeout(() => { btn.textContent = original; btn.classList.remove('copied'); }, 1400);
 }
 
 function jumpToFighterCard(name: string): void {
