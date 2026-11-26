@@ -2,7 +2,7 @@ import { FighterDB, FightResult, FightStats, CareerStats } from './types/index.j
 import { clearedRound, type RoundHistory, type RoundMarket } from './analyzer/round-clear.js';
 import type { OppFightResult } from './types/index.js';
 import { CTRL_TRACK, type Trials } from './services/control-tracker.js';
-import { controlOpener, openerClock, regionalGrappling } from './services/control-opener.js';
+import { controlOpener, controlFloorExplanation, openerClock, regionalGrappling } from './services/control-opener.js';
 import type { LineWatchSettings, LineMovementEvent, WatchPlatform, WatchedStatType } from './types/index.js';
 import { FANTASY_SCORING, PRIZEPICKS_SCORING, NAME_ALIASES, USER_NAME_ALIASES_KEY, applyUserNameAliases, MODEL_VERSION, FP_CONFIDENCE_CEILING, PICKEM_PAYOUTS, SAME_FIGHT_TAX, SS_PROJECTION_BIAS, SS_MARKET_ANCHOR_WEIGHT, FP_SHRINK_K, FP_LEAGUE_MEAN_SHARED, FP_LEAGUE_MEAN_PP, foldLetters, SCOUT_AGREE_CONF, SCOUT_AGAINST_CONF, PROMO_AGREE_CONF, PROMO_AGAINST_CONF, PROMO_MIN_N, PROMO_MIN_RATE, FT_SS_BLOCKED_BOOKS } from './config/index.js';
 import { PropArchiveService, PropLinePredictorService, normalizePropType } from './services/index.js';
@@ -21099,18 +21099,32 @@ function prepResearchOpeners(event: PredictionEvent | null, fighter: string, opp
   return { fp: threshold('fp'), ss: threshold('ss'), ss_r1: threshold('ss_r1'), td: threshold('td'), ctrl: p.ctrlOpener?.minutes ?? null, ctrlInfo: p.ctrlOpener };
 }
 
-function prepOpenersRow(lines: PrepOpeners | null): string {
+function prepOpenersRow(lines: PrepOpeners | null, fighter: string): string {
   if (!lines) return '';
   const items = PREP_MARKETS.flatMap(([key, label]) => lines[key] == null ? []
-    : [`<span>${label} <b>${key === 'ctrl' ? openerClock(lines[key]) + (lines.ctrlInfo?.source === 'regional' ? ' (regional)' : '') : lines[key]}</b></span>`]);
+    : [key === 'ctrl' ? `<span>CTRL ${ctrlOpenerBadge(lines.ctrlInfo, fighter)}</span>` : `<span>${label} <b>${lines[key]}</b></span>`]);
   return items.length ? `<div class="prep-opening-row"><span>Est. openers</span>${items.join('')}</div>` : '';
 }
 
-function ctrlOpenerBadge(e: PropPrediction['ctrlOpener']): string {
+function ctrlOpenerBadge(e: PropPrediction['ctrlOpener'], fighter: string): string {
   if (!e || !Number.isFinite(e.minutes) || e.minutes <= 0) return '';
   const regional = e.source === 'regional';
-  return ` <span class="prep-opener-badge" title="Research estimate, not a posted line. Own control: ${e.own} fights; opponent allowed: ${e.allowed} fights.">EST. ${openerClock(e.minutes)}${regional ? ' · regional proxy' : ''}</span>`;
+  const source = regional ? 'Regional proxy: regional grappling evidence qualifies the fighter; the minutes come from the opponent’s control allowed.'
+    : e.source === 'model' ? 'Time Machine blended with matchup history.' : 'Based on matchup history and expected fight length.';
+  const counts = `Fighter control: ${Number(e.own)} fights. Opponent control allowed: ${Number(e.allowed)} fights.`;
+  const title = escapeHtmlText(fighter + ' · EST. ' + openerClock(e.minutes));
+  return ` <button type="button" class="prep-opener-badge ctrl-explain" aria-haspopup="dialog" aria-label="Explain control estimate: ${title}" data-ctrl-title="${title}" data-ctrl-floor="${controlFloorExplanation(e)}" data-ctrl-source="${source}" data-ctrl-counts="${counts}">EST. ${openerClock(e.minutes)}${regional ? ' · regional proxy' : ''} ⓘ</button>`;
 }
+
+document.addEventListener('click', ev => {
+  const btn = ev.target instanceof Element ? ev.target.closest<HTMLButtonElement>('button.ctrl-explain') : null;
+  if (!btn) return;
+  ev.stopPropagation();
+  const dialog = document.getElementById('ctrlExplainDialog') as HTMLDialogElement;
+  for (const [id,value] of [['Title',btn.dataset.ctrlTitle],['Floor',btn.dataset.ctrlFloor],['Source',btn.dataset.ctrlSource],['Counts',btn.dataset.ctrlCounts]])
+    document.getElementById('ctrlExplain'+id)!.textContent = value ?? '';
+  dialog.showModal();
+}, true);
 
 function prepOpenerBadge(value: number | null | undefined): string {
   return value == null ? '' : ` <span class="prep-opener-badge" title="Estimated book opener, not a posted line">EST. ${value}</span>`;
@@ -26404,7 +26418,7 @@ function renderPredictionsHtml(
         ${statCell('TD', String(p.td.line), tdColor, tdArrow, '', bookCell(p.fighter, 'td', p.td.line) + heldChip('td'), '', splitMark('td', p.td.line, p.td.lean), confTag(p.td.confidence, 'TD'))}
         ${statCell('FP', String(p.fantasy.line), fpColor, fpArrow, ' pcell-fp' + (p.fantasy.anchoredFrom != null ? ' is-anchored' : ''), bookCell(p.fighter, 'fp', p.fantasy.line) + heldChip('fp'), thinCls, splitMark('fp', p.fantasy.line, p.fantasy.lean) + anchorMark(p.fantasy))}
         <div class="pconf pconf-${confTier}${confCapped ? ' is-capped' : ''}" title="${confTip.replace(/"/g, '&quot;')}"><span class="pcell-lab">CONF</span><span class="pconf-gauge">${confCells}</span><span class="pconf-n">${confWidth}<b>%</b></span></div>
-        <div class="prail">${p.ctrlOpener ? `CTRL ${ctrlOpenerBadge(p.ctrlOpener)} ` : ''}${reasons}</div>
+        <div class="prail">${p.ctrlOpener ? `CTRL ${ctrlOpenerBadge(p.ctrlOpener, p.fighter)} ` : ''}${reasons}</div>
         ${lineBreakdownHtml(prettyName(p.fighter), ([['SS', p.ss, 'ss', 1], ['R1 SS', r1 ?? undefined, 'ss_r1', 1], ['TD', p.td, 'td', 2], ['FP', p.fantasy, 'fp', 1]] as Array<[string, StatPrediction | undefined, PredBookSrc, number]>).map(([lab, sp, src, digits]) => {
           const f = predByName.get((normalizeName(p.fighter) || p.fighter).toLowerCase());
           const k = f ? getSourceActivePlatformKey(f, src) : null;
@@ -43716,7 +43730,7 @@ function buildFighterRow(f: AnalyzerFighter, oppEntry: AnalyzerFighter|null, fig
         ${lineCell('dk', 'td', f.line_dk_td)}
         ${lineCell('dk', 'ft', f.line_dk_ft)}
         ${lineCell('dk', 'ctrl', f.line_dk_ctrl)}
-        ${hasAnyVisibleSourceLine(f) ? '' : (preLinesMode ? '<div class="line-value-empty">Waiting on lines</div>' + prepOpenersRow(ownEst) : '<div class="line-value-empty">No visible source lines</div>')}
+        ${hasAnyVisibleSourceLine(f) ? '' : (preLinesMode ? '<div class="line-value-empty">Waiting on lines</div>' + prepOpenersRow(ownEst, f.name) : '<div class="line-value-empty">No visible source lines</div>')}
         <!-- Removed spikeEvent and odds badge UI -->
       </div>
       <div class="stats-mini" data-smini="${f.name.replace(/"/g, '&quot;')}">${statsMiniInner()}
@@ -44061,11 +44075,11 @@ function buildFighterRow(f: AnalyzerFighter, oppEntry: AnalyzerFighter|null, fig
         <div class="detail-panel"><div class="detail-panel-title">⚔️ Opp KDs Scored vs ${f.name}${oppCompareKdLine != null ? ` · ${oppName} KD line ${oppCompareKdLine}` : ''}</div>${oppFights.length?oppKDHistory:'<div class="history-empty">Clear cache &amp; reload to fetch</div>'}</div>
         </div>` : ''}
         <div class="stat-pair" data-stat="ctrl">
-        <div class="detail-panel"><div class="detail-panel-title">Control Time History${ctrlLine!=null?` vs Line ${formatMinutesAsClock(ctrlLine)}`:ctrlOpenerBadge(ownEst?.ctrlInfo)}${panelBadge(ctrlConf)}${f.line_p6_ctrl!=null && f.ctrl_under_available === false ? ' <span class="panel-confidence low" title="Pick6 only offers OVER on this CTRL line — UNDER is unplaceable">OVER-only</span>' : ''}</div>${ctrlHistoryHTML}${ctrlLine!=null?`<div class="panel-meta"><div class="panel-meta-line"></div>${buildPanelMetaChips([
+        <div class="detail-panel"><div class="detail-panel-title">Control Time History${ctrlLine!=null?` vs Line ${formatMinutesAsClock(ctrlLine)}`:ctrlOpenerBadge(ownEst?.ctrlInfo, f.name)}${panelBadge(ctrlConf)}${f.line_p6_ctrl!=null && f.ctrl_under_available === false ? ' <span class="panel-confidence low" title="Pick6 only offers OVER on this CTRL line — UNDER is unplaceable">OVER-only</span>' : ''}</div>${ctrlHistoryHTML}${ctrlLine!=null?`<div class="panel-meta"><div class="panel-meta-line"></div>${buildPanelMetaChips([
           { tag: 'P6', raw: f.line_p6_ctrl }, { tag: 'UD', raw: f.line_ud_ctrl }, { tag: 'PP', raw: f.line_pp_ctrl }, { tag: 'BT', raw: f.line_betr_ctrl },
           ...(f.line_dk_ctrl != null ? [{ tag: 'DK', raw: f.line_dk_ctrl }] : []),
         ], formatMinutesAsClock)}</div>`:''}</div>
-        <div class="detail-panel"><div class="detail-panel-title">⚔️ Opp CTRL Scored vs ${f.name}${oppCompareCtrlLine != null ? ` · ${oppName} CTRL line ${formatMinutesAsClock(oppCompareCtrlLine)}` : ctrlOpenerBadge(oppEst?.ctrlInfo)}${panelBadge(oppCtrlConf)}</div>${oppFights.length?oppCTRLHistory:'<div class="history-empty">Clear cache &amp; reload to fetch</div>'}</div>
+        <div class="detail-panel"><div class="detail-panel-title">⚔️ Opp CTRL Scored vs ${f.name}${oppCompareCtrlLine != null ? ` · ${oppName} CTRL line ${formatMinutesAsClock(oppCompareCtrlLine)}` : ctrlOpenerBadge(oppEst?.ctrlInfo, researchName)}${panelBadge(oppCtrlConf)}</div>${oppFights.length?oppCTRLHistory:'<div class="history-empty">Clear cache &amp; reload to fetch</div>'}</div>
         </div>
         <div class="stat-pair" data-stat="ft">
         <div class="detail-panel"><div class="detail-panel-title">Fight Time History${ftLine!=null?` vs Line ${formatMinutesAsClock(ftLine)}`:''}</div>${ftHistoryHTML}${ftLine!=null?`<div class="panel-meta"><div class="panel-meta-line"></div>${buildPanelMetaChips([

@@ -1354,6 +1354,11 @@ body {
 }
 
 /* Mini stats — 2 grouped cards (FP + SS) */
+button.ctrl-explain { background:transparent; color:var(--gold); cursor:pointer; }
+#ctrlExplainDialog { width:min(22rem,90vw); box-sizing:border-box; padding:1.2rem; border:1px solid var(--gold); border-radius:12px; background:#101a2b; color:#e5edf7; }
+#ctrlExplainDialog::backdrop { background:rgba(4,8,16,.75); }
+#ctrlExplainDialog h3 { color:var(--gold); margin:.4rem 0; }
+#ctrlExplainDialog p { margin:.7rem 0; line-height:1.45; }
 .stats-mini {
   display: grid;
   grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.15fr);
@@ -61334,6 +61339,11 @@ html:not(#_) .filter-bar-center .search-input.search-wide { flex: 0 1 220px; min
   </div>
 </div>
 
+<dialog id="ctrlExplainDialog" aria-labelledby="ctrlExplainTitle" aria-describedby="ctrlExplainFloor">
+  <small>CONTROL TIME · ESTIMATED OPENER</small><h3 id="ctrlExplainTitle"></h3>
+  <p id="ctrlExplainFloor"></p><p id="ctrlExplainSource"></p><p id="ctrlExplainCounts"></p>
+  <form method="dialog"><button type="submit" class="btn btn-sm">Close</button></form>
+</dialog>
 <script type="module" src="dist/analyzer.js"></script>
 </body>
 </html>

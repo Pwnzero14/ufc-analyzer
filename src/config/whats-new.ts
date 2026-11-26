@@ -16,6 +16,11 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: '971', date: '2026-11-26', title: 'Tap a control estimate to see why',
+    text: 'See the number before the 1:30 minimum, whether the minimum changed it, and the fight counts behind it. Regional proxies are labeled. Older predictions may not have the original number.',
+    where: 'Prep Mode fight cards and Line Predictor: tap the CTRL estimate',
+  },
+  {
     id: '970', date: '2026-11-26', title: 'Track control estimates against Pick6',
     text: 'The first eligible control estimate is frozen before the laptop captures a Pick6 line. Compare it with the first captured number, not a later move. Short, long and regional estimates have separate error counts.',
     where: 'Archive: below Line Predictor',
