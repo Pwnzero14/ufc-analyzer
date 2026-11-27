@@ -89,13 +89,13 @@ import { buildLineTiming, ltBook, LT_MIN_MOVED } from './services/line-timing.js
 import type { LtRow, LtCell, LtVerdict } from './services/line-timing.js';
 import { measurePairCorrelations, corrKey, corrBlend, CORR_MIN_N, CORR_PRIOR_N } from './services/pair-corr.js';
 import type { CorrStat } from './services/pair-corr.js';
-import { buildRuleObs, runRule, ruleText, ruleFunnel, condText, RT_FIELDS, RT_LABEL, RT_STATS, RT_MIN, RT_BOOL, rtFieldGroup, rtFieldValue, isInField, isWhatIf, rtView, rtFilterText, RT_BOOKS, rtWalkForward } from './services/rule-test.js';
+import { buildRuleObs, runRule, ruleText, ruleFunnel, condText, RT_FIELDS, RT_LABEL, RT_STATS, RT_MIN, RT_BOOL, rtFieldGroup, rtFieldValue, isInField, isWhatIf, rtView, rtFilterText, RT_BOOKS, rtWalkForward, RT_WF_WARMUP } from './services/rule-test.js';
 import { factsAsOf, factFields, ageAt, factDate } from './services/fighter-facts.js';
 import type { Phys } from './services/fighter-facts.js';
 import type { FactFight } from './services/fighter-facts.js';
 import type { RtObs, RtRule, RtResult, RtVerdict, RtCond, RtStep, RtSide, RtOp, RtWalk } from './services/rule-test.js';
-import { mineRules, MINE_MIN_TRAIN, MINE_MIN_TEST, MINE_MIN_RATE } from './services/rule-miner.js';
-import type { MinedRule, MineResult } from './services/rule-miner.js';
+import { mineRules, MINE_MIN_TRAIN, MINE_MIN_TEST, MINE_MIN_RATE, minedWalk, minedWalkCall, minedWalkEdge, minedAdoptable } from './services/rule-miner.js';
+import type { MinedRule, MineResult, MinedWalk } from './services/rule-miner.js';
 import { FPB_KEY, BRAIN_MIN_N, BRAIN_DISSENT_MIN_W, gradeBrains, brainWeights } from './services/brain-weights.js';
 import type { FpBrainWeights } from './services/brain-weights.js';
 import { nudgeScale, sizedNudge, NUDGE_MIN_N } from './services/nudge-size.js';
@@ -53487,7 +53487,8 @@ const MINED_KEY = 'mined_rules_v1';
 const MINED_MAX = 6;
 const MINED_EVERY_MS = 20 * 3_600_000;
 type MinedAdopted = MinedRule & { adoptedAt: number };
-interface MinedState { v: 1; at: number; run: Omit<MineResult, 'kept'> & { kept: MinedRule[] }; adopted: MinedAdopted[]; dropped: string[] }
+/** `walk` (11-27): each survivor's and adopted rule's walk-forward at the run, by id (absent before). */
+interface MinedState { v: 1; at: number; run: Omit<MineResult, 'kept'> & { kept: MinedRule[] }; adopted: MinedAdopted[]; dropped: string[]; walk?: Record<string, MinedWalk | null> }
 let _mined: MinedState | null = null;
 const mineRate = (r: { hit: number; miss: number }): number => (r.hit + r.miss ? r.hit / (r.hit + r.miss) : 0);
 /** The live call of an adopted rule: the fighter's lines now, judged by the rule. */
@@ -53530,21 +53531,27 @@ async function loadMinedRules(): Promise<void> {
 /** Mine now when the last run is older than a day (or forced), adopt the best new survivors. */
 async function runRuleMiner(force = false): Promise<MinedState | null> {
   if (fnIsPhone()) return _mined;
-  if (!force && _mined && Date.now() - _mined.at < MINED_EVERY_MS) return _mined;
+  // 11-27: a run from before the walk-forward check (no `walk`) reruns once, so the rows show it.
+  if (!force && _mined?.walk && Date.now() - _mined.at < MINED_EVERY_MS) return _mined;
   let obs: RtObs[];
   try { obs = await rtObs(); } catch { return _mined; }
   const res = mineRules(obs);
   const adopted = (_mined?.adopted || []).slice();
   const dropped = _mined?.dropped || [];
+  // 11-27: every adopted rule and survivor also gets the 🧪 Rule tester's walk-forward, and a
+  // survivor it judges and finds no better than the side alone is not adopted.
+  const walk: Record<string, MinedWalk | null> = {};
+  for (const k of [...adopted, ...res.kept]) if (!(k.id in walk)) walk[k.id] = minedWalk(obs, k.rule);
   for (const k of res.kept) {
     if (adopted.length >= MINED_MAX) break;
-    if (adopted.some(a => a.id === k.id) || dropped.includes(k.id)) continue;
+    if (adopted.some(a => a.id === k.id) || dropped.includes(k.id) || !minedAdoptable(walk[k.id])) continue;
     adopted.push({ ...k, adoptedAt: Date.now() });
   }
-  _mined = { v: 1, at: Date.now(), run: res, adopted, dropped };
+  _mined = { v: 1, at: Date.now(), run: res, adopted, dropped, walk };
   await storageSet({ [MINED_KEY]: _mined });
   syncMinedChallengers();
-  console.log(`[Rule miner] ${res.cards} cards (${res.testCards} held out): ${res.tried} tried, ${res.found} found on the older cards, ${res.kept.length} held up; ${adopted.length} adopted`);
+  const behind = [...adopted, ...res.kept.filter(k => !adopted.some(a => a.id === k.id))].filter(k => minedWalkCall(walk[k.id]) === 'behind').length;
+  console.log(`[Rule miner] ${res.cards} cards (${res.testCards} held out): ${res.tried} tried, ${res.found} found on the older cards, ${res.kept.length} held up; ${adopted.length} adopted; ${behind} not ahead of the side walk-forward`);
   return _mined;
 }
 async function dropMinedRule(id: string): Promise<void> {
@@ -53557,13 +53564,25 @@ function minerSectionHtml(): string {
   const m = _mined;
   const phone = fnIsPhone();
   const rec = (r: { hit: number; miss: number }): string => `${r.hit}–${r.miss} <i>${r.hit + r.miss ? Math.round(mineRate(r) * 100) : 0}%</i>`;
-  const intro = `<div class="promo-note">Once a day the laptop searches every settled card for FP, SS and TD rules (one or two conditions from the 🧪 Rule tester's fields, lines and since 659 fighter facts like layoff, streak or a KO loss last time, or the model leaning the other way). A rule has to win on the older cards (<b>${MINE_MIN_TRAIN}+</b> plays, <b>${Math.round(MINE_MIN_RATE * 100)}%+</b>, 6+ points over the side alone) and then again on the newest quarter of the cards, which the search never saw (<b>${MINE_MIN_TEST}+</b> plays, ${Math.round(MINE_MIN_RATE * 100)}%+). The best survivors become Challengers (up to ${MINED_MAX}): they log live calls and earn a promotion like any other.</div>`;
+  const intro = `<div class="promo-note">Once a day the laptop searches every settled card for FP, SS and TD rules (one or two conditions from the 🧪 Rule tester's fields, lines and since 659 fighter facts like layoff, streak or a KO loss last time, or the model leaning the other way). A rule has to win on the older cards (<b>${MINE_MIN_TRAIN}+</b> plays, <b>${Math.round(MINE_MIN_RATE * 100)}%+</b>, 6+ points over the side alone) and then again on the newest quarter of the cards, which the search never saw (<b>${MINE_MIN_TEST}+</b> plays, ${Math.round(MINE_MIN_RATE * 100)}%+). A survivor is also run through the 🧪 Rule tester's walk-forward (its numbers refit on the cards before each card) and is adopted only when it stays ahead of the side alone there too. The best survivors become Challengers (up to ${MINED_MAX}): they log live calls and earn a promotion like any other.</div>`;
   if (!m) return `${intro}<p class="tape-none">${phone ? 'The laptop runs the miner.' : 'Not run yet.'}</p>${phone ? '' : '<div class="rt-row rt-go"><button type="button" class="rt-btn" data-miner-run>▶ RUN NOW</button></div>'}`;
   const r = m.run;
   const sum = `<div class="vsb-tiles"><div class="vsb-tile" title="Settled cards searched; the newest ${r.testCards} were held out."><span>CARDS</span><b>${r.cards}</b><em>${r.trainCards} searched · ${r.testCards} held out</em></div><div class="vsb-tile" title="Rules tried on the older cards."><span>TRIED</span><b>${r.tried}</b><em>${r.found} won on the older cards</em></div><div class="vsb-tile you" title="Rules that also won on the held-out newest cards."><span>HELD UP</span><b>${r.kept.length}</b><em>${m.adopted.length} adopted as Challengers</em></div></div>`;
   // 863: on the laptop the held-out bar carries a tick at the side alone, and EDGE is the gap between them.
   const edge = (x: MinedRule): string => { const e = Math.round(mineRate(x.test) * 100) - Math.round(mineRate(x.baseTest) * 100); return `<span class="mine-edge ${e > 0 ? 'pos' : e < 0 ? 'neg' : 'even'}" title="Held-out hit rate minus the side alone on the same held-out cards, in points.">${e > 0 ? '+' : e < 0 ? '\u2212' : ''}${Math.abs(e)}</span>`; };
-  const row = (x: MinedRule, adopted: boolean): string => `<div class="mine-row${adopted ? ' in' : ''}"><span class="mine-t">${tpEsc(x.text)}</span><span>${rec(x.train)}</span><span>${rec(x.test)}<em class="mine-tk" style="--b:${Math.round(mineRate(x.baseTest) * 100)}"></em></span><span class="mine-b">${Math.round(mineRate(x.baseTest) * 100)}%</span>${edge(x)}<span class="promo-a">${adopted && !phone ? `<button type="button" class="promo-btn out" data-miner-drop="${x.id}" title="Stop logging it. It won't be adopted again.">DROP</button>` : adopted ? '' : '<em class="mine-w">waiting for a free slot</em>'}</span></div>`;
+  // 11-27: the 🧪 Rule tester's walk-forward under each rule (none on a run from before it). The
+  // rule cell carries data-rc="" so the record meter (the Archive's cell painter) leaves it alone.
+  const wfTip = (x: MinedRule): string => `The 🧪 Rule tester's walk-forward, on every book's lines: from the ${RT_WF_WARMUP + 1}th card on, the rule's numbers are refit on the cards before each card and it is graded on that card, next to every ${RT_LABEL[x.rule.stat] || x.rule.stat.toUpperCase()} ${x.rule.side} on the same cards. A survivor is adopted only when it is ahead of the side here too; an adopted rule stays until you drop it.`;
+  const walkLine = (x: MinedRule): string => {
+    if (!m.walk) return '';
+    const w = m.walk[x.id], call = minedWalkCall(w), tip = tpEsc(wfTip(x));
+    if (!w) return `<em class="mine-wf" title="${tip}">walk-forward: no number to refit, so the held-out cards judge it alone</em>`;
+    if (!w.cards) return `<em class="mine-wf" title="${tip}">walk-forward: no card has ${RT_MIN} plays before it to refit yet</em>`;
+    const tail = call === 'ahead' ? `+${minedWalkEdge(w)}` : call === 'behind' ? 'not ahead' : 'too few plays to judge';
+    // Each part stays on one line, so a narrow column breaks the line between parts.
+    return `<em class="mine-wf${call === 'ahead' ? ' ok' : call === 'behind' ? ' lag' : ''}" title="${tip}"><span>walk-forward ${rec(w.wf)} ·</span> <span>side alone ${Math.round(mineRate(w.side) * 100)}% ·</span> <span><b>${tail}</b> ·</span> <span>${w.cards} card${w.cards === 1 ? '' : 's'}</span></em>`;
+  };
+  const row = (x: MinedRule, adopted: boolean): string => `<div class="mine-row${adopted ? ' in' : ''}"><span class="mine-t" data-rc="">${tpEsc(x.text)}${walkLine(x)}</span><span>${rec(x.train)}</span><span>${rec(x.test)}<em class="mine-tk" style="--b:${Math.round(mineRate(x.baseTest) * 100)}"></em></span><span class="mine-b">${Math.round(mineRate(x.baseTest) * 100)}%</span>${edge(x)}<span class="promo-a">${adopted && !phone ? `<button type="button" class="promo-btn out" data-miner-drop="${x.id}" title="Stop logging it. It won't be adopted again.">DROP</button>` : adopted ? '' : minedWalkCall(m.walk?.[x.id]) === 'behind' ? '<em class="mine-w lag" title="Not adopted: walk-forward it is no better than the side alone (the line under the rule). A later run adopts it if it gets ahead and a slot is free.">not ahead</em>' : '<em class="mine-w">waiting for a free slot</em>'}</span></div>`;
   const head = '<div class="mine-row head"><span>rule</span><span>older cards</span><span>held out</span><span>side alone</span><span class="mine-edge">edge</span><span></span></div>';
   const ad = m.adopted.length ? `<div class="mine-h">ADOPTED AS CHALLENGERS</div><div class="promo-list">${head}${m.adopted.map(x => row(x, true)).join('')}</div>` : '<p class="tape-none">Nothing has held up on the held-out cards yet.</p>';
   const waiting = r.kept.filter(k => !m.adopted.some(a => a.id === k.id) && !m.dropped.includes(k.id));
