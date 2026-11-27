@@ -16,6 +16,11 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: '977', date: '2026-11-26', title: 'See when a control estimate changed',
+    text: 'The tracker calls the original number First estimate. When Generate changes the estimate, CTRL history shows both clocks, the difference, and the first Pick6 line if captured. The tracker still grades only the first estimate.',
+    where: 'Fight Board: CTRL history. Archive: Forecast, Pick6 Control Opener Tracker.',
+  },
+  {
     id: '976', date: '2026-11-26', title: 'Control estimates respect fighters who rarely hold opponents',
     text: 'When a fighter consistently records little control, their own pace carries more weight than what their opponent allowed. Tap the estimate to see the sample. The 1:30 minimum and frozen tracker records are unchanged.',
     where: 'Generate in Line Predictor, then open CTRL history in Prep Mode',

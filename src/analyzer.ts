@@ -1,7 +1,8 @@
 import { FighterDB, FightResult, FightStats, CareerStats } from './types/index.js';
 import { clearedRound, type RoundHistory, type RoundMarket } from './analyzer/round-clear.js';
 import type { OppFightResult } from './types/index.js';
-import { CTRL_TRACK, type Trials } from './services/control-tracker.js';
+import { CTRL_TRACK, controlRevisions, ctrlTrialKey, type ControlRevision, type Trials } from './services/control-tracker.js';
+import { lwCardFrom } from './services/line-watch.js';
 import { controlOpener, controlFloorExplanation, openerClock, regionalGrappling } from './services/control-opener.js';
 import type { LineWatchSettings, LineMovementEvent, WatchPlatform, WatchedStatType } from './types/index.js';
 import { FANTASY_SCORING, PRIZEPICKS_SCORING, NAME_ALIASES, USER_NAME_ALIASES_KEY, applyUserNameAliases, MODEL_VERSION, FP_CONFIDENCE_CEILING, PICKEM_PAYOUTS, SAME_FIGHT_TAX, SS_PROJECTION_BIAS, SS_MARKET_ANCHOR_WEIGHT, FP_SHRINK_K, FP_LEAGUE_MEAN_SHARED, FP_LEAGUE_MEAN_PP, foldLetters, SCOUT_AGREE_CONF, SCOUT_AGAINST_CONF, PROMO_AGREE_CONF, PROMO_AGAINST_CONF, PROMO_MIN_N, PROMO_MIN_RATE, FT_SS_BLOCKED_BOOKS } from './config/index.js';
@@ -1677,6 +1678,8 @@ function isUsableUpcomingCard(card: UpcomingCard | null | undefined): card is Up
 }
 
 function applyUpcomingCardContext(card: UpcomingCard | null): void {
+  _ctrlViewCard = card;
+  _ctrlViewKey = lwCardFrom(card)?.key ?? '';
   if (!card) {
     upcomingCardPairs = [];
     upcomingEventName = '';
@@ -1879,7 +1882,7 @@ async function syncUpcomingCardContext(forceRefresh = false, skipFinished = fals
   if (typeof chrome === 'undefined' || !chrome.runtime) return null;
   if (_predGenCard) { applyUpcomingCardContext(_predGenCard); return _predGenCard; }
   const resp = await runtimeSendMessage<UpcomingCardResponse>({ type: 'GET_UPCOMING_CARD', forceRefresh, skipFinished });
-  const cached = await storageGet<Record<string, any>>(['upcoming_ufc_card', ROUNDS_OVERRIDE_KEY]);
+  const cached = await storageGet<Record<string, any>>(['upcoming_ufc_card', ROUNDS_OVERRIDE_KEY, CTRL_TRACK, 'prop_predictions_v1']);
   const runtimeCard = isUsableUpcomingCard(resp?.card) ? resp!.card! : null;
   const cachedCard = isUsableUpcomingCard(cached['upcoming_ufc_card']) ? cached['upcoming_ufc_card'] as UpcomingCard : null;
   // 757: his rounds choices for this card, whichever copy of the card won.
@@ -1892,6 +1895,7 @@ async function syncUpcomingCardContext(forceRefresh = false, skipFinished = fals
     return null;
   }
   applyUpcomingCardContext(card);
+  setCtrlRevisions(cached[CTRL_TRACK] ?? {}, cached.prop_predictions_v1 ?? []);
   return card;
 }
 
@@ -21127,6 +21131,40 @@ document.addEventListener('click', ev => {
   dialog.showModal();
 }, true);
 
+let _ctrlViewCard: UpcomingCard | null = null;
+let _ctrlViewKey = '';
+let _ctrlChanges = new Map<string, ControlRevision>();
+function ctrlChangeHtml(r: ControlRevision): string {
+  const clock = (seconds: number) => openerClock(seconds / 60);
+  const pair = (label: string, seconds: number) => `<span>${label}</span><b>${clock(seconds)}</b>`;
+  return pair('First estimate', r.first) + pair('Current estimate', r.current)
+    + `<strong>${r.delta < 0 ? 'Down' : 'Up'} ${clock(Math.abs(r.delta))}</strong>`
+    + (r.pick6 == null ? '' : pair('First Pick6 line', r.pick6));
+}
+function ctrlChangeSlot(fighter: string, opponent: string): string {
+  const key = ctrlTrialKey(_ctrlViewKey, fighter, opponent);
+  const r = _ctrlChanges.get(key);
+  return `<div class="ctrl-revision" data-ctrl-revision="${escapeHtmlText(key)}"${r ? '' : ' hidden'}>${r ? ctrlChangeHtml(r) : ''}</div>`;
+}
+function setCtrlRevisions(trials: Trials, boards: PredictionEvent[]): void {
+  ++ctrlReadSeq;
+  _ctrlChanges = controlRevisions(trials, _ctrlViewCard, boards);
+  document.querySelectorAll<HTMLElement>('[data-ctrl-revision]').forEach(slot => {
+    const r = _ctrlChanges.get(slot.dataset.ctrlRevision!);
+    slot.innerHTML = r ? ctrlChangeHtml(r) : '';
+    slot.hidden = !r;
+  });
+}
+let ctrlReadSeq = 0;
+async function refreshCtrlRevisions(): Promise<void> {
+  const seq = ++ctrlReadSeq;
+  const s = await storageGet<{ctrl_open_tracker_v1?: Trials; prop_predictions_v1?: PredictionEvent[]}>([CTRL_TRACK, 'prop_predictions_v1']);
+  if (seq === ctrlReadSeq) setCtrlRevisions(s[CTRL_TRACK] ?? {}, s.prop_predictions_v1 ?? []);
+}
+if (typeof chrome !== 'undefined') chrome.storage?.onChanged?.addListener((changes, area) => {
+  if (area === 'local' && (CTRL_TRACK in changes || 'prop_predictions_v1' in changes)) void refreshCtrlRevisions();
+});
+
 function prepOpenerBadge(value: number | null | undefined): string {
   return value == null ? '' : ` <span class="prep-opener-badge" title="Estimated book opener, not a posted line">EST. ${value}</span>`;
 }
@@ -25985,6 +26023,7 @@ async function generatePredictions(container: HTMLElement): Promise<void> {
   if (idx >= 0) existing[idx] = predEvent;
   else existing.push(predEvent);
   await PropLinePredictorService.savePredictions(existing);
+  await refreshCtrlRevisions();
   _cachedPredictions = preLinesMode ? existing : null;
   if (preLinesMode && !isArchiveView()) renderFighters();
 
@@ -34056,8 +34095,8 @@ your own ${c.own.hit}/${c.own.n} · taken ${c.taken.hit}/${c.taken.n} · skipped
     return label+': '+(scored.length ? clock(Math.round(scored.reduce((a,t)=>a+Math.abs(t.est!-t.open!),0)/scored.length))+' avg miss' : 'no comparisons')+' ('+scored.length+')';
   }).join(' · ');
   const trialHtml = trials.slice(0,60).map(t=>'<div><b>'+escapeHtmlText(t.fighter)+'</b> vs '+escapeHtmlText(t.opponent)
-    +' · '+new Date(t.frozen!).toLocaleDateString()+' · Frozen '+clock(t.est!)+(t.regional?' (regional proxy)':'')
-    +(t.open==null?' · Waiting for Pick6':' · First captured '+clock(t.open)+' · Miss '+clock(Math.abs(t.est!-t.open)))+'</div>').join('');
+    +' · '+new Date(t.frozen!).toLocaleDateString()+' · First estimate '+clock(t.est!)+(t.regional?' (regional proxy)':'')
+    +(t.open==null?' · Waiting for Pick6':' · First Pick6 line '+clock(t.open)+(t.est===t.open?' · Exact match':' · First estimate missed by '+clock(Math.abs(t.est!-t.open))))+'</div>').join('');
   const trackerHtml = cSec('ctrl-open-track','','','Pick6 Control Opener Tracker',trials.filter(t=>t.open!=null).length+' compared',
     '<p>'+trackSummary+'</p>'+(trialHtml || 'Generate before a Pick6 control line is captured to start tracking.'),'margin-bottom:12px');
   const predictionsHtml = renderPredictionsHtml(allRows, cSec, placedForCard, trackerHtml);
@@ -44076,7 +44115,7 @@ function buildFighterRow(f: AnalyzerFighter, oppEntry: AnalyzerFighter|null, fig
         <div class="detail-panel"><div class="detail-panel-title">⚔️ Opp KDs Scored vs ${f.name}${oppCompareKdLine != null ? ` · ${oppName} KD line ${oppCompareKdLine}` : ''}</div>${oppFights.length?oppKDHistory:'<div class="history-empty">Clear cache &amp; reload to fetch</div>'}</div>
         </div>` : ''}
         <div class="stat-pair" data-stat="ctrl">
-        <div class="detail-panel"><div class="detail-panel-title">Control Time History${ctrlLine!=null?` vs Line ${formatMinutesAsClock(ctrlLine)}`:ctrlOpenerBadge(ownEst?.ctrlInfo, f.name)}${panelBadge(ctrlConf)}${f.line_p6_ctrl!=null && f.ctrl_under_available === false ? ' <span class="panel-confidence low" title="Pick6 only offers OVER on this CTRL line — UNDER is unplaceable">OVER-only</span>' : ''}</div>${ctrlHistoryHTML}${ctrlLine!=null?`<div class="panel-meta"><div class="panel-meta-line"></div>${buildPanelMetaChips([
+        <div class="detail-panel"><div class="detail-panel-title">Control Time History${ctrlLine!=null?` vs Line ${formatMinutesAsClock(ctrlLine)}`:ctrlOpenerBadge(ownEst?.ctrlInfo, f.name)}${panelBadge(ctrlConf)}${f.line_p6_ctrl!=null && f.ctrl_under_available === false ? ' <span class="panel-confidence low" title="Pick6 only offers OVER on this CTRL line — UNDER is unplaceable">OVER-only</span>' : ''}</div>${ctrlChangeSlot(f.name,researchName)}${ctrlHistoryHTML}${ctrlLine!=null?`<div class="panel-meta"><div class="panel-meta-line"></div>${buildPanelMetaChips([
           { tag: 'P6', raw: f.line_p6_ctrl }, { tag: 'UD', raw: f.line_ud_ctrl }, { tag: 'PP', raw: f.line_pp_ctrl }, { tag: 'BT', raw: f.line_betr_ctrl },
           ...(f.line_dk_ctrl != null ? [{ tag: 'DK', raw: f.line_dk_ctrl }] : []),
         ], formatMinutesAsClock)}</div>`:''}</div>

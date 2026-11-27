@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { trackControl } from '../dist/services/control-tracker.js';
+import { controlRevisions, trackControl } from '../dist/services/control-tracker.js';
 import { lwCardFrom } from '../dist/services/line-watch.js';
 const card={event:'UFC Test: Oak vs Pine',date:'2026-12-01',fighters:[{f1:'Avery Oak',f2:'Taylor Pine'}]};
 const board=(at,min=2.25)=>({event:lwCardFrom(card).event,generatedAt:at,settled:false,predictions:[{fighter:'Avery Oak',opponent:'Taylor Pine',ctrlOpener:{minutes:min,source:'regional'}}]});
@@ -19,6 +19,15 @@ const late={};
 trackControl(late,card,feed(10,1.25),board(10),null,11);
 assert.equal(Object.values(late)[0].est,undefined);
 assert.equal(Object.values(late)[0].open,75);
+const [key]=Object.keys(rows), snapshot=structuredClone(rows);
+assert.deepEqual(controlRevisions(rows,card,[board(20,1.5)]).get(key),{first:135,current:90,delta:-45,pick6:150});
+assert.equal(controlRevisions(rows,card,[board(20,3),board(18,1.5)]).get(key).delta,45);
+assert.equal(controlRevisions({[key]:{...r,open:undefined}},card,[board(20,3)]).get(key).pick6,undefined);
+for(const b of [board(20,2.251),board(10,3),board(9,3),board(20,.5),board(20,NaN),{...board(20,3),settled:true}])
+  assert.equal(controlRevisions(rows,card,[b]).size,0);
+assert.equal(controlRevisions(rows,{...card,date:'2026-12-08'},[board(20,3)]).size,0);
+assert.equal(controlRevisions(rows,{...card,fighters:[{f1:'Avery Oak',f2:'Someone Else'}]},[board(20,3)]).size,0);
+assert.deepEqual(rows,snapshot);
 assert(apply(undefined,feed(9,2),21));
 assert.equal(r.est,undefined);
 console.log('Control tracker: frozen estimate, first capture, tie, clear, replacement, archived opener and late arrival passed.');

@@ -1348,6 +1348,9 @@ body {
 }
 .prep-opening-row > span, .prep-opener-badge { white-space: nowrap; }
 .prep-opening-row b, .prep-opener-badge { color: var(--gold); }
+.ctrl-revision:not([hidden]) { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 2px 4px; width: fit-content; max-width: 100%; box-sizing: border-box; margin: 5px 0; padding: 4px 6px; border-left: 2px solid var(--gold); color: var(--text2); font: 11px/1.4 'JetBrains Mono', monospace; }
+.ctrl-revision b { color: var(--text); font-variant-numeric: tabular-nums; text-align: right; }
+.ctrl-revision strong { grid-column: 1 / -1; color: var(--gold); }
 .prep-opener-badge {
   font: 600 10px/1.4 'JetBrains Mono', monospace; letter-spacing: .02em;
   border: 1px solid currentColor; border-radius: 4px; padding: 0 4px;
