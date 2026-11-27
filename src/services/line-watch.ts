@@ -231,7 +231,7 @@ function pricedVsSomeoneElse(side: CardSide, rawOpp: unknown): boolean {
 }
 
 /** Every posted line on the card, one per fighter|stat|book. */
-export function buildObservations(stored: Record<string, unknown>, card: LwCard): LwObs[] {
+export function buildObservations(stored: Record<string, unknown>, card: LwCard, options?: { includeLowSs?: boolean }): LwObs[] {
   const out = new Map<string, LwObs>();
   for (const key of LINE_WATCH_LINE_KEYS) {
     const b = BOOK_BY_KEY[key];
@@ -246,7 +246,8 @@ export function buildObservations(stored: Record<string, unknown>, card: LwCard)
         if (b === 'dk' && s === 'fp') continue;
         const raw = s === 'fp' ? (num(row[field]) ?? num(row.line)) : num(row[field]);
         if (raw == null) continue;
-        const [lo, hi] = PLAUSIBLE[s];
+        const [min, hi] = PLAUSIBLE[s];
+        const lo = s === 'ss' && options?.includeLowSs ? Number.EPSILON : min;
         if (raw < lo || raw > hi) continue;
         let over: number | null = null, under: number | null = null;
         if (priced === 'american' && po) { over = num(row[`${po}_over_odds`]); under = num(row[`${pu}_under_odds`]); }

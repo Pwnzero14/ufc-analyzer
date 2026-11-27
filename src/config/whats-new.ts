@@ -16,6 +16,10 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: 'shadow-book-ss', date: '2026-11-27', title: 'Shadow Book: track how round totals affect strike forecasts',
+    text: 'The analyzer saves two research forecasts when it has fighter history and a two-sided round total before either fighter has a captured SS line. One uses history alone; the other adjusts for the market’s expected fight length. The first captured SS line and eventual result let us grade both on the same fights. No changes to leans, picks, or the board.',
+  },
+  {
     id: '#565', date: '2026-11-27', title: 'Rule Tester: does a cut hold up walk-forward?',
     text: 'A cut typed after seeing the whole season can look better than it is. For a rule with a number in it, the Rule Tester now also grades each card with the cut refit on the cards before it only, after a 6-card warm-up, and shows that record beside your cut and the side alone on the same cards. A chip says whether the edge holds out of sample, and the note gives the cut it would use now. Nothing here moves a lean.',
     where: 'More menu › Rule tester, under HOW IT NARROWS',

@@ -25,6 +25,7 @@ import { SOS_KEY, SOS_LIST_URL, SOS_RANKINGS_URL, SOS_MAX_RANKINGS, SOS_REFRESH_
 import type { SosFighter, SosPageRead, SosStore } from './services/tapology-sos.js';
 import type { LwEvent } from './services/line-watch.js';
 import { CTRL_TRACK, trackControl } from './services/control-tracker.js';
+import { createShadowSsWatcher, isShadowSsChange } from './services/shadow-book-tracker.js';
 import type { Trials } from './services/control-tracker.js';
 import type { PredictionEvent } from './types/index.js';
 import { buildFightNight, FIGHT_NIGHT_KEYS, FIGHT_NIGHT_RECAP_KEY } from './services/fight-night.js';
@@ -5818,6 +5819,13 @@ chrome.storage.onChanged.addListener((changes, area) => {
     if (dirty) await chrome.storage.local.set({[CTRL_TRACK]:rows});
   }).catch(err=>console.warn('[control opener tracker]',err));
 });
+
+const queueShadowSs = createShadowSsWatcher((card: UpcomingCardCache) => lineRefreshStopTs(card, parseEventDateMs(card.date)));
+chrome.storage.onChanged.addListener((changes, area) => {
+  if (area === 'local' && isShadowSsChange(changes)) void queueShadowSs(changes);
+});
+chrome.runtime.onStartup.addListener(() => void queueShadowSs());
+chrome.runtime.onInstalled.addListener(() => void queueShadowSs());
 
 async function runLineWatch(): Promise<void> {
   try {
