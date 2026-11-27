@@ -276,6 +276,12 @@ async function initializeBetrLines() {
 // Content script sends LINES_CAPTURED messages with scraped fighter data
 
 chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
+  if (request.type === 'SHADOW_ENGINE_SS') {
+    if (sender.id !== chrome.runtime.id || sender.url?.split(/[?#]/)[0] !== chrome.runtime.getURL('analyzer.html') ||
+        !Array.isArray(request.reads)) { sendResponse({ saved: 0 }); return; }
+    void queueShadowSs.recordEngine(request.reads).then(saved => sendResponse({ saved }));
+    return true;
+  }
   console.log(`[UFC BG] Message received from ${sender.url?.substring(0, 80) || 'unknown'}: type=${request.type}`);
   
   // 730 — a Card week step finished on a run the phone or autopilot started: send

@@ -2,8 +2,8 @@ import { cardWeekKey } from './card-week.js';
 import { fnNormName } from './fight-night.js';
 import { LINE_WATCH_KEY, LINE_WATCH_LINE_KEYS, buildObservations, isLineWatchState, lwCardFrom } from './line-watch.js';
 import { ROUND_TOTALS_ARCHIVE_KEY, type RoundTotalsArchive } from './round-totals-archive.js';
-import { SHADOW_SS_KEY, shadowDay, shadowKey, shadowDurationQuote, observeShadowSs, lockShadowSs } from './shadow-book-ss.js';
-import type { ShadowHistory, ShadowStore, ShadowTrial } from './shadow-book-ss.js';
+import { SHADOW_SS_KEY, shadowDay, shadowKey, shadowDurationQuote, observeShadowSs, lockShadowSs, saveShadowEngine } from './shadow-book-ss.js';
+import type { ShadowEngineRead, ShadowHistory, ShadowStore, ShadowTrial } from './shadow-book-ss.js';
 
 type CardShape = { event: string; date: string; fighters: Array<{ f1: string; f2: string; scheduledRounds?: number }> };
 type ShadowChange = Record<string, chrome.storage.StorageChange>;
@@ -97,8 +97,46 @@ export function createShadowSsWatcher<Card extends CardShape>(stopAt: (card: Car
       await storage.set({ [SHADOW_SS_KEY]: rows });
     }
   };
-  return (changes: ShadowChange = {}): Promise<void> => {
+  const update = (changes: ShadowChange = {}): Promise<void> => {
     queue = queue.then(() => run(changes)).catch(error => console.warn('[Shadow Book SS]', error));
     return queue;
   };
+  const applyEngine = async (reads: unknown[]): Promise<number> => {
+    const raw = await storage.get([SHADOW_SS_KEY, 'upcoming_ufc_card', ...LINE_WATCH_LINE_KEYS]);
+    const stored = raw.upcoming_ufc_card as Card | undefined;
+    const day = shadowDay(stored?.date), card = lwCardFrom(stored);
+    if (!stored || !card || !day) return 0;
+    const stop = await stopAt(stored), now = clock();
+    if (!Number.isFinite(stop) || now >= stop) return 0;
+    const rows = (raw[SHADOW_SS_KEY] ?? {}) as ShadowStore;
+    let count = 0;
+    for (const value of reads.slice(0, 64)) {
+      if (!value || typeof value !== 'object') continue;
+      const read = value as ShadowEngineRead;
+      if (read.day !== day || typeof read.fighter !== 'string' || typeof read.opponent !== 'string' || !read.first) continue;
+      const f = fnNormName(read.fighter), o = fnNormName(read.opponent);
+      const key = shadowKey(day, f, o), trial = rows[key];
+      if (!trial || !stored.fighters.some(p => p.scheduledRounds === 3 && shadowKey(day, p.f1, p.f2) === key)) continue;
+      for (const source of LINE_WATCH_LINE_KEYS) {
+        const payload = raw[source] as { capturedAt?: number } | undefined;
+        if (!payload || payload.capturedAt !== read.first.at) continue;
+        const line = buildObservations({[source]: payload}, card, {includeLowSs:true})
+          .find(x => x.s === 'ss' && x.f === f && fnNormName(x.opp) === o && x.b === read.first.book && x.line === read.first.line);
+        if (line && saveShadowEngine(trial, read, { at: payload.capturedAt!, book: line.b, line: line.line }, now)) {
+          count++;
+          break;
+        }
+      }
+    }
+    if (count) await storage.set({ [SHADOW_SS_KEY]: rows });
+    return count;
+  };
+  // Same writer as the tracker: a simultaneous Clear or earlier opener wins over a stale read.
+  return Object.assign(update, {
+    recordEngine(reads: unknown[]): Promise<number> {
+      const task = queue.then(() => applyEngine(reads)).catch(error => { console.warn('[Shadow Book benchmark]', error); return 0; });
+      queue = task.then(() => undefined);
+      return task;
+    },
+  });
 }
