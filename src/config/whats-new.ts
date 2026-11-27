@@ -15,6 +15,12 @@ export interface WhatsNewEntry {
 }
 
 export const WHATS_NEW: WhatsNewEntry[] = [
+  {
+    id: '#565', date: '2026-11-27', title: 'Rule Tester: does a cut hold up walk-forward?',
+    text: 'A cut typed after seeing the whole season can look better than it is. For a rule with a number in it, the Rule Tester now also grades each card with the cut refit on the cards before it only, after a 6-card warm-up, and shows that record beside your cut and the side alone on the same cards. A chip says whether the edge holds out of sample, and the note gives the cut it would use now. Nothing here moves a lean.',
+    where: 'More menu › Rule Tester, under HOW IT NARROWS',
+    open: '#ruleTestBtn',
+  },
   { id: '981', date: '2026-11-27', title: 'AI Best Picks: dog pairs show their legs again', text: 'A style meant for the stack slips pushed each dog pair\'s + LOAD button outside the row\'s columns, which squeezed the legs. So below about 1300px the legs (▼ Andrusca FP 62.5 + ▲ Osmanli FP 72.5) were cut to a few letters, and at 1101px they were gone. At 905px + LOAD ran off the screen and the whole view scrolled sideways. + LOAD has its own column now. From 701px to 1279px each row is two lines: the dog, the legs, the flag and + LOAD, then the payout, the need and the picks. On the phone the legs get the full width and + LOAD sits on its own line under the row. In Calibration and Archive at 1101–1160px, the Data tab\'s longer label pushed the tabs past the bar, and at 1101px past the screen. The tabs tighten slightly there.', where: 'AI Best Picks › Dog Pairs (laptop, iPad, phone); Calibration and Archive tabs, 1101–1160px' },
   {
     id: '980', date: '2026-11-27', title: 'Pass Review: see why a prop has no play',
