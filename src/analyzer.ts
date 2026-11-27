@@ -1,5 +1,6 @@
 import { FighterDB, FightResult, FightStats, CareerStats } from './types/index.js';
 import { clearedRound, type RoundHistory, type RoundMarket } from './analyzer/round-clear.js';
+import { classifyPass, type Pass, type PassGroup } from './analyzer/pass-review.js';
 import type { OppFightResult } from './types/index.js';
 import { CTRL_TRACK, type Trials } from './services/control-tracker.js';
 import { controlOpener, controlFloorExplanation, openerClock, regionalGrappling } from './services/control-opener.js';
@@ -39668,6 +39669,7 @@ function _renderFightersImpl(): void {
   if (!boardView) { container.innerHTML = ''; _boardUnits = null; }
   applyBpChrome();
   syncPropRadar(); // GLOW-UP 576
+  syncPassReview();
   syncCompareDock(); // GLOW-UP 577
   if (currentView === 'bestpicks') { bestPicksRenderSeq++; void renderBestPicks(container, bestPicksRenderSeq).then(() => restoreViewScroll(container, viewSeq)); return; }
   if (currentView === 'parlaylab') { renderParlayLab(container); restoreViewScroll(container, viewSeq); return; }
@@ -56787,8 +56789,9 @@ function initUpdateWatch(): void {
 // moves. The panels are MOVED into the drawer, not rebuilt: every renderer still
 // finds them by id and keeps its own state. Each chip reads its summary from its
 // panel's text and hides whenever its panel would be hidden (a view, bp-focus).
-type StatusPane = 'radar' | 'slate' | 'watch' | 'learn' | 'moves' | 'pos';
+type StatusPane = 'pass' | 'radar' | 'slate' | 'watch' | 'learn' | 'moves' | 'pos';
 const STATUS_PANES: Array<{ id: StatusPane; el: string; label: string }> = [
+  { id: 'pass', el: 'passReview', label: 'PASS REVIEW' },
   { id: 'radar', el: 'propRadar', label: 'PROP RADAR' }, // 576
   { id: 'slate', el: 'slateStatusBanner', label: 'SLATE' },
   { id: 'watch', el: 'lineWatch', label: 'LINE WATCH' }, // 611
@@ -56815,6 +56818,7 @@ function statusChipText(id: StatusPane): { v: string; tone: string } {
     return { v: `${txt('#mhHitRate')} hit · ${txt('#mhCoverage')} leans`, tone: '' };
   }
   if (id === 'watch') return lineWatchChip();
+  if (id === 'pass') return { v: passReviewSummary(), tone: '' };
   if (id === 'learn') {
     const target = txt('#ldDrilldownTitle .ld-target');
     if (!target) return { v: txt('#ldDrilldownTitle'), tone: '' };
@@ -56887,11 +56891,12 @@ function openStatusPane(id: StatusPane | null): boolean {
   dock.dataset['open'] = _statusOpen || '';
   drawer.hidden = !_statusOpen;
   if (_statusOpen) drawer.scrollTop = 0;
-  dock.querySelectorAll<HTMLElement>('.ss-chip').forEach(c => {
+  dock.querySelectorAll<HTMLElement>('#statusStrip .ss-chip').forEach(c => {
     const on = c.dataset['pane'] === _statusOpen;
     c.classList.toggle('on', on);
     c.setAttribute('aria-expanded', String(on));
   });
+  if (_statusOpen === 'pass') renderPassReview();
   return true;
 }
 
@@ -56905,6 +56910,12 @@ function initStatusDock(): void {
   radar.className = 'prop-radar';
   radar.style.display = 'none';
   first.parentElement.insertBefore(radar, first);
+  const pass = document.createElement('div');
+  pass.id = 'passReview';
+  pass.className = 'movement-summary-grid lw-grid';
+  pass.style.display = 'none';
+  first.parentElement.insertBefore(pass, first);
+  pass.addEventListener('click', handlePassReviewClick);
   radar.addEventListener('click', (e) => {
     const m = (e.target as HTMLElement).closest<HTMLElement>('[data-pr-mode]');
     if (m) {
@@ -57008,6 +57019,148 @@ function radarCell(f: AnalyzerFighter, stat: FvlStat): RadarCell | null {
 
 function radarFighters(): AnalyzerFighter[] {
   return applySourceVisibilityFilter(allFighters.filter(f => !isCancelledFighter(f.name)));
+}
+
+const PASS_MARKETS = [
+  { key: 'ss', tab: 'ss', label: 'SS', action: 'SS history' },
+  { key: 'ss_r1', tab: 'ss', label: 'R1 SS', action: 'Round 1 history' },
+  { key: 'td', tab: 'td', label: 'TD', action: 'TD history' },
+  { key: 'ctrl', tab: 'ctrl', label: 'CTRL', action: 'Control history' },
+] as const;
+const PASS_GROUPS: readonly PassGroup[] = ['review', 'wait', 'skip'];
+const PASS_PAGE_SIZE = 8;
+type PassSpot = Pass & {
+  name: string; market: typeof PASS_MARKETS[number]; line: number | null; book: SourcePlatformKey | null;
+  note: string; action: string;
+};
+let _passSpots: PassSpot[] = [];
+let _passHasLines = false;
+let _passGroup: PassGroup | null = null;
+let _passShowAll = false;
+let _passHtml = '';
+
+function passReviewSummary(): string {
+  if (!_passHasLines) return 'Waiting on lines';
+  const review = _passSpots.filter(p => p.group === 'review').length;
+  return review ? `${review} to review` : _passSpots.length ? `${_passSpots.length} passed` : 'No passes';
+}
+
+function syncPassReview(): void {
+  const el = document.getElementById('passReview');
+  if (!el) return;
+  const show = currentView === 'all' || currentView === 'over' || currentView === 'under';
+  const fighters = show ? orderFightersByCard(radarFighters()) : [];
+  const grid = fighters.map(f => ({ f, cells: PASS_MARKETS.map(m => boardLineFor(f, m.key)) }));
+  const posted = PASS_MARKETS.map((_, i) => grid.some(r => r.cells[i] != null));
+  _passHasLines = posted.some(Boolean);
+  _passSpots = grid.flatMap(({ f, cells }) => PASS_MARKETS.flatMap((market, i) => {
+    if (!posted[i]) return []; // Do not list every missing prop before any book posts the market.
+    const at = cells[i];
+    if (!at && !isUpcomingCardFighter(f.name)) return [];
+    const lean = leanForStat(f, market.key);
+    const side = lean?.lean === 'over' || lean?.lean === 'under' ? lean.lean : null;
+    const removed = lean?.sense === 'over' || lean?.sense === 'under' ? lean.sense : undefined;
+    const pick6Suppressed = market.key === 'ctrl' && at?.book === 'pick6' &&
+      lean?.reasons.some(r => r.text.startsWith('Pick6 does not offer UNDER on this CTRL line'));
+    const canTake = at && (market.key === 'ss_r1' ? { over: true, under: true }
+      : sideAvailability(f, market.key, at.book));
+    if (at?.book === 'pick6' && market.key === 'ctrl' && canTake) {
+      canTake.under = statUnderBookOffered(f, market.key, at.book);
+    }
+    const measured = at && !side ? fvlPoints(f, market.key, at.book).length : 0;
+    const result = classifyPass({
+      offer: at && canTake ? { line: at.line, canTake } : null,
+      read: lean ? { side, line: lean.line, removedSide: removed, blockedSide: pick6Suppressed ? 'under' : undefined,
+        noLeanRecorded: /\bNO LEAN\b/i.test(lean.verdict) } : null,
+      measured,
+    });
+    if (!result) return [];
+    const book = at ? LEAN_BOOK_LABEL[at.book] || at.book : '';
+    const clock = market.key === 'ctrl';
+    let note: string;
+    let action: string = market.action;
+    switch (result.reason) {
+      case 'side-blocked': {
+        const direction = result.side!;
+        const alternatives = getSourceLineEntries(f, market.key)
+          .filter(x => x.platform !== at?.book && sourceVisibility[OPEN_PLAT_TOKEN[x.platform] as BookKey]);
+        note = `The read was ${direction}, but ${book} does not offer that side on this line.`
+          + (alternatives.length ? ` Also captured: ${alternatives.map(x => `${LEAN_BOOK_LABEL[x.platform] || x.platform} ${fvlFmt(x.value, clock)}`).join(', ')}.` : '')
+          + (alternatives.some(x => at && Math.abs(x.value - at.line) >= 1e-6) ? ' A different number needs its own read.' : '');
+        action = 'Compare book lines';
+        break;
+      }
+      case 'model-split':
+        note = `The history read was ${result.side}. The round-by-round check disagreed at this number.`;
+        break;
+      case 'no-line': note = 'No line captured from the enabled books for this fighter and stat.'; break;
+      case 'thin-history': note = measured ? `Only ${measured} measured fight${measured === 1 ? '' : 's'} in the recent history for this stat.`
+        : 'No measured fights in the recent history for this stat.'; break;
+      case 'no-edge': note = 'The analyzer recorded no lean at this number.'; break;
+      case 'no-read':
+        note = lean?.line != null && at && Math.abs(lean.line - at.line) >= 1e-6
+          ? `The saved read used ${fvlFmt(lean.line, clock)}, not this number.`
+          : 'No pass reason was recorded at this number.';
+        break;
+    }
+    return [{ ...result, name: f.name, market, line: at?.line ?? null, book: at?.book ?? null, note, action }];
+  }));
+  const display = fighters.length ? '' : 'none';
+  if (el.style.display !== display) el.style.display = display;
+  if (_statusOpen === 'pass' && fighters.length) renderPassReview();
+  queueStatusPaint();
+}
+
+function renderPassReview(): void {
+  const el = document.getElementById('passReview');
+  if (!el) return;
+  const groups = PASS_GROUPS.map(g => ({ g, count: _passSpots.filter(p => p.group === g).length }));
+  if (!_passGroup || !groups.some(x => x.g === _passGroup && x.count)) {
+    _passGroup = groups.find(x => x.count)?.g ?? null;
+    _passShowAll = false;
+  }
+  const rows = _passSpots.filter(p => p.group === _passGroup);
+  const tags: Record<Pass['reason'], string> = {
+    'side-blocked': 'SIDE BLOCKED', 'model-split': 'MODEL SPLIT', 'no-line': 'NO LINE',
+    'thin-history': 'THIN HISTORY', 'no-edge': 'NO LEAN', 'no-read': 'NO MATCHING READ',
+  };
+  const filters = rows.length ? `<div class="pass-review-filters" role="group" aria-label="Pass Review filters">${groups.map(({ g, count }) =>
+    `<button type="button" class="ss-chip${g === _passGroup ? ' on' : ''}" data-pass-filter="${g}" aria-pressed="${g === _passGroup}"${count ? '' : ' disabled'}><span class="ss-k">${g.toUpperCase()} ${count}</span></button>`).join('')}</div>` : '';
+  const items = rows.slice(0, _passShowAll ? rows.length : PASS_PAGE_SIZE).map(p => {
+    const line = p.line == null ? '' : ` ${fvlFmt(p.line, p.market.key === 'ctrl')}${p.book ? ` · ${BP_SLATE_BOOK_ABBR[p.book] || p.book}` : ''}`;
+    return `<div class="lw-row pass-review-row${p.reason === 'model-split' ? ' lw-k-flip' : ''}">
+      <div class="lw-top"><span class="lw-tag">${tags[p.reason]}</span><span class="lw-who"><b>${escapeHtmlText(prettyName(p.name))}</b></span><span class="lw-when">${p.market.label}${escapeHtmlText(line)}</span></div>
+      <div class="lw-what">${escapeHtmlText(p.note)}</div>
+      <div class="lw-notes"><button type="button" class="lw-note" data-pass-name="${escapeHtmlText(p.name)}" data-pass-tab="${p.market.tab}">${p.action} &#8250;</button></div></div>`;
+  }).join('');
+  const empty = _passHasLines ? 'No passes in the reviewed markets.' : 'No lines captured for SS, R1 SS, TD or CTRL. Prep estimates are not posted lines.';
+  const html = `<div class="movement-summary-header"><span class="movement-summary-title">Pass Review</span><span class="movement-summary-mini">${preLinesMode ? 'PREP MODE' : 'BOARD LINES'}</span></div>
+    <div class="movement-summary-body pass-review-body">${filters}${items || `<div class="lw-empty">${empty}</div>`}
+    ${!_passShowAll && rows.length > PASS_PAGE_SIZE ? `<button type="button" class="lw-more" data-pass-more>SHOW ALL ${rows.length}</button>` : ''}</div>`;
+  if (_passHtml !== html) {
+    _passHtml = html;
+    el.innerHTML = html;
+  }
+}
+
+function handlePassReviewClick(e: Event): void {
+  const target = (e.target as HTMLElement).closest<HTMLButtonElement>('button');
+  if (!target || target.disabled) return;
+  const group = PASS_GROUPS.find(g => g === target.dataset.passFilter);
+  if (group) {
+    _passGroup = group;
+    _passShowAll = false;
+    renderPassReview();
+    document.querySelector<HTMLButtonElement>(`#passReview [data-pass-filter="${group}"]`)?.focus();
+    return;
+  }
+  if (target.hasAttribute('data-pass-more')) {
+    _passShowAll = true;
+    renderPassReview();
+    document.querySelectorAll<HTMLButtonElement>('#passReview [data-pass-name]')[PASS_PAGE_SIZE]?.focus();
+    return;
+  }
+  if (target.dataset.passName) openFightOnTab(target.dataset.passName, target.dataset.passTab || 'all');
 }
 
 /** Board renders call this: the chip's counts, and the radar itself when it is open. */

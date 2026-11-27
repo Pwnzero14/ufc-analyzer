@@ -53904,6 +53904,17 @@ html:not(.is-phone-web) body .fighter-row.fighter-row .detail-grid > .stat-pair 
    its tone. The fighter card carries the same alerts as small chips. */
 .status-dock[data-open="watch"] .sd-pane[data-pane="watch"] { display: block; }
 .sd-pane > #lineWatch { margin: 0 !important; }
+.status-dock[data-open="pass"] .sd-pane[data-pane="pass"] { display: block; }
+.sd-pane > #passReview { margin: 0 !important; }
+#passReview .movement-summary-header { cursor: default; flex-wrap: wrap; row-gap: 4px; }
+#passReview .pass-review-body { display: grid; gap: 6px; max-height: none; overflow: visible; }
+.pass-review-filters { display: flex; flex-wrap: wrap; gap: 5px; }
+.pass-review-filters .ss-chip { flex-direction: row; align-items: center; min-height: 34px; padding: 5px 8px; }
+.pass-review-filters .ss-chip:disabled { opacity: .5; cursor: default; }
+#passReview .pass-review-row { cursor: default; }
+#passReview .pass-review-row .lw-when { color: var(--text2); }
+#passReview button.lw-note { cursor: pointer; min-height: 28px; }
+html.is-phone-web #passReview :is(.pass-review-filters .ss-chip, button.lw-note) { min-height: 44px; }
 #lineWatch { --lw-c: 86, 195, 255; }
 #lineWatch .movement-summary-header { cursor: default; flex-wrap: wrap; row-gap: 4px; }
 #lineWatch .movement-summary-mini { white-space: normal; }
