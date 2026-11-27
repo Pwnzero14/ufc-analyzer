@@ -1,5 +1,6 @@
 import { FighterDB, FightResult, FightStats, CareerStats } from './types/index.js';
 import { clearedRound, type RoundHistory, type RoundMarket } from './analyzer/round-clear.js';
+import { SHADOW_SS_KEY, shadowDay, shadowEngineTargets, type ShadowEngineRead, type ShadowStore } from './services/shadow-book-ss.js';
 import { classifyPass, type Pass, type PassGroup } from './analyzer/pass-review.js';
 import type { OppFightResult } from './types/index.js';
 import { CTRL_TRACK, type Trials } from './services/control-tracker.js';
@@ -1682,8 +1683,10 @@ function isUsableUpcomingCard(card: UpcomingCard | null | undefined): card is Up
 }
 
 let controlMarketCardKey = '';
+let shadowEngineDay: string | null = null;
 function applyUpcomingCardContext(card: UpcomingCard | null): void {
   controlMarketCardKey = lwCardFrom(card)?.key ?? '';
+  shadowEngineDay = shadowDay(card?.date);
   if (!card) {
     upcomingCardPairs = [];
     upcomingEventName = '';
@@ -9749,6 +9752,43 @@ type PeLiveRow = { k: string; fighter: string; opponent: string | null; event: s
 const PE_LIVE_PLAT: Record<string, string> = { P6: 'pick6', UD: 'underdog', PP: 'prizepicks', BT: 'betr' };
 // Frozen from mid-afternoon on fight day, so a row is the read from before the card.
 const PE_LIVE_FREEZE_MS = 15 * 3600 * 1000;
+const SHADOW_PE_BOOK = { p6: 'P6', ud: 'UD', pp: 'PP', betr: 'BT', dk: 'DK' } as const;
+let shadowEngineBusy = false;
+let shadowEngineAgain = false;
+async function captureShadowEngineSs(): Promise<void> {
+  if (!shadowEngineDay || !allFighters.length || document.documentElement.classList.contains('is-phone-web')) return;
+  if (shadowEngineBusy) { shadowEngineAgain = true; return; }
+  shadowEngineBusy = true;
+  try {
+    do {
+      shadowEngineAgain = false;
+      const day: string | null = shadowEngineDay;
+      if (!day) break;
+      const raw = await storageGet<Record<string, ShadowStore>>([SHADOW_SS_KEY]);
+      const targets = shadowEngineTargets(raw[SHADOW_SS_KEY] ?? {}, day, Date.now());
+      if (!targets.length) continue;
+      await loadPeCalib();
+      if (shadowEngineDay !== day) continue;
+      const reads: ShadowEngineRead[] = [];
+      for (const target of targets) {
+        const f = allFighters.find(x => fnNormName(x.name) === fnNormName(target.fighter));
+        if (!f?.db?.loaded) continue;
+        const opp = opponentEntryOf(f);
+        if (!opp?.db?.loaded || fnNormName(opp.name) !== fnNormName(target.opponent)) continue;
+        const row = engineModel(f, opp, false)?.rows.find(x => x.market === 'SS' && x.line === target.first.line &&
+          x.books.includes(SHADOW_PE_BOOK[target.first.book]));
+        if (row) reads.push({ ...target, pOver: row.pOver, mean: row.rawMean ?? row.mean,
+          modelVersion: MODEL_VERSION, calibrated: row.trusted === true });
+      }
+      if (reads.length) await runtimeSendMessage({ type: 'SHADOW_ENGINE_SS', reads });
+    } while (shadowEngineAgain);
+  } catch (e) { debugLog(`Shadow Book benchmark capture failed: ${(e as Error).message}`); }
+  finally { shadowEngineBusy = false; }
+}
+if (typeof chrome !== 'undefined') chrome.storage?.onChanged?.addListener((changes, area) => {
+  if (area === 'local' && SHADOW_SS_KEY in changes) void captureShadowEngineSs();
+});
+
 let _peLiveLastRun = 0;
 async function persistPeLiveLog(fighters: AnalyzerFighter[]): Promise<void> {
   try {
@@ -12246,11 +12286,12 @@ function peTuneOf(stat: string): EngineTune {
   return { halfLife: t.halfLife < 0 ? Infinity : t.halfLife, oppExp: t.oppExp, shrinkK: t.shrinkK, r1Split: t.r1Split ?? 0, standAdj: t.standAdj ?? 0, oppMin: t.oppMin ?? 0 };
 }
 let _peCalib: PeCalib | null = null;
-let _peCalibLoaded = false;
-async function loadPeCalib(): Promise<void> {
-  if (_peCalibLoaded) return;
-  _peCalibLoaded = true;
-  try { const got = await storageGet<Record<string, unknown>>([PE_CALIB_KEY]); const v = got[PE_CALIB_KEY]; if (v && typeof v === 'object') { _peCalib = v as PeCalib; renderFighters(); } } catch { /* panel falls back to raw */ }
+let _peCalibLoad: Promise<void> | null = null;
+function loadPeCalib(): Promise<void> {
+  return _peCalibLoad ??= (async () => {
+    try { const got = await storageGet<Record<string, unknown>>([PE_CALIB_KEY]); const v = got[PE_CALIB_KEY]; if (v && typeof v === 'object') { _peCalib = v as PeCalib; renderFighters(); } }
+    catch { /* panel falls back to raw */ }
+  })();
 }
 const logit = (p: number): number => { const q = Math.min(0.99, Math.max(0.01, p)); return Math.log(q / (1 - q)); };
 const sigmoid = (z: number): number => 1 / (1 + Math.exp(-z));
@@ -46783,6 +46824,7 @@ async function mergeAndEnrich(p6Fighters: RawLineFighter[], udFighters: RawLineF
   if (!document.documentElement.classList.contains('is-phone-web')) {
     void persistAiLeanSnapshot(allFighters);
     void persistPeLiveLog(allFighters);
+    void captureShadowEngineSs();
     void persistShadowCalls(allFighters);
   }
   void fetchAllFighterNews();
