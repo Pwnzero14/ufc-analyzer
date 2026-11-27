@@ -21,6 +21,11 @@ export const WHATS_NEW: WhatsNewEntry[] = [
     where: 'Archive › Challengers',
   },
   {
+    id: '969b', date: '2026-11-26', title: 'Your own FP legs get the v98 check',
+    text: 'An FP leg on a high Pick6 (79.5+), Underdog (89.99+) or Betr (95.5+) line on a −160 or shorter favourite now shows what the v98 style call says about it, whichever side you picked. A green STYLE chip means your side goes with the call and an amber one means it doesn’t, with how often the call’s side won on lines that high since April: overs on favourites who wrestle and finish 32 of 41, unders on other favourites 89 of 143. Hover or tap the chip for his takedowns, control and finishes. In Bet Check it counts like any other source, except when the model’s lean already is that call, so it never counts twice. No lean changes.',
+    where: 'Parlay Lab › your slip, My Bets › Bet Check',
+  },
+  {
     id: '976', date: '2026-11-26', title: 'Control estimates respect fighters who rarely hold opponents',
     text: 'When a fighter consistently records little control, their own pace carries more weight than what their opponent allowed. Tap the estimate to see the sample. The 1:30 minimum and frozen tracker records are unchanged.',
     where: 'Generate in Line Predictor, then open CTRL history in Prep Mode',
