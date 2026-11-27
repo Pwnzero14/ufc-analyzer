@@ -5044,3 +5044,11 @@ html.is-phone-web :is(.bp-edge-suspect, .bpv-flag) > .lic { margin-right: 5px; }
   html.is-phone-web .fighter-detail .oac-panel .style-hit-label { width: auto !important; }
   html.is-phone-web .fighter-detail .oac-panel .style-hit-pct { width: auto; }
 }
+
+/* GLOW-UP 986 — the phone's search box is full width again. The phone styles it as an iOS search field across the row (width: 100% above), but 935's search-row rule in analyzer.html (flex: 0 1 220px, not scoped to the desktop) wins in the flex row. So on every phone view the box was a 220px pill in the middle, narrower than the SLATE chip above it and the tabs below, and its hint was cut to "Search fighters, even". It takes the whole row now, lined up with the chip and the tabs, and the hint shows in full from a 375px phone up. On a 320px phone it ends in "…" instead of a hard cut. While you type, the ☆ save button sits at the end of the row at the box's 38px height (it was 28px), 6px after the box like the rest of the panel's gaps, so it lines up with the box and is easier to tap. */
+@media (max-width: 700px) {
+  html.is-phone-web:not(#_):not(#__) .filter-bar-top .filter-bar-center { gap: 6px !important; }
+  html.is-phone-web:not(#_):not(#__) .filter-bar-top .filter-bar-center > #fighterSearch { flex: 1 1 auto !important; min-width: 0 !important; text-overflow: ellipsis; }
+  html.is-phone-web:not(#_):not(#__) .filter-bar-top .filter-bar-center > :is(.search-pin, .saved-search-btn) { height: 38px; min-width: 38px; border-radius: 3px 11px; }
+  html.is-phone-web:not(#_):not(#__) .filter-bar-top .filter-bar-center > .search-pin { width: 38px; margin-left: 0; }
+}
