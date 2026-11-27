@@ -11,6 +11,7 @@ import { ufcstatsFetchText } from './services/ufcstats-fetch.js';
 import { feedHealthRows } from './services/feed-health.js';
 import { exportCapture } from './services/card-night-capture.js';
 import { WHATS_NEW, WHATS_NEW_FIRST_BASE } from './config/whats-new.js';
+import { whatsNewKey, whatsNewUnseenFrom } from './services/whats-new-seen.js';
 import type { WhatsNewEntry } from './config/whats-new.js';
 import { CARD_WEEK_KEY, CARD_WEEK_AUTOPILOT_KEY, CARD_WEEK_AUTO_KEY, cardWeekKey, pickCardWeekCards, cardDateMs, cardEventName } from './services/card-week.js';
 import { CARD_DAY_LOOKBACK_MS, cardDayWindow, moveSince, lineNow, seriesBooks } from './services/card-day.js';
@@ -55141,17 +55142,24 @@ async function regenOnNewModel(): Promise<void> {
 }
 
 const WHATS_NEW_SEEN_LS = 'whats_new_seen_v1';
+/** The newest note shown as id@place (services/whats-new-seen.ts), so a repeated id can't
+ *  hide a note. v1 keeps the id alone for a build from before. */
+const WHATS_NEW_SEEN_KEY_LS = 'whats_new_seen_v2';
 
 function whatsNewUnseen(): WhatsNewEntry[] {
-  let seen: string | null = null;
-  try { seen = localStorage.getItem(WHATS_NEW_SEEN_LS); } catch { /* storage blocked: first-run view */ }
-  const base = seen && WHATS_NEW.some(e => e.id === seen) ? seen : WHATS_NEW_FIRST_BASE;
-  const i = WHATS_NEW.findIndex(e => e.id === base);
-  return i < 0 ? WHATS_NEW.slice() : WHATS_NEW.slice(0, i);
+  let key: string | null = null;
+  let legacy: string | null = null;
+  try { key = localStorage.getItem(WHATS_NEW_SEEN_KEY_LS); legacy = localStorage.getItem(WHATS_NEW_SEEN_LS); } catch { /* storage blocked: first-run view */ }
+  return whatsNewUnseenFrom(WHATS_NEW, key, legacy, WHATS_NEW_FIRST_BASE);
 }
 
 function markWhatsNewSeen(): void {
-  try { if (WHATS_NEW[0]) localStorage.setItem(WHATS_NEW_SEEN_LS, WHATS_NEW[0].id); } catch { /* shows again next open */ }
+  try {
+    const key = whatsNewKey(WHATS_NEW);
+    if (!WHATS_NEW[0] || !key) return;
+    localStorage.setItem(WHATS_NEW_SEEN_LS, WHATS_NEW[0].id);
+    localStorage.setItem(WHATS_NEW_SEEN_KEY_LS, key);
+  } catch { /* shows again next open */ }
 }
 
 function openWhatsNew(all: boolean): void {
@@ -55160,11 +55168,12 @@ function openWhatsNew(all: boolean): void {
   if (!modal || !list) return;
   const fresh = whatsNewUnseen();
   const rows = all || !fresh.length ? WHATS_NEW : fresh;
-  const isNew = new Set(fresh.map(e => e.id));
+  // By note, not id: an older note that shares a fresh note's id isn't new.
+  const isNew = new Set<WhatsNewEntry>(fresh);
   const esc = (x: string): string => x.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
   const sub = document.getElementById('whatsNewSub');
   if (sub) sub.textContent = all ? `Every update · ${WHATS_NEW.length}` : `This update · ${rows.length} new`;
-  list.innerHTML = rows.map(e => `<div class="wn-row${isNew.has(e.id) ? ' is-new' : ''}">
+  list.innerHTML = rows.map(e => `<div class="wn-row${isNew.has(e) ? ' is-new' : ''}">
       <u class="wn-pass">${esc(e.id)}</u>
       <div class="wn-txt"><b>${esc(e.title)}</b><span>${esc(e.text)}</span>${e.where ? `<i>${esc(e.where)}</i>` : ''}</div>
       ${e.open ? `<button type="button" class="cw-archive wn-open" data-open="${esc(e.open)}">OPEN</button>` : '<span></span>'}

@@ -61,3 +61,17 @@ for (const rel of files) {
 }
 fs.rmSync(NEXT, { recursive: true, force: true });
 console.log(`Build ready: ${moved} file${moved === 1 ? '' : 's'} changed in dist/.`);
+
+// What's New ids are picked by hand in parallel PRs. A repeat no longer hides a note
+// (services/whats-new-seen.ts), but `npm run update` and the list read better with one id
+// per note, so say so here. Only a warning: a note's id never fails the build.
+try {
+  const wn = fs.readFileSync(path.join(ROOT, 'src', 'config', 'whats-new.ts'), 'utf8');
+  const seen = fs.readFileSync(path.join(ROOT, 'src', 'services', 'whats-new-seen.ts'), 'utf8');
+  const old = seen.match(/WHATS_NEW_OLD_REPEATS[^=]*=\s*\[([^\]]*)\]/);
+  const known = new Set(old ? [...old[1].matchAll(/'([^']+)'/g)].map((m) => m[1]) : []);
+  const count = new Map();
+  for (const m of wn.matchAll(/\bid: '([^']+)', date: '/g)) count.set(m[1], (count.get(m[1]) || 0) + 1);
+  const rep = [...count].filter(([id, n]) => n > 1 && !known.has(id)).map(([id]) => `'${id}'`);
+  if (rep.length) console.warn(`⚠ What's New: ${rep.join(', ')} ${rep.length === 1 ? 'is' : 'are'} used by more than one note. Give the newer note its own id in src/config/whats-new.ts.`);
+} catch { /* the check is optional */ }
