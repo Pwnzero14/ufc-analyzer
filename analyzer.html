@@ -60400,6 +60400,23 @@ html:not(#_):not(#__) body .ies.bp-prelines { max-width: 620px; gap: 10px; }
 .overflow-item:hover .oi, .overflow-item:focus-visible .oi { opacity: 1; }
 .overflow-item-danger .oi { color: var(--red, #ff5b78); }
 .inbox-badge .lic { width: 1.1em; height: 1.1em; vertical-align: -0.2em; }
+/* GLOW-UP 978 — Probability Engine and Scenario Dial tables in a narrow fighter card. 693's tight tier (under 620px) still needs about 426px for the Probability Engine and 410px for the Scenario Dial, but an opened card's table is 398px at 1200px, 349px at 1101px and 250–296px in the 901–1000px one-column cards (under 430px from 901px to about 1260px). So the right-hand columns were cut off: OVER, UNDER and the read (STRONG ▼ UNDER 77% ✓ / NO EDGE) in the Probability Engine, and SIDE in the Scenario Dial (below 1100px, OVER and ± too). Under 430px each Probability Engine row is two lines: stat, book, line, chance and the bar, then over, under and the read. The Scenario Dial's columns fit their widest content there instead (FT sim, P6/UD, 11:30, >99%, ▼ UNDER), which keeps it on one line down to 344px (a 1101px window). Under that it splits the same way, with the over (or this way), ± and side on the second line. The header row follows, so each label stays over its column. The header's LINE · READ · EXP label is wider than the line column in both narrow tiers, so in the header row that column grew and CHANCE sat over the bar instead of its numbers (42px off here, 34px in 693's tier, which runs to about 1660px). Under 620px it reads LINE · EXP, since the read has its own column; the label is split in buildProbEngineHtml so the word can go. */
+@container (max-width: 429px) {
+  html:not(.is-phone-web) .pe-row { grid-template-columns: 34px 40px minmax(84px, auto) 34px minmax(0, 1fr); row-gap: 3px; }
+  html:not(.is-phone-web) .pe-row > :nth-child(6) { grid-row: 2; grid-column: 1; text-align: left; }
+  html:not(.is-phone-web) .pe-row > :nth-child(7) { grid-row: 2; grid-column: 2; text-align: left; }
+  html:not(.is-phone-web) .pe-row > :nth-child(8) { grid-row: 2; grid-column: 3 / -1; }
+  html:not(.is-phone-web) .sd-row { grid-template-columns: 46px 34px 34px 30px minmax(36px, 1fr) 34px 24px 48px; }
+}
+@container (max-width: 343px) {
+  html:not(.is-phone-web) .sd-row { grid-template-columns: 46px 34px 34px 30px minmax(0, 1fr); row-gap: 3px; }
+  html:not(.is-phone-web) .sd-row > :nth-child(6) { grid-row: 2; grid-column: 3; }
+  html:not(.is-phone-web) .sd-row > :nth-child(7) { grid-row: 2; grid-column: 4; }
+  html:not(.is-phone-web) .sd-row > :nth-child(8) { grid-row: 2; grid-column: 5; justify-self: start; text-align: left; }
+}
+@container (max-width: 620px) {
+  html:not(.is-phone-web) .pe-row.head .pe-h-rd { display: none; }
+}
 /* GLOW-UP 975 — the top of the page in a 901–1100px window. The view tabs need 1,044px on one row, so in a 960–1024px window Tape was cut and Data ▾ (Calibration, Archive) sat past the screen's right edge, and the whole page scrolled sideways by 63–127px to reach it. 937 tightened the tab padding down to 901px, which is enough only above 1100px. The tabs are now two even rows of four there. In the header, the buttons shrank instead of the status: Refresh was cut to "REFRE", and at 960px ⋯ More ran 36px off the screen. Refresh, ⋯ More and the due count keep their width now (as 817 does above 1100px), Auto-fetch wraps but no narrower than its longest word, the grade chip keeps its two-line size, the status keeps Live and the data age (the archived count and "max Δ" go, as "max Δ" does above 1100px), and the logo is 817's 17px. The column legend under the bars (Fighter · Lines · Avg FP · Lean) ran 4–8px past the screen at 901–909px; its fixed 200px and 155px columns now fit to their labels, and the empty ▼ spacer goes. */
 @media (min-width: 901px) and (max-width: 1100px) {
   html:not(.is-phone-web):not(#_):not(#__) body .filter-bar-bottom .view-tabs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); flex: 1 1 100%; width: 100%; min-width: 0; }

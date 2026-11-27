@@ -15,6 +15,7 @@ export interface WhatsNewEntry {
 }
 
 export const WHATS_NEW: WhatsNewEntry[] = [
+  { id: '978', date: '2026-11-27', title: 'Laptop and iPad: the Probability Engine and Scenario Dial show every column', text: 'In an opened fight in a 901–1260px window, the Probability Engine and the Scenario Dial needed about 420px but got 250–400px. So the Probability Engine cut off over, under and the read (STRONG ▼ UNDER, NO EDGE), and the Scenario Dial cut off the side (and in the narrowest cards, ± and the over chance too). The Probability Engine puts each line on two rows there now: stat, book, line, chance and the bar, then over, under and the read. The Scenario Dial\'s columns fit their contents, so it stays on one row down to 1101px; below that it splits the same way, with the over chance, ± and the side on the second row. The column labels follow. Below about 1660px the Probability Engine\'s header said LINE · READ · EXP, which pushed CHANCE off its numbers and over the bar. It says LINE · EXP there now, since the read has its own column.', where: 'Open fight › Probability Engine and Scenario Dial, 901–1660px window' },
   {
     id: '977', date: '2026-11-27', title: 'Pick6 and PrizePicks control lines on the fight card',
     text: 'CTRL History shows each posted control line and how far it moved from the first line captured at that book. No line posted means no book row. The single Prep estimate stays available before lines arrive.',
