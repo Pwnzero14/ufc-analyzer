@@ -60394,6 +60394,29 @@ html:not(#_):not(#__) body .ies.bp-prelines { max-width: 620px; gap: 10px; }
 .overflow-item:hover .oi, .overflow-item:focus-visible .oi { opacity: 1; }
 .overflow-item-danger .oi { color: var(--red, #ff5b78); }
 .inbox-badge .lic { width: 1.1em; height: 1.1em; vertical-align: -0.2em; }
+/* GLOW-UP 973 — an opened fight in a 1101–1279px laptop window. Each open card is 405–493px wide there, but 817's name, tile and lean columns need 490px, so the lean column ran off the card's right edge: at 1200px the badge's grade chip and ↻ and the archive record were cut off, at 1101px the badge's whole 65% C part and the W.Avg chip too, and the narrow SS tile cut the last digit off PRED and LINE. In that range the open card now has two columns: name beside the tiles, then the lean as one strip across the card (dial on the left; badge, EV, W.Avg and the record flow to its right), then the chips. Form vs Line's four columns need 472px, so the lean chip at the end of each row was cut off below about 1340px. Under 472px its columns tighten, and under 370px (where the five bars' value labels would touch) the chip sits under the hit rate, as on the phone. 1280px and up, the closed board and the phone are unchanged. */
+@media (min-width: 1101px) and (max-width: 1279px) {
+  html:not(.is-phone-web):not(#_):not(#__) body .fight-pair:has(> .fighter-row.expanded) > .fighter-row > .fighter-main { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: auto auto auto auto; }
+  html:not(.is-phone-web):not(#_):not(#__) body .fight-pair:has(> .fighter-row.expanded) > .fighter-row > .fighter-main > .fighter-info,
+  html:not(.is-phone-web):not(#_):not(#__) body .fight-pair:has(> .fighter-row.expanded) > .fighter-row > .fighter-main > .fighter-info > div:not(.fighter-avatar-wrap) { grid-row: 1 / span 3; }
+  html:not(.is-phone-web):not(#_):not(#__) body .fight-pair:has(> .fighter-row.expanded) > .fighter-row > .fighter-main .fi-wide { grid-row: 3; }
+  html:not(.is-phone-web):not(#_):not(#__) body .fight-pair:has(> .fighter-row.expanded) > .fighter-row > .fighter-main > .platform-lines { grid-row: 4; }
+  html:not(.is-phone-web):not(#_):not(#__) body .fight-pair:has(> .fighter-row.expanded) > .fighter-row > .fighter-main > .lean-cell {
+    grid-row: 2; grid-column: 1 / -1; margin-top: 0; position: relative; min-height: 58px; padding-left: 68px;
+    display: flex; flex-direction: row; flex-wrap: wrap; justify-content: flex-start; align-items: center; align-content: center; gap: 6px 8px;
+  }
+  html:not(.is-phone-web):not(#_):not(#__) body .fight-pair:has(> .fighter-row.expanded) > .fighter-row > .fighter-main > .lean-cell > .lean-dial { position: absolute; left: 0; top: 0; bottom: 0; margin: auto 0; }
+  html:not(.is-phone-web):not(#_):not(#__) body .fight-pair:has(> .fighter-row.expanded) > .fighter-row > .fighter-main > .lean-cell > * { align-self: center; }
+  html:not(.is-phone-web):not(#_):not(#__) body .fight-pair:has(> .fighter-row.expanded) > .fighter-row > .fighter-main > .lean-cell > .lean-badge { flex: 0 1 auto; }
+}
+html:not(.is-phone-web) .fvl-panel { container: fvl / inline-size; }
+@container fvl (max-width: 471px) {
+  html:not(.is-phone-web) .fvl-row:not(.fvl-row-empty) { grid-template-columns: 58px minmax(0, 1fr) 92px 66px; column-gap: 8px; }
+}
+@container fvl (max-width: 369px) {
+  html:not(.is-phone-web) .fvl-row:not(.fvl-row-empty) { grid-template-columns: 56px minmax(0, 1fr) 92px; }
+  html:not(.is-phone-web) .fvl-row:not(.fvl-row-empty) > .fvl-lean { grid-column: 3; justify-self: start; }
+}
 /* GLOW-UP 968 — the board's stat cards on a 1366 or 1440px laptop. The SS card's delta box keeps "+29.0" and "PTD 0.5" on one line; at 1366px that didn't fit in 27 of the 28 cards (7 at 1440), so the card cut off the PTD figure. In the FP card, the L3 trend chip (nowrap since L8) ran past the card's edge at 1366. The delta box is 4px tighter (padding 7px to 5px, gap 6px to 4px, PTD letter-spacing .04em to .01em), which is enough at 1440px. When there's still no room, at 1366px, PTD drops to a second line at the right of the box, and the trend chip wraps inside its plate. */
 .fighter-row .stat-delta-block { flex-wrap: wrap; row-gap: 3px; column-gap: 4px; padding-left: 5px; padding-right: 5px; }
 .fighter-row .stat-delta-block > .stat-delta-td { margin-left: auto; letter-spacing: 0.01em; }

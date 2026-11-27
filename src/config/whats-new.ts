@@ -15,6 +15,7 @@ export interface WhatsNewEntry {
 }
 
 export const WHATS_NEW: WhatsNewEntry[] = [
+  { id: '973', date: '2026-11-26', title: 'Laptop: an opened fight fits a narrow window', text: 'In a 1101–1279px window, an opened fight\'s lean column ran off the card: the badge\'s grade chip and the archive record were cut off (at 1101px the badge\'s whole 65% C part and W.Avg too), and the SS tile cut the last digit off PRED and LINE. There the open card now puts the name beside the tiles, then the lean as one strip across the card. Form vs Line\'s lean chips were cut off below about 1340px; its columns tighten now, and on the narrowest cards the chip sits under the hit rate. In a 901–1100px window the Leans section was 496px wide in a 320–360px card, so the right side of every lean panel was cut off; it fits now.', where: 'Laptop › open fight › header, Form vs Line, lean panels' },
   { id: '972', date: '2026-11-26', title: 'Phone: Fair Value and Opponent Activity fit their column', text: 'On the phone, Fair Value Generator put its four model projections in one row, so Historical was cut in half and Style was off the panel. They sit two by two now. Opponent Activity Context\'s 4/8 style counts ran past the edge and now fit.', where: 'Phone › fighter page › Fair Value Generator, Opponent Activity Context' },
   {
     id: '971', date: '2026-11-26', title: 'Tap a control estimate to see why',
