@@ -15,6 +15,7 @@ export interface WhatsNewEntry {
 }
 
 export const WHATS_NEW: WhatsNewEntry[] = [
+  { id: '993', date: '2026-11-27', title: 'Best Picks, My Bets and Archive fit a narrow laptop window', text: 'In a laptop window under about 660px wide, AI Best Picks kept its 620px column, so the right side of every pick (WIN, EV, the pin and copy buttons, and 8 PICKS in the header) was cut off and the page scrolled sideways. The column now fits the window, and the opponent line wraps instead of running into the chips beside it. The pulse tiles at the top of My Bets and Archive also ran out of room: below about 1,500px wide, a tile with a dollar value pushed the end of its sparkline, the latest card, past its edge. The sparkline now shortens to fit, and no tile is narrower than what it holds. The post-card digest\'s title wraps in a narrow window instead of being cut off.', where: 'AI Best Picks, My Bets and Archive › laptop window' },
   {
     id: '#579', date: '2026-11-27', title: 'Laptop: the Rule Miner’s WAITING FOR A FREE SLOT label shows in full',
     text: 'In Archive › Rule Miner, a rule that held up but has no Challenger slot yet says WAITING FOR A FREE SLOT. On the laptop the label was wider than its column, so the list cut it off at “WAITING FOR A FREE SL”. It now wraps onto two lines inside its column, in the same box.',
