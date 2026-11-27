@@ -1,0 +1,23 @@
+import assert from 'node:assert/strict';
+import { classifyPass } from '../dist/analyzer/pass-review.js';
+
+const offer = { line: 1.5, canTake: { over:true, under:true } };
+const oneWay = { ...offer, canTake: { over:true, under:false } };
+const noLean = { side:null, line:1.5, noLeanRecorded:true };
+const under = { ...noLean, side:'under', noLeanRecorded:false };
+const classify = (offer,read,measured=5) => classifyPass({offer,read,measured});
+assert.equal(classify(offer,under),null);
+assert.deepEqual(classify(oneWay,under),{group:'review',reason:'side-blocked',side:'under'});
+assert.equal(classify(oneWay,{...noLean,blockedSide:'under'}).reason,'side-blocked');
+assert.equal(classify(offer,{...noLean,blockedSide:'under'}).reason,'no-edge');
+assert.equal(classify(oneWay,{...noLean,removedSide:'over'}).reason,'model-split');
+assert.equal(classify(offer,{...under,removedSide:'over'}),null);
+assert.equal(classify({ ...oneWay, line:2 },under,0).reason,'no-read');
+assert.equal(classify({ ...offer, line:2 },{...noLean,removedSide:'over'}).reason,'no-read');
+assert.equal(classify(offer,{...noLean,line:undefined}).reason,'no-read');
+assert.equal(classify(offer,{...noLean,noLeanRecorded:false}).reason,'no-read');
+assert.equal(classify(offer,null,2).reason,'thin-history');
+assert.equal(classify(offer,null,5).reason,'no-read');
+assert.equal(classify(offer,noLean).reason,'no-edge');
+assert.equal(classify(null,under).reason,'no-line');
+console.log('Pass Review: side availability, model disagreement, missing data, and exact line matching passed.');

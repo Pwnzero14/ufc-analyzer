@@ -53904,6 +53904,17 @@ html:not(.is-phone-web) body .fighter-row.fighter-row .detail-grid > .stat-pair 
    its tone. The fighter card carries the same alerts as small chips. */
 .status-dock[data-open="watch"] .sd-pane[data-pane="watch"] { display: block; }
 .sd-pane > #lineWatch { margin: 0 !important; }
+.status-dock[data-open="pass"] .sd-pane[data-pane="pass"] { display: block; }
+.sd-pane > #passReview { margin: 0 !important; }
+#passReview .movement-summary-header { cursor: default; flex-wrap: wrap; row-gap: 4px; }
+#passReview .pass-review-body { display: grid; gap: 6px; max-height: none; overflow: visible; }
+.pass-review-filters { display: flex; flex-wrap: wrap; gap: 5px; }
+.pass-review-filters .ss-chip { flex-direction: row; align-items: center; min-height: 34px; padding: 5px 8px; }
+.pass-review-filters .ss-chip:disabled { opacity: .5; cursor: default; }
+#passReview .pass-review-row { cursor: default; }
+#passReview .pass-review-row .lw-when { color: var(--text2); }
+#passReview button.lw-note { cursor: pointer; min-height: 28px; }
+html.is-phone-web #passReview :is(.pass-review-filters .ss-chip, button.lw-note) { min-height: 44px; }
 #lineWatch { --lw-c: 86, 195, 255; }
 #lineWatch .movement-summary-header { cursor: default; flex-wrap: wrap; row-gap: 4px; }
 #lineWatch .movement-summary-mini { white-space: normal; }
@@ -60400,6 +60411,27 @@ html:not(#_):not(#__) body .ies.bp-prelines { max-width: 620px; gap: 10px; }
 .overflow-item:hover .oi, .overflow-item:focus-visible .oi { opacity: 1; }
 .overflow-item-danger .oi { color: var(--red, #ff5b78); }
 .inbox-badge .lic { width: 1.1em; height: 1.1em; vertical-align: -0.2em; }
+/* GLOW-UP 981 — AI Best Picks dog pairs, and the view tabs in Calibration. (1) Each dog-pair row (791) has seven columns, the last 64px one meant for + LOAD. The stack slips' theme gives .ssk-sload grid-area: load, and a dog-pair row has no area by that name, so the button went into two extra columns past the seventh, which stayed empty. That cost the legs column, the only flexible one, about 150px. So the legs (▼ Andrusca FP 62.5 + ▲ Osmanli FP 72.5) were cut to a few characters below about 1300px and to nothing at 1101px, and at 905px the button ran past the page and the whole view scrolled sideways by 39px. + LOAD now sits in its own column. From 701px to 1279px a row is two lines: the dog, the legs, the flag and + LOAD, then the payout, the need and the picks under the legs. On the phone (700px and under) the same theme rule put + LOAD in a third column beside 791's stacked row, squeezing the legs to about 200px; it goes back to its own line under the row, as 791 meant. (2) In Calibration the Data tab reads CALIBRATION ▾ (137px instead of 82px), so at 1101–1155px the tabs ran past the bar, and at 1101–1112px past the screen. In the two Data views the tabs tighten slightly there (6px side padding instead of 937's 9px). */
+@media (min-width: 701px) and (max-width: 1279px) {
+  html:not(.is-phone-web):not(#_):not(#__) body #cardContainer .dgp-row { grid-template-columns: 120px minmax(0, 1fr) minmax(0, 1fr) auto auto; row-gap: 4px; }
+  html:not(.is-phone-web):not(#_):not(#__) body #cardContainer .dgp-row > .dgp-dog { grid-row: 1; grid-column: 1; }
+  html:not(.is-phone-web):not(#_):not(#__) body #cardContainer .dgp-row > .dgp-legs { grid-row: 1; grid-column: 2 / 4; white-space: normal; }
+  html:not(.is-phone-web):not(#_):not(#__) body #cardContainer .dgp-row > .dgp-flag { grid-row: 1; grid-column: 4; }
+  html:not(.is-phone-web):not(#_):not(#__) body #cardContainer .dgp-row > .ssk-sload { grid-area: 1 / 5; }
+  html:not(.is-phone-web):not(#_):not(#__) body #cardContainer .dgp-row > .dgp-pay { grid-row: 2; grid-column: 2; }
+  html:not(.is-phone-web):not(#_):not(#__) body #cardContainer .dgp-row > .dgp-need { grid-row: 2; grid-column: 3; }
+  html:not(.is-phone-web):not(#_):not(#__) body #cardContainer .dgp-row > .dgp-picks { grid-row: 2; grid-column: 4 / 6; }
+}
+@media (min-width: 1280px) {
+  html:not(.is-phone-web):not(#_):not(#__) body #cardContainer .dgp-row { grid-template-columns: 120px minmax(0, 1fr) 200px 150px 104px 110px auto; }
+  html:not(.is-phone-web):not(#_):not(#__) body #cardContainer .dgp-row > .ssk-sload { grid-area: auto / 7; }
+}
+@media (max-width: 700px) {
+  html:not(#_):not(#__) body #cardContainer .dgp-row > .ssk-sload { grid-area: 5 / 1 / auto / -1; justify-self: start; }
+}
+@media (min-width: 1101px) and (max-width: 1160px) {
+  html:not(#_):not(#__):not(.is-phone-web) .filter-bar-bottom .view-tabs:has(.data-tabs-trigger.is-data-active) .tab-btn { padding-left: 6px !important; padding-right: 6px !important; letter-spacing: .04em; }
+}
 /* GLOW-UP 979 — the lean badge on a wide screen. From 1541px the lean cell puts the dial beside the badge, which leaves the badge 95px at 1541–1680px and 120px at 1920px, but "▼ UNDER (TD)  65% C ↻" needs 144px on one line. The badge clips, so on every card the grade chip (C) and the ↻ were cut off, and below about 1800px the chip didn't show at all. The confidence now drops to its own line when it doesn't fit beside the side, so it reads ▼ UNDER (TD), then 65% C ↻ centred under it like the side text. It only goes back beside the side on screens wide enough for both (about 2500px and up). */
 @media (min-width: 1541px) {
   html:not(.is-phone-web):not(#_):not(#__) body .fight-pair .lean-cell > .lean-badge { flex-wrap: wrap; justify-content: center; row-gap: 3px; }
