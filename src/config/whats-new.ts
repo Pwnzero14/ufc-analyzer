@@ -16,6 +16,11 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: '#570', date: '2026-11-27', title: 'Role swing reads find hyphenated names (MODEL v100)',
+    text: 'The role swing reads (the SS and round 1 SS over for a favourite after a run of tougher fights, and the SS under for a step up in opponent) compare his price now with his closing odds in his last fights. A name the books spell with a hyphen or a space where the fight records have the other, like Waldo Cortes-Acosta or Kai Kara France, used to miss those odds, so the reads stayed quiet for him. They now find them.',
+    where: 'Fight Board: the reasons on an SS or R1 SS lean',
+  },
+  {
     id: 'shadow-book-ss', date: '2026-11-27', title: 'Shadow Book: track how round totals affect strike forecasts',
     text: 'The analyzer saves two research forecasts when it has fighter history and a two-sided round total before either fighter has a captured SS line. One uses history alone; the other adjusts for the market’s expected fight length. The first captured SS line and eventual result let us grade both on the same fights. No changes to leans, picks, or the board.',
   },
