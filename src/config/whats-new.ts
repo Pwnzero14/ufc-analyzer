@@ -15,6 +15,12 @@ export interface WhatsNewEntry {
 }
 
 export const WHATS_NEW: WhatsNewEntry[] = [
+  {
+    id: '994', date: '2026-11-27', title: 'Fight Night: a Round 2 estimate for significant strikes',
+    text: 'In a three-round fight, once UFCStats posts both round counts, Fight Night can show the chance of your significant-strikes over or under as of the end of Round 2. Look for the blue R2 EST chip next to the count on desktop or below it on the phone. The count, pace meter and strikes needed stay in place. It is an estimate, not a live price, and does not change slip chances or grading.',
+    where: 'Fight Night › a live significant-strikes row',
+    open: '#fightNightBtn',
+  },
   { id: '993', date: '2026-11-27', title: 'Best Picks, My Bets and Archive fit a narrow laptop window', text: 'In a laptop window under about 660px wide, AI Best Picks kept its 620px column, so the right side of every pick (WIN, EV, the pin and copy buttons, and 8 PICKS in the header) was cut off and the page scrolled sideways. The column now fits the window, and the opponent line wraps instead of running into the chips beside it. The pulse tiles at the top of My Bets and Archive also ran out of room: below about 1,500px wide, a tile with a dollar value pushed the end of its sparkline, the latest card, past its edge. The sparkline now shortens to fit, and no tile is narrower than what it holds. The post-card digest\'s title wraps in a narrow window instead of being cut off.', where: 'AI Best Picks, My Bets and Archive › laptop window' },
   {
     id: '993', date: '2026-11-27', title: 'What’s New: long update IDs no longer cover the text',

@@ -3943,6 +3943,12 @@ html.is-phone-web .tix-pick-off { opacity: .5; border-style: dashed; }
   }
 }
 
+/* 994: leave the official count in place; stack the estimate on small phones. */
+@media (max-width: 410px) {
+  html.is-phone-web #fightNightModal .fn-res.has-r2-est { position: relative; padding-bottom: 21px; }
+  html.is-phone-web #fightNightModal .fn-r2-est { position: absolute; right: 0; bottom: 0; margin-left: 0; font-size: 10px; }
+}
+
 /* ═══ GLOW-UP 878 · fighter cards on the phone board (looks only) ═══
    Long surnames were cut ("PROCHAZ…"): the avatar column and letter spacing
    left the name 105px, so the word broke and the two-line clamp hid the rest.
