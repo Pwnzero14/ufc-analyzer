@@ -16,6 +16,11 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: '#563', date: '2026-11-27', title: 'Rule switches reach rules that fire rarely (MODEL v99)',
+    text: 'Each flip rule switches itself off when its side hits 50% or less, judged on its last 10 cards once they hold 20 legs. A rule that fires once or twice a card never got 20 legs inside 10 cards, so it could never switch off. The switch now counts further back, card by card, until it has 20 legs. Each rule’s row also says how many legs it still needs and about how many cards that takes at its pace. No lean changes today, since no rule has fired on more than 6 cards yet.',
+    where: 'Archive › Rule Scoreboard',
+  },
+  {
     id: '980', date: '2026-11-27', title: 'Pass Review: see why a prop has no play',
     text: 'Open Pass Review in the Board status row to see model disagreements and unavailable sides, waits for more data, and passes at the posted number. Each row opens the fight on that stat. If the model read a different number or did not record a reason, the drawer says so. No leans or lines change.',
     where: 'Fight Board: Pass Review in the status row (open Board controls on phone).',
