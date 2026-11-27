@@ -47,7 +47,7 @@ import { lineForecast, offForecastGap, FORECAST_FIT } from './services/line-fore
 import { buildPickemProfile, pickemLegPrice, pickemPriceNote, pickemGoalpost, isPickemBook, PICKEM_BOOKS, sameFightSameSidePairs, taxedTier, sameFightTaxFactor, twoPickPaid, slipPaidBySize, sameFightPairPayout, isTaxedPair, sameFightUncheckedPairs, isFtSsPair, ftSsSameFightLegs } from './services/pickem-ev.js';
 import type { PickemBook, PickemProfile, SlipLike } from './services/pickem-ev.js';
 import { buildSameFightRates, sameFightRate, sfPairType, sfLegType, sfUnderHoldsFullFight } from './services/same-fight-rates.js';
-import { LINE_WATCH_KEY, LINE_WATCH_LINE_KEYS, isLineWatchState, describeLineWatchEvent, lwSameFighter, fmtPrice, LW_BOOK_LABEL, LW_STAT_LABEL } from './services/line-watch.js';
+import { LINE_WATCH_KEY, LINE_WATCH_LINE_KEYS, isLineWatchState, describeLineWatchEvent, lwSameFighter, lwCardFrom, ctrlBookMove, fmtPrice, LW_BOOK_LABEL, LW_STAT_LABEL } from './services/line-watch.js';
 import type { LwState, LwEvent, LwBook, LwStat } from './services/line-watch.js';
 import type { SfRate, SfArchiveRow } from './services/same-fight-rates.js';
 import type { ExpWagerIn, ExpSide } from './services/card-exposure.js';
@@ -1677,7 +1677,9 @@ function isUsableUpcomingCard(card: UpcomingCard | null | undefined): card is Up
   return ts >= Date.now() - 30 * 60 * 60 * 1000;
 }
 
+let controlMarketCardKey = '';
 function applyUpcomingCardContext(card: UpcomingCard | null): void {
+  controlMarketCardKey = lwCardFrom(card)?.key ?? '';
   if (!card) {
     upcomingCardPairs = [];
     upcomingEventName = '';
@@ -21138,6 +21140,17 @@ function prepOpenersRow(lines: PrepOpeners | null, fighter: string): string {
   return items.length ? `<div class="prep-opening-row"><span>Est. openers</span>${items.join('')}</div>` : '';
 }
 
+function ctrlMarketHtml(f: AnalyzerFighter, opponent: string): string {
+  const books = [['p6', 'Pick6', f.line_p6_ctrl], ['pp', 'PrizePicks', f.line_pp_ctrl]] as const;
+  const rows = books.map(([book, label, line]) => {
+    if (line == null || !Number.isFinite(line) || line <= 0) return '';
+    const move = isArchiveView() ? null : ctrlBookMove(_lineWatch, controlMarketCardKey, lwKeyFor(f.name) ?? '', opponent, book, line);
+    const detail = move ? `<small>${move.seconds > 0 ? 'Up' : 'Down'} ${openerClock(Math.abs(move.seconds) / 60)} from ${openerClock(move.from)}</small>` : '';
+    return `<div class="ctrl-market ctrl-market-${book}"><span>${label}</span><b>${openerClock(line)}</b>${detail}</div>`;
+  }).join('');
+  return rows ? `<div class="ctrl-markets" aria-label="Posted control lines">${rows}</div>` : '';
+}
+
 function ctrlOpenerBadge(e: PropPrediction['ctrlOpener'], fighter: string): string {
   if (!e || !Number.isFinite(e.minutes) || e.minutes <= 0) return '';
   const regional = e.source === 'regional';
@@ -34146,8 +34159,8 @@ your own ${c.own.hit}/${c.own.n} · taken ${c.taken.hit}/${c.taken.n} · skipped
     return label+': '+(scored.length ? clock(Math.round(scored.reduce((a,t)=>a+Math.abs(t.est!-t.open!),0)/scored.length))+' avg miss' : 'no comparisons')+' ('+scored.length+')';
   }).join(' · ');
   const trialHtml = trials.slice(0,60).map(t=>'<div><b>'+escapeHtmlText(t.fighter)+'</b> vs '+escapeHtmlText(t.opponent)
-    +' · '+new Date(t.frozen!).toLocaleDateString()+' · Frozen '+clock(t.est!)+(t.regional?' (regional proxy)':'')
-    +(t.open==null?' · Waiting for Pick6':' · First captured '+clock(t.open)+' · Miss '+clock(Math.abs(t.est!-t.open)))+'</div>').join('');
+    +' · '+new Date(t.frozen!).toLocaleDateString()
+    +(t.open==null?' · Waiting for Pick6':' · Pick6 opener '+clock(t.open))+'</div>').join('');
   const trackerHtml = cSec('ctrl-open-track','','','Pick6 Control Opener Tracker',trials.filter(t=>t.open!=null).length+' compared',
     '<p>'+trackSummary+'</p>'+(trialHtml || 'Generate before a Pick6 control line is captured to start tracking.'),'margin-bottom:12px');
   const predictionsHtml = renderPredictionsHtml(allRows, cSec, placedForCard, trackerHtml);
@@ -44004,6 +44017,7 @@ function buildFighterRow(f: AnalyzerFighter, oppEntry: AnalyzerFighter|null, fig
   const tdHasLine = anyLine(f.line_p6_td, f.line_ud_td, f.line_pp_td, f.line_betr_td, f.line_dk_td);
   const ftHasLine = anyLine(f.line_p6_ft, f.line_ud_ft, f.line_pp_ft, f.line_betr_ft, f.line_dk_ft);
   const ctrlHasLine = anyLine(f.line_p6_ctrl, f.line_ud_ctrl, f.line_pp_ctrl, f.line_betr_ctrl, f.line_dk_ctrl);
+  const otherCtrlBooks = [{ tag: 'UD', raw: f.line_ud_ctrl }, { tag: 'BT', raw: f.line_betr_ctrl }, { tag: 'DK', raw: f.line_dk_ctrl }].filter(b => b.raw != null);
   const r1HasLine = anyLine(f.line_pp_ss_r1, f.line_ud_ss_r1, f.line_dk_ss_r1);
   const ssDir = leanDirOf(f.lean_ss);
   const tdDir = leanDirOf(f.lean_td);
@@ -44166,10 +44180,7 @@ function buildFighterRow(f: AnalyzerFighter, oppEntry: AnalyzerFighter|null, fig
         <div class="detail-panel"><div class="detail-panel-title">⚔️ Opp KDs Scored vs ${f.name}${oppCompareKdLine != null ? ` · ${oppName} KD line ${oppCompareKdLine}` : ''}</div>${oppFights.length?oppKDHistory:'<div class="history-empty">Clear cache &amp; reload to fetch</div>'}</div>
         </div>` : ''}
         <div class="stat-pair" data-stat="ctrl">
-        <div class="detail-panel"><div class="detail-panel-title">Control Time History${ctrlLine!=null?` vs Line ${formatMinutesAsClock(ctrlLine)}`:ctrlOpenerBadge(ownEst?.ctrlInfo, f.name)}${panelBadge(ctrlConf)}${f.line_p6_ctrl!=null && f.ctrl_under_available === false ? ' <span class="panel-confidence low" title="Pick6 only offers OVER on this CTRL line — UNDER is unplaceable">OVER-only</span>' : ''}</div>${ctrlHistoryHTML}${ctrlLine!=null?`<div class="panel-meta"><div class="panel-meta-line"></div>${buildPanelMetaChips([
-          { tag: 'P6', raw: f.line_p6_ctrl }, { tag: 'UD', raw: f.line_ud_ctrl }, { tag: 'PP', raw: f.line_pp_ctrl }, { tag: 'BT', raw: f.line_betr_ctrl },
-          ...(f.line_dk_ctrl != null ? [{ tag: 'DK', raw: f.line_dk_ctrl }] : []),
-        ], formatMinutesAsClock)}</div>`:''}</div>
+        <div class="detail-panel"><div class="detail-panel-title">Control Time History${ctrlLine!=null?` vs Line ${formatMinutesAsClock(ctrlLine)}`:ctrlOpenerBadge(ownEst?.ctrlInfo, f.name)}${panelBadge(ctrlConf)}${f.line_p6_ctrl!=null && f.ctrl_under_available === false ? ' <span class="panel-confidence low" title="Pick6 only offers OVER on this CTRL line — UNDER is unplaceable">OVER-only</span>' : ''}</div>${ctrlMarketHtml(f, researchName)}${ctrlHistoryHTML}${otherCtrlBooks.length?`<div class="panel-meta"><div class="panel-meta-line"></div>${buildPanelMetaChips(otherCtrlBooks, formatMinutesAsClock)}</div>`:''}</div>
         <div class="detail-panel"><div class="detail-panel-title">⚔️ Opp CTRL Scored vs ${f.name}${oppCompareCtrlLine != null ? ` · ${oppName} CTRL line ${formatMinutesAsClock(oppCompareCtrlLine)}` : ctrlOpenerBadge(oppEst?.ctrlInfo, researchName)}${panelBadge(oppCtrlConf)}</div>${oppFights.length?oppCTRLHistory:'<div class="history-empty">Clear cache &amp; reload to fetch</div>'}</div>
         </div>
         <div class="stat-pair" data-stat="ft">

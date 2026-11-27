@@ -16,6 +16,11 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: '977', date: '2026-11-27', title: 'Pick6 and PrizePicks control lines on the fight card',
+    text: 'CTRL History shows each posted control line and how far it moved from the first line captured at that book. No line posted means no book row. The single Prep estimate stays available before lines arrive.',
+    where: 'Fight Board: open a fighter, then CTRL History.',
+  },
+  {
     id: '969c', date: '2026-11-26', title: 'Two new Challengers: FP reads below v98’s high lines',
     text: 'Two Challengers now track the follow-ups to v98 on Pick6, Underdog and Betr FP lines below its high lines, both for a 60%+ favourite. A favourite who wins by finishes but doesn’t wrestle gets an under call on a mid line (Pick6 64.5+, Underdog 82.99+, Betr 87.5+): since April those went under 18 of 24, most of them upsets. Any other favourite gets an over call on any line below the high ones: those went over 39 of 65, nearly all of them wins. The middle of the season ran the other way for both, so they are graded live from this card on and move no lean. You decide once each has about 40 legs.',
     where: 'Archive › Challengers',
