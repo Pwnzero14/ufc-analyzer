@@ -16,8 +16,8 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
-    id: '969c', date: '2026-11-26', title: 'New Challenger: the mid-line FP under',
-    text: 'A new Challenger tracks the follow-up to v98. On a mid Pick6 (64.5+), Underdog (82.99+) or Betr (87.5+) FP line below the v98 high lines, a 60%+ favourite who wins by finishes but doesn’t wrestle gets an FP under call. Since April those went under 18 of 24, and 15 of 20 when replayed card by card. The middle of the season ran the other way, though, and most of the unders were upsets. So it is graded live from this card on and moves no lean. You decide once it has about 40 legs.',
+    id: '969c', date: '2026-11-26', title: 'Two new Challengers: FP reads below v98’s high lines',
+    text: 'Two Challengers now track the follow-ups to v98 on Pick6, Underdog and Betr FP lines below its high lines, both for a 60%+ favourite. A favourite who wins by finishes but doesn’t wrestle gets an under call on a mid line (Pick6 64.5+, Underdog 82.99+, Betr 87.5+): since April those went under 18 of 24, most of them upsets. Any other favourite gets an over call on any line below the high ones: those went over 39 of 65, nearly all of them wins. The middle of the season ran the other way for both, so they are graded live from this card on and move no lean. You decide once each has about 40 legs.',
     where: 'Archive › Challengers',
   },
   { id: '975', date: '2026-11-26', title: 'iPad and half-screen: every view tab and header button fits', text: 'In a 901–1100px window the view tabs needed 1,044px on one row, so Tape was cut and Data (Calibration, Archive) was off the screen, and the whole page scrolled sideways to reach it. The tabs are two even rows of four there now. In the header, Refresh was cut to REFRE and More ran off the screen at 960px. They keep their full width now. To make room, the header drops the archived count and max Δ, and keeps Live and the data age. The page no longer scrolls sideways anywhere from 901px to 1100px.', where: 'Header and view tabs, 901–1100px window' },

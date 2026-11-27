@@ -67,7 +67,7 @@ import { loadTmLines, tmFeatures, tmHistory, tmLine, TM_BLEND, type TmStat } fro
 import ODDS_HISTORY from './data/odds-history.js';
 import { sensesKey, loadSenses, sensesReady, sensesR1, sensesCtrl, sensesTd, sensesSs, sensesFt, sensesFightMap, type SensesRead, type SensesCtrlRead, type SensesTdRead, type SensesSsRead, type FightMap } from './services/senses.js';
 import { loadLeanTrust, leanTrustReady, trustSidePct, isTrustStat } from './services/lean-trust.js';
-import { fpMidLineUnder, FP_MID_FAV } from './services/fp-style.js';
+import { fpMidLineUnder, fpBelowHighOver, FP_MID_FAV } from './services/fp-style.js';
 import { isFullAgree, rankFaPicks, faRecord, FA_MIN_SRCS, FA_LOG_MAX, type FaPick, type FaLog, type FaLogLeg, type FaLogCard, type FaRecord, type FaCount } from './services/full-agree.js';
 import { buildTrustSlips, rankTsLegs, tsRecord, tsBreakEven, TS_SIZES, trustBandCheck, TRUST_BANDS, TRUST_DRIFT_PTS, TRUST_DRIFT_CARDS, TRUST_DRIFT_MIN_N, type TrustLeg, type TsLeg, type TsBook, type TsLog, type TsLogCard, type TsRecord } from './services/trust-slips.js';
 import { projScorecardHtml } from './services/proj-scorecard.js';
@@ -27708,7 +27708,7 @@ function shadowStdFpLeg(f: AnalyzerFighter): { line: number; book: string } | nu
 }
 
 /** Every fight UFCStats lists before the card, Contender Series included: what the v98
- *  style call and the mid-line FP Challenger read his style from. */
+ *  style call and the FP Challengers below its high lines read his style from. */
 function fpStyleFightsBefore(f: AnalyzerFighter): FightResult[] {
   const cardMs = upcomingEventTs > Date.now() - 2 * 864e5 ? upcomingEventTs : Date.now();
   return (f.db?.history || []).filter(h => { const t = Date.parse(String(h.date || '')); return Number.isFinite(t) && t < cardMs - 12 * 3600e3; });
@@ -28475,6 +28475,27 @@ const SHADOW_CHALLENGERS: ShadowChallengerSpec[] = [
       const e = at.find(x => x.platform === active) ?? at[0];
       const l = leanForStat(f, 'fp');
       return [{ stat: 'fp', line: e.value, book: e.platform, side: 'under', live: shadowSide(l), conf: l?.conf ?? null }];
+    } },
+  // His pick 11-27 (the lean accuracy pass): the FP over below v98's high lines, the other
+  // half of the read above. On Pick6 / Underdog / Betr FP lines below the high lines, 60%+
+  // favourites who aren't finish-only went over 39 of 65 on the 30 cards from 04-18 (29 of
+  // 48 by fight), where every such favourite went over 46 of 96. The middle third of the
+  // season went 9 of 20, so it only tracks until it has a live record. Cuts in
+  // services/fp-style.ts.
+  { id: 'below-high-fp-over', tag: 'FP', title: 'FP line below v98’s high lines, favourite who isn’t finish-only → FP over',
+    what: 'On a Pick6 FP line under 79.5, Underdog under 89.99 or Betr under 95.5 (below v98’s high lines), a fighter the moneyline gives 60%+ (vig removed) who wrestles (1.95+ takedowns and 3:48+ control per 15 over his last 8 fights) or isn’t a finisher (60%+ of 2+ wins by KO, TKO or submission) is called over on FP',
+    built: 60, builtNote: '30 cards since April: 39 of 65 such legs went over (60%), 29 of 48 counted by fight, where every 60%+ favourite on those lines went over 46 of 96; by third of the season 13/16, 9/20 and 17/29 over. The overs were favourites who won, 29 of the 30 with a result on record',
+    trackOnly: true,
+    calls: (f, opp) => {
+      const p = shadowWinChance(f, opp);
+      if (p == null || p < FP_MID_FAV || !f.db?.loaded) return [];
+      const fights = fpStyleFightsBefore(f);
+      const at = getSourceLineEntries(f, 'fp').filter(e => Number.isFinite(e.value) && fpBelowHighOver({ book: e.platform, line: e.value, winChance: p, fights }) && !shouldSkipFpSideForFighter(f, 'fp', 'over', e.platform));
+      if (!at.length) return [];
+      const active = getSourceActivePlatformKey(f, 'fp');
+      const e = at.find(x => x.platform === active) ?? at[0];
+      const l = leanForStat(f, 'fp');
+      return [{ stat: 'fp', line: e.value, book: e.platform, side: 'over', live: shadowSide(l), conf: l?.conf ?? null }];
     } },
 ];
 

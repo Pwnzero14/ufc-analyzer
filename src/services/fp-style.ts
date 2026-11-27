@@ -95,7 +95,8 @@ export function fpStyleCall(o: { book: string | null | undefined; line: number |
 // lines went over 8 of 13, the rest about two in three.
 /** The bottom of each book's middle third of FP lines since April. */
 export const FP_MID_LINE: Readonly<Record<string, number>> = { pick6: 64.5, underdog: 82.99, betr: 87.5 };
-/** Win chance (moneyline, vig removed) that counts as a favourite for the mid-line read. */
+/** Win chance (moneyline, vig removed) that counts as a favourite for the reads below the
+ *  high lines (the mid-line under and the below-high over). */
 export const FP_MID_FAV = 0.6;
 
 /** His profile when a mid line on this book calls the under: a 60%+ favourite who finishes
@@ -108,4 +109,23 @@ export function fpMidLineUnder(o: { book: string | null | undefined; line: numbe
   if (o.winChance == null || !Number.isFinite(o.winChance) || o.winChance < FP_MID_FAV) return null;
   const p = fpStyleProfile(o.fights);
   return p && p.finisher && !p.grappler ? p : null;
+}
+
+// Challenger (his pick 11-27, tracked only, moves no lean): the FP over below the high
+// lines. On Pick6 / Underdog / Betr FP lines below v98's high lines, 60%+ favourites who
+// aren't finish-only (they wrestle, or most of their wins aren't finishes) went over 39 of
+// 65 on the 30 cards from 04-18 (29 of 48 counted by fight), where every 60%+ favourite on
+// those lines went over 46 of 96. The overs were favourites who won: 29 of the 30 whose
+// result is on record. By third of the season 13/16, 9/20 and 17/29 over, so the middle
+// third ran under and it is graded live before it can touch a lean. The finish-only half
+// is the mid-line under above.
+/** His profile when a line below v98's high cut on this book calls the over: a 60%+
+ *  favourite who wrestles (1.95+ takedowns and 3:48+ control per 15) or isn't a finisher
+ *  (60%+ of 2+ wins by KO, TKO or submission). Null when the read is silent. */
+export function fpBelowHighOver(o: { book: string | null | undefined; line: number | null | undefined; winChance: number | null | undefined; fights: FightResult[] | null | undefined }): FpStyleProfile | null {
+  const hi = o.book ? FP_STYLE_HIGH_LINE[o.book] : undefined;
+  if (hi == null || o.line == null || !Number.isFinite(o.line) || o.line <= 0 || o.line >= hi) return null;
+  if (o.winChance == null || !Number.isFinite(o.winChance) || o.winChance < FP_MID_FAV) return null;
+  const p = fpStyleProfile(o.fights);
+  return p && !(p.finisher && !p.grappler) ? p : null;
 }
