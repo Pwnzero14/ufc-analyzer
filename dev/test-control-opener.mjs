@@ -7,6 +7,14 @@ const empty={history:[],style:'grappler'};
 const low={history:[h(5,5),h(5,5)],style:'balanced'};
 assert.equal(controlOpener(low,low,10,null,false).minutes,1.5);
 assert.equal(controlOpener(low,low,10,null,false).rawSeconds,5);
+const profile=(controls,secs=600)=>({style:'balanced',history:controls.map(c=>({...h(c,0),timeSecs:secs}))});
+const yields={style:'balanced',history:[h(15,180,0),h(15,240,0),h(5,590,4)]};
+const rare=profile([1,0,0,0,9,3,0,390]);
+assert.equal(controlOpener(rare,yields,15,2.08,false).lowUseFights,7);
+assert.equal(controlOpener(rare,yields,15,2.08,false).minutes,1.5);
+assert(controlOpener(rare,yields,15,null,false).rawSeconds > controlOpener(rare,opp,15,null,false).rawSeconds);
+for(const profileWithTooLittleEvidence of [profile([0,0,0,0,0,0,0]),profile([0,0,0,0,0,0,0,null]),profile(Array(8).fill(0),120),profile([0,0,0,0,0,80,90,150])])
+  assert.equal(controlOpener(profileWithTooLittleEvidence,yields,10,2,false).lowUseFights,undefined);
 assert.match(controlFloorExplanation(controlOpener(low,low,10,null,false)),/Calculated 0:05.*raised/);
 assert.match(controlFloorExplanation({minutes:1.5,rawSeconds:90}),/Calculated 1:30.*did not change/);
 assert.match(controlFloorExplanation({minutes:2,rawSeconds:120}),/Calculated 2:00.*did not change/);

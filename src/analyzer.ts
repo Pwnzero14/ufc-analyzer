@@ -21112,7 +21112,8 @@ function ctrlOpenerBadge(e: PropPrediction['ctrlOpener'], fighter: string): stri
   const regional = e.source === 'regional';
   const source = regional ? 'Regional proxy: regional grappling evidence qualifies the fighter; the minutes come from the opponent’s control allowed.'
     : e.source === 'model' ? 'Time Machine blended with matchup history.' : 'Based on matchup history and expected fight length.';
-  const counts = `Fighter control: ${Number(e.own)} fights. Opponent control allowed: ${Number(e.allowed)} fights.`;
+  const counts = `Fighter control: ${Number(e.own)} fights. Opponent control allowed: ${Number(e.allowed)} fights.`
+    + (e.lowUseFights ? ` In ${Number(e.lowUseFights)} of the last 8 measured fights, this fighter recorded 0:30 or less in at least five minutes. Their own pace carries more weight.` : '');
   const title = escapeHtmlText(fighter + ' · EST. ' + openerClock(e.minutes));
   return ` <button type="button" class="prep-opener-badge ctrl-explain" aria-haspopup="dialog" aria-label="Explain control estimate: ${title}" data-ctrl-title="${title}" data-ctrl-floor="${controlFloorExplanation(e)}" data-ctrl-source="${source}" data-ctrl-counts="${counts}">EST. ${openerClock(e.minutes)}${regional ? ' · regional proxy' : ''} ⓘ</button>`;
 }
