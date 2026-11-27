@@ -67,6 +67,7 @@ import { loadTmLines, tmFeatures, tmHistory, tmLine, TM_BLEND, type TmStat } fro
 import ODDS_HISTORY from './data/odds-history.js';
 import { sensesKey, loadSenses, sensesReady, sensesR1, sensesCtrl, sensesTd, sensesSs, sensesFt, sensesFightMap, type SensesRead, type SensesCtrlRead, type SensesTdRead, type SensesSsRead, type FightMap } from './services/senses.js';
 import { loadLeanTrust, leanTrustReady, trustSidePct, isTrustStat } from './services/lean-trust.js';
+import { fpMidLineUnder, FP_MID_FAV } from './services/fp-style.js';
 import { isFullAgree, rankFaPicks, faRecord, FA_MIN_SRCS, FA_LOG_MAX, type FaPick, type FaLog, type FaLogLeg, type FaLogCard, type FaRecord, type FaCount } from './services/full-agree.js';
 import { buildTrustSlips, rankTsLegs, tsRecord, tsBreakEven, TS_SIZES, trustBandCheck, TRUST_BANDS, TRUST_DRIFT_PTS, TRUST_DRIFT_CARDS, TRUST_DRIFT_MIN_N, type TrustLeg, type TsLeg, type TsBook, type TsLog, type TsLogCard, type TsRecord } from './services/trust-slips.js';
 import { projScorecardHtml } from './services/proj-scorecard.js';
@@ -27706,6 +27707,13 @@ function shadowStdFpLeg(f: AnalyzerFighter): { line: number; book: string } | nu
   return { line: e.value, book: e.platform };
 }
 
+/** Every fight UFCStats lists before the card, Contender Series included: what the v98
+ *  style call and the mid-line FP Challenger read his style from. */
+function fpStyleFightsBefore(f: AnalyzerFighter): FightResult[] {
+  const cardMs = upcomingEventTs > Date.now() - 2 * 864e5 ? upcomingEventTs : Date.now();
+  return (f.db?.history || []).filter(h => { const t = Date.parse(String(h.date || '')); return Number.isFinite(t) && t < cardMs - 12 * 3600e3; });
+}
+
 /** 712: control seconds per fight minute over his UFC history, as the Rule Forge measured it. */
 function shadowCtrlPm(db: AnalyzerFighter['db'] | null | undefined): number | null {
   const h = (db?.history || []).filter(x => Number.isFinite(Number(x.ctrlSecs)) && Number(x.timeSecs) > 0);
@@ -28446,6 +28454,27 @@ const SHADOW_CHALLENGERS: ShadowChallengerSpec[] = [
       const p = ps.reduce((a, v) => a + v, 0) / ps.length;
       const l = leanForStat(f, 'ft');
       return [{ stat: 'ft', line: ud.value, book: 'underdog', side: p >= 0.6 ? 'over' : 'under', live: shadowSide(l), conf: l?.conf ?? null }];
+    } },
+  // His pick 11-26 (after v98): the mid-line FP under. On the middle third of Pick6 /
+  // Underdog / Betr FP lines (Pick6 64.5+, Underdog 82.99+, Betr 87.5+, below v98's high
+  // lines), 60%+ favourites who finish but don't wrestle went over 6 of 24 on the 30 cards
+  // from 04-18, 5 of 20 walk-forward, 4 of 19 by fight. The thirds of the season don't all
+  // agree (0/4, 4/7, 2/13 over) and most of the unders were favourites who lost, so it only
+  // tracks until it has a live record. Cuts in services/fp-style.ts.
+  { id: 'mid-line-fp-under', tag: 'FP', title: 'Mid FP line, favourite who finishes but doesn’t wrestle → FP under',
+    what: 'On a mid Pick6 (64.5+), Underdog (82.99+) or Betr (87.5+) FP line below v98’s high lines, a fighter the moneyline gives 60%+ (vig removed) who wins by finishes (60%+ of his wins over his last 8 fights) but doesn’t wrestle (short of 1.95 takedowns and 3:48 control per 15) is called under on FP',
+    built: 75, builtNote: '30 cards since April: 18 of 24 such legs went under (75%), 15 of 20 walk-forward, 15 of 19 counted by fight; by third of the season 4/4, 3/7 and 11/13 under, and most of the unders were upsets. Other mid-line favourites went over 25 of 39',
+    trackOnly: true,
+    calls: (f, opp) => {
+      const p = shadowWinChance(f, opp);
+      if (p == null || p < FP_MID_FAV || !f.db?.loaded) return [];
+      const fights = fpStyleFightsBefore(f);
+      const at = getSourceLineEntries(f, 'fp').filter(e => Number.isFinite(e.value) && fpMidLineUnder({ book: e.platform, line: e.value, winChance: p, fights }) && !shouldSkipFpSideForFighter(f, 'fp', 'under', e.platform));
+      if (!at.length) return [];
+      const active = getSourceActivePlatformKey(f, 'fp');
+      const e = at.find(x => x.platform === active) ?? at[0];
+      const l = leanForStat(f, 'fp');
+      return [{ stat: 'fp', line: e.value, book: e.platform, side: 'under', live: shadowSide(l), conf: l?.conf ?? null }];
     } },
 ];
 

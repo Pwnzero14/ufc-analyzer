@@ -84,3 +84,28 @@ export function fpStyleCall(o: { book: string | null | undefined; line: number |
   if (!profile) return null;
   return { side: profile.grappler && profile.finisher ? 'over' : 'under', cut, moneyline: o.moneyline, profile };
 }
+
+// Challenger (his pick 11-26, tracked only, moves no lean): the mid-line FP under. On the
+// middle third of the same books' FP lines (Pick6 64.5+, Underdog 82.99+, Betr 87.5+, up to
+// where the high lines above start), 60%+ favourites who finish but don't wrestle went over
+// 6 of 24 on the 30 cards from 04-18 (18 of 24 under), 5 of 20 walk-forward with the band
+// and the wrestling cut fit on earlier cards only, 4 of 19 counted by fight. The thirds of
+// the season don't all agree (0/4, 4/7, 2/13 over) and most of the unders were favourites
+// who lost, so it is graded live before it can touch a lean. Wrestler-finishers on those
+// lines went over 8 of 13, the rest about two in three.
+/** The bottom of each book's middle third of FP lines since April. */
+export const FP_MID_LINE: Readonly<Record<string, number>> = { pick6: 64.5, underdog: 82.99, betr: 87.5 };
+/** Win chance (moneyline, vig removed) that counts as a favourite for the mid-line read. */
+export const FP_MID_FAV = 0.6;
+
+/** His profile when a mid line on this book calls the under: a 60%+ favourite who finishes
+ *  (60%+ of 2+ wins by KO, TKO or submission) and doesn't wrestle (short of 1.95 takedowns
+ *  and 3:48 control per 15). Null when the read is silent. */
+export function fpMidLineUnder(o: { book: string | null | undefined; line: number | null | undefined; winChance: number | null | undefined; fights: FightResult[] | null | undefined }): FpStyleProfile | null {
+  const lo = o.book ? FP_MID_LINE[o.book] : undefined;
+  const hi = o.book ? FP_STYLE_HIGH_LINE[o.book] : undefined;
+  if (lo == null || hi == null || o.line == null || !Number.isFinite(o.line) || o.line < lo || o.line >= hi) return null;
+  if (o.winChance == null || !Number.isFinite(o.winChance) || o.winChance < FP_MID_FAV) return null;
+  const p = fpStyleProfile(o.fights);
+  return p && p.finisher && !p.grappler ? p : null;
+}

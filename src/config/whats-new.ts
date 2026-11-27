@@ -15,6 +15,11 @@ export interface WhatsNewEntry {
 }
 
 export const WHATS_NEW: WhatsNewEntry[] = [
+  {
+    id: '974', date: '2026-11-26', title: 'New Challenger: the mid-line FP under',
+    text: 'A new Challenger tracks the follow-up to v98. On a mid Pick6 (64.5+), Underdog (82.99+) or Betr (87.5+) FP line below the v98 high lines, a 60%+ favourite who wins by finishes but doesn’t wrestle gets an FP under call. Since April those went under 18 of 24, and 15 of 20 when replayed card by card. The middle of the season ran the other way, though, and most of the unders were upsets. So it is graded live from this card on and moves no lean. You decide once it has about 40 legs.',
+    where: 'Archive › Challengers',
+  },
   { id: '972', date: '2026-11-26', title: 'Phone: Fair Value and Opponent Activity fit their column', text: 'On the phone, Fair Value Generator put its four model projections in one row, so Historical was cut in half and Style was off the panel. They sit two by two now. Opponent Activity Context\'s 4/8 style counts ran past the edge and now fit.', where: 'Phone › fighter page › Fair Value Generator, Opponent Activity Context' },
   {
     id: '971', date: '2026-11-26', title: 'Tap a control estimate to see why',
