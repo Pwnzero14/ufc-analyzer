@@ -1,8 +1,7 @@
 import { FighterDB, FightResult, FightStats, CareerStats } from './types/index.js';
 import { clearedRound, type RoundHistory, type RoundMarket } from './analyzer/round-clear.js';
 import type { OppFightResult } from './types/index.js';
-import { CTRL_TRACK, controlRevisions, ctrlTrialKey, type ControlRevision, type Trials } from './services/control-tracker.js';
-import { lwCardFrom } from './services/line-watch.js';
+import { CTRL_TRACK, type Trials } from './services/control-tracker.js';
 import { controlOpener, controlFloorExplanation, openerClock, regionalGrappling } from './services/control-opener.js';
 import type { LineWatchSettings, LineMovementEvent, WatchPlatform, WatchedStatType } from './types/index.js';
 import { FANTASY_SCORING, PRIZEPICKS_SCORING, NAME_ALIASES, USER_NAME_ALIASES_KEY, applyUserNameAliases, MODEL_VERSION, FP_CONFIDENCE_CEILING, PICKEM_PAYOUTS, SAME_FIGHT_TAX, SS_PROJECTION_BIAS, SS_MARKET_ANCHOR_WEIGHT, FP_SHRINK_K, FP_LEAGUE_MEAN_SHARED, FP_LEAGUE_MEAN_PP, foldLetters, SCOUT_AGREE_CONF, SCOUT_AGAINST_CONF, PROMO_AGREE_CONF, PROMO_AGAINST_CONF, PROMO_MIN_N, PROMO_MIN_RATE, FT_SS_BLOCKED_BOOKS } from './config/index.js';
@@ -48,7 +47,7 @@ import { lineForecast, offForecastGap, FORECAST_FIT } from './services/line-fore
 import { buildPickemProfile, pickemLegPrice, pickemPriceNote, pickemGoalpost, isPickemBook, PICKEM_BOOKS, sameFightSameSidePairs, taxedTier, sameFightTaxFactor, twoPickPaid, slipPaidBySize, sameFightPairPayout, isTaxedPair, sameFightUncheckedPairs, isFtSsPair, ftSsSameFightLegs } from './services/pickem-ev.js';
 import type { PickemBook, PickemProfile, SlipLike } from './services/pickem-ev.js';
 import { buildSameFightRates, sameFightRate, sfPairType, sfLegType, sfUnderHoldsFullFight } from './services/same-fight-rates.js';
-import { LINE_WATCH_KEY, LINE_WATCH_LINE_KEYS, isLineWatchState, describeLineWatchEvent, lwSameFighter, fmtPrice, LW_BOOK_LABEL, LW_STAT_LABEL } from './services/line-watch.js';
+import { LINE_WATCH_KEY, LINE_WATCH_LINE_KEYS, isLineWatchState, describeLineWatchEvent, lwSameFighter, lwCardFrom, ctrlBookMove, fmtPrice, LW_BOOK_LABEL, LW_STAT_LABEL } from './services/line-watch.js';
 import type { LwState, LwEvent, LwBook, LwStat } from './services/line-watch.js';
 import type { SfRate, SfArchiveRow } from './services/same-fight-rates.js';
 import type { ExpWagerIn, ExpSide } from './services/card-exposure.js';
@@ -62,12 +61,13 @@ import { LOCK_COUNT, pickLocks, lockRank, lockConfBand, lockKindKey, lockCutoffM
 import { archiveCardDays, cardDayOf, cardHasStarted, localDay, preCardSnaps } from './services/snap-cutoff.js';
 import { keepSnapshots } from './services/snap-keep.js';
 import { staleRoster } from './services/stale-roster.js';
-import { fpStyleCall, type FpStyleCall } from './services/fp-style.js';
+import { fpStyleCall, fpStyleLegRead, type FpStyleCall } from './services/fp-style.js';
 import { atlasFightsReady, atlasMatch, atlasPair, loadAtlasFights, ATLAS_K, type AtlasStat } from './services/corr-atlas.js';
 import { loadTmLines, tmFeatures, tmHistory, tmLine, TM_BLEND, type TmStat } from './services/tm-lines.js';
 import ODDS_HISTORY from './data/odds-history.js';
 import { sensesKey, loadSenses, sensesReady, sensesR1, sensesCtrl, sensesTd, sensesSs, sensesFt, sensesFightMap, type SensesRead, type SensesCtrlRead, type SensesTdRead, type SensesSsRead, type FightMap } from './services/senses.js';
 import { loadLeanTrust, leanTrustReady, trustSidePct, isTrustStat } from './services/lean-trust.js';
+import { fpMidLineUnder, fpBelowHighOver, FP_MID_FAV } from './services/fp-style.js';
 import { isFullAgree, rankFaPicks, faRecord, FA_MIN_SRCS, FA_LOG_MAX, type FaPick, type FaLog, type FaLogLeg, type FaLogCard, type FaRecord, type FaCount } from './services/full-agree.js';
 import { buildTrustSlips, rankTsLegs, tsRecord, tsBreakEven, TS_SIZES, trustBandCheck, TRUST_BANDS, TRUST_DRIFT_PTS, TRUST_DRIFT_CARDS, TRUST_DRIFT_MIN_N, type TrustLeg, type TsLeg, type TsBook, type TsLog, type TsLogCard, type TsRecord } from './services/trust-slips.js';
 import { projScorecardHtml } from './services/proj-scorecard.js';
@@ -1677,9 +1677,9 @@ function isUsableUpcomingCard(card: UpcomingCard | null | undefined): card is Up
   return ts >= Date.now() - 30 * 60 * 60 * 1000;
 }
 
+let controlMarketCardKey = '';
 function applyUpcomingCardContext(card: UpcomingCard | null): void {
-  _ctrlViewCard = card;
-  _ctrlViewKey = lwCardFrom(card)?.key ?? '';
+  controlMarketCardKey = lwCardFrom(card)?.key ?? '';
   if (!card) {
     upcomingCardPairs = [];
     upcomingEventName = '';
@@ -1882,7 +1882,7 @@ async function syncUpcomingCardContext(forceRefresh = false, skipFinished = fals
   if (typeof chrome === 'undefined' || !chrome.runtime) return null;
   if (_predGenCard) { applyUpcomingCardContext(_predGenCard); return _predGenCard; }
   const resp = await runtimeSendMessage<UpcomingCardResponse>({ type: 'GET_UPCOMING_CARD', forceRefresh, skipFinished });
-  const cached = await storageGet<Record<string, any>>(['upcoming_ufc_card', ROUNDS_OVERRIDE_KEY, CTRL_TRACK, 'prop_predictions_v1']);
+  const cached = await storageGet<Record<string, any>>(['upcoming_ufc_card', ROUNDS_OVERRIDE_KEY]);
   const runtimeCard = isUsableUpcomingCard(resp?.card) ? resp!.card! : null;
   const cachedCard = isUsableUpcomingCard(cached['upcoming_ufc_card']) ? cached['upcoming_ufc_card'] as UpcomingCard : null;
   // 757: his rounds choices for this card, whichever copy of the card won.
@@ -1895,7 +1895,6 @@ async function syncUpcomingCardContext(forceRefresh = false, skipFinished = fals
     return null;
   }
   applyUpcomingCardContext(card);
-  setCtrlRevisions(cached[CTRL_TRACK] ?? {}, cached.prop_predictions_v1 ?? []);
   return card;
 }
 
@@ -13900,10 +13899,14 @@ function fpStyleCallFor(f: AnalyzerFighter, book: SourcePlatformKey | null, line
   return fpStyleCall({ book, line, moneyline: ml, fights });
 }
 function fpStyleRuleId(call: FpStyleCall): ModelRuleId { return call.side === 'over' ? 'v98-over' : 'v98-under'; }
-function fpStyleReason(call: FpStyleCall, book: SourcePlatformKey | null, off: boolean): LeanReason {
+/** "2.4 takedowns and 4:10 control per 15 min over his last 8 fights, 5 of 6 wins by finish" */
+function fpStyleText(call: FpStyleCall): string {
   const p = call.profile;
   const cs = Math.round(p.ctrl15);
-  const style = `${p.td15.toFixed(1)} takedowns and ${Math.floor(cs / 60)}:${String(cs % 60).padStart(2, '0')} control per 15 min over his last ${p.n} fights, ${p.finishWins} of ${p.wins} wins by finish`;
+  return `${p.td15.toFixed(1)} takedowns and ${Math.floor(cs / 60)}:${String(cs % 60).padStart(2, '0')} control per 15 min over his last ${p.n} fights, ${p.finishWins} of ${p.wins} wins by finish`;
+}
+function fpStyleReason(call: FpStyleCall, book: SourcePlatformKey | null, off: boolean): LeanReason {
+  const style = fpStyleText(call);
   const where = `a high ${FP_STYLE_BOOK_NAME[book as SourcePlatformKey] ?? 'FP'} line (${call.cut}+)`;
   if (off) return { icon: 'neu', text: `The v98 style call says ${call.side} on ${where} (${style}), but it is switched off: its side stopped beating the model's on recent cards` };
   return call.side === 'over'
@@ -13951,6 +13954,33 @@ function fpStyleBookLean(f: AnalyzerFighter, book: SourcePlatformKey, line: numb
   if (_rulesOff.has(id) || call.side === (kept ? kept.lean : 'under')) return kept;
   if (shouldSkipFpSideForFighter(f, 'fp', call.side, book)) return kept;
   return { ...raw, lean: call.side, conf: call.side === 'over' ? FP_STYLE_OVER_CONF : FP_STYLE_UNDER_CONF, rule: id, ruleShadow: undefined, reasons: [fpStyleReason(call, book, false), ...(raw.reasons || [])] };
+}
+
+// The v98 call on his own FP legs (Parlay Lab slip, My Bets › Bet Check): the style call at
+// the leg's own book and line, and how often his side won on the study's high lines. A check
+// when his side goes with it, a warning when it doesn't. Silent off the high lines, off the
+// three books, for a fighter who isn't a -160 favourite, and while that half of the rule is
+// switched off. Display only: it changes no lean and no slip.
+type FpStyleLegCheck = { call: FpStyleCall; agree: boolean; hit: number; n: number; pct: number; tip: string };
+function fpStyleLegCheck(f: AnalyzerFighter, book: string | null | undefined, line: number | null | undefined, dir: 'over' | 'under'): FpStyleLegCheck | null {
+  if (!book || line == null || !FP_STYLE_BOOK_NAME[book as SourcePlatformKey]) return null;
+  const call = fpStyleCallFor(f, book as SourcePlatformKey, line);
+  if (!call || _rulesOff.has(fpStyleRuleId(call))) return null;
+  const r = fpStyleLegRead(call, dir);
+  const p = call.profile;
+  const who = call.side === 'over' ? 'wrestles and finishes'
+    : p.grappler ? 'wrestles but doesn’t finish enough' : p.finisher ? 'finishes but doesn’t wrestle enough' : 'neither wrestles nor finishes enough';
+  const tip = `The v98 style call says ${call.side.toUpperCase()} on a high ${FP_STYLE_BOOK_NAME[book as SourcePlatformKey]} FP line (${call.cut}+): a ${call.moneyline} favourite who ${who} (${fpStyleText(call)}). `
+    + `${call.side === 'over' ? 'Favourites who wrestle and finish' : 'Favourites who don’t both wrestle and finish'} went ${dir} ${r.hit} of ${r.n} (${r.pct}%) on those lines${r.agree ? '' : `, and you hold the ${dir.toUpperCase()}`}.`;
+  return { call, ...r, tip };
+}
+/** The chip on a Parlay Lab slip leg, beside 748's scratch chip. */
+function fpStyleSlipChipHtml(l: ParlayLeg, lf: AnalyzerFighter, book: string | null | undefined): string {
+  if (l.stat !== 'fp') return '';
+  const c = fpStyleLegCheck(lf, book, l.line, l.direction);
+  if (!c) return '';
+  const callPct = c.agree ? c.pct : 100 - c.pct;
+  return `<span class="lw-chip sr-chip ${c.agree ? 'lw-k-back' : 'sr-shaky'}" title="${lwEsc(c.tip)}">${c.agree ? LINE_ICON.check : LINE_ICON.warn} STYLE ${c.call.side.toUpperCase()} ${callPct}%</span>`;
 }
 
 function applyWeightMissToFighter(fighter: AnalyzerFighter): void {
@@ -21110,6 +21140,17 @@ function prepOpenersRow(lines: PrepOpeners | null, fighter: string): string {
   return items.length ? `<div class="prep-opening-row"><span>Est. openers</span>${items.join('')}</div>` : '';
 }
 
+function ctrlMarketHtml(f: AnalyzerFighter, opponent: string): string {
+  const books = [['p6', 'Pick6', f.line_p6_ctrl], ['pp', 'PrizePicks', f.line_pp_ctrl]] as const;
+  const rows = books.map(([book, label, line]) => {
+    if (line == null || !Number.isFinite(line) || line <= 0) return '';
+    const move = isArchiveView() ? null : ctrlBookMove(_lineWatch, controlMarketCardKey, lwKeyFor(f.name) ?? '', opponent, book, line);
+    const detail = move ? `<small>${move.seconds > 0 ? 'Up' : 'Down'} ${openerClock(Math.abs(move.seconds) / 60)} from ${openerClock(move.from)}</small>` : '';
+    return `<div class="ctrl-market ctrl-market-${book}"><span>${label}</span><b>${openerClock(line)}</b>${detail}</div>`;
+  }).join('');
+  return rows ? `<div class="ctrl-markets" aria-label="Posted control lines">${rows}</div>` : '';
+}
+
 function ctrlOpenerBadge(e: PropPrediction['ctrlOpener'], fighter: string): string {
   if (!e || !Number.isFinite(e.minutes) || e.minutes <= 0) return '';
   const regional = e.source === 'regional';
@@ -21130,40 +21171,6 @@ document.addEventListener('click', ev => {
     document.getElementById('ctrlExplain'+id)!.textContent = value ?? '';
   dialog.showModal();
 }, true);
-
-let _ctrlViewCard: UpcomingCard | null = null;
-let _ctrlViewKey = '';
-let _ctrlChanges = new Map<string, ControlRevision>();
-function ctrlChangeHtml(r: ControlRevision): string {
-  const clock = (seconds: number) => openerClock(seconds / 60);
-  const pair = (label: string, seconds: number) => `<span>${label}</span><b>${clock(seconds)}</b>`;
-  return pair('First estimate', r.first) + pair('Current estimate', r.current)
-    + `<strong>${r.delta < 0 ? 'Down' : 'Up'} ${clock(Math.abs(r.delta))}</strong>`
-    + (r.pick6 == null ? '' : pair('First Pick6 line', r.pick6));
-}
-function ctrlChangeSlot(fighter: string, opponent: string): string {
-  const key = ctrlTrialKey(_ctrlViewKey, fighter, opponent);
-  const r = _ctrlChanges.get(key);
-  return `<div class="ctrl-revision" data-ctrl-revision="${escapeHtmlText(key)}"${r ? '' : ' hidden'}>${r ? ctrlChangeHtml(r) : ''}</div>`;
-}
-function setCtrlRevisions(trials: Trials, boards: PredictionEvent[]): void {
-  ++ctrlReadSeq;
-  _ctrlChanges = controlRevisions(trials, _ctrlViewCard, boards);
-  document.querySelectorAll<HTMLElement>('[data-ctrl-revision]').forEach(slot => {
-    const r = _ctrlChanges.get(slot.dataset.ctrlRevision!);
-    slot.innerHTML = r ? ctrlChangeHtml(r) : '';
-    slot.hidden = !r;
-  });
-}
-let ctrlReadSeq = 0;
-async function refreshCtrlRevisions(): Promise<void> {
-  const seq = ++ctrlReadSeq;
-  const s = await storageGet<{ctrl_open_tracker_v1?: Trials; prop_predictions_v1?: PredictionEvent[]}>([CTRL_TRACK, 'prop_predictions_v1']);
-  if (seq === ctrlReadSeq) setCtrlRevisions(s[CTRL_TRACK] ?? {}, s.prop_predictions_v1 ?? []);
-}
-if (typeof chrome !== 'undefined') chrome.storage?.onChanged?.addListener((changes, area) => {
-  if (area === 'local' && (CTRL_TRACK in changes || 'prop_predictions_v1' in changes)) void refreshCtrlRevisions();
-});
 
 function prepOpenerBadge(value: number | null | undefined): string {
   return value == null ? '' : ` <span class="prep-opener-badge" title="Estimated book opener, not a posted line">EST. ${value}</span>`;
@@ -22513,7 +22520,7 @@ function renderParlayLab(container: HTMLElement): void {
         const clip = parlayLegClip(l, lf);
         return `<div class="parlay-slip-leg${l.offBoard ? ' off-board' : ''}">
           <span class="parlay-slip-remove" data-parlay-remove="${key}" title="Remove leg">✕</span>
-          <span class="bp-avatar bp-avatar-sm"><span class="bp-avatar-flag bp-avatar-initials" aria-hidden="true">${tpEsc(fighterInitials(l.fighter))}</span><img class="bp-avatar-img" data-name="${l.fighter}" alt="" /></span><span class="parlay-leg-name" style="flex:1">${prettyName(l.fighter)}</span>${scratchRiskChipHtml(l.fighter, l.opponent)}${scratchSwapBtnHtml(l, pk, key)}${offTag}
+          <span class="bp-avatar bp-avatar-sm"><span class="bp-avatar-flag bp-avatar-initials" aria-hidden="true">${tpEsc(fighterInitials(l.fighter))}</span><img class="bp-avatar-img" data-name="${l.fighter}" alt="" /></span><span class="parlay-leg-name" style="flex:1">${prettyName(l.fighter)}</span>${scratchRiskChipHtml(l.fighter, l.opponent)}${fpStyleSlipChipHtml(l, lf, pk)}${scratchSwapBtnHtml(l, pk, key)}${offTag}
           <span class="parlay-leg-dir ${l.direction}">${l.direction.toUpperCase()}</span>
           <span class="parlay-leg-stat src-${l.stat}">${l.stat === 'ss_r1' ? 'R1 SS' : l.stat.toUpperCase()}</span>
           <span class="parlay-leg-line">${l.line}</span>
@@ -26023,7 +26030,6 @@ async function generatePredictions(container: HTMLElement): Promise<void> {
   if (idx >= 0) existing[idx] = predEvent;
   else existing.push(predEvent);
   await PropLinePredictorService.savePredictions(existing);
-  await refreshCtrlRevisions();
   _cachedPredictions = preLinesMode ? existing : null;
   if (preLinesMode && !isArchiveView()) renderFighters();
 
@@ -27746,6 +27752,13 @@ function shadowStdFpLeg(f: AnalyzerFighter): { line: number; book: string } | nu
   return { line: e.value, book: e.platform };
 }
 
+/** Every fight UFCStats lists before the card, Contender Series included: what the v98
+ *  style call and the FP Challengers below its high lines read his style from. */
+function fpStyleFightsBefore(f: AnalyzerFighter): FightResult[] {
+  const cardMs = upcomingEventTs > Date.now() - 2 * 864e5 ? upcomingEventTs : Date.now();
+  return (f.db?.history || []).filter(h => { const t = Date.parse(String(h.date || '')); return Number.isFinite(t) && t < cardMs - 12 * 3600e3; });
+}
+
 /** 712: control seconds per fight minute over his UFC history, as the Rule Forge measured it. */
 function shadowCtrlPm(db: AnalyzerFighter['db'] | null | undefined): number | null {
   const h = (db?.history || []).filter(x => Number.isFinite(Number(x.ctrlSecs)) && Number(x.timeSecs) > 0);
@@ -28487,6 +28500,48 @@ const SHADOW_CHALLENGERS: ShadowChallengerSpec[] = [
       const l = leanForStat(f, 'ft');
       return [{ stat: 'ft', line: ud.value, book: 'underdog', side: p >= 0.6 ? 'over' : 'under', live: shadowSide(l), conf: l?.conf ?? null }];
     } },
+  // His pick 11-26 (after v98): the mid-line FP under. On the middle third of Pick6 /
+  // Underdog / Betr FP lines (Pick6 64.5+, Underdog 82.99+, Betr 87.5+, below v98's high
+  // lines), 60%+ favourites who finish but don't wrestle went over 6 of 24 on the 30 cards
+  // from 04-18, 5 of 20 walk-forward, 4 of 19 by fight. The thirds of the season don't all
+  // agree (0/4, 4/7, 2/13 over) and most of the unders were favourites who lost, so it only
+  // tracks until it has a live record. Cuts in services/fp-style.ts.
+  { id: 'mid-line-fp-under', tag: 'FP', title: 'Mid FP line, favourite who finishes but doesn’t wrestle → FP under',
+    what: 'On a mid Pick6 (64.5+), Underdog (82.99+) or Betr (87.5+) FP line below v98’s high lines, a fighter the moneyline gives 60%+ (vig removed) who wins by finishes (60%+ of his wins over his last 8 fights) but doesn’t wrestle (short of 1.95 takedowns and 3:48 control per 15) is called under on FP',
+    built: 75, builtNote: '30 cards since April: 18 of 24 such legs went under (75%), 15 of 20 walk-forward, 15 of 19 counted by fight; by third of the season 4/4, 3/7 and 11/13 under, and most of the unders were upsets. Other mid-line favourites went over 25 of 39',
+    trackOnly: true,
+    calls: (f, opp) => {
+      const p = shadowWinChance(f, opp);
+      if (p == null || p < FP_MID_FAV || !f.db?.loaded) return [];
+      const fights = fpStyleFightsBefore(f);
+      const at = getSourceLineEntries(f, 'fp').filter(e => Number.isFinite(e.value) && fpMidLineUnder({ book: e.platform, line: e.value, winChance: p, fights }) && !shouldSkipFpSideForFighter(f, 'fp', 'under', e.platform));
+      if (!at.length) return [];
+      const active = getSourceActivePlatformKey(f, 'fp');
+      const e = at.find(x => x.platform === active) ?? at[0];
+      const l = leanForStat(f, 'fp');
+      return [{ stat: 'fp', line: e.value, book: e.platform, side: 'under', live: shadowSide(l), conf: l?.conf ?? null }];
+    } },
+  // His pick 11-27 (the lean accuracy pass): the FP over below v98's high lines, the other
+  // half of the read above. On Pick6 / Underdog / Betr FP lines below the high lines, 60%+
+  // favourites who aren't finish-only went over 39 of 65 on the 30 cards from 04-18 (29 of
+  // 48 by fight), where every such favourite went over 46 of 96. The middle third of the
+  // season went 9 of 20, so it only tracks until it has a live record. Cuts in
+  // services/fp-style.ts.
+  { id: 'below-high-fp-over', tag: 'FP', title: 'FP line below v98’s high lines, favourite who isn’t finish-only → FP over',
+    what: 'On a Pick6 FP line under 79.5, Underdog under 89.99 or Betr under 95.5 (below v98’s high lines), a fighter the moneyline gives 60%+ (vig removed) who wrestles (1.95+ takedowns and 3:48+ control per 15 over his last 8 fights) or isn’t a finisher (60%+ of 2+ wins by KO, TKO or submission) is called over on FP',
+    built: 60, builtNote: '30 cards since April: 39 of 65 such legs went over (60%), 29 of 48 counted by fight, where every 60%+ favourite on those lines went over 46 of 96; by third of the season 13/16, 9/20 and 17/29 over. The overs were favourites who won, 29 of the 30 with a result on record',
+    trackOnly: true,
+    calls: (f, opp) => {
+      const p = shadowWinChance(f, opp);
+      if (p == null || p < FP_MID_FAV || !f.db?.loaded) return [];
+      const fights = fpStyleFightsBefore(f);
+      const at = getSourceLineEntries(f, 'fp').filter(e => Number.isFinite(e.value) && fpBelowHighOver({ book: e.platform, line: e.value, winChance: p, fights }) && !shouldSkipFpSideForFighter(f, 'fp', 'over', e.platform));
+      if (!at.length) return [];
+      const active = getSourceActivePlatformKey(f, 'fp');
+      const e = at.find(x => x.platform === active) ?? at[0];
+      const l = leanForStat(f, 'fp');
+      return [{ stat: 'fp', line: e.value, book: e.platform, side: 'over', live: shadowSide(l), conf: l?.conf ?? null }];
+    } },
 ];
 
 /** 679: the fight's KO/TKO chance and the FT line it reads, once per fight: FT is the
@@ -28584,6 +28639,15 @@ function betCheckSignals(leg: BcLeg): BcSignal[] {
       if (v) {
         const tone: BcSignal['tone'] = v.tone === 'agree' ? 'for' : v.tone === 'against' ? (v.n >= 2 ? 'against' : 'info') : 'info';
         out.push({ src: 'bd', tone, label: `${LINE_ICON.mic} ${v.tone === 'agree' ? '✓' : v.tone === 'against' ? '✗' : '⇅'} ${v.n}/${v.of}`, tip: `${v.tone === 'split' ? 'The breakdowns split on this' : v.tone === 'agree' ? `${v.n} of ${v.of} breakdowns lean ${D} too` : `${v.n} of ${v.of} breakdowns lean ${v.signal.dir.toUpperCase()}`}${v.why ? `: ${v.why}` : ''}.${tone === 'info' && v.tone === 'against' ? ' One analyst only, so it isn’t counted against.' : ''}` });
+      }
+    }
+    // The v98 style call at his book and line (high FP lines on Pick6, Underdog, Betr). When
+    // the model's lean above already is that call, it is shown but counted once.
+    if (leg.stat === 'fp') {
+      const c = fpStyleLegCheck(f, leg.book, leg.line, leg.dir);
+      if (c) {
+        const same = now?.rule === fpStyleRuleId(c.call);
+        out.push({ src: 'style', tone: same ? 'info' : c.agree ? 'for' : 'against', label: `STYLE ${c.agree ? '✓' : '✗'} ${c.call.side.toUpperCase()} ${c.agree ? c.pct : 100 - c.pct}%`, tip: `${c.tip}${same ? ' The model’s lean is this call, so it counts once.' : ''}` });
       }
     }
     // ⚑ checks on this stat
@@ -28729,7 +28793,7 @@ function betCheckSection(result: Record<string, unknown>, resolve: BcResolve, ev
   const evName = cardWeekKey(upcomingEventName || '') === wk ? upcomingEventName : evKey.replace(/\b\w/g, ch => ch.toUpperCase()).replace(/\bUfc\b/g, 'UFC').replace(/\bVs\b/g, 'vs');
   const strip = rows.map(r => `<i class="bc-${r.level}"></i>`).join('');
   const head = `<div class="bc-head"><div class="bc-hn"><b>${rows.length}</b><span>open leg${rows.length === 1 ? '' : 's'}</span></div><div class="bc-hmain"><div class="bc-hev">on ${q(evName)}</div><div class="bc-strip" aria-hidden="true">${strip}</div><div class="bc-keys"><span class="bc-k bc-red"><b>${red}</b> to look at again</span> <span class="bc-k bc-amber"><b>${amber}</b> with one against or a warning</span> <span class="bc-k bc-green"><b>${n('green')}</b> backed</span>${n('grey') ? ` <span class="bc-k bc-grey"><b>${n('grey')}</b> with no reads</span>` : ''}</div></div></div>`;
-  const foot = '<p class="bc-note">Red: two or more sources now point the other way. MODEL is the raw read on that stat, beside what it was when you placed the leg (or the Best Picks board that day for bets placed before this check existed). Breakdowns count against only when two or more analysts agree. A line counts once it has moved a full step (half a takedown, a minute of fight time, 1.5 strikes or 5%). Display only: nothing here changes a bet or a lean.</p>';
+  const foot = '<p class="bc-note">Red: two or more sources now point the other way. MODEL is the raw read on that stat, beside what it was when you placed the leg (or the Best Picks board that day for bets placed before this check existed). Breakdowns count against only when two or more analysts agree. STYLE is the v98 call on a high Pick6, Underdog or Betr FP line, with how often its side won since April; it counts once when the model’s lean already is that call. A line counts once it has moved a full step (half a takedown, a minute of fight time, 1.5 strikes or 5%). Display only: nothing here changes a bet or a lean.</p>';
   return { html: `<div class="bc-wrap">${head}${body}${foot}</div>`, summary: `${red ? `<span style="color:var(--red)">${red} red</span> · ` : ''}${amber} amber · ${rows.length} legs` };
 }
 
@@ -34095,8 +34159,8 @@ your own ${c.own.hit}/${c.own.n} · taken ${c.taken.hit}/${c.taken.n} · skipped
     return label+': '+(scored.length ? clock(Math.round(scored.reduce((a,t)=>a+Math.abs(t.est!-t.open!),0)/scored.length))+' avg miss' : 'no comparisons')+' ('+scored.length+')';
   }).join(' · ');
   const trialHtml = trials.slice(0,60).map(t=>'<div><b>'+escapeHtmlText(t.fighter)+'</b> vs '+escapeHtmlText(t.opponent)
-    +' · '+new Date(t.frozen!).toLocaleDateString()+' · First estimate '+clock(t.est!)+(t.regional?' (regional proxy)':'')
-    +(t.open==null?' · Waiting for Pick6':' · First Pick6 line '+clock(t.open)+(t.est===t.open?' · Exact match':' · First estimate missed by '+clock(Math.abs(t.est!-t.open))))+'</div>').join('');
+    +' · '+new Date(t.frozen!).toLocaleDateString()
+    +(t.open==null?' · Waiting for Pick6':' · Pick6 opener '+clock(t.open))+'</div>').join('');
   const trackerHtml = cSec('ctrl-open-track','','','Pick6 Control Opener Tracker',trials.filter(t=>t.open!=null).length+' compared',
     '<p>'+trackSummary+'</p>'+(trialHtml || 'Generate before a Pick6 control line is captured to start tracking.'),'margin-bottom:12px');
   const predictionsHtml = renderPredictionsHtml(allRows, cSec, placedForCard, trackerHtml);
@@ -43953,6 +44017,7 @@ function buildFighterRow(f: AnalyzerFighter, oppEntry: AnalyzerFighter|null, fig
   const tdHasLine = anyLine(f.line_p6_td, f.line_ud_td, f.line_pp_td, f.line_betr_td, f.line_dk_td);
   const ftHasLine = anyLine(f.line_p6_ft, f.line_ud_ft, f.line_pp_ft, f.line_betr_ft, f.line_dk_ft);
   const ctrlHasLine = anyLine(f.line_p6_ctrl, f.line_ud_ctrl, f.line_pp_ctrl, f.line_betr_ctrl, f.line_dk_ctrl);
+  const otherCtrlBooks = [{ tag: 'UD', raw: f.line_ud_ctrl }, { tag: 'BT', raw: f.line_betr_ctrl }, { tag: 'DK', raw: f.line_dk_ctrl }].filter(b => b.raw != null);
   const r1HasLine = anyLine(f.line_pp_ss_r1, f.line_ud_ss_r1, f.line_dk_ss_r1);
   const ssDir = leanDirOf(f.lean_ss);
   const tdDir = leanDirOf(f.lean_td);
@@ -44115,10 +44180,7 @@ function buildFighterRow(f: AnalyzerFighter, oppEntry: AnalyzerFighter|null, fig
         <div class="detail-panel"><div class="detail-panel-title">⚔️ Opp KDs Scored vs ${f.name}${oppCompareKdLine != null ? ` · ${oppName} KD line ${oppCompareKdLine}` : ''}</div>${oppFights.length?oppKDHistory:'<div class="history-empty">Clear cache &amp; reload to fetch</div>'}</div>
         </div>` : ''}
         <div class="stat-pair" data-stat="ctrl">
-        <div class="detail-panel"><div class="detail-panel-title">Control Time History${ctrlLine!=null?` vs Line ${formatMinutesAsClock(ctrlLine)}`:ctrlOpenerBadge(ownEst?.ctrlInfo, f.name)}${panelBadge(ctrlConf)}${f.line_p6_ctrl!=null && f.ctrl_under_available === false ? ' <span class="panel-confidence low" title="Pick6 only offers OVER on this CTRL line — UNDER is unplaceable">OVER-only</span>' : ''}</div>${ctrlChangeSlot(f.name,researchName)}${ctrlHistoryHTML}${ctrlLine!=null?`<div class="panel-meta"><div class="panel-meta-line"></div>${buildPanelMetaChips([
-          { tag: 'P6', raw: f.line_p6_ctrl }, { tag: 'UD', raw: f.line_ud_ctrl }, { tag: 'PP', raw: f.line_pp_ctrl }, { tag: 'BT', raw: f.line_betr_ctrl },
-          ...(f.line_dk_ctrl != null ? [{ tag: 'DK', raw: f.line_dk_ctrl }] : []),
-        ], formatMinutesAsClock)}</div>`:''}</div>
+        <div class="detail-panel"><div class="detail-panel-title">Control Time History${ctrlLine!=null?` vs Line ${formatMinutesAsClock(ctrlLine)}`:ctrlOpenerBadge(ownEst?.ctrlInfo, f.name)}${panelBadge(ctrlConf)}${f.line_p6_ctrl!=null && f.ctrl_under_available === false ? ' <span class="panel-confidence low" title="Pick6 only offers OVER on this CTRL line — UNDER is unplaceable">OVER-only</span>' : ''}</div>${ctrlMarketHtml(f, researchName)}${ctrlHistoryHTML}${otherCtrlBooks.length?`<div class="panel-meta"><div class="panel-meta-line"></div>${buildPanelMetaChips(otherCtrlBooks, formatMinutesAsClock)}</div>`:''}</div>
         <div class="detail-panel"><div class="detail-panel-title">⚔️ Opp CTRL Scored vs ${f.name}${oppCompareCtrlLine != null ? ` · ${oppName} CTRL line ${formatMinutesAsClock(oppCompareCtrlLine)}` : ctrlOpenerBadge(oppEst?.ctrlInfo, researchName)}${panelBadge(oppCtrlConf)}</div>${oppFights.length?oppCTRLHistory:'<div class="history-empty">Clear cache &amp; reload to fetch</div>'}</div>
         </div>
         <div class="stat-pair" data-stat="ft">

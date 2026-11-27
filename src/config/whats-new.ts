@@ -16,9 +16,19 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
-    id: '977', date: '2026-11-26', title: 'See when a control estimate changed',
-    text: 'The tracker calls the original number First estimate. When Generate changes the estimate, CTRL history shows both clocks, the difference, and the first Pick6 line if captured. The tracker still grades only the first estimate.',
-    where: 'Fight Board: CTRL history. Archive: Forecast, Pick6 Control Opener Tracker.',
+    id: '977', date: '2026-11-27', title: 'Pick6 and PrizePicks control lines on the fight card',
+    text: 'CTRL History shows each posted control line and how far it moved from the first line captured at that book. No line posted means no book row. The single Prep estimate stays available before lines arrive.',
+    where: 'Fight Board: open a fighter, then CTRL History.',
+  },
+  {
+    id: '969c', date: '2026-11-26', title: 'Two new Challengers: FP reads below v98’s high lines',
+    text: 'Two Challengers now track the follow-ups to v98 on Pick6, Underdog and Betr FP lines below its high lines, both for a 60%+ favourite. A favourite who wins by finishes but doesn’t wrestle gets an under call on a mid line (Pick6 64.5+, Underdog 82.99+, Betr 87.5+): since April those went under 18 of 24, most of them upsets. Any other favourite gets an over call on any line below the high ones: those went over 39 of 65, nearly all of them wins. The middle of the season ran the other way for both, so they are graded live from this card on and move no lean. You decide once each has about 40 legs.',
+    where: 'Archive › Challengers',
+  },
+  {
+    id: '969b', date: '2026-11-26', title: 'Your own FP legs get the v98 check',
+    text: 'An FP leg on a high Pick6 (79.5+), Underdog (89.99+) or Betr (95.5+) line on a −160 or shorter favourite now shows what the v98 style call says about it, whichever side you picked. A green STYLE chip means your side goes with the call and an amber one means it doesn’t, with how often the call’s side won on lines that high since April: overs on favourites who wrestle and finish 32 of 41, unders on other favourites 89 of 143. Hover or tap the chip for his takedowns, control and finishes. In Bet Check it counts like any other source, except when the model’s lean already is that call, so it never counts twice. No lean changes.',
+    where: 'Parlay Lab › your slip, My Bets › Bet Check',
   },
   {
     id: '976', date: '2026-11-26', title: 'Control estimates respect fighters who rarely hold opponents',

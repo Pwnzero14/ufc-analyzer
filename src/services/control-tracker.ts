@@ -10,35 +10,13 @@ export interface CtrlTrial {
   open?: number; seen?: number;
 }
 export type Trials = Record<string, CtrlTrial>;
-export const ctrlTrialKey = (card: string, name: string, opp: string): string =>
-  JSON.stringify([card, fnNormName(name), fnNormName(opp)]);
-
-export interface ControlRevision { first: number; current: number; delta: number; pick6?: number }
-/** Display only. Join against the dated card and original matchup; never backfill a first estimate. */
-export function controlRevisions(rows: Trials, rawCard: unknown, boards: PredictionEvent[]): Map<string, ControlRevision> {
-  const revisions = new Map<string, ControlRevision>();
-  const card = lwCardFrom(rawCard);
-  if (!card) return revisions;
-  const board = boards.filter(b => !b.settled && cardWeekKey(b.event) === cardWeekKey(card.event))
-    .sort((a,b) => b.generatedAt-a.generatedAt)[0];
-  if (!board || !Number.isFinite(board.generatedAt)) return revisions;
-  for (const p of board.predictions) {
-    const key = ctrlTrialKey(card.key, p.fighter, p.opponent), row = rows[key];
-    if (!row || row.frozen == null || board.generatedAt <= row.frozen || row.est == null || !Number.isInteger(row.est)) continue;
-    if (!card.sides.some(s => s.f === fnNormName(p.fighter) && s.oppKey === fnNormName(p.opponent))) continue;
-    const current = Math.round((p.ctrlOpener?.minutes ?? NaN) * 60);
-    if (!Number.isFinite(current) || current < 90 || current === row.est) continue;
-    revisions.set(key, {first: row.est, current, delta: current - row.est, pick6: row.open});
-  }
-  return revisions;
-}
 export function trackControl(rows: Trials, rawCard: unknown, payload: {fighters?: unknown[]; capturedAt?: number} | undefined,
   board: PredictionEvent | undefined, watch: unknown, now: number, archived: ReadonlySet<string> = new Set()): boolean {
   const card = lwCardFrom(rawCard);
   if (!card) return false;
   let dirty = false;
   const row = (name: string, opp: string) => {
-    const k = ctrlTrialKey(card.key,name,opp);
+    const k = JSON.stringify([card.key,fnNormName(name),fnNormName(opp)]);
     return rows[k] ??= {card:card.key, fighter:name, opponent:opp};
   };
   const observe = (name:string,opp:string,value:number,at:number) => {
