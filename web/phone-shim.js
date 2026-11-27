@@ -18,6 +18,45 @@
   const ready = new Promise((r) => { readyResolve = r; });
   document.documentElement.classList.add('is-phone-web');
 
+  // ── 989: a phone turned sideways keeps the phone layout ──
+  // The phone layout is the set of rules for screens up to 700px wide. Turned
+  // sideways, most phones are 730–930px wide, so the page fell back to the
+  // laptop's narrow-window layout: no tab bar, the page wider than the screen,
+  // and each fighter's chips stacked one per line down a narrow column. Held
+  // sideways, the page is now laid out 700px wide and the phone scales it to
+  // the screen (about 1.05× on an iPhone 15, 1.16× on a Pro Max). Held upright
+  // the page's own viewport tag is back, so nothing changes. Tablets (short
+  // side 600px or more) and phones 700px or narrower sideways are left alone.
+  // Sideways the tag leaves out viewport-fit=cover, so Safari keeps the page
+  // clear of the notch: the phone styles only pad the top and bottom edges.
+  // This file runs before the page's viewport tag is parsed, so it waits for it.
+  let viewportBase = null;
+  const phoneSideways = () => {
+    const short = Math.min(screen.width, screen.height);
+    const long = Math.max(screen.width, screen.height);
+    if (!short || short >= 600 || long <= 700) return false;
+    const type = screen.orientation && screen.orientation.type;
+    if (type) return type.startsWith('landscape');
+    if (typeof window.orientation === 'number') return Math.abs(window.orientation) === 90;
+    return window.matchMedia('(orientation: landscape)').matches;
+  };
+  const fitViewport = () => {
+    const meta = document.querySelector('meta[name="viewport"]');
+    if (!meta) return false;
+    if (viewportBase === null) viewportBase = meta.getAttribute('content') || '';
+    const want = phoneSideways() ? 'width=700' : viewportBase;
+    if (meta.getAttribute('content') !== want) meta.setAttribute('content', want);
+    return true;
+  };
+  if (!fitViewport()) {
+    const waitForTag = new MutationObserver(() => { if (fitViewport()) waitForTag.disconnect(); });
+    waitForTag.observe(document.documentElement, { childList: true, subtree: true });
+    document.addEventListener('DOMContentLoaded', () => { waitForTag.disconnect(); fitViewport(); }, { once: true });
+  }
+  screen.orientation?.addEventListener?.('change', fitViewport);
+  window.addEventListener('orientationchange', fitViewport);
+  window.addEventListener('resize', fitViewport);
+
   // ── 728c: crash-loop guard ──
   // The page reopens on the last tab and the fights you had open (556l). If
   // that screen is what made Safari kill the tab (out of memory), every reload
