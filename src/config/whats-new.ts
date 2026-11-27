@@ -15,6 +15,7 @@ export interface WhatsNewEntry {
 }
 
 export const WHATS_NEW: WhatsNewEntry[] = [
+  { id: '981', date: '2026-11-27', title: 'AI Best Picks: dog pairs show their legs again', text: 'A style meant for the stack slips pushed each dog pair\'s + LOAD button outside the row\'s columns, which squeezed the legs. So below about 1300px the legs (▼ Andrusca FP 62.5 + ▲ Osmanli FP 72.5) were cut to a few letters, and at 1101px they were gone. At 905px + LOAD ran off the screen and the whole view scrolled sideways. + LOAD has its own column now. From 701px to 1279px each row is two lines: the dog, the legs, the flag and + LOAD, then the payout, the need and the picks. On the phone the legs get the full width and + LOAD sits on its own line under the row. In Calibration and Archive at 1101–1160px, the Data tab\'s longer label pushed the tabs past the bar, and at 1101px past the screen. The tabs tighten slightly there.', where: 'AI Best Picks › Dog Pairs (laptop, iPad, phone); Calibration and Archive tabs, 1101–1160px' },
   {
     id: '980', date: '2026-11-27', title: 'Pass Review: see why a prop has no play',
     text: 'Open Pass Review in the Board status row to see model disagreements and unavailable sides, waits for more data, and passes at the posted number. Each row opens the fight on that stat. If the model read a different number or did not record a reason, the drawer says so. No leans or lines change.',
