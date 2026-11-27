@@ -16,6 +16,12 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: '#579', date: '2026-11-27', title: 'Laptop: the Rule Miner’s WAITING FOR A FREE SLOT label shows in full',
+    text: 'In Archive › Rule Miner, a rule that held up but has no Challenger slot yet says WAITING FOR A FREE SLOT. On the laptop the label was wider than its column, so the list cut it off at “WAITING FOR A FREE SL”. It now wraps onto two lines inside its column, in the same box.',
+    where: 'Archive › Rule Miner, the ALSO HELD UP list',
+    open: '.tab-btn[data-view="archive"]',
+  },
+  {
     id: '#575', date: '2026-11-27', title: 'Rule Miner: a rule has to stay ahead walk-forward',
     text: 'The Rule Miner adopts a rule that won on the older cards and again on the newest ones its search never saw. That is one split, and it can flatter a rule. Each run now also grades every rule walk-forward, the Rule Tester’s way (its numbers refit on the cards before each card), and shows that record under the rule next to the side alone. A new survivor is adopted only when it is ahead there too. Today five of your six adopted TD unders stay ahead; the one on the R1 SS line ties the side (70% against 70%) and says not ahead in red. Adopted rules stay until you drop one. Nothing here moves a lean.',
     where: 'Archive › Rule Miner, under each rule',
