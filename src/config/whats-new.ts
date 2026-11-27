@@ -15,6 +15,10 @@ export interface WhatsNewEntry {
 }
 
 export const WHATS_NEW: WhatsNewEntry[] = [
+  {
+    id: 'shadow-ss-engine-benchmark', date: '2026-11-27', title: 'Shadow Book: compare with the Probability Engine',
+    text: 'If the laptop analyzer is open when an eligible SS opener is first captured, Shadow Book saves the Probability Engine read at that same book and number. The research grader compares all three reads on the same settled fights. Missed opening reads stay blank. No leans or layout changes.',
+  },
   { id: '986', date: '2026-11-27', title: 'Phone: the search box spans the row and shows its whole hint', text: 'On the phone, the search box sat as a 220px pill in the middle of its row, narrower than the SLATE chip above it and the view tabs below, and its hint was cut to "Search fighters, even". A search-row style meant for the laptop was overriding the phone\'s full-width field. The box takes the whole row now, lined up with the chip and the tabs, and the hint reads in full on any phone 375px or wider (on the smallest, 320px, it ends in "…"). While you type, the ☆ save button sits at the end of the row at the box\'s height, so it lines up and is easier to tap.', where: 'Phone › search box, every view' },
   { id: '985', date: '2026-11-27', title: 'Board: long fighter names show in full', text: 'On the board, a fighter\'s name sits beside the photo on two lines at most, in a box only 108–154px wide from 1101px to about 1730px. A long name needed a third line, so its end or its streak flame was hidden: seven names were cut at 1366px (ISRAEL ADESANYA among them), three at 1440px and eight at 1541px, and MAHAMMADALI OSMANLI broke in the middle of a word. A name\'s type now follows the width of its box, down to 11px in the narrowest boxes and back to the usual size as soon as the name has room, so every name shows in full. The Lean Over and Lean Under lists do the same, so SHARA MAGOMEDOV keeps its last line in a window just over 1100px. The rest of the card keeps its layout, and the phone is unchanged.', where: 'Board › fighter names, 1101px and wider; Lean Over and Lean Under' },
   {
