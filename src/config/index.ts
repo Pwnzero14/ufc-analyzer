@@ -1074,7 +1074,13 @@ export const FP_LEAGUE_MEAN_PP = 50.8;
 //      further back, card by card, until it holds 20 legs (at most every card the rule
 //      has fired on). Same 50% off and 55% back-on marks. Numbers in
 //      services/rule-switch.ts; no rule had over 10 cards yet, so no lean moved (gate THIN).
-export const MODEL_VERSION = 99;
+//  100 — closing-odds history for hyphenated names (his pick after the v99 merges, 11-27).
+//      The role swing reads (v93, v94, v95) look a fighter up in src/data/odds-history.ts,
+//      keyed by the UFCStats spelling; a book spelling with a hyphen or a space where
+//      UFCStats has the other (Waldo Cortes-Acosta, Kai Kara France) missed it, so those
+//      reads were silent for 14 of the 1,918 names in the prop archive. A name the key
+//      misses now matches on its letters alone. Numbers in services/odds-history-key.ts.
+export const MODEL_VERSION = 100;
 
 /** GLOW-UP 649: a promoted source's pull on a lean's confidence (points). */
 export const PROMO_AGREE_CONF = 3;

@@ -68,6 +68,7 @@ import { fpStyleCall, fpStyleLegRead, type FpStyleCall } from './services/fp-sty
 import { atlasFightsReady, atlasMatch, atlasPair, loadAtlasFights, ATLAS_K, type AtlasStat } from './services/corr-atlas.js';
 import { loadTmLines, tmFeatures, tmHistory, tmLine, TM_BLEND, type TmStat } from './services/tm-lines.js';
 import ODDS_HISTORY from './data/odds-history.js';
+import { oddsHistoryRows } from './services/odds-history-key.js';
 import { sensesKey, loadSenses, sensesReady, sensesR1, sensesCtrl, sensesTd, sensesSs, sensesFt, sensesFightMap, type SensesRead, type SensesCtrlRead, type SensesTdRead, type SensesSsRead, type FightMap } from './services/senses.js';
 import { loadLeanTrust, leanTrustReady, trustSidePct, isTrustStat } from './services/lean-trust.js';
 import { fpMidLineUnder, fpBelowHighOver, FP_MID_FAV } from './services/fp-style.js';
@@ -2439,6 +2440,19 @@ const _ufcstatsOutcome = new Map<string, UFCStatsOutcome>();
 // A copy with some fight pages missing is kept only this long, so the next read
 // fills the gaps instead of serving holes for a day.
 const UFCSTATS_PARTIAL_TTL_MS = 20 * 60 * 1000;
+
+// GLOW-UP 990 — the last saved UFCStats record for a fighter, however old.
+// Prep mode shows it while the fresh fetch runs, and keeps it if that fails,
+// so history stays readable while UFCStats is slow or down. Never feeds a lean.
+async function readSavedUFCStats(name: string): Promise<UFCStatsData | null> {
+  if (typeof chrome === 'undefined' || !chrome.storage) return null;
+  const key = name.trim().toLowerCase();
+  const resolved = UFCSTATS_NAME_ALIASES[key] || name;
+  const cacheKey = `ufcstats_v51_${resolved.toLowerCase().replace(/\s+/g,'_')}`;
+  const cached = await storageGet<Record<string, UFCStatsData | undefined>>([cacheKey]);
+  const hit = cached[cacheKey];
+  return hit && Array.isArray(hit.fightHistory) ? hit : null;
+}
 
 async function fetchFromUFCStats(name: string): Promise<UFCStatsData|null> {
   const outcomeKey = name.trim().toLowerCase();
@@ -27731,7 +27745,7 @@ function oddsSwing(name: string, db: FighterDB | null, oppDb: FighterDB | null |
   if (moneyline == null || !Number.isFinite(moneyline) || moneyline === 0) return null;
   // His own price with half a typical vig taken off (the history file is vig-free).
   const now = (moneyline < 0 ? -moneyline / (-moneyline + 100) : 100 / (moneyline + 100)) - 0.025;
-  const hist = ODDS_HISTORY.fighters[sensesKey(name)];
+  const hist = oddsHistoryRows(ODDS_HISTORY, name);
   if (!hist?.length) return null;
   // Silent when the fighter cache holds a UFC fight the odds file has not seen.
   const cardMs = upcomingEventTs > Date.now() - 2 * 864e5 ? upcomingEventTs : Date.now();
@@ -40008,7 +40022,10 @@ function resolveOpponentEntry(fighter: AnalyzerFighter, explicitOpp: string | nu
       const hasAnyLine = (x: AnalyzerFighter): boolean =>
         hasSourceLine(x, 'p6') || hasSourceLine(x, 'ud') || hasSourceLine(x, 'pp')
         || hasSourceLine(x, 'betr') || hasSourceLine(x, 'dk');
-      if (b && isPlaceholderFighter(a) && isPlaceholderFighter(b) && !hasAnyLine(a) && !hasAnyLine(b)) return;
+      // GLOW-UP 990 — not in prep mode: there every row starts as a placeholder
+      // while its record loads, and skipping them hid the whole card on the
+      // laptop until all 28 records were back.
+      if (!preLinesMode && b && isPlaceholderFighter(a) && isPlaceholderFighter(b) && !hasAnyLine(a) && !hasAnyLine(b)) return;
 
       const badgeText = fight.cardPosition === 'main' ? 'MAIN EVENT'
                       : fight.cardPosition === 'co-main' ? 'CO-MAIN'
@@ -47344,13 +47361,35 @@ async function loadPreLinesCard(): Promise<void> {
   if (alreadyShown) { renderFighters(); return; }
   allFighters = roster;
   renderFighters();
-  const dbs = await Promise.all(roster.map((f) =>
-    fetchFighterStats(f.name).catch(() => ({ loaded: false }) as FighterDB)));
-  if (seq !== preLinesLoadSeq || !preLinesMode) return;
-  roster.forEach((f, i) => {
-    f.db = dbs[i] || ({ loaded: false } as FighterDB);
+  // GLOW-UP 990 — fill each fighter in as their record lands instead of
+  // waiting on all 28. Renders are batched so a burst of records costs one
+  // repaint. Each row shows the fighter's last saved record at once, then the
+  // fresh one when UFCStats answers; if it never does, the saved one stays
+  // (prep mode only: no leans are built here, so nothing moves).
+  let renderTimer: ReturnType<typeof setTimeout> | null = null;
+  const scheduleRender = (): void => {
+    if (renderTimer) return;
+    renderTimer = setTimeout(() => {
+      renderTimer = null;
+      if (seq === preLinesLoadSeq && preLinesMode) renderFighters();
+    }, 250);
+  };
+  await Promise.all(roster.map(async (f) => {
+    // Saved copy first, so history reads at once; the fresh fetch replaces it.
+    const saved = await readSavedUFCStats(f.name).catch(() => null);
+    if (saved && seq === preLinesLoadSeq && preLinesMode) {
+      f.db = buildFighterDB(f.name, saved);
+      f.lean = createEmptyLean(PRE_LINES_VERDICT);
+      scheduleRender();
+    }
+    const fresh = await fetchFighterStats(f.name).catch(() => ({ loaded: false }) as FighterDB);
+    if (seq !== preLinesLoadSeq || !preLinesMode) return;
+    if (fresh?.loaded || !f.db?.loaded) f.db = fresh || ({ loaded: false } as FighterDB);
     f.lean = createEmptyLean(PRE_LINES_VERDICT);
-  });
+    scheduleRender();
+  }));
+  if (renderTimer) { clearTimeout(renderTimer); renderTimer = null; }
+  if (seq !== preLinesLoadSeq || !preLinesMode) return;
   renderFighters();
 }
 
