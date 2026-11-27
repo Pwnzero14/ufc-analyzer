@@ -51796,7 +51796,7 @@ html:not(.is-phone-web) .dsn-actions { padding-top: 1px; }
 .wn-list { display: flex; flex-direction: column; gap: 6px; margin-top: 16px; max-height: min(62vh, 640px); overflow-y: auto; }
 .wn-row {
   position: relative; overflow: hidden; flex: none;
-  display: grid; grid-template-columns: 46px 1fr auto; align-items: center; gap: 12px;
+  display: grid; grid-template-columns: 46px minmax(0, 1fr) auto; align-items: center; gap: 12px;
   padding: 10px 12px 10px 15px; border-radius: 8px;
   background: linear-gradient(180deg, rgba(28,38,62,0.62), rgba(14,20,36,0.62));
   border: 1px solid rgba(255,255,255,0.06);
@@ -51807,11 +51807,12 @@ html:not(.is-phone-web) .dsn-actions { padding-top: 1px; }
 .wn-row.is-new::after { background: linear-gradient(180deg, var(--gold), var(--gold2)); box-shadow: 0 0 10px rgba(248,198,74,0.45); }
 .wn-pass {
   justify-self: start; text-decoration: none;
+  box-sizing: border-box; min-width: 0; max-width: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
   font-family: 'JetBrains Mono', monospace; font-size: 10px; font-weight: 700; letter-spacing: 0.08em;
   padding: 2px 6px; border-radius: 4px; color: var(--text3); border: 1px solid var(--border2);
 }
 .wn-row.is-new .wn-pass { color: var(--gold); border-color: color-mix(in srgb, var(--gold) 45%, transparent); background: color-mix(in srgb, var(--gold) 10%, transparent); }
-.wn-txt { min-width: 0; }
+.wn-txt { min-width: 0; overflow-wrap: anywhere; }
 .wn-txt b { display: block; font-family: 'Space Grotesk', sans-serif; font-size: 12px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: var(--text); }
 .wn-txt span { display: block; margin-top: 3px; font-size: 11px; line-height: 1.45; color: var(--text2); }
 /* 556h: emoji fonts in the stack, so a text-style emoji (🗓) in a where-line draws in colour, not as a small box. */

@@ -3,7 +3,7 @@
 //   node dev/test-whats-new.mjs
 import assert from 'node:assert/strict';
 import { WHATS_NEW, WHATS_NEW_FIRST_BASE } from '../dist/config/whats-new.js';
-import { whatsNewKey, whatsNewSeenIndex, whatsNewUnseenFrom, whatsNewRepeats, WHATS_NEW_OLD_REPEATS } from '../dist/services/whats-new-seen.js';
+import { whatsNewBadge, whatsNewKey, whatsNewSeenIndex, whatsNewUnseenFrom, whatsNewRepeats, WHATS_NEW_OLD_REPEATS } from '../dist/services/whats-new-seen.js';
 
 const ids = (list) => list.map(e => e.id + (e.title ? `:${e.title}` : ''));
 // Two passes picked 965: the older note sits lower, the newer one went on top later.
@@ -30,16 +30,25 @@ assert.equal(whatsNewSeenIndex(L, null, 'zzz'), -1);
 assert.equal(whatsNewSeenIndex(L, null, null), -1);
 assert.deepEqual(whatsNewRepeats(L), ['965']);
 assert.equal(whatsNewKey([]), null);
+assert.equal(whatsNewBadge('986'), '986');
+assert.equal(whatsNewBadge('985b'), '985b');
+assert.equal(whatsNewBadge('#571'), '#571');
+const named = [{ id: 'shadow-ss-engine-benchmark' }, { id: 'shadow-book-ss' }];
+assert.equal(whatsNewBadge(named[0].id), 'NOTE');
+assert.equal(whatsNewBadge(named[1].id), 'NOTE');
+assert.equal(whatsNewKey(named), 'shadow-ss-engine-benchmark@2');
+assert.deepEqual(whatsNewUnseenFrom(named, whatsNewKey(named, 1), null, '964'), named.slice(0, 1));
 
 // The real notes: no id repeats except the four from before the marker could tell them apart.
 const reps = whatsNewRepeats(WHATS_NEW).filter(id => !WHATS_NEW_OLD_REPEATS.includes(id));
 assert.deepEqual(reps, [], `What's New ids used by more than one note: ${reps.join(', ')} (give the newer note its own id)`);
 for (const e of WHATS_NEW) {
-  assert.ok(typeof e.id === 'string' && e.id.length >= 1 && e.id.length <= 4, `id '${e.id}' must be 1 to 4 characters (the list's pass column)`);
+  assert.ok(typeof e.id === 'string' && e.id.trim(), 'each note has an internal id');
+  assert.match(whatsNewBadge(e.id), /^.{1,4}$/, `${e.id}: the visible badge stays within the pass column`);
   assert.match(e.date, /^\d{4}-\d{2}-\d{2}$/, `${e.id}: date`);
   assert.ok(e.title && e.text, `${e.id}: a title and a text`);
 }
 assert.ok(WHATS_NEW.some(e => e.id === WHATS_NEW_FIRST_BASE), 'the first-run base is in the list');
 // The newest note reads back as the newest.
 assert.equal(whatsNewSeenIndex(WHATS_NEW, whatsNewKey(WHATS_NEW), WHATS_NEW[0].id), 0);
-console.log("What's New: the seen marker tells repeated ids apart, and no new note repeats an id: passed.");
+console.log("What's New: compact badges, unchanged seen markers, and unique new IDs passed.");
