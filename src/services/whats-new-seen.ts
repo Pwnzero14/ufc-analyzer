@@ -11,6 +11,11 @@
 
 export interface WnEntryLike { id: string; title?: string }
 
+/** The pass badge is compact; seen markers still use the full id. */
+export function whatsNewBadge(id: string): string {
+  return id.length <= 4 ? id : 'NOTE';
+}
+
 /** The marker for the note at index i (the newest by default): its id and its place from the oldest. */
 export function whatsNewKey(list: readonly WnEntryLike[], i = 0): string | null {
   const e = list[i];

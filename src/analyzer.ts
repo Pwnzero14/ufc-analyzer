@@ -12,7 +12,7 @@ import { ufcstatsFetchText } from './services/ufcstats-fetch.js';
 import { feedHealthRows } from './services/feed-health.js';
 import { exportCapture } from './services/card-night-capture.js';
 import { WHATS_NEW, WHATS_NEW_FIRST_BASE } from './config/whats-new.js';
-import { whatsNewKey, whatsNewUnseenFrom } from './services/whats-new-seen.js';
+import { whatsNewBadge, whatsNewKey, whatsNewUnseenFrom } from './services/whats-new-seen.js';
 import type { WhatsNewEntry } from './config/whats-new.js';
 import { CARD_WEEK_KEY, CARD_WEEK_AUTOPILOT_KEY, CARD_WEEK_AUTO_KEY, cardWeekKey, pickCardWeekCards, cardDateMs, cardEventName } from './services/card-week.js';
 import { CARD_DAY_LOOKBACK_MS, cardDayWindow, moveSince, lineNow, seriesBooks } from './services/card-day.js';
@@ -55314,7 +55314,7 @@ function openWhatsNew(all: boolean): void {
   const sub = document.getElementById('whatsNewSub');
   if (sub) sub.textContent = all ? `Every update · ${WHATS_NEW.length}` : `This update · ${rows.length} new`;
   list.innerHTML = rows.map(e => `<div class="wn-row${isNew.has(e) ? ' is-new' : ''}">
-      <u class="wn-pass">${esc(e.id)}</u>
+      <u class="wn-pass" title="${esc(e.id)}">${esc(whatsNewBadge(e.id))}</u>
       <div class="wn-txt"><b>${esc(e.title)}</b><span>${esc(e.text)}</span>${e.where ? `<i>${esc(e.where)}</i>` : ''}</div>
       ${e.open ? `<button type="button" class="cw-archive wn-open" data-open="${esc(e.open)}">OPEN</button>` : '<span></span>'}
     </div>`).join('');
