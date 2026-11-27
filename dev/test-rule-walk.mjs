@@ -28,7 +28,7 @@ function build(cards, per, under, seed = 7) {
   return out;
 }
 const rule = (conds, side = 'under') => ({ stat: 'ss', side, conds, model: 'any', minConf: null });
-const sum = (cards, k) => cards.reduce((t, c) => ({ hit: t.hit + c[k].hit, miss: t.miss + c[k].miss, push: t.push + c[k].push }), { hit: 0, miss: 0, push: 0 });
+const sum = (cards, k) => cards.filter(c => c.cuts).reduce((t, c) => ({ hit: t.hit + c[k].hit, miss: t.miss + c[k].miss, push: t.push + c[k].push }), { hit: 0, miss: 0, push: 0 });
 
 // No number to refit: no conditions, or only a yes/no field.
 {
@@ -96,18 +96,34 @@ const sum = (cards, k) => cards.reduce((t, c) => ({ hit: t.hit + c[k].hit, miss:
   assert.notDeepEqual(a[10 - RT_WF_WARMUP].wf, b[10 - RT_WF_WARMUP].wf); // card 10 itself grades differently
 }
 
-// Too few plays before a card: that card is skipped (no refit plays) but still counts for
-// the typed cut and the side.
+// Too few plays before a card: that card is listed with no cut, and left out of all three
+// totals, so the refit, the typed cut and the side cover the same cards.
 {
   const obs = build(9, 2, () => true); // 2 props a card: 12 and 14 plays before cards 6 and 7
   const w = rtWalkForward(obs, rule([{ field: 'line', op: '>=', value: 20.5 }]));
-  assert.equal(w.cards, 3);
+  assert.equal(w.byCard.length, 3);
+  assert.equal(w.cards, 1);
   assert.ok(RT_MIN > 14);
   assert.equal(w.skipped, 2);
   const skipped = w.byCard.filter(c => !c.cuts);
   assert.deepEqual(skipped.map(c => c.event), ['Card 7', 'Card 6']);
   for (const c of skipped) { assert.equal(c.wf.hit + c.wf.miss, 0); assert.equal(c.side.hit, 2); assert.equal(c.fixed.hit, 2); }
   assert.ok(w.byCard[0].cuts, 'card 8 has 16 plays before it');
+  assert.deepEqual(w.side, { hit: 2, miss: 0, push: 0 }); // card 8 alone
+  assert.deepEqual(w.fixed, w.side);
+}
+
+// A skipped early card that went badly can't make the refit look ahead: with one line on
+// every prop, the refit takes every prop on each card it grades, so it ties the side.
+{
+  const obs = build(26, 2, (line, c) => c >= 8).map(o => ({ ...o, line: 30.5, own: { ss: 30.5 }, result: o.result < o.line ? 25.5 : 35.5 }));
+  const w = rtWalkForward(obs, rule([{ field: 'line', op: '>=', value: 30.5 }]));
+  assert.equal(w.skipped, 2); // cards 6 and 7 (both missed) have 12 and 14 plays before them
+  assert.equal(w.cards, 18);
+  assert.deepEqual(w.wf, { hit: 36, miss: 0, push: 0 });
+  assert.deepEqual(w.side, w.wf);
+  assert.notEqual(w.verdict, 'beats');
+  assert.equal(w.gap, 0);
 }
 
 // A yes/no condition stays as typed; two numbers are both refit; a third stays as typed.
@@ -125,4 +141,4 @@ const sum = (cards, k) => cards.reduce((t, c) => ({ hit: t.hit + c[k].hit, miss:
   assert.deepEqual(w3.fields, [0, 1]);
 }
 
-console.log('✓ walk-forward cuts: blind to each card it grades, warm-up, skips, same-card totals, fixed yes/no fields');
+console.log('✓ walk-forward cuts: blind to each card it grades, warm-up, skips left out of every total, same-card totals, fixed yes/no fields');

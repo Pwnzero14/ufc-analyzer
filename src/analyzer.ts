@@ -54037,7 +54037,7 @@ const RT_WALK_VERDICT: Record<RtWalk['verdict'], [string, string, string]> = {
 function rtWalkHtml(r: RtRule, w: RtWalk | null): string {
   if (!w) return '';
   const stat = RT_LABEL[r.stat] || r.stat.toUpperCase();
-  const cap = `<div class="rt-cap">WALK-FORWARD <i>${w.cards ? `the last ${w.cards} card${w.cards === 1 ? '' : 's'}, each graded with a cut fit on earlier cards only` : `needs more than ${w.warmup} cards`}</i></div>`;
+  const cap = `<div class="rt-cap">WALK-FORWARD <i>${w.cards ? `the last ${w.cards} card${w.cards === 1 ? '' : 's'}, each graded with a cut fit on earlier cards only` : w.skipped ? `no card has ${RT_MIN} plays before it to refit yet` : `needs more than ${w.warmup} cards`}</i></div>`;
   if (!w.cards) return `<div class="rt-funnel rt-walk">${cap}</div>`;
   const sideN = w.side.hit + w.side.miss, sideP = sideN ? w.side.hit / sideN : 0;
   const typed = w.fields.map(i => condText(r.conds[i])).join(' and ');
@@ -54060,7 +54060,7 @@ function rtWalkHtml(r: RtRule, w: RtWalk | null): string {
     now ? `refit cut now: ${now}` : 'no cut has enough plays to refit yet',
     ranges.length ? `it ${ranges.join(', ')}` : '',
     `first ${w.warmup} cards held back`,
-    w.skipped ? `${w.skipped} card${w.skipped === 1 ? '' : 's'} had too few plays before them to refit` : '',
+    w.skipped ? `${w.skipped} earlier card${w.skipped === 1 ? '' : 's'} had too few plays before ${w.skipped === 1 ? 'it' : 'them'} to refit, so ${w.skipped === 1 ? 'it is' : 'they are'} left out of all three rows` : '',
   ].filter(Boolean).join(' · ');
   return `<div class="rt-funnel rt-walk">${cap}
     ${row(0, `every ${stat} ${r.side}`, w.side, `Every settled ${stat} prop on the ${r.side.toUpperCase()} on these cards: what the rule has to beat.`)}

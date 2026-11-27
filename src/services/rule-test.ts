@@ -356,7 +356,9 @@ export function ruleText(r: RtRule): string {
 // yes/no field stays as typed) is searched over the deciles of what came before, and
 // the cut whose plays hit best, pulled toward the side's own rate by RT_WF_PRIOR plays,
 // with RT_MIN plays or more, grades the next card. The typed cut and the side alone are
-// graded on the same cards, so the three records compare like for like.
+// graded on the same cards, so the three records compare like for like: a card with too
+// few plays before it to refit is listed but left out of all three totals, so a weak
+// early card it skipped can't make the refit look ahead of the side.
 
 /** Cards held back before the first card walk-forward grades. */
 export const RT_WF_WARMUP = 6;
@@ -373,11 +375,12 @@ export interface RtWalk {
   /** Indexes into the rule's conds of the numbers refit. */
   fields: number[];
   warmup: number;
-  /** Cards graded after the warm-up. */
+  /** Cards graded after the warm-up with a refit cut (the cards the three totals cover). */
   cards: number;
-  /** Graded cards where no cut had RT_MIN plays on the cards before it (no refit plays). */
+  /** Cards after the warm-up where no cut had RT_MIN plays on the cards before it: listed
+   *  in byCard (cuts null) but left out of every total. */
   skipped: number;
-  /** The refit cuts, the typed cut and the side alone, on the same cards. */
+  /** The refit cuts, the typed cut and the side alone, on the same graded cards. */
   wf: RtTally; fixed: RtTally; side: RtTally;
   /** The cuts refit on every card so far: what the next card would use (null: none fits). */
   latest: number[] | null;
@@ -449,9 +452,9 @@ export function rtWalkForward(obs: RtObs[], r: RtRule, opts: { warmup?: number; 
       if (x.fixed) c.fixed[x.g]++;
       if (cuts && x.rest && keeps(x, cuts)) c.wf[x.g]++;
     }
-    for (const [to, from] of [[wf, c.wf], [fixed, c.fixed], [side, c.side]] as Array<[RtTally, RtTally]>) { to.hit += from.hit; to.miss += from.miss; to.push += from.push; }
+    if (cuts) for (const [to, from] of [[wf, c.wf], [fixed, c.fixed], [side, c.side]] as Array<[RtTally, RtTally]>) { to.hit += from.hit; to.miss += from.miss; to.push += from.push; }
     byCard.push(c);
   }
   const sv = rtSideVerdict(wf.hit, wf.miss, side);
-  return { fields, warmup, cards: byCard.length, skipped, wf, fixed, side, latest: fit(order.length), verdict: sv.side, gap: sv.gap, byCard: byCard.reverse() };
+  return { fields, warmup, cards: byCard.length - skipped, skipped, wf, fixed, side, latest: fit(order.length), verdict: sv.side, gap: sv.gap, byCard: byCard.reverse() };
 }
