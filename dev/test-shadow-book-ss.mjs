@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { gradeShadowSs, lockShadowSs, observeShadowSs, shadowDay, shadowDurationQuote, shadowForecast, shadowKey } from '../dist/services/shadow-book-ss.js';
+import { gradeShadowSs, lockShadowSs, observeShadowSs, shadowDay, shadowDurationQuote, shadowForecast, shadowKey, shadowEngineTargets } from '../dist/services/shadow-book-ss.js';
 import { buildObservations, lwCardFrom } from '../dist/services/line-watch.js';
 import { createShadowSsWatcher, isShadowSsChange } from '../dist/services/shadow-book-tracker.js';
 
@@ -92,4 +92,40 @@ const beforeLaunch = fixture({line_history_archive_v1:{cards:{example:{label:eve
 }}}}});
 await watcher(beforeLaunch)();
 assert.equal(beforeLaunch.shadow_book_ss_v1[k].blocked,true);
-console.log('Shadow Book: cutoff, lock, prior capture, first line, exact settlement, and probability grading passed.');
+
+wall = now;
+const bench = fixture();
+const check = watcher(bench);
+await check();
+wall = now+40000;
+bench.lines_pick6 = firstFeed;
+await check({lines_pick6:{newValue:firstFeed}});
+const [target] = shadowEngineTargets(bench.shadow_book_ss_v1,day,wall);
+assert.equal(target.first.line,42.5);
+assert.equal(shadowEngineTargets(bench.shadow_book_ss_v1,'2026-12-12',wall).length,0);
+const readEngine = {...target,pOver:.73,mean:47,modelVersion:100,calibrated:true};
+assert.equal(await check.recordEngine([{...readEngine,opponent:'Taylor Finch'}]),0);
+assert.equal(await check.recordEngine([{...readEngine,first:{...target.first,book:'pp'}}]),0);
+assert.equal(await check.recordEngine([{...readEngine,pOver:1.3}]),0);
+bench.lines_pick6 = {...laterFeed,fighters:firstFeed.fighters};
+assert.equal(await check.recordEngine([readEngine]),0); // same number, a subsequent capture
+delete bench.lines_pick6;
+assert.equal(await check.recordEngine([readEngine]),0);
+bench.lines_pick6 = firstFeed;
+wall = target.first.at+120001;
+assert.equal(await check.recordEngine([readEngine]),0);
+wall = target.first.at+60000;
+assert.equal(await check.recordEngine([readEngine]),1);
+assert.equal(await check.recordEngine([{...readEngine,pOver:.95}]),0);
+assert.equal(shadowEngineTargets(bench.shadow_book_ss_v1,day,wall).length,0);
+const scored = gradeShadowSs(bench.shadow_book_ss_v1,[ss(f1,f2,48),ss(f2,f1,50)]);
+assert.equal(scored.engineBenchmark.n,1);
+assert.equal(scored.engineBenchmark.calibrated,1);
+assert.equal(scored.engineBenchmark.mae.postedLineEngineMean,1);
+assert.ok(Math.abs(scored.engineBenchmark.brier.postedLineEngine-(.73-1)**2)<1e-9);
+assert.deepEqual(scored.engineBenchmark.modelVersions,[100]);
+const earlier = {...firstFeed,capturedAt:now+5000};
+await check({lines_pick6:{oldValue:earlier}});
+assert.equal(gradeShadowSs(bench.shadow_book_ss_v1,[ss(f1,f2,48)]).engineBenchmark.n,0);
+assert.equal(gradeShadowSs(bench.shadow_book_ss_v1,[ss(f1,f2,48)]).graded,1);
+console.log('Shadow Book: pre-line lock, exact first line, paired grading, and immutable engine benchmark passed.');

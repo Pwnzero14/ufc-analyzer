@@ -15,6 +15,10 @@ export interface WhatsNewEntry {
 }
 
 export const WHATS_NEW: WhatsNewEntry[] = [
+  {
+    id: 'shadow-ss-engine-benchmark', date: '2026-11-27', title: 'Shadow Book: compare with the Probability Engine',
+    text: 'If the laptop analyzer is open when an eligible SS opener is first captured, Shadow Book saves the Probability Engine read at that same book and number. The research grader compares all three reads on the same settled fights. Missed opening reads stay blank. No leans or layout changes.',
+  },
   { id: '985', date: '2026-11-27', title: 'Board: long fighter names show in full', text: 'On the board, a fighter\'s name sits beside the photo on two lines at most, in a box only 108–154px wide from 1101px to about 1730px. A long name needed a third line, so its end or its streak flame was hidden: seven names were cut at 1366px (ISRAEL ADESANYA among them), three at 1440px and eight at 1541px, and MAHAMMADALI OSMANLI broke in the middle of a word. A name\'s type now follows the width of its box, down to 11px in the narrowest boxes and back to the usual size as soon as the name has room, so every name shows in full. The Lean Over and Lean Under lists do the same, so SHARA MAGOMEDOV keeps its last line in a window just over 1100px. The rest of the card keeps its layout, and the phone is unchanged.', where: 'Board › fighter names, 1101px and wider; Lean Over and Lean Under' },
   {
     id: 'shadow-book-ss', date: '2026-11-27', title: 'Shadow Book: track how round totals affect strike forecasts',

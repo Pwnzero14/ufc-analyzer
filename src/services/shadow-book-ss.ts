@@ -5,15 +5,19 @@ import type { RoundTotalsBout } from './round-totals-archive.js';
 import type { PropArchiveRecord } from '../types/index.js';
 
 export const SHADOW_SS_KEY = 'shadow_book_ss_v1';
+export const SHADOW_ENGINE_MAX_LAG_MS = 120_000;
 const DAY = 86_400_000;
 const BOOK_ORDER: LwBook[] = ['p6', 'pp', 'ud', 'dk', 'betr'];
 type Sample = { ss: number; seconds: number; weight: number };
 type Distribution = Array<[strikes: number, weight: number]>;
 export type ShadowLine = { at: number; book: LwBook; line: number };
+export type ShadowEngineTarget = { day: string; fighter: string; opponent: string; first: ShadowLine };
+export type ShadowEngineRead = ShadowEngineTarget & { pOver: number; mean: number; modelVersion: number; calibrated: boolean };
+type ShadowEngineSample = ShadowEngineRead & { savedAt: number };
 export type ShadowQuote = { at: number; book: 'dk' | 'bol'; rounds: number; pOver: number };
 export type ShadowForecast = { history: Distribution; duration: Distribution };
 export type ShadowLock = { at: number; quote: ShadowQuote; sides: Record<string, ShadowForecast> };
-export type ShadowTrial = { day: string; f1: string; f2: string; blocked?: true; lock?: ShadowLock; lines?: Record<string, ShadowLine> };
+export type ShadowTrial = { day: string; f1: string; f2: string; blocked?: true; lock?: ShadowLock; lines?: Record<string, ShadowLine>; engine?: Record<string, ShadowEngineSample> };
 export type ShadowStore = Record<string, ShadowTrial>;
 export type ShadowHistory = { date?: string | null; sigStr?: number | null; timeSecs?: number | null; oppStats?: { sigStr?: number | null } | null };
 
@@ -80,11 +84,43 @@ export function observeShadowSs(trial: ShadowTrial, fighter: string, line: Shado
     trial.blocked = true;
     delete trial.lock;
     delete trial.lines;
+    delete trial.engine;
     return true;
   }
   const prior = trial.lines?.[key];
   if (prior && (prior.at < line.at || (prior.at === line.at && BOOK_ORDER.indexOf(prior.book) <= BOOK_ORDER.indexOf(line.book)))) return false;
+  if (trial.engine?.[key]) delete trial.engine[key];
   (trial.lines ??= {})[key] = line;
+  return true;
+}
+
+const sameFirst = (a: ShadowLine | undefined, b: ShadowLine | undefined): boolean =>
+  !!a && !!b && a.line === b.line && a.at === b.at && a.book === b.book;
+const freshFirst = (first: ShadowLine, now: number): boolean =>
+  first.line > 0 && first.line % 1 === .5 && now >= first.at && now - first.at <= SHADOW_ENGINE_MAX_LAG_MS;
+
+export function shadowEngineTargets(trials: ShadowStore, day: string, now: number): ShadowEngineTarget[] {
+  return Object.values(trials).flatMap(t => t.day !== day || t.blocked || !t.lock ? []
+    : [[t.f1,t.f2],[t.f2,t.f1]].flatMap(([fighter,opponent]) => {
+      const name = fnNormName(fighter);
+      const first = t.lines?.[name];
+      return first && first.at > t.lock!.at && t.lock!.sides[name] && !t.engine?.[name] && freshFirst(first, now)
+        ? [{ day, fighter, opponent, first }] : [];
+    }));
+}
+
+export function saveShadowEngine(trial: ShadowTrial, read: ShadowEngineRead, active: ShadowLine, now: number): boolean {
+  const name = fnNormName(read.fighter);
+  const first = trial.lines?.[name];
+  if (!first || !trial.lock?.sides[name] || trial.blocked || trial.engine?.[name] ||
+      first.at <= trial.lock.at || !freshFirst(first, now) ||
+      shadowKey(read.day, read.fighter, read.opponent) !== shadowKey(trial.day, trial.f1, trial.f2) ||
+      !sameFirst(first, read.first) || !sameFirst(first, active) ||
+      !Number.isFinite(read.pOver) || read.pOver < 0 || read.pOver > 1 ||
+      !Number.isFinite(read.mean) || read.mean < 0 || !Number.isInteger(read.modelVersion) || read.modelVersion < 1 ||
+      typeof read.calibrated !== 'boolean') return false;
+  (trial.engine ??= {})[name] = { day: trial.day, fighter: read.fighter, opponent: read.opponent, first: { ...first },
+    pOver: read.pOver, mean: read.mean, modelVersion: read.modelVersion, calibrated: read.calibrated, savedAt: now };
   return true;
 }
 export function lockShadowSs(trial: ShadowTrial, quote: ShadowQuote, now: number, getHistory: (name: string) => readonly ShadowHistory[]): boolean {
@@ -118,7 +154,7 @@ export function gradeShadowSs(trials: ShadowStore, settled: readonly PropArchive
     set.add(r.result);
     actual.set(k, set);
   }
-  const grades: Array<{ day: string; line: number; actual: number; history: number; duration: number; hOver: number | null; dOver: number | null }> = [];
+  const grades: Array<{ day: string; line: number; actual: number; history: number; duration: number; hOver: number | null; dOver: number | null; engine?: ShadowEngineSample }> = [];
   let locked = 0;
   for (const t of Object.values(trials)) {
     if (!t.lock || t.blocked || t.lock.at >= Date.parse(t.day) || t.lock.quote.at >= t.lock.at) continue;
@@ -128,15 +164,28 @@ export function gradeShadowSs(trials: ShadowStore, settled: readonly PropArchive
       if (!first || first.at <= t.lock.at || !dist.history.length || !dist.duration.length) continue;
       const set = actual.get(shadowKey(t.day, t.f1, t.f2) + '|' + name);
       if (set?.size !== 1) continue;
+      const saved = t.engine?.[name];
+      const engine = saved && sameFirst(saved.first, first) && freshFirst(first, saved.savedAt) ? saved : undefined;
       grades.push({ day: t.day, line: first.line, actual: [...set][0]!, history: median(dist.history), duration: median(dist.duration),
-        hOver: over(dist.history, first.line), dOver: over(dist.duration, first.line) });
+        hOver: over(dist.history, first.line), dOver: over(dist.duration, first.line), engine });
     }
   }
   const probability = grades.filter(g => g.actual !== g.line && g.hOver != null && g.dOver != null);
   const avg = (values: number[]): number | null => values.length ? values.reduce((a, b) => a + b, 0) / values.length : null;
+  const matched = probability.filter(g => g.engine);
+  const brier = (p: number, g: typeof grades[number]): number => (p - Number(g.actual > g.line)) ** 2;
   return { locked, graded: grades.length, cards: new Set(grades.map(g => g.day)).size, probabilityN: probability.length,
     mae: { history: avg(grades.map(g => Math.abs(g.history - g.actual))), duration: avg(grades.map(g => Math.abs(g.duration - g.actual))),
       firstLine: avg(grades.map(g => Math.abs(g.line - g.actual))) },
     brier: { history: avg(probability.map(g => (g.hOver! - Number(g.actual > g.line)) ** 2)),
-      duration: avg(probability.map(g => (g.dOver! - Number(g.actual > g.line)) ** 2)) } };
+      duration: avg(probability.map(g => (g.dOver! - Number(g.actual > g.line)) ** 2)) },
+    engineBenchmark: { n: matched.length, cards: new Set(matched.map(g => g.day)).size,
+      calibrated: matched.filter(g => g.engine!.calibrated).length,
+      modelVersions: [...new Set(matched.map(g => g.engine!.modelVersion))].sort((a, b) => a - b),
+      brier: { history: avg(matched.map(g => brier(g.hOver!, g))), duration: avg(matched.map(g => brier(g.dOver!, g))),
+        postedLineEngine: avg(matched.map(g => brier(g.engine!.pOver, g))) },
+      mae: { historyMedian: avg(matched.map(g => Math.abs(g.history - g.actual))),
+        durationMedian: avg(matched.map(g => Math.abs(g.duration - g.actual))),
+        postedLineEngineMean: avg(matched.map(g => Math.abs(g.engine!.mean - g.actual))),
+        firstLine: avg(matched.map(g => Math.abs(g.line - g.actual))) } } };
 }
