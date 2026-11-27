@@ -2438,8 +2438,8 @@ const _ufcstatsOutcome = new Map<string, UFCStatsOutcome>();
 const UFCSTATS_PARTIAL_TTL_MS = 20 * 60 * 1000;
 
 // GLOW-UP 987 — the last saved UFCStats record for a fighter, however old.
-// Prep mode shows it when a fresh fetch fails, so history stays readable while
-// UFCStats is down. Never feeds a lean.
+// Prep mode shows it while the fresh fetch runs, and keeps it if that fails,
+// so history stays readable while UFCStats is slow or down. Never feeds a lean.
 async function readSavedUFCStats(name: string): Promise<UFCStatsData | null> {
   if (typeof chrome === 'undefined' || !chrome.storage) return null;
   const key = name.trim().toLowerCase();
@@ -2447,7 +2447,7 @@ async function readSavedUFCStats(name: string): Promise<UFCStatsData | null> {
   const cacheKey = `ufcstats_v51_${resolved.toLowerCase().replace(/\s+/g,'_')}`;
   const cached = await storageGet<Record<string, UFCStatsData | undefined>>([cacheKey]);
   const hit = cached[cacheKey];
-  return hit && Array.isArray(hit.fightHistory) && hit.fightHistory.length ? hit : null;
+  return hit && Array.isArray(hit.fightHistory) ? hit : null;
 }
 
 async function fetchFromUFCStats(name: string): Promise<UFCStatsData|null> {
@@ -47320,8 +47320,9 @@ async function loadPreLinesCard(): Promise<void> {
   renderFighters();
   // GLOW-UP 987 — fill each fighter in as their record lands instead of
   // waiting on all 28. Renders are batched so a burst of records costs one
-  // repaint. A fighter UFCStats can't serve falls back to their last saved
-  // record (prep mode only: no leans are built here, so nothing moves).
+  // repaint. Each row shows the fighter's last saved record at once, then the
+  // fresh one when UFCStats answers; if it never does, the saved one stays
+  // (prep mode only: no leans are built here, so nothing moves).
   let renderTimer: ReturnType<typeof setTimeout> | null = null;
   const scheduleRender = (): void => {
     if (renderTimer) return;
@@ -47331,13 +47332,16 @@ async function loadPreLinesCard(): Promise<void> {
     }, 250);
   };
   await Promise.all(roster.map(async (f) => {
-    let db = await fetchFighterStats(f.name).catch(() => ({ loaded: false }) as FighterDB);
-    if (!db?.loaded) {
-      const saved = await readSavedUFCStats(f.name).catch(() => null);
-      if (saved) db = buildFighterDB(f.name, saved);
+    // Saved copy first, so history reads at once; the fresh fetch replaces it.
+    const saved = await readSavedUFCStats(f.name).catch(() => null);
+    if (saved && seq === preLinesLoadSeq && preLinesMode) {
+      f.db = buildFighterDB(f.name, saved);
+      f.lean = createEmptyLean(PRE_LINES_VERDICT);
+      scheduleRender();
     }
+    const fresh = await fetchFighterStats(f.name).catch(() => ({ loaded: false }) as FighterDB);
     if (seq !== preLinesLoadSeq || !preLinesMode) return;
-    f.db = db || ({ loaded: false } as FighterDB);
+    if (fresh?.loaded || !f.db?.loaded) f.db = fresh || ({ loaded: false } as FighterDB);
     f.lean = createEmptyLean(PRE_LINES_VERDICT);
     scheduleRender();
   }));
