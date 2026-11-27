@@ -108,6 +108,8 @@ import type { WhyLeg, WhyBet, WhyScore } from './services/why-tags.js';
 import type { ReasonCall, ReasonCalls, ReasonScore, ReasonRow } from './services/reason-score.js';
 import type { StabDay, StabRecord, StabRec } from './services/lean-stability.js';
 import { ruleMatches } from './services/rule-test.js';
+import { ruleWindow, decideRuleSwitch, ruleSwitchToGo, RULE_SWITCH_CARDS, RULE_SWITCH_MIN_LEGS, RULE_SWITCH_ON_AT } from './services/rule-switch.js';
+import type { RuleSwitchRow } from './services/rule-switch.js';
 import type { VmLeg, VmModelLeg, VmCell, VmVerdict } from './services/vs-model.js';
 import type { WeighIns, WeighFighter } from './services/weigh-ins.js';
 import { lineBreakdownHtml } from './services/line-breakdown.js';
@@ -27272,19 +27274,18 @@ function ruleLiveLegs(graded: SnapStatLean[], id: ModelRuleId): RuleLeg[] {
   return out;
 }
 
-// ── GLOW-UP 552f · RULE SWITCH (MODEL v69) ───────────────────────────────────
-// Each flip rule (v62 FP, v64 SS, v64 TD) is checked on its last 10 graded cards
-// every time the analyzer loads its settled record. Once those cards hold 20+ legs,
-// a rule whose side hit 50% or less (no better than the side it replaced) switches
-// itself off: leans keep their own side and carry `ruleShadow`, so the rule's side
-// is still graded and it switches back on at 55%+. Only cards logged after the
-// rule shipped count (live snapshot tags), never the replay it was built on.
+// ── GLOW-UP 552f · RULE SWITCH (MODEL v69, window MODEL v99) ─────────────────
+// Each flip rule is checked on its last 10 graded cards every time the analyzer
+// loads its settled record. Once the window holds 20+ legs, a rule whose side hit
+// 50% or less (no better than the side it replaced) switches itself off: leans keep
+// their own side and carry `ruleShadow`, so the rule's side is still graded and it
+// switches back on at 55%+. Since v99 a rule whose last 10 cards hold fewer than 20
+// legs is judged further back, card by card, until they do, so a rule that fires
+// once or twice a card still reaches a verdict (services/rule-switch.ts). Only
+// cards logged after the rule shipped count (live snapshot tags), never the replay
+// it was built on.
 const RULE_SWITCH_KEY = 'rule_switch_v1';
-const RULE_SWITCH_CARDS = 10;
-const RULE_SWITCH_MIN_LEGS = 20;
-const RULE_SWITCH_ON_AT = 55;
 const FLIP_RULE_IDS: ModelRuleId[] = ['v62', 'v64-ss', 'v64-td', 'v85', 'v89', 'v93-ss', 'v94-ss', 'v95-r1', 'v96-ss', 'v98-over', 'v98-under'];
-type RuleSwitchRow = { on: boolean; changedAt: string | null; h: number; n: number; cards: number };
 type RuleSwitchState = { at: string; rules: Partial<Record<ModelRuleId, RuleSwitchRow>> };
 let _ruleSwitchLoad: Promise<void> | null = null;
 let _ruleSwitchRun: Promise<RuleSwitchState | null> | null = null;
@@ -27303,26 +27304,6 @@ function loadRuleSwitchOnce(): Promise<void> {
     })();
   }
   return _ruleSwitchLoad;
-}
-/** The rule's last RULE_SWITCH_CARDS cards that have a graded leg. */
-function ruleWindow(legs: RuleLeg[]): { h: number; n: number; cards: number } {
-  const byCard = new Map<string, { date: string; h: number; n: number }>();
-  for (const l of legs) {
-    const c = byCard.get(l.ek) || byCard.set(l.ek, { date: l.date, h: 0, n: 0 }).get(l.ek)!;
-    c.n++; if (l.hit) c.h++;
-  }
-  const last = [...byCard.values()].sort((a, b) => a.date.localeCompare(b.date)).slice(-RULE_SWITCH_CARDS);
-  return { h: last.reduce((t, c) => t + c.h, 0), n: last.reduce((t, c) => t + c.n, 0), cards: last.length };
-}
-function decideRuleSwitch(prev: RuleSwitchRow | undefined, rec: { h: number; n: number; cards: number }, nowIso: string): RuleSwitchRow {
-  const was = prev?.on !== false;
-  let on = was;
-  if (rec.n >= RULE_SWITCH_MIN_LEGS) {
-    const p = rec.h / rec.n * 100;
-    if (was && p <= 50) on = false;
-    else if (!was && p >= RULE_SWITCH_ON_AT) on = true;
-  }
-  return { on, changedAt: on === was ? (prev?.changedAt ?? null) : nowIso, ...rec };
 }
 const RULE_SWITCH_NAME: Record<ModelRuleId, string> = { v62: 'v62 FP flip', 'v64-ss': 'v64 SS flip', 'v64-td': 'v64 TD flip', v85: 'v85 FP over check', v89: 'v89 FP underdog check', 'v93-ss': 'v93 SS role swing flip', 'v94-ss': 'v94 SS step up under', 'v95-r1': 'v95 R1 SS role swing flip', 'v96-ss': 'v96 SS matchup verdict flip', 'v98-over': 'v98 FP high-line over', 'v98-under': 'v98 FP high-line under' };
 /** Re-checks every flip rule on its settled record; saves the result, and toasts and
@@ -27465,6 +27446,13 @@ function ruleScoreboardHtml(
     return [...m.values()].sort((a, b) => a.date.localeCompare(b.date));
   };
   const STAT_LABEL: Record<string, string> = { fp: 'FP', ss: 'SS', ss_r1: 'R1 SS', td: 'TD' };
+  // v99: the cards graded since a version shipped, for a rule's pace on the switch row.
+  const sinceMemo = new Map<number, number>();
+  const cardsSince = (version: number): number => {
+    let c = sinceMemo.get(version);
+    if (c == null) { c = new Set(graded.filter(g => (g.version ?? 0) >= version).map(g => g.ek)).size; sinceMemo.set(version, c); }
+    return c;
+  };
 
   let onTrack = 0, behind = 0, failing = 0, waiting = 0, switchedOff = 0;
   let liveCards = 0;
@@ -27477,7 +27465,8 @@ function ruleScoreboardHtml(
     const L = rec(live);
     const perCard = cardsOf(live);
     liveCards = Math.max(liveCards, perCard.length);
-    // 552f — the switch's own record: the rule's last 10 graded cards.
+    // 552f — the switch's own record: the rule's last 10 graded cards, or further back
+    // until they hold 20 legs (v99).
     const sw = flipRule ? switchState?.rules?.[r.id as ModelRuleId] : undefined;
     const off = sw?.on === false;
     const status = off ? 'off'
@@ -27547,11 +27536,15 @@ function ruleScoreboardHtml(
           ${statRow}
           ${flipRule ? (() => {
             const w = ruleWindow(live);
+            // v99: short of 20 legs, the window is every card the rule has fired on, so
+            // the legs to go and its pace since it shipped say when it gets a verdict.
+            const since = cardsSince(r.version);
+            const togo = ruleSwitchToGo(w.n, since);
             const note = off ? `back on at ${RULE_SWITCH_ON_AT}%+`
-              : w.n < RULE_SWITCH_MIN_LEGS ? `the switch checks it once these cards hold ${RULE_SWITCH_MIN_LEGS} legs (${RULE_SWITCH_MIN_LEGS - w.n} to go)`
+              : w.n < RULE_SWITCH_MIN_LEGS ? `the switch checks it at ${RULE_SWITCH_MIN_LEGS} legs (${togo.legs} to go${togo.cards != null ? `, about ${togo.cards} more card${togo.cards === 1 ? '' : 's'} at its pace` : since ? `; none yet in ${since} card${since === 1 ? '' : 's'}` : ''})`
               : 'switches itself off at 50% or less';
-            return `<div class="rsb-row" title="The rule switch: the ${side} on the rule's last ${RULE_SWITCH_CARDS} graded cards. It turns the rule off when that is 50% or less with ${RULE_SWITCH_MIN_LEGS}+ legs, and back on at ${RULE_SWITCH_ON_AT}%+.">
-              <span class="rsb-k">LAST ${RULE_SWITCH_CARDS} CARDS</span>
+            return `<div class="rsb-row" title="The rule switch: the ${side} on the rule's last ${RULE_SWITCH_CARDS} graded cards, or further back until they hold ${RULE_SWITCH_MIN_LEGS} legs. It turns the rule off when that is 50% or less, and back on at ${RULE_SWITCH_ON_AT}%+.">
+              <span class="rsb-k">LAST ${Math.max(RULE_SWITCH_CARDS, w.cards)} CARDS</span>
               <span class="rsb-v">${w.n ? `<b class="is-live">${Math.round(w.h / w.n * 100)}%</b> <em>${w.h}/${w.n} · ${w.cards} card${w.cards === 1 ? '' : 's'}</em>` : '—'}</span>
               <span class="rsb-note">${note}</span>
             </div>`;
@@ -27566,7 +27559,7 @@ function ruleScoreboardHtml(
     ? '4 rules · waiting for the first card built on them'
     : [switchedOff && `${switchedOff} switched off`, onTrack && `${onTrack} on track`, behind && `${behind} behind`, failing && `${failing} failing`, waiting && `${waiting} early`].filter(Boolean).join(' · ') + ` · ${liveCards} card${liveCards === 1 ? '' : 's'}`;
   const html = `<div class="rsb">
-      <div class="rsb-intro"><span class="rsb-live"></span><span>This week's rules, graded live on each settled card against the record they were built on. A flip earns its keep when the side it calls beats the side it replaced, so <b>over 50%</b> means keep it. A flip that falls to 50% or less on its last ${RULE_SWITCH_CARDS} cards (${RULE_SWITCH_MIN_LEGS}+ legs) switches itself off until it is back at ${RULE_SWITCH_ON_AT}%.</span></div>
+      <div class="rsb-intro"><span class="rsb-live"></span><span>This week's rules, graded live on each settled card against the record they were built on. A flip earns its keep when the side it calls beats the side it replaced, so <b>over 50%</b> means keep it. A flip that falls to 50% or less on its last ${RULE_SWITCH_CARDS} cards switches itself off until it is back at ${RULE_SWITCH_ON_AT}%. The switch waits for ${RULE_SWITCH_MIN_LEGS} legs, counting further back for a rule that fires rarely.</span></div>
       ${rsbStandingsHtml(stand, [['off', 'SWITCHED OFF'], ['fail', 'FAILING'], ['behind', 'BEHIND'], ['on', 'ON TRACK'], ['early', 'EARLY'], ['wait', 'WAITING']], 'How often the side each rule calls has hit since it shipped. Gold tick: what it promised. Click one to jump to its card.')}
       <div class="rsb-grid">${cards.join('')}</div>
     </div>`;

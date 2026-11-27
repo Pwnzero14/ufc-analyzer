@@ -1068,7 +1068,13 @@ export const FP_LEAGUE_MEAN_PP = 50.8;
 //      It re-sides an over or under only, runs after v89 and has the last word in its cell,
 //      and Best Picks lists its side. Rule ids v98-over and v98-under, each with a switch.
 //      Numbers in services/fp-style.ts; gate 7-2 of 9 on the 9 cards with per-stat leans.
-export const MODEL_VERSION = 98;
+//   99 — rule switches for rules that fire rarely (idea 4 of 11-27, Abdi's "Do all 4"). A
+//      flip rule's switch judged it on its last 10 graded cards once they held 20 legs, so
+//      a rule firing under twice a card could never switch off. The window now counts
+//      further back, card by card, until it holds 20 legs (at most every card the rule
+//      has fired on). Same 50% off and 55% back-on marks. Numbers in
+//      services/rule-switch.ts; no rule had over 10 cards yet, so no lean moved (gate THIN).
+export const MODEL_VERSION = 99;
 
 /** GLOW-UP 649: a promoted source's pull on a lean's confidence (points). */
 export const PROMO_AGREE_CONF = 3;
