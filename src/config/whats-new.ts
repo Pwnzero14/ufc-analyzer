@@ -16,7 +16,7 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
-    id: 'wnfx', date: '2026-11-27', title: 'What’s New no longer skips a note',
+    id: '#560', date: '2026-11-27', title: 'What’s New no longer skips a note',
     text: 'Each update’s note has a number, and parallel updates sometimes picked the same one. When that happened, a device that had shown the older note took the newer one as already read and skipped it, and npm run update didn’t list it either. Four numbers were used twice by tonight. Each device now remembers the newest note by its place in the list as well as its number, so a repeated number can’t hide a note, and npm run build warns when a new note repeats one.',
     where: 'More menu › What’s new, and npm run update',
   },
