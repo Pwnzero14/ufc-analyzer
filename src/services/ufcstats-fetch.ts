@@ -110,7 +110,7 @@ export async function ufcstatsFetchText(url: string, init?: RequestInit): Promis
         // 729: event and fight pages change all card night; never take Chrome's
         // cached copy of one (a stale page kept a just-finished fight ungraded).
         const live = /\/(event|fight)-details\//i.test(url);
-        // GLOW-UP 987 — a page that never answers used to hold its slot (one of
+        // GLOW-UP 990 — a page that never answers used to hold its slot (one of
         // 4) forever and stall every fetch queued behind it. Callers that pass
         // their own signal keep it; everyone else gets 15s per attempt.
         const signal = init?.signal ?? AbortSignal.timeout(FETCH_TIMEOUT_MS);

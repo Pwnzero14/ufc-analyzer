@@ -2440,7 +2440,7 @@ const _ufcstatsOutcome = new Map<string, UFCStatsOutcome>();
 // fills the gaps instead of serving holes for a day.
 const UFCSTATS_PARTIAL_TTL_MS = 20 * 60 * 1000;
 
-// GLOW-UP 987 — the last saved UFCStats record for a fighter, however old.
+// GLOW-UP 990 — the last saved UFCStats record for a fighter, however old.
 // Prep mode shows it while the fresh fetch runs, and keeps it if that fails,
 // so history stays readable while UFCStats is slow or down. Never feeds a lean.
 async function readSavedUFCStats(name: string): Promise<UFCStatsData | null> {
@@ -40021,7 +40021,7 @@ function resolveOpponentEntry(fighter: AnalyzerFighter, explicitOpp: string | nu
       const hasAnyLine = (x: AnalyzerFighter): boolean =>
         hasSourceLine(x, 'p6') || hasSourceLine(x, 'ud') || hasSourceLine(x, 'pp')
         || hasSourceLine(x, 'betr') || hasSourceLine(x, 'dk');
-      // GLOW-UP 987 — not in prep mode: there every row starts as a placeholder
+      // GLOW-UP 990 — not in prep mode: there every row starts as a placeholder
       // while its record loads, and skipping them hid the whole card on the
       // laptop until all 28 records were back.
       if (!preLinesMode && b && isPlaceholderFighter(a) && isPlaceholderFighter(b) && !hasAnyLine(a) && !hasAnyLine(b)) return;
@@ -47360,7 +47360,7 @@ async function loadPreLinesCard(): Promise<void> {
   if (alreadyShown) { renderFighters(); return; }
   allFighters = roster;
   renderFighters();
-  // GLOW-UP 987 — fill each fighter in as their record lands instead of
+  // GLOW-UP 990 — fill each fighter in as their record lands instead of
   // waiting on all 28. Renders are batched so a burst of records costs one
   // repaint. Each row shows the fighter's last saved record at once, then the
   // fresh one when UFCStats answers; if it never does, the saved one stays
