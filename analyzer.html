@@ -60411,6 +60411,89 @@ html:not(#_):not(#__) body .ies.bp-prelines { max-width: 620px; gap: 10px; }
 .overflow-item:hover .oi, .overflow-item:focus-visible .oi { opacity: 1; }
 .overflow-item-danger .oi { color: var(--red, #ff5b78); }
 .inbox-badge .lic { width: 1.1em; height: 1.1em; vertical-align: -0.2em; }
+/* GLOW-UP 984 — the Probability Engine table on a laptop and an iPad. Each row was its own grid, so a row's read and its bar were sized for that row alone. In 693's tier (a 430–620px table, about 1263–1660px windows) the bar and the read traded width row by row: OVER and UNDER sat up to 90px apart from one row to the next and from their labels, a NO EDGE row had a long bar and a STRONG row a stub, and a ✓ could drop to a line of its own. From 621px (1661px to about 2170px windows, and an iPad held upright, 768–900px) the read only got 80px, so a read like STRONG ▼ UNDER nn% ✓ (155px) was cut to STRONG ▼ U and the record and the ✓ never showed. The rows now share one grid (a subgrid of the table), so every column is the same width in every row and sits under its label. The read column is as wide as the widest read, and the bar gives up width first. Under 490px each row is two lines (978's layout, which now runs to 489px instead of a three-line read): stat, book, line, chance and the bar, then over, under and the read. At 490–549px the read wraps to two lines, the tier and the side, then the record and the ✓. At 550–719px the read is on one line with 693's tight widths. From 720px the full widths come back, the bar up to 240px and the read on one line beside it. The header's CHANCE, OVER and UNDER sit right-aligned over their numbers, and below 720px the line column's label reads LINE · EXP. Cards under 430px and the phone don't change. */
+html:not(.is-phone-web) .pe-panel:has(> .pe-table) { container: pe984 / inline-size; }
+@container pe984 (max-width: 489px) {
+  html:not(.is-phone-web):not(#_):not(#__) .pe-panel > .pe-table > .pe-row { grid-template-columns: 34px 40px minmax(84px, auto) 34px minmax(0, 1fr); row-gap: 3px; }
+  html:not(.is-phone-web):not(#_):not(#__) .pe-panel > .pe-table > .pe-row > :nth-child(6) { grid-row: 2; grid-column: 1; text-align: left; }
+  html:not(.is-phone-web):not(#_):not(#__) .pe-panel > .pe-table > .pe-row > :nth-child(7) { grid-row: 2; grid-column: 2; text-align: left; }
+  html:not(.is-phone-web):not(#_):not(#__) .pe-panel > .pe-table > .pe-row > :nth-child(8) { grid-row: 2; grid-column: 3 / -1; }
+}
+@container pe984 (min-width: 490px) {
+  html:not(.is-phone-web):not(#_):not(#__) .pe-panel > .pe-table { display: grid; row-gap: 3px; }
+  html:not(.is-phone-web):not(#_):not(#__) .pe-panel > .pe-table > .pe-row { grid-column: 1 / -1; grid-template-columns: subgrid; padding-left: 0; padding-right: 0; }
+  html:not(.is-phone-web):not(#_):not(#__) .pe-panel > .pe-table > .pe-row > :nth-child(8) { grid-column: 8; }
+  html:not(.is-phone-web):not(#_):not(#__) .pe-panel > .pe-table > .pe-row.head > :is(:nth-child(4), :nth-child(6), :nth-child(7)) { justify-self: end; text-align: right; }
+}
+@container pe984 (min-width: 490px) and (max-width: 719px) {
+  html:not(.is-phone-web):not(#_):not(#__) .pe-panel > .pe-table { grid-template-columns: 48px 50px minmax(92px, auto) 34px minmax(36px, 1fr) 36px 36px fit-content(108px) 2px; column-gap: 6px; }
+  html:not(.is-phone-web):not(#_):not(#__) .pe-panel > .pe-table > .pe-row { column-gap: 6px; }
+  html:not(.is-phone-web):not(#_):not(#__) .pe-panel > .pe-table > .pe-row > :first-child { padding-left: 8px; }
+  html:not(.is-phone-web):not(#_):not(#__) .pe-panel > .pe-table > .pe-row.head .pe-h-rd { display: none; }
+}
+@container pe984 (min-width: 550px) and (max-width: 719px) {
+  html:not(.is-phone-web):not(#_):not(#__) .pe-panel > .pe-table { grid-template-columns: 48px 50px minmax(92px, auto) 34px minmax(36px, 1fr) 36px 36px max-content 2px; }
+}
+@container pe984 (min-width: 720px) {
+  html:not(.is-phone-web):not(#_):not(#__) .pe-panel > .pe-table { grid-template-columns: 64px 70px minmax(120px, auto) 52px minmax(64px, 240px) 46px 46px max-content minmax(0, 1fr); column-gap: 10px; }
+  html:not(.is-phone-web):not(#_):not(#__) .pe-panel > .pe-table > .pe-row { column-gap: 10px; }
+  html:not(.is-phone-web):not(#_):not(#__) .pe-panel > .pe-table > .pe-row > :first-child { padding-left: 10px; }
+}
+/* GLOW-UP 983 — the Fantasy Line Predictor in a narrow fighter card. Its endings table needs about 384px on one line (ending, chance, SS, TD, CTRL, KD, UD·P6, PP, % over · needs), but an opened card gives it 357px at 1101px, 308px at 1024px and 249px at 905px. The table scrolled sideways inside itself with only a thin scrollbar to say so: at 1101px the needs column was cut, at 1024px PP was cut and the needs were out of view, and at 905px everything from UD·P6 on was. The ending-that-happened table did the same with FP and % lines over. At 905px the fair-value cards and the likes kept a 260px minimum in a 249px panel, so their right edge was cut, and the decision history's year chips ran past the panel. Under 390px each endings row is two lines: ending, chance, SS, TD, CTRL and KD, then UD·P6, PP and the needs under them, and the header row follows so every label stays over its value. Under 380px the ending-that-happened rows put the ending and the fight count on the first line and the five values on the second, each with the prediction and its arrow over what landed, so the columns stay apart. Under 360px the decision history puts the ending above its chips. The cards and the likes take the panel's width when it's under 260px. Wider cards and the phone don't change. */
+html:not(.is-phone-web):not(#_):not(#__) .fpx-panel :is(.fpx-cards, .fpx-likes) { grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr)); }
+html:not(.is-phone-web) .fpx-dh { container: fpxdh / inline-size; }
+@container fpxdh (max-width: 359px) {
+  html:not(.is-phone-web):not(#_):not(#__) .fpx-dh-row { grid-template-columns: minmax(0, 1fr); row-gap: 4px; }
+}
+@container (max-width: 389px) {
+  html:not(.is-phone-web):not(#_):not(#__) .fpx-row { grid-template-columns: minmax(80px, 1.4fr) 34px repeat(4, minmax(24px, .5fr)); column-gap: 4px; row-gap: 2px; }
+  html:not(.is-phone-web):not(#_):not(#__) .fpx-row > :nth-child(7) { grid-row: 2; grid-column: 1; }
+  html:not(.is-phone-web):not(#_):not(#__) .fpx-row > :nth-child(8) { grid-row: 2; grid-column: 2; }
+  html:not(.is-phone-web):not(#_):not(#__) .fpx-row > :nth-child(9) { grid-row: 2; grid-column: 3 / -1; }
+}
+@container (max-width: 379px) {
+  html:not(.is-phone-web):not(#_):not(#__) .fpx-rc-row { grid-template-columns: repeat(5, minmax(0, 1fr)); column-gap: 8px; row-gap: 2px; }
+  html:not(.is-phone-web):not(#_):not(#__) .fpx-rc-row > :nth-child(1) { grid-row: 1; grid-column: 1 / 5; text-align: left; }
+  html:not(.is-phone-web):not(#_):not(#__) .fpx-rc-row > :nth-child(2) { grid-row: 1; grid-column: 5; }
+  html:not(.is-phone-web):not(#_):not(#__) .fpx-rc-row > :nth-child(n+3) { grid-row: 2; }
+  html:not(.is-phone-web):not(#_):not(#__) .fpx-rc-row > .fpx-rc-v { display: grid; grid-template-columns: auto auto; column-gap: 3px; justify-content: end; justify-items: end; }
+}
+/* GLOW-UP 982 — the Archive's bet digest, MISSED and HIT side by side. The legs grid is 1fr 1fr, and a 1fr column can't get narrower than its content. Each column's header (MISSED or HIT with its count, avg, med, the money, the killed or wasted count, the bars, then MARGIN A–Z STAT FIGHT CLV) never wrapped and needs 570–660px, and a leg row needs 560–815px on one line. So below about 1750px the two columns grew past the digest (1454px in a 1340px card at 1440), and the digest's overflow clip cut off the right-hand HIT column: its sort buttons, the rides tag and the money at 1440px, most of the column at 1101px, nearly all of it at 905px. The columns now split the card evenly from 1101px, and stack below that (MISSED, then HIT). Each column is a container: under 820px a leg takes two lines, the fighter, the line and the result on the first, then the book, clv and when on the left and board, the money, ⇄ and the rides or killed tag on the right, the same grouping as one wide line. The header's sort buttons go to a second line there, so both headers are the same height and the groups line up. Screens 1760px and wider keep one line per leg. The phone has its own layout and is unchanged. */
+html:not(.is-phone-web):not(#_):not(#__) body #cardContainer .dg .dg-cols { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
+@media (max-width: 1100px) {
+  html:not(.is-phone-web):not(#_):not(#__) body #cardContainer .dg .dg-cols { grid-template-columns: minmax(0, 1fr) !important; }
+}
+html:not(.is-phone-web):not(#_):not(#__) body #cardContainer .dg .dg-col { min-width: 0; container: dg982 / inline-size; }
+html:not(.is-phone-web):not(#_):not(#__) body #cardContainer .dg .dg-col > .dg-sub { flex-wrap: wrap; row-gap: 6px; }
+@container dg982 (max-width: 819px) {
+  html:not(.is-phone-web):not(#_):not(#__) body #cardContainer .dg .dg-col > .dg-sub > .dg-sort { flex: 0 0 100%; margin-left: 0; }
+  html:not(.is-phone-web):not(#_):not(#__) body #cardContainer .dg .dg-col > .dg-leg { flex-wrap: wrap; row-gap: 3px !important; }
+  html:not(.is-phone-web):not(#_):not(#__) body #cardContainer .dg .dg-col > .dg-leg > :is(.dg-name, .dg-bet, .dg-act) { order: -2; }
+  html:not(.is-phone-web):not(#_):not(#__) body #cardContainer .dg .dg-col > .dg-leg::after { content: ''; order: -1; flex: 0 0 100%; height: 0; }
+  html:not(.is-phone-web):not(#_):not(#__) body #cardContainer .dg .dg-col > .dg-leg > .dg-when { flex: 0 0 auto; margin-right: auto; }
+  html:not(.is-phone-web):not(#_):not(#__) body #cardContainer .dg .dg-col > .dg-leg:has(> .dg-when) > .dg-killer { margin-left: 0; }
+}
+/* GLOW-UP 981 — AI Best Picks dog pairs, and the view tabs in Calibration. (1) Each dog-pair row (791) has seven columns, the last 64px one meant for + LOAD. The stack slips' theme gives .ssk-sload grid-area: load, and a dog-pair row has no area by that name, so the button went into two extra columns past the seventh, which stayed empty. That cost the legs column, the only flexible one, about 150px. So the legs (▼ Andrusca FP 62.5 + ▲ Osmanli FP 72.5) were cut to a few characters below about 1300px and to nothing at 1101px, and at 905px the button ran past the page and the whole view scrolled sideways by 39px. + LOAD now sits in its own column. From 701px to 1279px a row is two lines: the dog, the legs, the flag and + LOAD, then the payout, the need and the picks under the legs. On the phone (700px and under) the same theme rule put + LOAD in a third column beside 791's stacked row, squeezing the legs to about 200px; it goes back to its own line under the row, as 791 meant. (2) In Calibration the Data tab reads CALIBRATION ▾ (137px instead of 82px), so at 1101–1155px the tabs ran past the bar, and at 1101–1112px past the screen. In the two Data views the tabs tighten slightly there (6px side padding instead of 937's 9px). */
+@media (min-width: 701px) and (max-width: 1279px) {
+  html:not(.is-phone-web):not(#_):not(#__) body #cardContainer .dgp-row { grid-template-columns: 120px minmax(0, 1fr) minmax(0, 1fr) auto auto; row-gap: 4px; }
+  html:not(.is-phone-web):not(#_):not(#__) body #cardContainer .dgp-row > .dgp-dog { grid-row: 1; grid-column: 1; }
+  html:not(.is-phone-web):not(#_):not(#__) body #cardContainer .dgp-row > .dgp-legs { grid-row: 1; grid-column: 2 / 4; white-space: normal; }
+  html:not(.is-phone-web):not(#_):not(#__) body #cardContainer .dgp-row > .dgp-flag { grid-row: 1; grid-column: 4; }
+  html:not(.is-phone-web):not(#_):not(#__) body #cardContainer .dgp-row > .ssk-sload { grid-area: 1 / 5; }
+  html:not(.is-phone-web):not(#_):not(#__) body #cardContainer .dgp-row > .dgp-pay { grid-row: 2; grid-column: 2; }
+  html:not(.is-phone-web):not(#_):not(#__) body #cardContainer .dgp-row > .dgp-need { grid-row: 2; grid-column: 3; }
+  html:not(.is-phone-web):not(#_):not(#__) body #cardContainer .dgp-row > .dgp-picks { grid-row: 2; grid-column: 4 / 6; }
+}
+@media (min-width: 1280px) {
+  html:not(.is-phone-web):not(#_):not(#__) body #cardContainer .dgp-row { grid-template-columns: 120px minmax(0, 1fr) 200px 150px 104px 110px auto; }
+  html:not(.is-phone-web):not(#_):not(#__) body #cardContainer .dgp-row > .ssk-sload { grid-area: auto / 7; }
+}
+@media (max-width: 700px) {
+  html:not(#_):not(#__) body #cardContainer .dgp-row > .ssk-sload { grid-area: 5 / 1 / auto / -1; justify-self: start; }
+}
+@media (min-width: 1101px) and (max-width: 1160px) {
+  html:not(#_):not(#__):not(.is-phone-web) .filter-bar-bottom .view-tabs:has(.data-tabs-trigger.is-data-active) .tab-btn { padding-left: 6px !important; padding-right: 6px !important; letter-spacing: .04em; }
+}
 /* GLOW-UP 979 — the lean badge on a wide screen. From 1541px the lean cell puts the dial beside the badge, which leaves the badge 95px at 1541–1680px and 120px at 1920px, but "▼ UNDER (TD)  65% C ↻" needs 144px on one line. The badge clips, so on every card the grade chip (C) and the ↻ were cut off, and below about 1800px the chip didn't show at all. The confidence now drops to its own line when it doesn't fit beside the side, so it reads ▼ UNDER (TD), then 65% C ↻ centred under it like the side text. It only goes back beside the side on screens wide enough for both (about 2500px and up). */
 @media (min-width: 1541px) {
   html:not(.is-phone-web):not(#_):not(#__) body .fight-pair .lean-cell > .lean-badge { flex-wrap: wrap; justify-content: center; row-gap: 3px; }
