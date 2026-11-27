@@ -15,6 +15,7 @@ export interface WhatsNewEntry {
 }
 
 export const WHATS_NEW: WhatsNewEntry[] = [
+  { id: '987', date: '2026-11-27', title: 'Board: SLIM rows are one line again, with every name', text: 'With SLIM turned on in the board\'s header, each fighter row is meant to shrink to one line, but on a laptop it did the opposite. The name had no room and didn\'t show at all, the record broke onto a line per character, and the chips stacked down the row, so a slim row was 370–970px tall, taller than a full one. A slim row is one line again, like the slim rows in Lean Over and Lean Under: the portrait, the name with its streak icon and the record on the left, then any warnings, EV and the lean badge on the right. Each row is about 56px, so the whole card fits in about two screens. Opening a fighter still shows its full detail. Full rows and the phone are unchanged.', where: 'Board › SLIM rows, 901px and wider' },
   {
     id: 'shadow-ss-engine-benchmark', date: '2026-11-27', title: 'Shadow Book: compare with the Probability Engine',
     text: 'If the laptop analyzer is open when an eligible SS opener is first captured, Shadow Book saves the Probability Engine read at that same book and number. The research grader compares all three reads on the same settled fights. Missed opening reads stay blank. No leans or layout changes.',
