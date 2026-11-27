@@ -7,7 +7,8 @@
 //  - decided by the official count: SS / TD / KD already past an over's line,
 //    an R1 SS leg once round 1 posts, a fight time line the fight has already run past;
 //  - SS after round 1: the chance the over lands, from round 1's count against
-//    the line (fit below);
+//    the line (fit below). In scheduled three-round bouts, also show a separate
+//    end-of-Round-2 estimate once both strike counts are reported;
 //  - otherwise the count so far.
 // Display only: grading still waits for the settle.
 //
@@ -16,18 +17,21 @@
 // counts, logistic, held out one card at a time. Brier 0.240 (base rate) ->
 // 0.142, better on 20 of 25 cards; calls at 80%+ or 20% and under were 57% of
 // legs and right 89%. Its weak spot: a 3-round fighter at 20-30% of the line
-// after round 1 reads about 37% and went over 25%. Round 2 and later have no
-// stored history to fit, so they get counts only.
+// after round 1 reads about 37% and went over 25%.
+
+import { SS_R2_ERROR_TAIL, SS_R2_MIN_ERROR } from '../data/live-ss-r2-fit.js';
 
 export const LIVE_ROUNDS_KEY = 'live_rounds_v1';
 
-export interface LiveRoundStat { kd: number; ss: number; tot: number; td: number; sub: number; ctrl: number }
+export interface LiveRoundStat { kd: number; ss: number; tot: number; td: number; sub: number; ctrl: number; ssReported?: boolean }
 export interface LiveBout { at: number; url: string; names: [string, string]; rounds: [LiveRoundStat[], LiveRoundStat[]]; final: boolean }
 export interface LiveRoundsState { v: 1; key: string; at: number; bouts: Record<string, LiveBout> }
 
 /** What a held leg looks like with the rounds posted so far. */
 export interface FnLive {
   k: number; sofar: number | null; state: 'hit' | 'miss' | 'live'; p?: number;
+  /** Display only. Keep separate from p, which is also used for slip chances. */
+  pR2?: number;
   /** 580c: an SS / TD / KD leg still live with rounds to go, if the fight goes the
    *  distance. need = what an over still needs to land (an under: what it can
    *  still give up), per = that per round left, pace = the count so far carried
@@ -54,6 +58,16 @@ export function ssOverChanceAfterR1(r1: number, line: number, rounds: number): n
   const r5 = rounds === 5 ? 1 : 0;
   const w = SS_AFTER_R1_FIT.w;
   return 1 / (1 + Math.exp(-(w[0] + w[1] * lr + w[2] * r5 + w[3] * lr * r5)));
+}
+
+/** Round 3 pace = so-far / 2 plus a historical pace error. Use doubled strike
+ *  counts for an exact lookup, including half-strike pace and half-point lines. */
+function ssOverChanceAfterR2(sofar: number, line: number): number {
+  const needed = Math.floor(line) + 1 - sofar;
+  const index = 2 * needed - sofar - SS_R2_MIN_ERROR;
+  const n = SS_R2_ERROR_TAIL[0];
+  const count = SS_R2_ERROR_TAIL[Math.max(0, index)] ?? 0;
+  return (count + 0.5) / (n + 1);
 }
 
 const clean = (s: string): string => (s || '').replace(/<[^>]+>/g, '').replace(/&nbsp;/g, ' ').replace(/\s+/g, ' ').trim();
@@ -98,7 +112,11 @@ export function parseLiveRounds(html: string, url: string, at: number): LiveBout
       if (tds.length < 10) continue;
       for (const i of [0, 1] as const) {
         const v = (col: number): string => tds[col]?.[i] ?? '';
-        rounds[i].push({ kd: firstNum(v(1)), ss: firstNum(v(2)), tot: firstNum(v(4)), td: firstNum(v(5)), sub: firstNum(v(7)), ctrl: ctrlSecs(v(9)) });
+        const strikes = v(2);
+        const pair = /^(\d+) of (\d+)$/i.exec(strikes);
+        // "0 of 0" is real data; a missing or placeholder cell is not.
+        const ssReported = !!pair && Number(pair[1]) <= Number(pair[2]);
+        rounds[i].push({ kd: firstNum(v(1)), ss: firstNum(strikes), tot: firstNum(v(4)), td: firstNum(v(5)), sub: firstNum(v(7)), ctrl: ctrlSecs(v(9)), ssReported });
       }
     }
   }
@@ -123,6 +141,11 @@ export function liveRead(leg: { stat: string; dir: 'OVER' | 'UNDER'; line: numbe
       if (k === 1) {
         const pOver = ssOverChanceAfterR1(me[0].ss, line, rounds);
         return { k, sofar: s, state: 'live', p: over ? pOver : 1 - pOver, ...paceRead(s, k, rounds, line, over) };
+      }
+      if (k === 2 && rounds === 3 && line > 0 && line % 1 === 0.5 &&
+          me.every(r => r.ssReported && Number.isSafeInteger(r.ss) && r.ss >= 0)) {
+        const pOver = ssOverChanceAfterR2(s, line);
+        return { k, sofar: s, state: 'live', pR2: over ? pOver : 1 - pOver, ...paceRead(s, k, rounds, line, over) };
       }
       return { k, sofar: s, state: 'live', ...paceRead(s, k, rounds, line, over) };
     }

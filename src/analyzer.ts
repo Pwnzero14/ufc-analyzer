@@ -55467,13 +55467,17 @@ function fnLegHtml(l: FnLeg): string {
   const lv = l.outcome === 'pending' ? l.live : undefined;
   const thru = lv ? `thru R${lv.k}` : '';
   const sofar = lv ? (l.stat === 'ft' ? `${lv.sofar}+ min` : String(lv.sofar ?? '')) : '';
+  const r2Percent = lv?.state === 'live' && lv.k === 2 && lv.pR2 != null ? lv.pR2 * 100 : null;
+  const r2Estimate = r2Percent == null ? '' : r2Percent < 1 ? '<1%' : r2Percent > 99 ? '>99%' : `${Math.round(r2Percent)}%`;
+  const r2Tip = r2Estimate ? `Estimated chance of finishing ${l.dir.toLowerCase()} ${l.line} as of the end of Round 2. Based on the official strike count through two rounds and past Round 3 pace. Not a live price.` : '';
+  const r2Chip = r2Estimate ? ` <b class="fn-r2-est" title="${esc(r2Tip)}">R2 EST <strong>${esc(r2Estimate)} ${l.dir}</strong></b>` : '';
   const liveTip = !lv ? '' : lv.state !== 'live'
     ? `UFCStats' official count ${thru}: ${sofar}, already ${l.dir === 'OVER' ? 'past' : 'over'} the ${l.line} line, so this leg ${lv.state === 'hit' ? 'has landed' : 'has lost'}. It grades when the fight's result posts.`
     : lv.p != null
       ? `${sofar} after round 1 on UFCStats' official count. Tested on 957 past SS lines (25 cards, one card held out at a time), a round 1 like this ends ${l.dir === 'OVER' ? 'over' : 'under'} the ${l.line} line about ${Math.round(lv.p * 100)}% of the time. Calls at 80%+ or 20% and under were right 89%. Updates about every 5 minutes; grading waits for the result.`
-      : `${sofar} ${thru} on UFCStats' official count, against a ${l.line} line. Only round 1 has a tested chance; later rounds show the count.`;
+      : `${sofar} ${thru} on UFCStats' official count, against a ${l.line} line.`;
   const res = lv
-    ? `<span class="fn-res ${lv.state === 'live' ? 'live' : lv.state}" title="${esc(liveTip)}">${esc(sofar)}${lv.state === 'live' ? (lv.p != null ? ` · ${Math.round(lv.p * 100)}%` : ` <i>${thru}</i>`) : ` ${lv.state === 'hit' ? '✓' : '✗'}`}</span>`
+    ? `<span class="fn-res ${lv.state === 'live' ? 'live' : lv.state}${r2Chip ? ' has-r2-est' : ''}" title="${esc(liveTip)}">${esc(sofar)}${lv.state === 'live' ? (lv.p != null ? ` · ${Math.round(lv.p * 100)}%` : ` <i>${thru}</i>`) : ` ${lv.state === 'hit' ? '✓' : '✗'}`}${r2Chip}</span>`
     : l.outcome === 'pending' ? '<span class="fn-res">…</span>'
     : `<span class="fn-res ${l.outcome}">${l.actual != null ? fmtMoney(l.actual) : ''} ${l.outcome === 'hit' ? '✓' : '✗'}</span>`;
   // 580c: what a live count leg still needs per round left, if the fight goes the distance.
