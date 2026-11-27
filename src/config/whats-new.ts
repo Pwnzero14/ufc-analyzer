@@ -16,6 +16,12 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: '#565', date: '2026-11-27', title: 'Rule Tester: does a cut hold up walk-forward?',
+    text: 'A cut typed after seeing the whole season can look better than it is. For a rule with a number in it, the Rule Tester now also grades each card with the cut refit on the cards before it only, after a 6-card warm-up, and shows that record beside your cut and the side alone on the same cards. A chip says whether the edge holds out of sample, and the note gives the cut it would use now. Nothing here moves a lean.',
+    where: 'More menu › Rule tester, under HOW IT NARROWS',
+    open: '#ruleTestBtn',
+  },
+  {
     id: '#563', date: '2026-11-27', title: 'Rule switches reach rules that fire rarely (MODEL v99)',
     text: 'Each flip rule switches itself off when its side hits 50% or less, judged on its last 10 cards once they hold 20 legs. A rule that fires once or twice a card never got 20 legs inside 10 cards, so it could never switch off. The switch now counts further back, card by card, until it has 20 legs. Each rule’s row also says how many legs it still needs and about how many cards that takes at its pace. No lean changes today, since no rule has fired on more than 6 cards yet.',
     where: 'Archive › Rule Scoreboard',

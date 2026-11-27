@@ -87,11 +87,11 @@ import { buildLineTiming, ltBook, LT_MIN_MOVED } from './services/line-timing.js
 import type { LtRow, LtCell, LtVerdict } from './services/line-timing.js';
 import { measurePairCorrelations, corrKey, corrBlend, CORR_MIN_N, CORR_PRIOR_N } from './services/pair-corr.js';
 import type { CorrStat } from './services/pair-corr.js';
-import { buildRuleObs, runRule, ruleText, ruleFunnel, condText, RT_FIELDS, RT_LABEL, RT_STATS, RT_MIN, RT_BOOL, rtFieldGroup, rtFieldValue, isInField, isWhatIf, rtView, rtFilterText, RT_BOOKS } from './services/rule-test.js';
+import { buildRuleObs, runRule, ruleText, ruleFunnel, condText, RT_FIELDS, RT_LABEL, RT_STATS, RT_MIN, RT_BOOL, rtFieldGroup, rtFieldValue, isInField, isWhatIf, rtView, rtFilterText, RT_BOOKS, rtWalkForward } from './services/rule-test.js';
 import { factsAsOf, factFields, ageAt, factDate } from './services/fighter-facts.js';
 import type { Phys } from './services/fighter-facts.js';
 import type { FactFight } from './services/fighter-facts.js';
-import type { RtObs, RtRule, RtResult, RtVerdict, RtCond, RtStep, RtSide, RtOp } from './services/rule-test.js';
+import type { RtObs, RtRule, RtResult, RtVerdict, RtCond, RtStep, RtSide, RtOp, RtWalk } from './services/rule-test.js';
 import { mineRules, MINE_MIN_TRAIN, MINE_MIN_TEST, MINE_MIN_RATE } from './services/rule-miner.js';
 import type { MinedRule, MineResult } from './services/rule-miner.js';
 import { FPB_KEY, BRAIN_MIN_N, BRAIN_DISSENT_MIN_W, gradeBrains, brainWeights } from './services/brain-weights.js';
@@ -54019,7 +54019,51 @@ function rtRing(rule: number, side: number): string {
   return `<svg class="rt-ring" viewBox="0 0 110 110" aria-hidden="true"><circle class="rt-ring-bg" cx="55" cy="55" r="46"/><circle class="rt-ring-bg in" cx="55" cy="55" r="38"/><circle class="rt-ring-side" cx="55" cy="55" r="38" transform="rotate(-90 55 55)" stroke-dasharray="0 ${C2.toFixed(1)}" data-dash="${a(side, C2)}"/><circle class="rt-ring-rule" cx="55" cy="55" r="46" transform="rotate(-90 55 55)" stroke-dasharray="0 ${C1.toFixed(1)}" data-dash="${a(rule, C1)}"/><line class="rt-ring-tick" x1="55" y1="101" x2="55" y2="109"/></svg>`;
 }
 const pb0 = (x: RtResult): number => { const k = x.base.hit + x.base.miss; return k ? x.base.hit / k : 0.5; };
-function rtResultHtml(r: RtRule, x: RtResult, steps: RtStep[] = []): string {
+// Idea 5 (11-27) · WALK-FORWARD CUTS: the rule's numbers refit on the cards before each
+// card only, beside the cut as typed and the side alone on the same cards. Drawn with the
+// funnel's rows; only for a rule with a number in it (services/rule-test.ts rtWalkForward).
+const RT_WALK_VERDICT: Record<RtWalk['verdict'], [string, string, string]> = {
+  beats: ['EDGE HOLDS', 'beats', 'Refit on earlier cards only, the rule still hits more often than the side alone on the cards that came after, by more than 1.5 standard errors.'],
+  trails: ['TRAILS OUT OF SAMPLE', 'loses', 'Refit on earlier cards only, the rule hits less often than the side alone on the cards that came after, by more than 1.5 standard errors.'],
+  same: ['NO EDGE OUT OF SAMPLE', 'same', 'Refit on earlier cards only, the rule hits about as often as the side alone on the cards that came after (inside 1.5 standard errors): the typed cut’s edge may be hindsight.'],
+  few: ['TOO FEW PLAYS', 'few', `Fewer than ${RT_MIN} refit plays after the warm-up: too few to compare with the side.`],
+};
+function rtWalkHtml(r: RtRule, w: RtWalk | null): string {
+  if (!w) return '';
+  const stat = RT_LABEL[r.stat] || r.stat.toUpperCase();
+  const cap = `<div class="rt-cap">WALK-FORWARD <i>${w.cards ? `the last ${w.cards} card${w.cards === 1 ? '' : 's'}, each graded with a cut fit on earlier cards only` : w.skipped ? `no card has ${RT_MIN} plays before it to refit yet` : `needs more than ${w.warmup} cards`}</i></div>`;
+  if (!w.cards) return `<div class="rt-funnel rt-walk">${cap}</div>`;
+  const sideN = w.side.hit + w.side.miss, sideP = sideN ? w.side.hit / sideN : 0;
+  const typed = w.fields.map(i => condText(r.conds[i])).join(' and ');
+  const row = (i: number, label: string, t: { hit: number; miss: number }, tip: string): string => {
+    const k = t.hit + t.miss, p = k ? t.hit / k : 0, d = Math.round((p - sideP) * 100);
+    const tone = i === 0 ? 'base' : !k ? 'none' : d >= 3 ? 'up' : d <= -3 ? 'down' : 'flat';
+    return `<div class="rt-step ${tone}" title="${tpEsc(tip)}"><span class="rt-step-i">${i === 0 ? '◆' : String(i).padStart(2, '0')}</span><span class="rt-step-l">${tpEsc(label)}</span><span class="rt-step-bar"><i style="--f:${sideN ? Math.min(1, k / sideN).toFixed(3) : 0}"></i></span><span class="rt-step-n">${k}</span><span class="rt-step-p">${k ? Math.round(p * 100) : '—'}%${i ? `<em>${d > 0 ? '+' : d < 0 ? '−' : '±'}${Math.abs(d)}</em>` : ''}</span></div>`;
+  };
+  const used = w.byCard.filter(c => c.cuts);
+  const ranges = w.fields.map((fi, j) => {
+    const vals = used.map(c => c.cuts![j]);
+    if (!vals.length) return '';
+    const lo = Math.min(...vals), hi = Math.max(...vals);
+    const name = RT_FIELDS.find(([k]) => k === r.conds[fi].field)?.[1] || r.conds[fi].field;
+    return `${w.fields.length > 1 ? `${name} ` : ''}${lo === hi ? `held at ${lo}` : `moved between ${lo} and ${hi}`}`;
+  }).filter(Boolean);
+  const now = w.latest ? w.fields.map((fi, j) => condText({ ...r.conds[fi], value: w.latest![j] })).join(' and ') : '';
+  const v = RT_WALK_VERDICT[w.verdict];
+  const foot = [
+    now ? `refit cut now: ${now}` : 'no cut has enough plays to refit yet',
+    ranges.length ? `it ${ranges.join(', ')}` : '',
+    `first ${w.warmup} cards held back`,
+    w.skipped ? `${w.skipped} earlier card${w.skipped === 1 ? '' : 's'} had too few plays before ${w.skipped === 1 ? 'it' : 'them'} to refit, so ${w.skipped === 1 ? 'it is' : 'they are'} left out of all three rows` : '',
+  ].filter(Boolean).join(' · ');
+  return `<div class="rt-funnel rt-walk">${cap}
+    ${row(0, `every ${stat} ${r.side}`, w.side, `Every settled ${stat} prop on the ${r.side.toUpperCase()} on these cards: what the rule has to beat.`)}
+    ${row(1, 'your cut as typed', w.fixed, `The rule as typed (${typed}), on the same cards. A cut typed after seeing them can look better than it is.`)}
+    ${row(2, 'refit before each card', w.wf, `Before each card, every number in the rule is searched over what came before (its deciles, ${RT_MIN}+ plays, pulled toward the side's rate), and the best cut grades that card only.`)}
+    <div class="rt-foot"><span class="rt-v rt-vs ${v[1]}" title="${tpEsc(v[2])}">${v[0]}</span><span>${tpEsc(foot)}</span></div>
+  </div>`;
+}
+function rtResultHtml(r: RtRule, x: RtResult, steps: RtStep[] = [], walk: RtWalk | null = null): string {
   const n = x.hit + x.miss, bn = x.base.hit + x.base.miss;
   const pr = n ? x.hit / n : 0, pb = bn ? x.base.hit / bn : 0;
   const pctS = (p: number, k: number): string => (k ? `${Math.round(p * 100)}` : '—');
@@ -54056,7 +54100,8 @@ function rtResultHtml(r: RtRule, x: RtResult, steps: RtStep[] = []): string {
     const tone = i === 0 ? 'base' : !k ? 'none' : d >= 3 ? 'up' : d <= -3 ? 'down' : 'flat';
     return `<div class="rt-step ${tone}"><span class="rt-step-i">${i === 0 ? '◆' : String(i).padStart(2, '0')}</span><span class="rt-step-l">${tpEsc(stepLabel(st.key))}</span><span class="rt-step-bar"><i style="--f:${sideN ? (k / sideN).toFixed(3) : 0}"></i></span><span class="rt-step-n">${k}</span><span class="rt-step-p">${k ? Math.round(p * 100) : '—'}%${i ? `<em>${d > 0 ? '+' : d < 0 ? '−' : '±'}${Math.abs(d)}</em>` : ''}</span></div>`;
   }).join('')}</div>` : '';
-  if (!x.plays.length) return `${head}${funnel}<p class="rt-empty">No settled prop matched every condition.</p>`;
+  const walkHtml = rtWalkHtml(r, walk);
+  if (!x.plays.length) return `${head}${funnel}${walkHtml}<p class="rt-empty">No settled prop matched every condition.</p>`;
   // 654b: the running record, card by card, against the side alone and 50%.
   const asc = x.byCard.slice().reverse();
   let ch = 0, cm = 0;
@@ -54088,7 +54133,7 @@ function rtResultHtml(r: RtRule, x: RtResult, steps: RtStep[] = []): string {
   }).join('');
   const hits = x.plays.filter(p => p.res === 'hit').length, misses = x.plays.filter(p => p.res === 'miss').length;
   const filt = `<div class="rt-plays-head"><span class="rt-cap">PLAYS <i>newest first</i></span><div class="rt-seg rt-seg-f" data-rt-filter role="radiogroup"><button type="button" class="rt-opt on" data-f="all">ALL ${x.plays.length}</button><button type="button" class="rt-opt" data-f="hit">HITS ${hits}</button><button type="button" class="rt-opt" data-f="miss">MISSES ${misses}</button></div></div>`;
-  return `${head}${funnel}${trend}${strip}${filt}<div class="rt-plays" data-f="all">${rows}</div>${x.plays.length > 60 ? `<div class="rt-foot">Newest 60 of ${x.plays.length} plays.</div>` : ''}`;
+  return `${head}${funnel}${walkHtml}${trend}${strip}${filt}<div class="rt-plays" data-f="all">${rows}</div>${x.plays.length > 60 ? `<div class="rt-foot">Newest 60 of ${x.plays.length} plays.</div>` : ''}`;
 }
 async function rtRun(): Promise<void> {
   const form = document.getElementById('ruleTestForm');
@@ -54102,8 +54147,10 @@ async function rtRun(): Promise<void> {
   const view = rtView(obs, rule);
   const res = runRule(view, rule);
   const steps = ruleFunnel(view, rule);
+  // Idea 5: the rule's numbers refit on earlier cards only (null when it has none).
+  const walk = rtWalkForward(view, rule);
   _rtLast = { rule, res };
-  body.innerHTML = rtResultHtml(rule, res, steps);
+  body.innerHTML = rtResultHtml(rule, res, steps, walk);
   // 654b: each set slot shows what's left after it.
   let k = 0;
   form.querySelectorAll<HTMLElement>('[data-rt-cond]').forEach(row => {
