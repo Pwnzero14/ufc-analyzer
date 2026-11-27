@@ -93,8 +93,12 @@ const entries = (src) => [...String(src).matchAll(/id: '([^']+)', date: '[^']*',
 if (before && before !== after) {
   const now = entries(fs.existsSync(path.join(ROOT, WN)) ? fs.readFileSync(path.join(ROOT, WN), 'utf8') : '');
   const old = read('git', ['show', `${before}:${WN}`]);
-  const had = new Set(entries(old).map((e) => e.id));
-  const fresh = now.filter((e) => !had.has(e.id));
+  // Counted per id: when the pull adds a note whose id an older note already uses, the
+  // id's extra copies are the new notes, and new notes go on top.
+  const extra = new Map();
+  for (const e of now) extra.set(e.id, (extra.get(e.id) || 0) + 1);
+  for (const e of entries(old)) extra.set(e.id, (extra.get(e.id) || 0) - 1);
+  const fresh = now.filter((e) => { const k = extra.get(e.id) || 0; if (k <= 0) return false; extra.set(e.id, k - 1); return true; });
   if (fresh.length) {
     console.log("\nWhat's new:");
     for (const e of fresh) console.log(`  ${e.id.padEnd(5)} ${e.title}`);
