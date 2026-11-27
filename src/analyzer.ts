@@ -68,6 +68,7 @@ import { fpStyleCall, fpStyleLegRead, type FpStyleCall } from './services/fp-sty
 import { atlasFightsReady, atlasMatch, atlasPair, loadAtlasFights, ATLAS_K, type AtlasStat } from './services/corr-atlas.js';
 import { loadTmLines, tmFeatures, tmHistory, tmLine, TM_BLEND, type TmStat } from './services/tm-lines.js';
 import ODDS_HISTORY from './data/odds-history.js';
+import { oddsHistoryRows } from './services/odds-history-key.js';
 import { sensesKey, loadSenses, sensesReady, sensesR1, sensesCtrl, sensesTd, sensesSs, sensesFt, sensesFightMap, type SensesRead, type SensesCtrlRead, type SensesTdRead, type SensesSsRead, type FightMap } from './services/senses.js';
 import { loadLeanTrust, leanTrustReady, trustSidePct, isTrustStat } from './services/lean-trust.js';
 import { fpMidLineUnder, fpBelowHighOver, FP_MID_FAV } from './services/fp-style.js';
@@ -27744,7 +27745,7 @@ function oddsSwing(name: string, db: FighterDB | null, oppDb: FighterDB | null |
   if (moneyline == null || !Number.isFinite(moneyline) || moneyline === 0) return null;
   // His own price with half a typical vig taken off (the history file is vig-free).
   const now = (moneyline < 0 ? -moneyline / (-moneyline + 100) : 100 / (moneyline + 100)) - 0.025;
-  const hist = ODDS_HISTORY.fighters[sensesKey(name)];
+  const hist = oddsHistoryRows(ODDS_HISTORY, name);
   if (!hist?.length) return null;
   // Silent when the fighter cache holds a UFC fight the odds file has not seen.
   const cardMs = upcomingEventTs > Date.now() - 2 * 864e5 ? upcomingEventTs : Date.now();
