@@ -5112,3 +5112,8 @@ html.is-phone-web :is(.bp-edge-suspect, .bpv-flag) > .lic { margin-right: 5px; }
   html.is-phone-web:not(#_) .bp-fp-targets .stt-leg > .stt-gap { margin-left: auto; }
   html.is-phone-web:not(#_) .bp-fp-targets .stt-leg > .ssk-lean { order: 3; }
 }
+/* GLOW-UP 1002 — the phone's OFF FORECAST chip fits on the fighter card. On the board each fighter's chips sit in a column 131–166px wide, and "▼ OFF FORECAST TD +150%" is 157–163px on one line. At 360px and 375px it ran past the card's edge and its % was cut off, and at 393px it ran into the card's border. The chip now takes two lines on the phone: "▼ OFF FORECAST", then the stat and how far the line sits above the forecast, starting under OFF. It is about 107px wide, so it fits at every phone width. The laptop chip stays on one line. */
+@media (max-width: 700px) {
+  html.is-phone-web:not(#_) .fighter-info .style-matchup-chip.ofc-chip { flex-wrap: wrap; row-gap: 1px; width: min-content; max-width: 100%; }
+  html.is-phone-web:not(#_) .fighter-info .style-matchup-chip.ofc-chip > .ofc-v { margin-left: calc(2ch + 1px); }
+}
