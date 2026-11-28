@@ -5058,3 +5058,62 @@ html.is-phone-web :is(.bp-edge-suspect, .bpv-flag) > .lic { margin-right: 5px; }
   html.is-phone-web:not(#_):not(#__) .filter-bar-top .filter-bar-center > :is(.search-pin, .saved-search-btn) { height: 38px; min-width: 38px; border-radius: 3px 11px; }
   html.is-phone-web:not(#_):not(#__) .filter-bar-top .filter-bar-center > .search-pin { width: 38px; margin-left: 0; }
 }
+
+/* GLOW-UP 997 — the phone turned sideways keeps more of the screen for the page. Sideways the page is 700px wide (989) but only about 323px tall, and the bars took a big share of it: at the top of the page the two-row header (80px) and the tab bar (63px) left 180px for the board, and once you scrolled the top bar (44px) and the tab bar left 216px. Sideways now the header is one row (name, due light, recap chip, sync pill, ⋯ More) at 46px, the top bar is 36px, and the tab bar is 45px with each icon beside its label and the count after it. That leaves 232px at the top of the page and 242px once you scroll. The tab buttons look 36px tall but take taps 4px above and below, so each one is a 44px target. The Data sheet, alerts sheet, search, slip pill, drawers, toasts, slate tray, Fight Night, the ⋯ menu and the bars that pin under the top bar (Parlay Lab, Archive, Calibration, an open fight) move with the new sizes. Phones held upright and tablets are unchanged. */
+@media (max-width: 700px) and (orientation: landscape) and (max-height: 500px) {
+  /* header: one row */
+  html.is-phone-web:not(#_):not(#__):not(#___) .header { grid-template-columns: auto auto minmax(0, auto) minmax(0, 1fr) auto auto; padding-top: calc(6px + env(safe-area-inset-top, 0px)) !important; padding-bottom: 6px !important; }
+  html.is-phone-web:not(#_):not(#__):not(#___) .header .logo { grid-column: 1; grid-row: 1; }
+  html.is-phone-web:not(#_):not(#__):not(#___) .header .due-wrap { grid-column: 2; grid-row: 1; }
+  html.is-phone-web:not(#_):not(#__):not(#___) .header #gradeChip { grid-column: 3; grid-row: 1; }
+  html.is-phone-web:not(#_):not(#__):not(#___) .header #phoneSyncPill { grid-column: 5; grid-row: 1; }
+  html.is-phone-web:not(#_):not(#__):not(#___) .header .header-overflow { grid-column: 6; grid-row: 1; }
+  /* the ⋯ menu hangs 8px under the shorter header and stops 8px above the tab bar */
+  html.is-phone-web:not(#_):not(#__) body .header-overflow-panel.header-overflow-panel:not([hidden]) { max-height: calc(100dvh - 107px); }
+  /* top bar 44 → 36px, and what pins under it */
+  html.is-phone-web:not(#_) #phoneNavBar { height: calc(36px + env(safe-area-inset-top, 0px)); font-size: 14px; }
+  html.is-phone-web:not(#_)[data-phone-view="parlaylab"] .parlay-pool-head-sticky,
+  html.is-phone-web:not(#_):is([data-phone-view="archive"], [data-phone-view="calibration"]) .data-subnav,
+  html.is-phone-web:not(#_) .fight-pair.fp-open > .fight-hub { top: calc(36px + env(safe-area-inset-top, 0px)) !important; }
+  /* tab bar 63 → 45px: icon beside the label, count after it; ::after keeps a 44px tap height */
+  html.is-phone-web:not(#_) #phoneTabBar { padding: 4px 6px calc(4px + env(safe-area-inset-bottom)); }
+  html.is-phone-web:not(#_) #phoneTabBar button { flex-direction: row; justify-content: center; align-items: center; gap: 6px; min-height: 36px; padding: 0 6px; }
+  html.is-phone-web:not(#_) #phoneTabBar button::after { content: ''; position: absolute; inset: -4px 0; }
+  html.is-phone-web:not(#_) #phoneTabBar .ptb-count { position: static !important; }
+  /* what sits on the tab bar comes down the 18px it gave back */
+  html.is-phone-web:not(#_) body { padding-bottom: calc(54px + env(safe-area-inset-bottom)) !important; }
+  html.is-phone-web:not(#_) #phoneDataSheet { padding-bottom: calc(45px + env(safe-area-inset-bottom)); }
+  html.is-phone-web:not(#_) #phoneAlerts { padding-bottom: calc(60px + env(safe-area-inset-bottom)); }
+  html.is-phone-web:not(#_) #cmdPalette:not(.is-hidden):not(.cmd-phone-keyboard) { padding-bottom: calc(50px + env(safe-area-inset-bottom)); }
+  html.is-phone-web:not(#_) #phoneSlipPill:not([hidden]) { bottom: calc(62px + env(safe-area-inset-bottom)); }
+  html.is-phone-web:not(#_) :is(.status-drawer, .quick-view, .compare-dock) { bottom: calc(56px + env(safe-area-inset-bottom, 0px)); }
+  html.is-phone-web:not(#_) .toast { bottom: calc(66px + env(safe-area-inset-bottom)) !important; }
+  html.is-phone-web:not(#_) .toast.over-dock { bottom: calc(114px + env(safe-area-inset-bottom)) !important; }
+  html.is-phone-web:not(#_) .bp-slate-tray { bottom: calc(58px + env(safe-area-inset-bottom)) !important; }
+  html.is-phone-web:not(#_):not(#__) #fightNightModal { bottom: calc(43px + env(safe-area-inset-bottom, 0px)) !important; }
+  html.is-phone-web:not(#_) body > #phoneSyncPill { bottom: calc(58px + env(safe-area-inset-bottom)); }
+}
+/* GLOW-UP 1000 — the phone's slip tiles line up. Each Trust Slips book shows its sizes as three tiles (2-PICK, 3-PICK, 4-PICK), and your usual size had " ·YOU" after its label. On a phone 360–393px wide a tile is 84–95px across, so that label took two lines ("2-PICK", then "·YOU") and pushed the tile's payout, cash chance and return 9px below the other two tiles'. YOU is now a small blue tag on its own line under the label, and the other tiles in that book keep that line empty, so the three payouts sit on one line at every width. A book with a usual size is 4px taller at 360–393px and 16px taller at 430px, where the old label fit on one line. Books without a usual size don't change. */
+@media (max-width: 700px) {
+  html.is-phone-web:not(#_) .ts-sizes:has(> .ts-size.is-usual) > .ts-size > em::after {
+    content: "\00a0"; display: block; width: fit-content; margin: 3px auto 0; padding: 2px 5px;
+    font-size: 9px; line-height: 1; letter-spacing: .16em; visibility: hidden;
+  }
+  html.is-phone-web:not(#_) .ts-sizes:has(> .ts-size.is-usual) > .ts-size.is-usual > em::after {
+    content: "YOU"; visibility: visible; color: var(--blue); background: rgba(86,195,255,.12); box-shadow: inset 0 0 0 1px rgba(86,195,255,.35);
+  }
+}
+/* GLOW-UP 1001 — the phone's FP, R1 SS and TD target rows share one two-line layout. Before, each row broke wherever its parts ran out of room: in FP TARGETS one row's chance chip dropped to the second line and pulled W · L over to the right while the rows around it kept the chip on top, at 360px a TD gap could sit alone at the start of a second line, and the one-line rows left their + only 26px tall. Now line one is the pick (arrow, rank, name, line, book) with the row's headline number pinned right: the FP chance, or the R1 SS / TD gap to the predictor. Line two starts under the rank with the model's own number (props or pred), then W · L for FP, or the 5R tag, the ⚑ checks and the board's model chip (pinned right) for R1 SS and TD. Every row is about 44px tall, so its + is a full-height tap. The laptop layout is unchanged. */
+@media (max-width: 700px) {
+  html.is-phone-web:not(#_) .bp-fp-targets .fpt-leg { row-gap: 1.5px; }
+  html.is-phone-web:not(#_) .bp-fp-targets .fpt-leg::after { content: ""; order: 1; flex: 0 0 100%; height: 0; }
+  html.is-phone-web:not(#_) .bp-fp-targets .fpt-leg > :is(.fpt-fair, .ssk-fin, .stt-5r, .stt-flag) { order: 2; }
+  html.is-phone-web:not(#_) .bp-fp-targets .fpt-leg > .fpt-fair { margin-left: 11px; }
+  html.is-phone-web:not(#_) .bp-fp-targets .stt-leg > .stt-gap { margin-left: auto; }
+  html.is-phone-web:not(#_) .bp-fp-targets .stt-leg > .ssk-lean { order: 3; }
+}
+/* GLOW-UP 1002 — the phone's OFF FORECAST chip fits on the fighter card. On the board each fighter's chips sit in a column 131–166px wide, and "▼ OFF FORECAST TD +150%" is 157–163px on one line. At 360px and 375px it ran past the card's edge and its % was cut off, and at 393px it ran into the card's border. The chip now takes two lines on the phone: "▼ OFF FORECAST", then the stat and how far the line sits above the forecast, starting under OFF. It is about 107px wide, so it fits at every phone width. The laptop chip stays on one line. */
+@media (max-width: 700px) {
+  html.is-phone-web:not(#_) .fighter-info .style-matchup-chip.ofc-chip { flex-wrap: wrap; row-gap: 1px; width: min-content; max-width: 100%; }
+  html.is-phone-web:not(#_) .fighter-info .style-matchup-chip.ofc-chip > .ofc-v { margin-left: calc(2ch + 1px); }
+}

@@ -104,6 +104,10 @@ import { nudgeScale, sizedNudge, NUDGE_MIN_N } from './services/nudge-size.js';
 import type { NudgeRec } from './services/nudge-size.js';
 import { fdrPass, FDR_Q, promoWindow, promoSwitch, PROMO_SWITCH_CARDS, PROMO_SWITCH_MIN_LEGS, PROMO_SWITCH_ON_AT } from './services/fdr.js';
 import type { PromoLeg } from './services/fdr.js';
+import { CHAL_READY_N, CHAL_READY_KEY, chalReady, chalStatus, chalThirdAhead, chalReadyStore, chalSettledRows } from './services/challenger-ready.js';
+import type { ChalReadyEntry, ChalReadyStore } from './services/challenger-ready.js';
+import { chalSideBase, sideRecord, CHAL_STAT_LABEL } from './services/challenger-base.js';
+import type { BaseSide } from './services/challenger-base.js';
 import { readSeen, writeSeen, leanChanges, SEEN_STATS } from './services/lean-seen.js';
 import type { SeenFighter, SeenStore } from './services/lean-seen.js';
 import { leanHistories, stabilityRecord, flipCount, stabBucket } from './services/lean-stability.js';
@@ -3090,7 +3094,7 @@ function offForecastBadgeHtml(f: AnalyzerFighter): string {
     const fit = FORECAST_FIT[stat];
     const base = stat === 'SS' ? '59%' : '69%';
     const books = hits.map(h => `${abbr(h.platform)} ${h.value} (+${Math.round(h.gap * 100)}%)`).join(', ');
-    chips.push(`<span class="style-matchup-chip ofc-chip" title="Where DK should open ${prettyName(f.name)}'s ${stat}: about ${fc}, from the price, the rounds and their UFC history. ${books} ${hits.length === 1 ? 'is' : 'are'} 15% or more above that. On ${fit.cards} past cards a line like this went under ${fit.offUnder} of ${fit.offN} (${Math.round((fit.offUnder / fit.offN) * 100)}%), against about ${base} for any ${stat} under. A check on the board, not a pick: the lean and confidence don't use it.">▼ OFF FORECAST ${stat} <b>+${Math.round(hits[0]!.gap * 100)}%</b></span>`);
+    chips.push(`<span class="style-matchup-chip ofc-chip" title="Where DK should open ${prettyName(f.name)}'s ${stat}: about ${fc}, from the price, the rounds and their UFC history. ${books} ${hits.length === 1 ? 'is' : 'are'} 15% or more above that. On ${fit.cards} past cards a line like this went under ${fit.offUnder} of ${fit.offN} (${Math.round((fit.offUnder / fit.offN) * 100)}%), against about ${base} for any ${stat} under. A check on the board, not a pick: the lean and confidence don't use it."><span class="ofc-k">▼ OFF FORECAST</span> <span class="ofc-v">${stat} <b>+${Math.round(hits[0]!.gap * 100)}%</b></span></span>`);
   }
   return chips.join('');
 }
@@ -16545,7 +16549,7 @@ function locksStripHtml(fighters: AnalyzerFighter[], data: { r: LockReceipts; li
       : '<div class="lk-res"></div>';
     return `<div class="lk-row is-${x.dir === 'over' ? 'ov' : 'un'}${i === 0 ? ' is-top' : ''}" style="--c:${Math.max(0, Math.min(100, Math.round(x.conf)))}" data-jump="${esc(f.name)}" title="Open ${esc(prettyName(f.name))}'s fight">
       <div class="lk-rank"><em>${i + 1}</em>${slot && slot.n ? `<small title="Lock #${i + 1} on past cards: ${slot.hit} of ${slot.n} hit">${slot.hit}–${slot.n - slot.hit}</small>` : ''}</div>
-      <div class="lk-who"><b>${esc(prettyName(f.name))}</b><span>vs ${esc(prettyName(x.opp))}${ml != null && Number.isFinite(ml) ? ` · ${fmtOdds(ml)}` : ''}</span></div>
+      <div class="lk-who"><b>${esc(prettyName(f.name))}</b><span><i class="lk-opp">vs ${esc(prettyName(x.opp))}</i>${ml != null && Number.isFinite(ml) ? `<i class="lk-ml"> · ${fmtOdds(ml)}</i>` : ''}</span></div>
       <div class="lk-prop"><span class="${x.dir === 'over' ? 'ov' : 'un'}">${statLbl} ${x.dir.toUpperCase()}</span> <b class="lk-line">${x.line}</b><span>${esc(bookLbl)}</span></div>
       <div class="lk-cw"><div class="lk-conf" title="${x.trust != null ? `Learned confidence: a model trained on tens of thousands of past lines gives this side a ${Math.round(x.trust)}% chance. Legs it rated 80%+ hit 78% on 28 real cards, 70-80 hit 72%. The lean's own confidence is ${Math.round(x.conf)}.` : `No learned confidence for this stat or line, so the lock is ranked by the hit rate of leans on this stat and side (${Math.round(lockRank(x))}%). The lean's own confidence is ${Math.round(x.conf)}.`}">${x.trust != null ? 'TRUST' : 'CONF'} <b>${Math.round(x.trust != null ? x.trust : x.conf)}</b></div><div class="lk-meter">${meter}</div></div>
       <div class="lk-rcpt"><div class="lk-k">${statLbl} ${x.dir} · conf ${band} ${kindTxt}</div>${chips ? `<div class="lk-like">${chips}</div>` : ''}</div>
@@ -16640,7 +16644,7 @@ function trustSlipsStripHtml(fighters: AnalyzerFighter[], data: { log: TsLog; re
   const evTxt = (ev: number): string => `${ev >= 0 ? '+' : '−'}${Math.abs(Math.round(ev * 100))}%`;
   const rec = data?.rec;
   const recTxt = rec && rec.legs.n
-    ? `<span class="ts-rec" title="The entries as they stood before the prelims on the last ${rec.cards} card${rec.cards === 1 ? '' : 's'}, every book, graded on their lines. A 2-pick is each book's first two legs, a 3-pick its first three.">LEGS <b>${rec.legs.hit}–${rec.legs.n - rec.legs.hit}</b> · ${TS_SIZES.map(n => { const c = rec.bySize[n]!; return c.n ? `${n}-PICK <b>${c.cashed}/${c.n}</b>` : ''; }).filter(Boolean).join(' · ')}</span>`
+    ? `<span class="ts-rec" title="The entries as they stood before the prelims on the last ${rec.cards} card${rec.cards === 1 ? '' : 's'}, every book, graded on their lines. A 2-pick is each book's first two legs, a 3-pick its first three.">${[`LEGS <b>${rec.legs.hit}–${rec.legs.n - rec.legs.hit}</b>`, ...TS_SIZES.map(n => { const c = rec.bySize[n]!; return c.n ? `${n}-PICK <b>${c.cashed}/${c.n}</b>` : ''; }).filter(Boolean)].map(x => `<span class="ts-ri">${x}</span>`).join('&nbsp;· ')}</span>`
     : '<span class="ts-rec is-wait" title="Each card\'s entries are saved before the prelims and graded after the card."><b>—</b> RECORD · STARTS AFTER THE NEXT GRADED CARD</span>';
   const cards = books.map(b => {
     const bookLbl = LEAN_BOOK_LABEL[b.book] || b.book;
@@ -16774,7 +16778,7 @@ function fullAgreeStripHtml(fighters: AnalyzerFighter[], data: { log: FaLog; rec
   const stk = _stackRec;
   const proxy = stk && stk.agreeN ? ` Until then, the closest past check: on logged Challenger calls, when Challengers agreed with the board and none went against it, the board hit ${stk.agreeHit} of ${stk.agreeN}.` : '';
   const recTxt = rec && rec.all.n
-    ? `<span class="ts-rec" title="The list as it stood before the prelims on the last ${rec.cards} card${rec.cards === 1 ? '' : 's'}, graded on the lean's line. By number of reads: ${(['2', '3', '4+'] as const).map(k => `${k} reads ${rec.byN[k].hit}/${rec.byN[k].n}`).join(', ')}.">RECORD <b>${rec.all.hit}–${rec.all.n - rec.all.hit}</b> · ${pct(rec.all)}${(['3', '4+'] as const).map(k => rec.byN[k].n ? ` · ${k} READS <b>${rec.byN[k].hit}/${rec.byN[k].n}</b>` : '').join('')}</span>`
+    ? `<span class="ts-rec" title="The list as it stood before the prelims on the last ${rec.cards} card${rec.cards === 1 ? '' : 's'}, graded on the lean's line. By number of reads: ${(['2', '3', '4+'] as const).map(k => `${k} reads ${rec.byN[k].hit}/${rec.byN[k].n}`).join(', ')}.">${[`RECORD <b>${rec.all.hit}–${rec.all.n - rec.all.hit}</b> · ${pct(rec.all)}`, ...(['3', '4+'] as const).filter(k => rec.byN[k].n).map(k => `${k} READS <b>${rec.byN[k].hit}/${rec.byN[k].n}</b>`)].map(x => `<span class="ts-ri">${x}</span>`).join('&nbsp;· ')}</span>`
     : `<span class="ts-rec is-wait" title="Each card's list is saved before the prelims and graded after the card.${esc(proxy)}"><b>—</b> RECORD · STARTS AFTER THE NEXT GRADED CARD</span>`;
   const rowsHtml = picks.map(p => {
     const statLbl = EFFECTIVE_LEAN_STAT_LABEL[p.stat] || p.stat.toUpperCase();
@@ -29362,22 +29366,48 @@ async function persistShadowCalls(fighters: AnalyzerFighter[]): Promise<void> {
 
 /** 685: each Challenger's settled legs where it differs from the live lean, with
  *  the card they came from (the record the luck gate and the promo switch read). */
+type ChalDiffLeg = PromoLeg & { stat: ShadowStat; side: ShadowSide };
 function challengerDiffLegs(
   log: ShadowCall[],
   rowsForEvent: (key: string) => PropArchiveRecord[],
   keyOf: (event: string) => string,
-): Map<string, PromoLeg[]> {
+): Map<string, ChalDiffLeg[]> {
   const { resultFor, gradeLeg } = makeLegGrader(rowsForEvent);
-  const out = new Map<string, PromoLeg[]>();
+  const out = new Map<string, ChalDiffLeg[]>();
   for (const c of log) {
     if (!c?.id || c.live === c.side) continue;
     const ek = keyOf(String(c.event || '')) || c.ek;
     if (resultFor(ek, c.fighter, c.stat, c.book) == null) continue;
     const hit = gradeLeg(ek, c.fighter, c.stat, c.book, c.side, Number(c.line));
     if (hit == null) continue;
-    (out.get(c.id) || out.set(c.id, []).get(c.id)!).push({ card: ek, ts: Number(c.cardTs) || 0, hit });
+    (out.get(c.id) || out.set(c.id, []).get(c.id)!).push({ card: ek, ts: Number(c.cardTs) || 0, hit, stat: c.stat, side: c.side });
   }
   return out;
+}
+/** The same-side base's grader (services/challenger-base.ts): every posted line of a stat
+ *  on a card, graded at its line on one side with the result the legs are graded on.
+ *  Memoised, so Challengers sharing a card and stat grade its lines once. */
+function makeSideRate(rowsForEvent: (key: string) => PropArchiveRecord[]): (ek: string, stat: string, side: BaseSide) => { h: number; n: number } | null {
+  const { resultFor } = makeLegGrader(rowsForEvent);
+  const postedTypes = (stat: string): string[] => (stat === 'fp' ? ['Fantasy', 'Fantasy_PP'] : RSB_PROP_TYPES[stat] || []);
+  const resMemo = new Map<string, number | null>();
+  const memoResult = (ek: string, fighter: string, stat: string, platform: string): number | null => {
+    const k = `${ek}|${normalizeName(fighter)?.toLowerCase() || fighter}|${stat}|${stat === 'fp' && platform === 'prizepicks' ? 'pp' : ''}`;
+    if (!resMemo.has(k)) resMemo.set(k, resultFor(ek, fighter, stat, platform));
+    return resMemo.get(k)!;
+  };
+  const postedMemo = new Map<string, Array<{ line: number; result: number | null }>>();
+  return (ek, stat, side) => {
+    const k = `${ek}|${stat}`;
+    if (!postedMemo.has(k)) {
+      const types = postedTypes(stat);
+      postedMemo.set(k, rowsForEvent(ek)
+        .filter(r => !r.dismissed && !!r.platform && types.includes(String(r.propType)) && r.line != null && Number.isFinite(Number(r.line)))
+        .map(r => ({ line: Number(r.line), result: memoResult(ek, r.fighter, stat, String(r.platform).toLowerCase()) })));
+    }
+    const rec = sideRecord(postedMemo.get(k)!, side);
+    return rec.n ? rec : null;
+  };
 }
 /** 685: the Challengers that keep WINNING once all of them are judged together. */
 function challengerLuckGate(diff: Map<string, PromoLeg[]>): Set<string> {
@@ -29385,6 +29415,31 @@ function challengerLuckGate(diff: Map<string, PromoLeg[]>): Set<string> {
     const legs = diff.get(spec.id) || [];
     return { id: spec.id, hit: legs.filter(l => l.hit).length, n: legs.length };
   }), SHADOW_MIN_LEGS);
+}
+/** The track-only Challengers ready for his call (services/challenger-ready.ts), saved
+ *  so the morning-after card recap can list them. The laptop counts them each time it
+ *  loads or a result settles; the store says how many settled results it had seen. */
+async function saveChallengerReady(diff: Map<string, ChalDiffLeg[]>, archive: unknown, sideRate: ReturnType<typeof makeSideRate>): Promise<void> {
+  const gate = challengerLuckGate(diff);
+  const list: ChalReadyEntry[] = [];
+  for (const spec of SHADOW_CHALLENGERS) {
+    if (!spec.trackOnly) continue;
+    const legs = diff.get(spec.id) || [];
+    const r = chalReady(legs);
+    if (!r) continue;
+    // Its same-side base, as its card's SAME SIDE row shows it, for the grading.
+    const b = chalSideBase(legs.map(l => ({ card: l.card, stat: l.stat, side: l.side, hit: l.hit })), sideRate);
+    const r3 = (x: number): number => Math.round(x * 1000) / 1000;
+    list.push({ id: spec.id, tag: spec.tag, title: spec.title, status: chalStatus(r.h, r.n, gate.has(spec.id)), ...r,
+      ...(b ? { base: { rate: r3(b.rate), edge: b.edge, lines: b.lines, legs: b.legs,
+        // Its BY STAT row, when it calls more than one stat.
+        ...(b.parts.length > 1 ? { parts: b.parts.map(p => ({ stat: p.stat, side: p.side, hit: p.hit, legs: p.legs, rate: r3(p.rate) })) } : {}) } } : {}) });
+  }
+  const settled = chalSettledRows(archive);
+  const cur = chalReadyStore((await storageGet<Record<string, unknown>>([CHAL_READY_KEY]))[CHAL_READY_KEY]);
+  if (cur && cur.settled === settled && JSON.stringify(cur.list) === JSON.stringify(list)) return;
+  const store: ChalReadyStore = { v: 1, at: Date.now(), settled, list };
+  await storageSet({ [CHAL_READY_KEY]: store });
 }
 
 // ── 833 · MATCHUP READS SCORECARD ──────────────────────────────────────────────
@@ -29568,10 +29623,12 @@ function challengersHtml(
   const cardLabel = (ts: number): string => (Number.isFinite(ts) && ts > 0
     ? new Date(ts).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }).toUpperCase()
     : '—');
-  const STAT_LABEL: Record<string, string> = { fp: 'FP', ss: 'SS', ss_r1: 'R1 SS', td: 'TD', ft: 'FT', ctrl: 'CTRL', ss_body: 'BODY', ss_leg: 'LEG' };
+  const STAT_LABEL = CHAL_STAT_LABEL;
   const callLabel = (c: ShadowCall): string => `${c.fighter} ${STAT_LABEL[c.stat] || c.stat} ${c.side} ${c.line}`;
+  // Same-side base (services/challenger-base.ts), each card, stat and side graded once.
+  const sideRate = makeSideRate(rowsForEvent);
 
-  let winning = 0, losing = 0, close = 0, early = 0, logged = 0, lucky = 0;
+  let winning = 0, losing = 0, close = 0, early = 0, logged = 0, lucky = 0, readyN = 0;
   // 685: WINNING has to survive every Challenger being judged at once.
   const gate = challengerLuckGate(challengerDiffLegs(log, rowsForEvent, keyOf));
   const tested = SHADOW_CHALLENGERS.length;
@@ -29598,10 +29655,12 @@ function challengersHtml(
     const diff = legs.filter(l => l.differs);
     const D = diff.length, W = diff.filter(l => l.hit).length;
     const agreed = legs.length - D;
-    const z = D ? (W - D / 2) / Math.sqrt(D / 4) : 0;
     const status = !legs.length ? (pending.length ? 'logged' : 'wait')
       : D < SHADOW_MIN_LEGS ? 'early'
-      : z >= 1.28 ? (gate.has(spec.id) ? 'on' : 'lucky') : z <= -1.28 ? 'fail' : 'behind';
+      : chalStatus(W, D, gate.has(spec.id));
+    // A track-only Challenger never promotes, so at 40 legs where it differs the call is his.
+    const ready = spec.trackOnly ? chalReady(diff.map(l => ({ card: l.ek, ts: Number(l.c.cardTs) || 0, hit: l.hit }))) : null;
+    if (ready) readyN++;
     if (status === 'on') winning++; else if (status === 'lucky') lucky++; else if (status === 'fail') losing++; else if (status === 'behind') close++; else if (status === 'early') early++; else logged++;
     const statusLabel = ({ wait: 'WAITING', logged: 'LOGGED', early: 'EARLY', on: 'WINNING', lucky: 'LUCKY?', behind: 'TOO CLOSE', fail: 'LOSING' } as Record<string, string>)[status];
     stand.push({ id: `rsb-c-${spec.id}`, tag: spec.tag, title: spec.title, status: status === 'logged' ? 'wait' : status, p: D ? pct(W, D) : null, h: W, n: D, mark: spec.built, floor: 50 });
@@ -29613,12 +29672,46 @@ function challengersHtml(
         : status === 'early'
           ? `Too few legs to call yet: ${D} of ${SHADOW_MIN_LEGS} where it differs from the live lean.`
           : status === 'on'
-            ? `Beating the live lean by more than luck, even judged beside all ${tested} Challengers. Ready to offer as a model change.`
+            ? `Beating the live lean by more than luck, even judged beside all ${tested} Challengers. ${spec.trackOnly ? 'Track only, so it changes no pick unless you say so.' : 'Ready to offer as a model change.'}`
             : status === 'lucky'
-              ? `Ahead of the live lean, but with ${tested} Challengers tested at once a lead this size turns up by chance. Keep testing before it can be promoted.`
+              ? `Ahead of the live lean, but with ${tested} Challengers tested at once a lead this size turns up by chance. ${spec.trackOnly ? 'Keep tracking.' : 'Keep testing before it can be promoted.'}`
             : status === 'fail'
               ? 'Losing to the live lean. Drop it.'
               : 'Too close to call. Keep testing.';
+    // How simply taking its side did on the same stats and cards, once it has a record.
+    const base = D >= SHADOW_MIN_LEGS ? chalSideBase(diff.map(l => ({ card: l.ek, stat: l.c.stat, side: l.c.side, hit: l.hit })), sideRate) : null;
+    const baseRow = base ? (() => {
+      const sides = new Set(base.parts.map(x => x.side));
+      const stats = [...new Set(base.parts.map(x => STAT_LABEL[x.stat] || x.stat.toUpperCase()))];
+      const statList = stats.length > 1 ? `${stats.slice(0, -1).join(', ')} and ${stats[stats.length - 1]}` : stats[0];
+      const taking = sides.size === 1 ? `the ${[...sides][0]}` : 'its side';
+      const edge = base.edge > 0 ? `<b class="is-up">${base.edge} point${base.edge === 1 ? '' : 's'} better</b>` : base.edge < 0 ? `<b class="is-dn">${-base.edge} point${base.edge === -1 ? '' : 's'} worse</b>` : '<b>level with it</b>';
+      return `<div class="rsb-row rsb-base" title="How simply taking its side did on the same stats and cards: every posted line of each stat it called, on each card it called it, graded at that line. Each of its ${base.legs} legs counts its own card, stat and side, so the base is weighted like its legs. Better means it picked better legs than taking that side on everything.">
+        <span class="rsb-k">SAME SIDE</span>
+        <span class="rsb-v"><b>${Math.round(base.rate * 100)}%</b> <em>${base.lines} lines</em></span>
+        <span class="rsb-note">taking ${taking} on every posted ${statList} line on its ${base.cards} card${base.cards === 1 ? '' : 's'}, weighted like its legs${base.legs < D ? ` (${base.legs} of its ${D})` : ''} · it did ${edge}</span>
+      </div>`;
+    })() : '';
+    // Calling more than one stat: each stat's record beside that stat's own base.
+    const partsRow = base && base.parts.length > 1 ? (() => {
+      const better = base.parts.filter(p => p.edge > 0).length;
+      const items = base.parts.map(p => {
+        const cls = p.edge > 0 ? ' class="is-up"' : p.edge < 0 ? ' class="is-dn"' : '';
+        return `<span class="rsb-part">${STAT_LABEL[p.stat] || p.stat.toUpperCase()} ${p.side} <b${cls}>${p.hit}/${p.legs}</b> (${pct(p.hit, p.legs)}%) against ${Math.round(p.rate * 100)}%</span>`;
+      }).join(' · ');
+      return `<div class="rsb-row rsb-parts" title="Its legs on each stat and side it called, where it differs from the live lean, next to that stat's own same-side base: taking that side on every posted line of that stat on the same cards, weighted like those legs. Green where it did better than that base, red where it did worse.">
+        <span class="rsb-k">BY STAT</span>
+        <span class="rsb-v"><b>${better} of ${base.parts.length}</b> <em>better</em></span>
+        <span class="rsb-note">${items}</span>
+      </div>`;
+    })() : '';
+    const callRow = ready
+      ? `<div class="rsb-row rsb-call" title="Track only, so it never promotes itself. With ${CHAL_READY_N}+ settled legs where it differs from the live lean, keeping, dropping or promoting it is your call. By third: its ${ready.cards} graded card${ready.cards === 1 ? '' : 's'} split in three by date, oldest first; green where it hit more than it missed.">
+        <span class="rsb-k">YOUR CALL</span>
+        <span class="rsb-v"><b class="is-gold">READY</b> <em>${ready.h}/${ready.n}</em></span>
+        <span class="rsb-note">by third ${ready.thirds.map(t => (t.n ? `<b class="${chalThirdAhead(t) ? 'is-up' : 'is-dn'}">${t.h}/${t.n}</b>` : '<b>—</b>')).join(' · ')} · ahead in ${ready.ahead} of 3</span>
+      </div>`
+      : '';
     const big = D
       ? `<b>${pct(W, D)}<i>%</i></b><em>${W} of ${D} legs hit where it differs from the live lean${D - W ? ` · the live lean would have hit ${D - W}` : ''}</em>`
       : `<b class="is-none">--<i>%</i></b><em>no settled legs where it differs from the live lean yet</em>`;
@@ -29663,16 +29756,19 @@ function challengersHtml(
         <div class="rsb-rows">
           <div class="rsb-row"><span class="rsb-k">BUILT ON</span><span class="rsb-v"><b class="is-gold">${spec.built}%</b></span><span class="rsb-note">${spec.builtNote}</span></div>
           ${callsRow}
+          ${baseRow}
+          ${partsRow}
+          ${callRow}
         </div>
         <div class="rsb-strip">${strip}</div>
-        <div class="rsb-verdict">${verdict}</div>
+        <div class="rsb-verdict">${ready ? `Ready for your call. ${verdict}` : verdict}</div>
       </div>`;
   });
 
   const n = SHADOW_CHALLENGERS.length;
   const summary = winning + losing + close + early === 0
     ? `${n} challengers · ${pendingCards.size ? `calls logged for ${pendingCards.size} card${pendingCards.size === 1 ? '' : 's'}, waiting for results` : 'logging before the next card'}`
-    : [winning && `${winning} winning`, lucky && `${lucky} lucky?`, losing && `${losing} losing`, close && `${close} too close`, early && `${early} early`, logged && `${logged} waiting`].filter(Boolean).join(' · ') + ` · ${gradedCards.size} card${gradedCards.size === 1 ? '' : 's'}`;
+    : [readyN && `${readyN} ready for your call`, winning && `${winning} winning`, lucky && `${lucky} lucky?`, losing && `${losing} losing`, close && `${close} too close`, early && `${early} early`, logged && `${logged} waiting`].filter(Boolean).join(' · ') + ` · ${gradedCards.size} card${gradedCards.size === 1 ? '' : 's'}`;
   const html = `<div class="rsb rsb-board-chal">
       <div class="rsb-intro"><span class="rsb-live"></span><span>Ideas tested live before they can change a pick. Each one's calls are saved before the card next to what the live model says on the same line, then graded once the card settles. Only the legs where they differ count, so <b>over 50%</b> means the idea beats the live lean. All ${tested} are judged together, so <b>WINNING</b> means a lead that luck across that many ideas wouldn't explain (false-discovery rate ${Math.round(FDR_Q * 100)}%); a lead that doesn't clear it shows <b>LUCKY?</b>.</span></div>
       ${rsbStandingsHtml(stand, [['on', 'WINNING'], ['lucky', 'LUCKY?'], ['fail', 'LOSING'], ['behind', 'TOO CLOSE'], ['early', 'EARLY'], ['wait', 'WAITING']], `All ${tested} on the legs where each differs from the live lean. Gold tick: its record before it was added. Click one to jump to its card.`)}
@@ -37856,7 +37952,7 @@ async function renderCalibrationPanel(container: HTMLElement): Promise<void> {
       <div class="bias-plat-overview">
         <span class="bias-plat-stat">Avg Edge: <b style="color:${edgeColor}">${overallEdge > 0 ? '+' : ''}${overallEdge}</b></span>
         <span class="bias-plat-stat">Over Rate: <b style="color:${overallRate >= 55 ? 'var(--green)' : overallRate >= 45 ? 'var(--amber)' : 'var(--red)'}">${overallRate}%</b></span>
-        <span class="bias-plat-stat" style="color:var(--text-muted)">${o.total} props</span>
+        <span class="bias-plat-stat" style="color:var(--text-muted)">Props: <b>${o.total}</b></span>
       </div>
       ${statBars}
     </div>`;
@@ -53071,7 +53167,11 @@ async function loadFighterRecords(): Promise<void> {
     // 685: promoted Challengers switch themselves off (and back on) on their recent record.
     if (log.length && !fnIsPhone()) {
       const rows = (Array.isArray(raw[STORAGE_PROP_ARCHIVE_KEY]) ? raw[STORAGE_PROP_ARCHIVE_KEY] : []) as PropArchiveRecord[];
-      await checkPromoSwitches(challengerDiffLegs(log, makeRowsByEvent(rows, frDedupeKey), frDedupeKey));
+      const byEvent = makeRowsByEvent(rows, frDedupeKey);
+      const diff = challengerDiffLegs(log, byEvent, frDedupeKey);
+      await checkPromoSwitches(diff);
+      // The tracked Challengers ready for his call, for the morning-after recap.
+      await saveChallengerReady(diff, rows, makeSideRate(byEvent)).catch(() => { /* the recap goes without the list */ });
     }
   } catch { /* fixed sizes */ }
   // 652: grade the FP brains' logged calls and save their earned weights for the next lean build.

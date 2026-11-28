@@ -45,6 +45,7 @@ import { CARD_WEEK_KEY, CARD_WEEK_AUTOPILOT_KEY, CARD_WEEK_AUTO_KEY, pickCardWee
 import type { CardWeekState, CardWeekAutoStatus } from './services/card-week.js';
 import { localDay, preCardSnaps } from './services/snap-cutoff.js';
 import { RECAP_KEY, RECAP_DIR, buildRecap, recapSig, recapMarkdown, recapFileBase } from './services/card-recap.js';
+import { CHAL_READY_KEY } from './services/challenger-ready.js';
 import { BRAIN_KEY, BRAIN_FILE, isBrainFeed } from './services/brain-feed.js';
 import { SCOUT_INBOX_KEY, SCOUT_INBOX_FILE, SCOUT_DONE_FILE, buildInbox, inboxSig } from './services/scouting-inbox.js';
 import type { ScoutInbox } from './services/scouting-inbox.js';
@@ -7327,7 +7328,7 @@ async function recapPass(force = false): Promise<void> {
     const { finished } = pickCardWeekCards(raw['upcoming_ufc_card'], raw['last_completed_ufc_card']);
     if (!finished || Date.now() - finished.ts > 3 * 86_400_000) return;
     const prev = raw[RECAP_KEY] as { key?: string; sig?: string } | undefined;
-    const big = await chrome.storage.local.get(['prop_archive_v1', 'best_picks_snapshots_v1', 'ai_lean_snapshots_v1', SC_LEANS_KEY, BD_LEANS_KEY, 'shadow_calls_v1', 'best_picks_placed_v1', 'parlay_placed_v1']);
+    const big = await chrome.storage.local.get(['prop_archive_v1', 'best_picks_snapshots_v1', 'ai_lean_snapshots_v1', SC_LEANS_KEY, BD_LEANS_KEY, 'shadow_calls_v1', CHAL_READY_KEY, 'best_picks_placed_v1', 'parlay_placed_v1']);
     const date = new Date(finished.ts).toISOString().slice(0, 10);
     const finishedDay = new Map([[finished.key, localDay(finished.ts)]]);
     const recap = buildRecap({
@@ -7336,7 +7337,7 @@ async function recapPass(force = false): Promise<void> {
       // 676: the board and the leans as they stood at the first bell, not a save made during the fights.
       boardSnaps: preCardSnaps(big['best_picks_snapshots_v1'], cardWeekKey, finishedDay),
       leanSnaps: preCardSnaps(big['ai_lean_snapshots_v1'], cardWeekKey, finishedDay),
-      scout: big[SC_LEANS_KEY], bd: big[BD_LEANS_KEY], shadow: big['shadow_calls_v1'],
+      scout: big[SC_LEANS_KEY], bd: big[BD_LEANS_KEY], shadow: big['shadow_calls_v1'], ready: big[CHAL_READY_KEY],
       placed: big['best_picks_placed_v1'], slips: big['parlay_placed_v1'],
     });
     if (!recap) return;
