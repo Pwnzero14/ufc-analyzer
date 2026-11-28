@@ -16,7 +16,7 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
-    id: '#NUM', date: '2026-11-27', title: 'Challengers: a tracked one says when it’s ready for your call',
+    id: '#587', date: '2026-11-27', title: 'Challengers: a tracked one says when it’s ready for your call',
     text: 'A tracked Challenger only records its calls and never changes a pick by itself, so nothing said when one had enough legs to decide on. Once one has 40 settled legs where it differs from the live lean, its card in Archive › Challengers gets a YOUR CALL row marked READY, with that record and its record by third of its cards (oldest first, green where it hit more than it missed), and its verdict starts with “Ready for your call.” The board’s summary counts the ready ones, and the morning-after card recap lists them, so the card grading asks you whether to keep, drop or promote each one. No pick changes: the call stays yours.',
     where: 'Archive › Challengers',
     open: '.tab-btn[data-view="archive"]',
