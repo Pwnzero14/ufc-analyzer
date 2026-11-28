@@ -76,6 +76,8 @@ import { isFullAgree, rankFaPicks, faRecord, FA_MIN_SRCS, FA_LOG_MAX, type FaPic
 import { buildTrustSlips, rankTsLegs, tsRecord, tsBreakEven, TS_SIZES, trustBandCheck, TRUST_BANDS, TRUST_DRIFT_PTS, TRUST_DRIFT_CARDS, TRUST_DRIFT_MIN_N, type TrustLeg, type TsLeg, type TsBook, type TsLog, type TsLogCard, type TsRecord } from './services/trust-slips.js';
 import { projScorecardHtml } from './services/proj-scorecard.js';
 import { ALARM_RUN, BENCH_LABEL, BENCH_MIN, BENCH_STATS, BENCH_Z, benchAlarms, benchScore, medianLine, type BenchAlarm, type BenchLeg, type BenchLine, type BenchRead, type BenchStat } from './services/base-bench.js';
+import { FN_ESTIMATE_SCORE_KEY } from './services/fight-night-estimate-score.js';
+import { fightNightEstimateHtml } from './analyzer/fight-night-estimate-view.js';
 import { CHIP_FDR_Q, CHIP_LOG_KEY, CHIP_MIN_LEGS, chipIdsFromRowHtml, chipRowsSig, mergeChipLog, scoreChips, type ChipGraded, type ChipLogEntry, type ChipLogRow, type ChipRead } from './services/chip-score.js';
 import { versionLeague, type VlRow } from './services/version-league.js';
 import { paceFadeIndex, PACE_FADE_CUT, PACE_FADE_FIGHTS } from './services/pace-fade.js';
@@ -23978,7 +23980,7 @@ const DATA_SECTION_GROUPS: Record<string, string> = {
   // made a poor tab name once the groups became tabs. No colour rule is keyed
   // to it, so their headers keep the default gold.
   'base-bench': 'Scoreboards', 'division-grid': 'Scoreboards', 'matchup-reads': 'Scoreboards', 'second-opinion': 'Scoreboards', 'rule-scoreboard': 'Scoreboards', challengers: 'Scoreboards', promotion: 'Scoreboards', 'rule-miner': 'Scoreboards', 'lean-stability': 'Scoreboards', 'reason-score': 'Scoreboards', 'ss-stack-score': 'Scoreboards', 'fp-target-score': 'Scoreboards', 'apex-unders': 'Scoreboards', 'chip-score': 'Scoreboards', 'version-league': 'Scoreboards',
-  'engine-backtest': 'Scoreboards', 'miss-autopsy': 'Scoreboards',
+  'engine-backtest': 'Scoreboards', 'miss-autopsy': 'Scoreboards', 'fight-night-estimates': 'Scoreboards',
   'cal-curve': 'Calibration', 'cal-diagnosis': 'Calibration', 'cal-trend': 'Calibration',
   'cal-recal': 'Calibration', 'cal-bias': 'Calibration',
 };
@@ -23986,6 +23988,7 @@ const DATA_SECTION_GROUPS: Record<string, string> = {
 // design ("Fantasy Line Hit Rate (Current Roster)") and won't fit a chip.
 const DATA_SECTION_LABELS: Record<string, string> = {
   'ctrl-open-track': 'CTRL openers',
+  'fight-night-estimates': 'Fight Night',
   predictions: 'Predictions', learning: 'Learning', 'line-accuracy': 'vs Lines', 'engine-edges': 'vs DK',
   bankroll: 'Bankroll',
   events: 'Per-Event', 'ai-accuracy': 'AI Accuracy', grading: 'Grading',
@@ -24027,7 +24030,7 @@ const PALETTE_SECTIONS: Array<[string, string, string]> = [
   ['bet-check', 'Bet Check', 'mybets'], ['card-exposure', 'Card Exposure', 'mybets'], ['placed-ledger', 'My Placed Ledger', 'mybets'], ['parlay-ledger', 'My Parlay Ledger', 'mybets'],
   ['bankroll', 'Bankroll', 'mybets'], ['season-buckets', 'Season by Bucket', 'mybets'], ['vs-board', 'You vs the Board', 'mybets'], ['vs-model', 'You vs the Model', 'mybets'], ['why-tags', 'Why I Took It', 'mybets'],
   ['same-fight-score', 'Same-Fight Scorecard', 'mybets'],
-  ['base-bench', 'Base Rate Benchmark', 'archive'], ['division-grid', 'Division Heat Grid', 'archive'], ['matchup-reads', 'Matchup Reads Scorecard', 'archive'], ['second-opinion', 'Second Opinion', 'archive'], ['rule-scoreboard', 'Rule Scoreboard', 'archive'], ['challengers', 'Challengers', 'archive'], ['promotion', 'Promotion Board', 'archive'], ['rule-miner', 'Rule Miner', 'archive'], ['lean-stability', 'Lean Stability', 'archive'], ['reason-score', 'Reason Scorecard', 'archive'], ['ss-stack-score', 'SS Stack Scorecard', 'archive'], ['fp-target-score', 'FP Target Scorecard', 'archive'], ['apex-unders', 'Apex Unders', 'archive'], ['chip-score', 'Chip Scorecard', 'archive'], ['version-league', 'Model Versions', 'archive'],
+  ['base-bench', 'Base Rate Benchmark', 'archive'], ['division-grid', 'Division Heat Grid', 'archive'], ['matchup-reads', 'Matchup Reads Scorecard', 'archive'], ['fight-night-estimates', 'Fight Night Estimate Scorecard', 'archive'], ['second-opinion', 'Second Opinion', 'archive'], ['rule-scoreboard', 'Rule Scoreboard', 'archive'], ['challengers', 'Challengers', 'archive'], ['promotion', 'Promotion Board', 'archive'], ['rule-miner', 'Rule Miner', 'archive'], ['lean-stability', 'Lean Stability', 'archive'], ['reason-score', 'Reason Scorecard', 'archive'], ['ss-stack-score', 'SS Stack Scorecard', 'archive'], ['fp-target-score', 'FP Target Scorecard', 'archive'], ['apex-unders', 'Apex Unders', 'archive'], ['chip-score', 'Chip Scorecard', 'archive'], ['version-league', 'Model Versions', 'archive'],
   ['predictions', 'Prop Line Predictions', 'archive'], ['line-accuracy', 'Predictor vs Posted Lines', 'archive'], ['engine-edges', 'Engine vs DraftKings', 'archive'],
   ['learning', 'Learning Summary', 'archive'], ['events', 'Per-Event Results', 'archive'], ['ai-accuracy', 'AI Pick Accuracy by Stat', 'archive'],
   ['entry-clv', 'Board CLV', 'archive'], ['line-timing', 'Bet Early or Late', 'archive'], ['engine-backtest', 'Engine Backtest', 'archive'], ['miss-autopsy', 'Miss Autopsy', 'archive'],
@@ -29776,7 +29779,7 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
   const memoRows = _archiveMemoOn ? _archiveRowsMemo : null;
   const memoGen = _archiveRowsGen;
   const [result, linesPayload, predsEarly, liveGrades] = await Promise.all([
-    storageGet<Record<string, unknown>>([...(memoRows ? [] : [STORAGE_PROP_ARCHIVE_KEY]), STORAGE_BEST_PICKS_PLACED_KEY, STORAGE_BEST_PICKS_SNAPSHOT_KEY, STORAGE_PARLAY_PLACED_KEY, SETTLE_STUCK_KEY, SHADOW_LOG_KEY, RULE_SWITCH_KEY, RECAP_KEY, BD_LEANS_KEY, SC_LEANS_KEY]),
+    storageGet<Record<string, unknown>>([...(memoRows ? [] : [STORAGE_PROP_ARCHIVE_KEY]), STORAGE_BEST_PICKS_PLACED_KEY, STORAGE_BEST_PICKS_SNAPSHOT_KEY, STORAGE_PARLAY_PLACED_KEY, SETTLE_STUCK_KEY, SHADOW_LOG_KEY, RULE_SWITCH_KEY, RECAP_KEY, BD_LEANS_KEY, SC_LEANS_KEY, FN_ESTIMATE_SCORE_KEY]),
     storageGet<Record<string, unknown>>(STORAGE_LINE_KEYS as unknown as string[]),
     PropLinePredictorService.getPredictions().catch((): PredictionEvent[] => []),
     phoneLiveGrades(),
@@ -32210,6 +32213,7 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
       return matchupReadsHtml(aiSnapshots, log, rowsForEvent, eventDedupeKey);
     } catch { return { html: '', summary: '' }; }
   })();
+  const fightNightEstimateBoard = fightNightEstimateHtml(result[FN_ESTIMATE_SCORE_KEY]);
   const secondOpinion = (() => {
     try { return secondOpinionHtml(aiSnapshots, rowsForEvent, eventDedupeKey); } catch { return { html: '', summary: '' }; }
   })();
@@ -34876,6 +34880,7 @@ your own ${c.own.hit}/${c.own.n} · taken ${c.taken.hit}/${c.taken.n} · skipped
     ${benchBoard.html ? cSec('base-bench', '', '', 'Base Rate Benchmark', `<span style="font-size:10px;color:var(--text-muted)">${benchBoard.summary}</span>`, benchBoard.html, 'margin-bottom:12px') : ''}
     ${divBoard.html ? cSec('division-grid', '', '', 'Division Heat Grid', `<span style="font-size:10px;color:var(--text-muted)">${divBoard.summary}</span>`, divBoard.html, 'margin-bottom:12px') : ''}
     ${matchupBoard.html ? cSec('matchup-reads', '', '', 'Matchup Reads Scorecard', matchupBoard.summary, matchupBoard.html, 'margin-bottom:12px') : ''}
+    ${cSec('fight-night-estimates', '', '', 'Fight Night Estimate Scorecard', fightNightEstimateBoard.summary, fightNightEstimateBoard.html, 'margin-bottom:12px')}
     ${secondOpinion.html ? cSec('second-opinion', '', '', 'Second Opinion', secondOpinion.summary, secondOpinion.html, 'margin-bottom:12px') : ''}
     ${cSec('rule-scoreboard', '', '', 'Rule Scoreboard', ruleBoard.summary, ruleBoard.html, 'margin-bottom:12px')}
     ${challengerBoard.html ? cSec('challengers', '', '', 'Challengers', challengerBoard.summary, challengerBoard.html, 'margin-bottom:12px') : ''}

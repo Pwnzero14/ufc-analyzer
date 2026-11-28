@@ -29,6 +29,7 @@ import { createShadowSsWatcher, isShadowSsChange } from './services/shadow-book-
 import type { Trials } from './services/control-tracker.js';
 import type { PredictionEvent } from './types/index.js';
 import { buildFightNight, FIGHT_NIGHT_KEYS, FIGHT_NIGHT_RECAP_KEY } from './services/fight-night.js';
+import { FN_ESTIMATE_SCORE_KEY, estimateNeedsFinal, fnEstimateStore, freezeEstimateReads, settleEstimateFight, trackEstimateLines, type FnEstimateStore } from './services/fight-night-estimate-score.js';
 import { methodCode } from './services/outcome-bets.js';
 import { fnNormName } from './services/fight-night.js';
 import { LIVE_ROUNDS_KEY, eventBoutLinks, parseLiveRounds } from './services/live-pace.js';
@@ -877,6 +878,18 @@ function outcomeRows(f: { res: string; method: string; round: number; roundRead?
   return [['WIN', win], ['MTH', methodCode(f.method)], ['RND', rnd > 0 ? rnd : NaN]];
 }
 
+// The two existing readers can finish at the same time. Serialize the scorecard
+// writes so a final page and a first forecast cannot overwrite one another.
+let _estimateScoreWrite = Promise.resolve();
+function updateEstimateScore(apply: (store: FnEstimateStore) => boolean): Promise<void> {
+  _estimateScoreWrite = _estimateScoreWrite.then(async () => {
+    const raw = await chrome.storage.local.get([FN_ESTIMATE_SCORE_KEY]);
+    const store = fnEstimateStore(raw[FN_ESTIMATE_SCORE_KEY]);
+    if (apply(store)) await chrome.storage.local.set({ [FN_ESTIMATE_SCORE_KEY]: store });
+  }).catch(e => { console.warn('[Fight Night] estimate scorecard could not save:', e); });
+  return _estimateScoreWrite;
+}
+
 async function fetchFightDetails(url: string): Promise<Array<{
   name: string; won: boolean; res: string; ss: number; ssR1: number; totalStr: number; td: number;
   kd: number; rev: number; sub: number; ctrlSecs: number; method: string; round: number; roundRead?: number;
@@ -975,6 +988,10 @@ async function fetchFightDetails(url: string): Promise<Array<{
     // by grading as soon as the event page flagged the bout. services/fight-page.ts
     // decides: both results, the method, and real Totals (not all zero attempts).
     const final = fightPageFinal(html);
+    if (final) {
+      const at = Date.now();
+      await updateEstimateScore(s => settleEstimateFight(s, url, html, at));
+    }
 
     const result = [];
     // cols: [fighter-link, KD, Sig.Str "X of Y", Sig.Str%, Total "X of Y", TD "X of Y", TD%, Sub, Rev, Ctrl]
@@ -6505,6 +6522,8 @@ chrome.alarms.onAlarm.addListener((alarm) => {
 // only when a round changed, so a quiet tick doesn't trigger a phone sync.
 let _liveReadBusy = false;
 const _liveGradeTries = new Map<string, number>();
+const _estimateFinalTriedAt = new Map<string, number>();
+let _estimateFinalCard = 0;
 /** 658: true when a fight you hold a leg on just got its result on UFCStats (its
  *  page went final, or the event page lists it while its legs are ungraded), so
  *  the caller grades now rather than at the next 5-minute settle. */
@@ -6514,13 +6533,19 @@ async function readLiveRounds(): Promise<boolean> {
   _liveReadBusy = true;
   let fresh = false;
   try {
-    const raw = await chrome.storage.local.get([...FIGHT_NIGHT_KEYS, USER_NAME_ALIASES_KEY]);
+    const raw = await chrome.storage.local.get([...FIGHT_NIGHT_KEYS, USER_NAME_ALIASES_KEY, FN_ESTIMATE_SCORE_KEY]);
     try { applyUserNameAliases(raw[USER_NAME_ALIASES_KEY]); } catch { /* built-in map only */ }
     const st = buildFightNight(raw);
     const card = raw.upcoming_ufc_card as UpcomingCardCache | undefined;
     if (!st?.live || !card?.url || !/ufcstats\.com\/event-details\//i.test(card.url)) return false;
     const held = st.bouts.filter(b => !b.done && b.legs.some(l => l.outcome === 'pending')).map(b => [fnNormName(b.f1), fnNormName(b.f2)]);
-    if (!held.length) return false;
+    const estimateStore = fnEstimateStore(raw[FN_ESTIMATE_SCORE_KEY]);
+    const sameCardDate = card.date === st.date;
+    if (!held.length && !(sameCardDate && estimateNeedsFinal(estimateStore, st.ts))) return false;
+    if (_estimateFinalCard !== st.ts) {
+      _estimateFinalCard = st.ts;
+      _estimateFinalTriedAt.clear();
+    }
     const evHtml = await ufcstatsFetchText(card.url, { signal: AbortSignal.timeout(12000) });
     if (!evHtml) return false;
     const prev = raw[LIVE_ROUNDS_KEY] as LiveRoundsState | undefined;
@@ -6531,18 +6556,32 @@ async function readLiveRounds(): Promise<boolean> {
     // its legs are still ungraded: grade now. Twice per bout at most, so a leg that
     // can't grade (no archive row for it) doesn't turn every tick into a settle.
     const links = eventBoutLinks(evHtml);
+    if (sameCardDate) await updateEstimateScore(s => trackEstimateLines(s, st, links));
+    let estimateOnlyReads = 0;
     for (const x of links) {
       if (!x.done) continue;
       const [p, q] = x.names.map(fnNormName);
-      if (!held.some(([a, b]) => (a === p && b === q) || (a === q && b === p))) continue;
       const n = _liveGradeTries.get(x.url) || 0;
-      if (n >= 2) continue;
+      const needsGrade = n < 2 && held.some(([a, b]) => (a === p && b === q) || (a === q && b === p));
+      // Normal settlement may already have graded the leg. A tracked scorecard
+      // row still needs a verified final page to tell a miss from an exclusion.
+      if (!needsGrade) {
+        const now = Date.now();
+        if (!sameCardDate || estimateOnlyReads >= 2 || !estimateNeedsFinal(estimateStore, st.ts, x.url) ||
+            now - (_estimateFinalTriedAt.get(x.url) || 0) < 6 * 60_000) continue;
+        _estimateFinalTriedAt.set(x.url, now);
+        estimateOnlyReads++;
+      }
       // 665: the event page flags a bout before its fight page is final; grading
       // then wrote zeros. Only a final page counts (the 5-minute settle waits too).
       const page = await ufcstatsFetchText(x.url, { signal: AbortSignal.timeout(12000) }).catch(() => null);
       if (!page || !fightPageFinal(page)) { console.log(`[Live pace] ${x.names.join(' vs ')}: result flagged, fight page not final yet`); continue; }
-      _liveGradeTries.set(x.url, n + 1);
-      fresh = true;
+      const at = Date.now();
+      await updateEstimateScore(s => settleEstimateFight(s, x.url, page, at));
+      if (needsGrade) {
+        _liveGradeTries.set(x.url, n + 1);
+        fresh = true;
+      }
     }
     for (const l of links.filter(x => !x.done).slice(-2)) {
       const [a, b] = l.names.map(fnNormName);
@@ -6550,6 +6589,8 @@ async function readLiveRounds(): Promise<boolean> {
       const html = await ufcstatsFetchText(l.url, { signal: AbortSignal.timeout(12000) });
       const lb = html ? parseLiveRounds(html, l.url, Date.now()) : null;
       if (!lb) continue;
+      if (lb.final && html) await updateEstimateScore(s => settleEstimateFight(s, l.url, html, lb.at));
+      else if (sameCardDate && lb.rounds.some(side => side.length === 2)) await updateEstimateScore(s => freezeEstimateReads(s, st, lb));
       const was = bouts[l.url];
       if (!was || was.final !== lb.final || JSON.stringify(was.rounds) !== JSON.stringify(lb.rounds)) { bouts[l.url] = lb; changed = true; }
       if (lb.final && !was?.final) fresh = true;
