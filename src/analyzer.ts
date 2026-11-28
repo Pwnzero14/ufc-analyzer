@@ -104,6 +104,8 @@ import { fdrPass, FDR_Q, promoWindow, promoSwitch, PROMO_SWITCH_CARDS, PROMO_SWI
 import type { PromoLeg } from './services/fdr.js';
 import { CHAL_READY_N, CHAL_READY_KEY, chalReady, chalStatus, chalThirdAhead, chalReadyStore, chalSettledRows } from './services/challenger-ready.js';
 import type { ChalReadyEntry, ChalReadyStore } from './services/challenger-ready.js';
+import { chalSideBase, sideRecord } from './services/challenger-base.js';
+import type { BaseSide } from './services/challenger-base.js';
 import { readSeen, writeSeen, leanChanges, SEEN_STATS } from './services/lean-seen.js';
 import type { SeenFighter, SeenStore } from './services/lean-seen.js';
 import { leanHistories, stabilityRecord, flipCount, stabBucket } from './services/lean-stability.js';
@@ -29586,6 +29588,28 @@ function challengersHtml(
     : '—');
   const STAT_LABEL: Record<string, string> = { fp: 'FP', ss: 'SS', ss_r1: 'R1 SS', td: 'TD', ft: 'FT', ctrl: 'CTRL', ss_body: 'BODY', ss_leg: 'LEG' };
   const callLabel = (c: ShadowCall): string => `${c.fighter} ${STAT_LABEL[c.stat] || c.stat} ${c.side} ${c.line}`;
+  // Same-side base (services/challenger-base.ts): every posted line of a stat on a card,
+  // graded at its line on one side with the result the legs are graded on. Shared
+  // across Challengers, so each card, stat and side is graded once.
+  const postedTypes = (stat: string): string[] => (stat === 'fp' ? ['Fantasy', 'Fantasy_PP'] : RSB_PROP_TYPES[stat] || []);
+  const resMemo = new Map<string, number | null>();
+  const memoResult = (ek: string, fighter: string, stat: string, platform: string): number | null => {
+    const k = `${ek}|${normalizeName(fighter)?.toLowerCase() || fighter}|${stat}|${stat === 'fp' && platform === 'prizepicks' ? 'pp' : ''}`;
+    if (!resMemo.has(k)) resMemo.set(k, resultFor(ek, fighter, stat, platform));
+    return resMemo.get(k)!;
+  };
+  const postedMemo = new Map<string, Array<{ line: number; result: number | null }>>();
+  const sideRate = (ek: string, stat: string, side: BaseSide): { h: number; n: number } | null => {
+    const k = `${ek}|${stat}`;
+    if (!postedMemo.has(k)) {
+      const types = postedTypes(stat);
+      postedMemo.set(k, rowsForEvent(ek)
+        .filter(r => !r.dismissed && !!r.platform && types.includes(String(r.propType)) && r.line != null && Number.isFinite(Number(r.line)))
+        .map(r => ({ line: Number(r.line), result: memoResult(ek, r.fighter, stat, String(r.platform).toLowerCase()) })));
+    }
+    const rec = sideRecord(postedMemo.get(k)!, side);
+    return rec.n ? rec : null;
+  };
 
   let winning = 0, losing = 0, close = 0, early = 0, logged = 0, lucky = 0, readyN = 0;
   // 685: WINNING has to survive every Challenger being judged at once.
@@ -29637,6 +29661,20 @@ function challengersHtml(
             : status === 'fail'
               ? 'Losing to the live lean. Drop it.'
               : 'Too close to call. Keep testing.';
+    // How simply taking its side did on the same stats and cards, once it has a record.
+    const base = D >= SHADOW_MIN_LEGS ? chalSideBase(diff.map(l => ({ card: l.ek, stat: l.c.stat, side: l.c.side, hit: l.hit })), sideRate) : null;
+    const baseRow = base ? (() => {
+      const sides = new Set(base.parts.map(x => x.side));
+      const stats = [...new Set(base.parts.map(x => STAT_LABEL[x.stat] || x.stat.toUpperCase()))];
+      const statList = stats.length > 1 ? `${stats.slice(0, -1).join(', ')} and ${stats[stats.length - 1]}` : stats[0];
+      const taking = sides.size === 1 ? `the ${[...sides][0]}` : 'its side';
+      const edge = base.edge > 0 ? `<b class="is-up">${base.edge} point${base.edge === 1 ? '' : 's'} better</b>` : base.edge < 0 ? `<b class="is-dn">${-base.edge} point${base.edge === -1 ? '' : 's'} worse</b>` : '<b>level with it</b>';
+      return `<div class="rsb-row rsb-base" title="How simply taking its side did on the same stats and cards: every posted line of each stat it called, on each card it called it, graded at that line. Each of its ${base.legs} legs counts its own card, stat and side, so the base is weighted like its legs. Better means it picked better legs than taking that side on everything.">
+        <span class="rsb-k">SAME SIDE</span>
+        <span class="rsb-v"><b>${Math.round(base.rate * 100)}%</b> <em>${base.lines} lines</em></span>
+        <span class="rsb-note">taking ${taking} on every posted ${statList} line on its ${base.cards} card${base.cards === 1 ? '' : 's'}, weighted like its legs${base.legs < D ? ` (${base.legs} of its ${D})` : ''} · it did ${edge}</span>
+      </div>`;
+    })() : '';
     const callRow = ready
       ? `<div class="rsb-row rsb-call" title="Track only, so it never promotes itself. With ${CHAL_READY_N}+ settled legs where it differs from the live lean, keeping, dropping or promoting it is your call. By third: its ${ready.cards} graded card${ready.cards === 1 ? '' : 's'} split in three by date, oldest first; green where it hit more than it missed.">
         <span class="rsb-k">YOUR CALL</span>
@@ -29688,6 +29726,7 @@ function challengersHtml(
         <div class="rsb-rows">
           <div class="rsb-row"><span class="rsb-k">BUILT ON</span><span class="rsb-v"><b class="is-gold">${spec.built}%</b></span><span class="rsb-note">${spec.builtNote}</span></div>
           ${callsRow}
+          ${baseRow}
           ${callRow}
         </div>
         <div class="rsb-strip">${strip}</div>
