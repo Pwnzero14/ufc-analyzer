@@ -15,6 +15,7 @@ export interface WhatsNewEntry {
 }
 
 export const WHATS_NEW: WhatsNewEntry[] = [
+  { id: '1008', date: '2026-11-28', title: 'Line Shop: the note on an empty table fits and leads somewhere', text: 'Line Shop hides gaps under 2.5 by default, so on a quiet card the table holds only a note. On the phone that note ran off the right edge, so its reset link was cut or out of sight, and in that default view reset led back to the same empty table. The note now fits the screen and stays in place when you swipe the table sideways. When smaller gaps exist it offers to show those fighters instead. With a stat or a book picked, reset still clears the filter.', where: 'Phone site › Data › Line shop · laptop ⋯ More › Line Shop' },
   {
     id: '1007', date: '2026-11-28', title: 'Fight Night: an optional final strike range',
     text: 'Open Final SS range below a live three-round matchup’s props to see a historical 80% range for each fighter with a Round 2 strike estimate. Quick finishes can land below it. It starts collapsed, stays open through refreshes if you open it, and leaves the strike count, pace, estimate and grading unchanged.',
