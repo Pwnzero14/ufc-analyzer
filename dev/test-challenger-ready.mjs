@@ -4,7 +4,7 @@
 // Run after `npm run build`:
 //   node dev/test-challenger-ready.mjs
 import assert from 'node:assert/strict';
-import { CHAL_READY_N, chalThirds, chalThirdAhead, chalReady, chalStatus, chalReadyStore, chalReadyLine, chalSettledRows } from '../dist/services/challenger-ready.js';
+import { CHAL_READY_N, chalThirds, chalThirdAhead, chalReady, chalStatus, chalReadyStore, chalReadyLine, chalSettledRows, chalBaseClause } from '../dist/services/challenger-ready.js';
 import { buildRecap, recapMarkdown, recapSig } from '../dist/services/card-recap.js';
 
 const DAY = 86_400_000;
@@ -57,6 +57,20 @@ assert.equal(chalSettledRows('nope'), 0);
 assert.equal(chalReadyLine(entry), 'BASE Demo → under (`demo-under`): 14–26 (35%) where it differs from the live lean, on 3 cards · by third 4/14, 4/13, 6/13, ahead in 0 of 3 · LOSING');
 assert.match(chalReadyLine({ ...entry, thirds: [{ h: 30, n: 40 }, { h: 0, n: 0 }, { h: 0, n: 0 }], cards: 1 }), /on 1 card · by third 30\/40, —, —/);
 
+// Its same-side base rides on the entry: the recap line gives it beside the record.
+const base = { rate: 0.412, edge: -6, lines: 608, legs: 40 };
+const based = { ...entry, base };
+assert.equal(chalReadyLine(based), `${chalReadyLine(entry)} · same side: taking its side on every posted line of its stats on its cards hit 41% (608 lines), so it did 6 points worse`);
+assert.equal(chalBaseClause({ ...base, edge: 1 }, 40), 'taking its side on every posted line of its stats on its cards hit 41% (608 lines), so it did 1 point better');
+assert.equal(chalBaseClause({ ...base, edge: 0, lines: 1 }, 40), 'taking its side on every posted line of its stats on its cards hit 41% (1 line), so it was level with it');
+assert.equal(chalBaseClause({ ...base, legs: 31 }, 40), 'taking its side on every posted line of its stats on its cards hit 41% (608 lines), so on the 31 of its 40 legs with a posted line it did 6 points worse', 'legs with no posted line are left out of the comparison');
+// A base that doesn't read drops out; its entry stays.
+const mixedStore = chalReadyStore({ v: 1, at: 5, settled: 6, list: [based, { ...entry, id: 'b-rate', base: { ...base, rate: 4.1 } }, { ...entry, id: 'b-legs', base: { ...base, legs: 41 } }, { ...entry, id: 'b-null', base: null }, { ...entry, id: 'b-none', base: { ...base, lines: 0 } }] });
+assert.deepEqual(mixedStore.list.map(e => e.id), ['demo-under', 'b-rate', 'b-legs', 'b-null', 'b-none']);
+assert.deepEqual(mixedStore.list[0].base, base, 'a good base is kept as saved');
+assert.ok(mixedStore.list.slice(1).every(e => !('base' in e)), 'a rate over 1, more legs than it has, null or no lines: no base');
+assert.equal(chalReadyLine(mixedStore.list[1]), chalReadyLine({ ...entry, id: 'b-rate' }), 'no base, no clause');
+
 // The card recap carries the list and says whether the count saw every settled result.
 const cardTs = T0 + 21 * DAY;
 const archive = [
@@ -71,10 +85,15 @@ const recapOf = (ready) => buildRecap({
 });
 const fresh = recapOf({ v: 1, at: cardTs + DAY, settled: 2, list: [entry] });
 assert.equal(fresh.ready.current, true, 'a count that saw both settled results is current');
-const md = recapMarkdown(fresh);
+const md = recapMarkdown(recapOf({ v: 1, at: cardTs + DAY, settled: 2, list: [based] }));
+assert.ok(md.includes(`  - ${chalReadyLine(based)}`), 'the recap line carries its same-side base');
+assert.match(md, /LOSING · same side: taking its side on every posted line of its stats on its cards hit 41% \(608 lines\), so it did 6 points worse/);
+assert.notEqual(recapSig(fresh), recapSig(recapOf({ v: 1, at: cardTs + DAY, settled: 2, list: [based] })), 'a new base rewrites the recap');
+const mdPlain = recapMarkdown(fresh);
+assert.ok(mdPlain.includes(`  - ${chalReadyLine(entry)}`) && !mdPlain.includes('same side'), 'a store from before the base: the line as it was');
 assert.match(md, /- ⚑ Ready for your call: tracked Challengers with 40\+ settled legs where they differ from the live lean, all cards \(counted by the laptop /);
-assert.ok(md.includes(`  - ${chalReadyLine(entry)}`), 'one line per ready Challenger');
-assert.ok(!md.includes('before this card'), 'no stale note on a current count');
+assert.ok(mdPlain.includes(`  - ${chalReadyLine(entry)}`), 'one line per ready Challenger');
+assert.ok(!md.includes('before the newest results'), 'no stale note on a current count');
 // Counted with the analyzer open for the first fight, then closed before the second settled.
 const stale = recapOf({ v: 1, at: cardTs, settled: 1, list: [entry] });
 assert.equal(stale.ready.current, false, 'a count taken while the card was still settling');
@@ -87,4 +106,4 @@ const old = recapOf(undefined);
 assert.equal(old.ready, null, 'a laptop on an older build saves no list');
 assert.ok(!recapMarkdown(old).includes('Ready for your call'));
 
-console.log('✓ challenger-ready: thirds, the 40-leg mark, the verdict, the saved list and the card recap');
+console.log('✓ challenger-ready: thirds, the 40-leg mark, the verdict, the saved list, its same-side base and the card recap');

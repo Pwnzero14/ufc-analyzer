@@ -4,7 +4,9 @@
 // settled legs where it differs from the live lean (the Promotion Board's 40),
 // Archive › Challengers marks it READY FOR YOUR CALL with that record and its record
 // by third of its cards. The laptop also saves the list (CHAL_READY_KEY) so the
-// morning-after card recap can list it for the grading. Display only: keeping,
+// morning-after card recap can list it for the grading, each with its same-side base
+// (services/challenger-base.ts): how taking its side on every posted line of its stats
+// on its cards did, the bar its card's SAME SIDE row shows. Display only: keeping,
 // dropping or promoting one is his call.
 // Pure: no storage, no DOM.
 
@@ -66,7 +68,16 @@ export function chalReady(legs: PromoLeg[], min: number = CHAL_READY_N): ChalRea
   return { h, n: legs.length, cards: new Set(legs.map(l => l.card)).size, thirds, ahead: thirds.filter(chalThirdAhead).length, through };
 }
 
-export interface ChalReadyEntry extends ChalReady { id: string; tag: string; title: string; status: ChalStatus }
+/** Its same-side base as its card's SAME SIDE row shows it (services/challenger-base.ts). */
+export interface ChalBaseSummary {
+  /** The base hit rate, 0 to 1. */
+  rate: number;
+  /** Its rate on the legs with a posted line, minus the base, in whole points. */
+  edge: number;
+  /** Posted lines graded, and its legs with a posted line to compare. */
+  lines: number; legs: number;
+}
+export interface ChalReadyEntry extends ChalReady { id: string; tag: string; title: string; status: ChalStatus; base?: ChalBaseSummary }
 export interface ChalReadyStore {
   v: 1;
   /** When the laptop counted it. */
@@ -91,12 +102,29 @@ export function chalReadyStore(raw: unknown): ChalReadyStore | null {
   if (!s || typeof s !== 'object' || s.v !== 1 || !Array.isArray(s.list)) return null;
   const rec = (x: unknown): x is ChalRec => !!x && typeof x === 'object' && Number.isFinite((x as ChalRec).h) && Number.isFinite((x as ChalRec).n);
   const list = s.list.filter((e): e is ChalReadyEntry => !!e && typeof e.id === 'string' && Number.isFinite(e.h) && Number(e.n) > 0
-    && Array.isArray(e.thirds) && e.thirds.length === 3 && e.thirds.every(rec) && e.status in CHAL_STATUS_LABEL);
+    && Array.isArray(e.thirds) && e.thirds.length === 3 && e.thirds.every(rec) && e.status in CHAL_STATUS_LABEL)
+    // A base that doesn't read drops out on its own; the entry stays.
+    .map(e => (e.base === undefined || chalBaseOk(e.base, e.n) ? e : (({ base: _drop, ...rest }) => rest)(e)));
   return { v: 1, at: Number(s.at) || 0, settled: Number(s.settled) || 0, list };
+}
+
+function chalBaseOk(b: unknown, n: number): b is ChalBaseSummary {
+  const x = b as ChalBaseSummary | null;
+  return !!x && typeof x === 'object' && Number.isFinite(x.rate) && x.rate >= 0 && x.rate <= 1 && Number.isFinite(x.edge)
+    && Number(x.lines) > 0 && Number(x.legs) > 0 && x.legs <= n;
+}
+
+/** Its same-side base for the recap line, e.g. "taking its side on every posted line of
+ *  its stats on its cards hit 41% (608 lines), so it did 6 points worse". */
+export function chalBaseClause(b: ChalBaseSummary, n: number): string {
+  const pts = (v: number) => `${v} point${v === 1 ? '' : 's'}`;
+  const did = b.edge > 0 ? `it did ${pts(b.edge)} better` : b.edge < 0 ? `it did ${pts(-b.edge)} worse` : 'it was level with it';
+  const on = b.legs < n ? ` on the ${b.legs} of its ${n} legs with a posted line` : '';
+  return `taking its side on every posted line of its stats on its cards hit ${Math.round(b.rate * 100)}% (${b.lines} line${b.lines === 1 ? '' : 's'}), so${on} ${did}`;
 }
 
 /** One line per ready Challenger, for the card recap. */
 export function chalReadyLine(e: ChalReadyEntry): string {
   const th = e.thirds.map(t => (t.n ? `${t.h}/${t.n}` : '—')).join(', ');
-  return `${e.tag ? `${e.tag} ` : ''}${e.title || e.id} (\`${e.id}\`): ${e.h}–${e.n - e.h} (${Math.round((e.h / e.n) * 100)}%) where it differs from the live lean, on ${e.cards} card${e.cards === 1 ? '' : 's'} · by third ${th}, ahead in ${e.ahead} of 3 · ${CHAL_STATUS_LABEL[e.status]}`;
+  return `${e.tag ? `${e.tag} ` : ''}${e.title || e.id} (\`${e.id}\`): ${e.h}–${e.n - e.h} (${Math.round((e.h / e.n) * 100)}%) where it differs from the live lean, on ${e.cards} card${e.cards === 1 ? '' : 's'} · by third ${th}, ahead in ${e.ahead} of 3 · ${CHAL_STATUS_LABEL[e.status]}${e.base ? ` · same side: ${chalBaseClause(e.base, e.n)}` : ''}`;
 }
