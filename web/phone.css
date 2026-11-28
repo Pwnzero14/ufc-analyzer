@@ -5215,3 +5215,10 @@ html.is-phone-web :is(.bp-edge-suspect, .bpv-flag) > .lic { margin-right: 5px; }
   html.is-phone-web:not(#_) #reportModal .rc-hero-tile::after { content: ""; order: 1; flex: 1 0 0; height: 0; margin-left: -8px; }
   html.is-phone-web:not(#_) #reportModal .rc-hero-tile > .rc-hero-sub { order: 2; margin-left: 0 !important; max-width: 100%; }
 }
+
+/* GLOW-UP 1024 — the Dossier's title on the phone: DOSSIER as a small gold label, the fighter's name on its own line. The title read "DOSSIER · Ian Machado Garry" in 19px Orbitron beside the Close, so on the phone it broke inside the name ("DOSSIER · Ian" over "Machado Garry", "DOSSIER · Israel" over "Adesanya"). DOSSIER and its icon now sit on the first line as an 11px label, like the tape index's TAPE INDEX, and the name takes the title's 19px on the line under it, so it only breaks between words when it is too long for one line. The separator dot is now its own span (analyzer.html) so the phone can drop it; the laptop still reads DOSSIER · name on one line. */
+@media (max-width: 700px) {
+  html.is-phone-web:not(#_) #dossierModal .modal-head #dossierTitle { font: 700 11px/1.3 'JetBrains Mono', monospace !important; letter-spacing: .16em !important; }
+  html.is-phone-web:not(#_) #dossierModal #dossierTitle > .ds-sep { display: none; }
+  html.is-phone-web:not(#_) #dossierModal #dossierName { display: block; margin-top: 6px; font: 700 19px/1.15 'Orbitron', 'Space Grotesk', sans-serif; letter-spacing: .04em; }
+}
