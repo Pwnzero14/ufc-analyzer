@@ -106,8 +106,8 @@ import { fdrPass, FDR_Q, promoWindow, promoSwitch, PROMO_SWITCH_CARDS, PROMO_SWI
 import type { PromoLeg } from './services/fdr.js';
 import { CHAL_READY_N, CHAL_READY_KEY, chalReady, chalStatus, chalThirdAhead, chalReadyStore, chalSettledRows } from './services/challenger-ready.js';
 import type { ChalReadyEntry, ChalReadyStore } from './services/challenger-ready.js';
-import { chalSideBase, sideRecord, CHAL_STAT_LABEL } from './services/challenger-base.js';
-import type { BaseSide } from './services/challenger-base.js';
+import { chalSideBase, sideRecord, CHAL_STAT_LABEL, chalStatLabel } from './services/challenger-base.js';
+import type { BaseSide, SideBase } from './services/challenger-base.js';
 import { readSeen, writeSeen, leanChanges, SEEN_STATS } from './services/lean-seen.js';
 import type { SeenFighter, SeenStore } from './services/lean-seen.js';
 import { leanHistories, stabilityRecord, flipCount, stabBucket } from './services/lean-stability.js';
@@ -27477,6 +27477,8 @@ function ruleScoreboardHtml(
   switchState: RuleSwitchState | null = null,
 ): { html: string; summary: string } {
   const { gradeLeg, cardDate } = makeLegGrader(rowsForEvent);
+  // The same-side base the Challengers use, each card, stat and side graded once.
+  const sideRate = makeSideRate(rowsForEvent);
 
   // One read per fighter and stat per card: the newest snapshot that has it.
   const graded = snapshotStatLeans(snapshots, rowsForEvent, keyOf);
@@ -27538,6 +27540,14 @@ function ruleScoreboardHtml(
     const statusLabel = ({ wait: 'WAITING', early: 'EARLY', on: 'ON TRACK', behind: 'BEHIND', fail: 'FAILING', off: 'SWITCHED OFF' } as Record<string, string>)[status];
     stand.push({ id: `rsb-r-${r.id}`, tag: `v${r.version}`, title: r.title, status, p: L.n ? L.p : null, h: L.h, n: L.n, mark: r.promise, floor: flipRule ? 50 : 52 });
     const side = flipRule ? MODEL_RULE_SIDE[r.id as ModelRuleId] : 'under';
+    // Beside the side it replaced, how taking its side on every posted line of its stat did
+    // on the cards it flipped legs on: a rule level with it rides a side, not a read.
+    const base = flipRule && r.stat && L.n >= RULE_MIN_LEGS
+      ? chalSideBase(live.map(l => ({ card: l.ek, stat: r.stat!, side, hit: l.hit })), sideRate)
+      : null;
+    const baseRow = base && r.stat
+      ? sameSideRowHtml(base, L.n, 'flipped legs', `How simply taking the ${side} did on the same stat and cards: every posted ${STAT_LABEL[r.stat] || r.stat.toUpperCase()} line on each card it flipped legs on, graded at that line, with each of its ${base.legs} flipped legs counting its own card. Better means its flips picked better legs than taking the ${side} on every line; level means it rides a side that did as well across the board.`)
+      : '';
     const offDate = sw?.changedAt ? shortDate(sw.changedAt.slice(0, 10)) : '';
     const verdict = status === 'off'
       ? `Switched itself off${offDate ? ` ${offDate}` : ''}: the ${side} hit ${sw!.h} of ${sw!.n} on its last ${sw!.cards} cards, no better than the side it replaced. Leans keep their own side; it is still graded and switches back on at ${RULE_SWITCH_ON_AT}%+.`
@@ -27597,6 +27607,7 @@ function ruleScoreboardHtml(
         <div class="rsb-rows">
           <div class="rsb-row"><span class="rsb-k">PROMISED</span><span class="rsb-v"><b class="is-gold">${r.promise}%</b></span><span class="rsb-note">${r.promiseNote}</span></div>
           ${statRow}
+          ${baseRow}
           ${flipRule ? (() => {
             const w = ruleWindow(live);
             // v99: short of 20 legs, the window is every card the rule has fired on, so
@@ -29409,6 +29420,21 @@ function makeSideRate(rowsForEvent: (key: string) => PropArchiveRecord[]): (ek: 
     return rec.n ? rec : null;
   };
 }
+/** The SAME SIDE row a Challenger or a flip rule shows once it has a record: how taking
+ *  its side on every posted line of its stats did on its cards (services/challenger-base.ts),
+ *  and how many points better or worse its own `D` legs did. */
+function sameSideRowHtml(base: SideBase, D: number, legsWord: string, title: string): string {
+  const sides = new Set(base.parts.map(x => x.side));
+  const stats = [...new Set(base.parts.map(x => chalStatLabel(x.stat)))];
+  const statList = stats.length > 1 ? `${stats.slice(0, -1).join(', ')} and ${stats[stats.length - 1]}` : stats[0];
+  const taking = sides.size === 1 ? `the ${[...sides][0]}` : 'its side';
+  const edge = base.edge > 0 ? `<b class="is-up">${base.edge} point${base.edge === 1 ? '' : 's'} better</b>` : base.edge < 0 ? `<b class="is-dn">${-base.edge} point${base.edge === -1 ? '' : 's'} worse</b>` : '<b>level with it</b>';
+  return `<div class="rsb-row rsb-base" title="${title}">
+        <span class="rsb-k">SAME SIDE</span>
+        <span class="rsb-v"><b>${Math.round(base.rate * 100)}%</b> <em>${base.lines} lines</em></span>
+        <span class="rsb-note">taking ${taking} on every posted ${statList} line on its ${base.cards} card${base.cards === 1 ? '' : 's'}, weighted like its ${legsWord}${base.legs < D ? ` (${base.legs} of its ${D})` : ''} · it did ${edge}</span>
+      </div>`;
+}
 /** 685: the Challengers that keep WINNING once all of them are judged together. */
 function challengerLuckGate(diff: Map<string, PromoLeg[]>): Set<string> {
   return fdrPass(SHADOW_CHALLENGERS.map(spec => {
@@ -29680,18 +29706,7 @@ function challengersHtml(
               : 'Too close to call. Keep testing.';
     // How simply taking its side did on the same stats and cards, once it has a record.
     const base = D >= SHADOW_MIN_LEGS ? chalSideBase(diff.map(l => ({ card: l.ek, stat: l.c.stat, side: l.c.side, hit: l.hit })), sideRate) : null;
-    const baseRow = base ? (() => {
-      const sides = new Set(base.parts.map(x => x.side));
-      const stats = [...new Set(base.parts.map(x => STAT_LABEL[x.stat] || x.stat.toUpperCase()))];
-      const statList = stats.length > 1 ? `${stats.slice(0, -1).join(', ')} and ${stats[stats.length - 1]}` : stats[0];
-      const taking = sides.size === 1 ? `the ${[...sides][0]}` : 'its side';
-      const edge = base.edge > 0 ? `<b class="is-up">${base.edge} point${base.edge === 1 ? '' : 's'} better</b>` : base.edge < 0 ? `<b class="is-dn">${-base.edge} point${base.edge === -1 ? '' : 's'} worse</b>` : '<b>level with it</b>';
-      return `<div class="rsb-row rsb-base" title="How simply taking its side did on the same stats and cards: every posted line of each stat it called, on each card it called it, graded at that line. Each of its ${base.legs} legs counts its own card, stat and side, so the base is weighted like its legs. Better means it picked better legs than taking that side on everything.">
-        <span class="rsb-k">SAME SIDE</span>
-        <span class="rsb-v"><b>${Math.round(base.rate * 100)}%</b> <em>${base.lines} lines</em></span>
-        <span class="rsb-note">taking ${taking} on every posted ${statList} line on its ${base.cards} card${base.cards === 1 ? '' : 's'}, weighted like its legs${base.legs < D ? ` (${base.legs} of its ${D})` : ''} · it did ${edge}</span>
-      </div>`;
-    })() : '';
+    const baseRow = base ? sameSideRowHtml(base, D, 'legs', `How simply taking its side did on the same stats and cards: every posted line of each stat it called, on each card it called it, graded at that line. Each of its ${base.legs} legs counts its own card, stat and side, so the base is weighted like its legs. Better means it picked better legs than taking that side on everything.`) : '';
     // Calling more than one stat: each stat's record beside that stat's own base.
     const partsRow = base && base.parts.length > 1 ? (() => {
       const better = base.parts.filter(p => p.edge > 0).length;
