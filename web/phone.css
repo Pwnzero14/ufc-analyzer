@@ -5144,3 +5144,8 @@ html.is-phone-web :is(.bp-edge-suspect, .bpv-flag) > .lic { margin-right: 5px; }
   html.is-phone-web:not(#_) #lineShopModal .ls-empty-msg > .ls-reset-inline { position: relative; font-size: inherit; }
   html.is-phone-web:not(#_) #lineShopModal .ls-empty-msg > .ls-reset-inline::after { content: ""; position: absolute; inset: -13px -12px; }
 }
+
+/* GLOW-UP 1009 — the window titles' line icons (analyzer.html). Line shopping diff and Head-to-head lay their title out as flex on the phone, which drops the space after the icon (3px left between the cart and LINE), so there the icon keeps an 8px gap, as the report card's does. */
+@media (max-width: 700px) {
+  html.is-phone-web:not(#_) .modal-overlay:is(#lineShopModal, #h2hModal) .modal-title > .lic { flex: none; margin-right: 8px; }
+}
