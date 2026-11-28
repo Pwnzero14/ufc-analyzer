@@ -5161,3 +5161,9 @@ html.is-phone-web :is(.bp-edge-suspect, .bpv-flag) > .lic { margin-right: 5px; }
     background: none !important; border-top: 0 !important; -webkit-backdrop-filter: none; backdrop-filter: none;
   }
 }
+
+/* GLOW-UP 1012 — the fighter tape window's ALL TAPE and ✕ CLOSE were 26px taps on the phone (the tape index's Close is in analyzer.html). Each is now 44px tall with a 12px label; the pair still sits above the title, right-aligned. */
+@media (max-width: 700px) {
+  html.is-phone-web:not(#_) #tapeModal .tix-headbtns > .modal-close-btn { height: 44px; min-height: 44px; padding: 0 14px; font-size: 12px; }
+  html.is-phone-web:not(#_) #tapeModal .tix-headbtns { gap: 8px; }
+}
