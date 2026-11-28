@@ -15,6 +15,7 @@ export interface WhatsNewEntry {
 }
 
 export const WHATS_NEW: WhatsNewEntry[] = [
+  { id: '1010', date: '2026-11-28', title: 'Tools: line icons in place of the last emoji', text: 'The last colour emoji inside windows are now drawn as line icons: Rule tester\'s ⚡ quick loads, ▶ RUN TEST, ▶ SCAN ALL PROPS and 📋 COPY FOR THE BRAIN, Card week\'s ▶ run button, Backups\' 🧹 DELETE, the tape window\'s 🔎 ALL TAPE and TAPE INDEX heading, and the Breakdowns inbox note with its 🔎 scout reads. Each icon takes its button\'s colour, like the report card\'s Copy and Download.', where: 'Rule tester · Card week · Backups · Tape · Breakdowns' },
   {
     id: '#605', date: '2026-11-28', title: 'Card grading: how each flip rule is doing',
     text: 'The flip rules change picks every card, but the morning-after card recap and the card note never mentioned them, so a rule that was failing or only riding its side showed only on the Rule Scoreboard. When the laptop reads the settled record, it now also saves each flip rule’s record the way the Rule Scoreboard grades it: how its side has hit since it shipped and the status that gives, its legs card by card, its switch and its same-side base. The recap lists them with ⚠ on any rule that is FAILING, switched off, or worse than taking its side on every posted line of its stat on its cards, and the card grading writes a Flip rules line in the card note and asks you about each flagged one. No rule, switch or pick changes.',

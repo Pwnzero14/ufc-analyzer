@@ -16672,7 +16672,7 @@ function trustSlipsStripHtml(fighters: AnalyzerFighter[], data: { log: TsLog; re
       : '';
     return `<div class="ts-book"><div class="ts-bh"><span class="ts-bk">${esc(bookLbl.toUpperCase())}</span>${b.best ? `<span class="ts-best" title="The size with the best expected return on this book">BEST ${b.best}-PICK</span>` : '<span class="ts-best is-none" title="No size on this book returns more than it costs at these chances">NO EDGE</span>'}</div><div class="ts-legs">${legs}</div>${swapHtml}<div class="ts-sizes">${sizes}</div></div>`;
   }).join('');
-  return `<section class="lk-strip ts-strip" aria-label="Trust slips"><div class="lk-head"><span class="lk-title">${LINE_ICON.ticket} TRUST SLIPS</span><span class="lk-ev">ONE LEG PER FIGHT · LEARNED CONFIDENCE</span>${recTxt}</div><div class="ts-grid">${cards}</div>${_tsSkipped.length ? `<div class="ts-skip" title="Line Watch: every book pulled every line for one corner of these fights, so they may be off. The next legs moved up.">${LINE_ICON.warn} LEFT OUT, LINES PULLED: ${_tsSkipped.map(esc).join(' · ')}</div>` : ''}<details class="lk-foot lk-how"><summary>How this works</summary><div class="lk-how-body">Each book's legs ranked by TRUST, the learned confidence behind the locks (R1 SS, TD and FP; PrizePicks FP isn't on its scale), one leg per fight so no two ride on the same bout. A 2-pick is legs 1 and 2, a 3-pick legs 1 to 3. "Cash" is the chance every leg hits, with TRUST pulled a little toward 50% because it runs high at the top. Gold: the best size on that book. A fight whose lines every book pulled is left out; one where books are pulling some lines gets ⚠ SHAKY and a leg to swap in. The lean's own side only; check the line in the book before you enter.</div></details></section>`;
+  return `<section class="lk-strip ts-strip" aria-label="Trust slips"><div class="lk-head"><span class="lk-title">${LINE_ICON.ticket} TRUST SLIPS</span><span class="lk-ev">ONE LEG PER FIGHT · LEARNED CONFIDENCE</span>${recTxt}</div><div class="ts-grid">${cards}</div>${_tsSkipped.length ? `<div class="ts-skip" title="Line Watch: every book pulled every line for one corner of these fights, so they may be off. The next legs moved up.">${LINE_ICON.warn} LEFT OUT, LINES PULLED: ${_tsSkipped.map(esc).join(' · ')}</div>` : ''}<details class="lk-foot lk-how"><summary>How this works</summary><div class="lk-how-body">Each book's legs ranked by TRUST, the learned confidence behind the locks (R1 SS, TD and FP; PrizePicks FP isn't on its scale), one leg per fight so no two ride on the same bout. A 2-pick is legs 1 and 2, a 3-pick legs 1 to 3. "Cash" is the chance every leg hits, with TRUST pulled a little toward 50% because it runs high at the top. Gold: the best size on that book. A fight whose lines every book pulled is left out; one where books are pulling some lines gets ${LINE_ICON.warn} SHAKY and a leg to swap in. The lean's own side only; check the line in the book before you enter.</div></details></section>`;
 }
 
 // 765c — 🧭 TRUST CHECK: the leans' TRUST graded card by card, by band, against what the
@@ -28801,7 +28801,7 @@ function inboxNoteHtml(): string {
   const event = common.join(' ');
   const fights = raw.map(r => (event ? r.slice(event.length).trim() : r) || r);
   const more = x.fresh.length > 6 ? `<i class="inbox-more">+${x.fresh.length - 6} more</i>` : '';
-  return `<p class="inbox-note">📥 <b>${x.fresh.length} new FightingStats report${x.fresh.length === 1 ? '' : 's'}</b> in <code>${esc(x.dir)}/</code>. Tell Claude <b>add the scouting</b> to put them in the brain (fighter notes, card note) and turn them into 🔎 scout reads.<small class="inbox-list">${event ? `<b class="inbox-ev">${esc(event)}</b>` : ''}${fights.map(n => `<i>${esc(n)}</i>`).join('')}${more}</small></p>`;
+  return `<p class="inbox-note">${LINE_ICON.inbox} <b>${x.fresh.length} new FightingStats report${x.fresh.length === 1 ? '' : 's'}</b> in <code>${esc(x.dir)}/</code>. Tell Claude <b>add the scouting</b> to put them in the brain (fighter notes, card note) and turn them into ${SCOUT_MARK} scout reads.<small class="inbox-list">${event ? `<b class="inbox-ev">${esc(event)}</b>` : ''}${fights.map(n => `<i>${esc(n)}</i>`).join('')}${more}</small></p>`;
 }
 /** The ⋯ More › 🎙 Breakdowns item shows how many reports are waiting. */
 function paintInboxBadge(): void {
@@ -47894,6 +47894,9 @@ const LINE_ICON = {
   warn: '<svg class="lic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.8 21.2 19.8H2.8z"/><path d="M12 10v4.6M12 17.3v.01"/></svg>',
   // 951: the tape's film marks (▶ renders as a colour emoji on some phones)
   play: '<svg class="lic lic-play" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5z" fill="currentColor"/></svg>',
+  // GLOW-UP 1010: the report card's copy mark and the ⋯ More bin, for buttons the code labels
+  copy: '<svg class="lic" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4.5H5.5v16h13v-16H16"/><path d="M8.5 3h7v3h-7zM9 11h6M9 14.5h6M9 18h3.5"/></svg>',
+  trash: '<svg class="lic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16"/><path d="M9 7V4h6v3"/><path d="M6 7l1 13h10l1-13"/><path d="M10 11v5M14 11v5"/></svg>',
   // 952: AI Best Picks' pairing marks (↔ ⬇ ↕ can render as colour emoji on some phones)
   arrowsH: '<svg class="lic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 12h17M7.5 8l-4 4 4 4M16.5 8l4 4-4 4"/></svg>',
   arrowDown: '<svg class="lic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4.5v15M6.5 14l5.5 5.5 5.5-5.5"/></svg>',
@@ -52336,9 +52339,9 @@ function paintCardWeek(): void {
     const busy = _cardWeekRun != null;
     run.disabled = busy || !_cw.canRun;
     const done = CARD_WEEK_STEPS.filter(s => _cw.rows[s.id].st === 'done').length;
-    run.textContent = busy ? '⏳ RUNNING…' : done === CARD_WEEK_STEPS.length ? '✓ ALL DONE'
-      : document.documentElement.classList.contains('is-phone-web') ? '▶ RUN ON LAPTOP'
-      : done ? '▶ RUN THE REST' : '▶ RUN CARD WEEK';
+    // GLOW-UP 1010: drawn hourglass and play marks in place of ⏳ ▶ (colour emoji on an iPhone)
+    run.innerHTML = busy ? `${LINE_ICON.hourglass} RUNNING…` : done === CARD_WEEK_STEPS.length ? '✓ ALL DONE'
+      : `${LINE_ICON.play} ${document.documentElement.classList.contains('is-phone-web') ? 'RUN ON LAPTOP' : done ? 'RUN THE REST' : 'RUN CARD WEEK'}`;
   }
 }
 
@@ -52973,7 +52976,7 @@ function paintBreakdowns(): void {
   else if (doc && newer.length) next = `${newer.length} new breakdown${newer.length === 1 ? '' : 's'} since these notes. Tell Claude to ${ask} again to add ${newer.length === 1 ? 'it' : 'them'}${fnIsPhone() ? ' (if you already did, the new notes reach the phone with the laptop\u2019s next sync, within about 15 minutes)' : ''}.`;
   const srcNames = Object.fromEntries((doc?.sources || []).map(s => [s.id, s.name]));
   const fights = doc ? doc.fights.map(f => bdFightHtml(f, srcNames, scoutSourceName(doc))).join('') : '';
-  const made = doc ? `<p class="bd-made">Notes from ${doc.sources.map(s => bdEsc(s.name)).join(', ')} · written ${bdEsc(new Date(doc.at).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }))}. The stat calls are read from what each analyst said, and they're tracked against results before they count for anything.${doc.fights.some(f => Array.isArray(f.scout) && f.scout.length) ? ` The 🔎 reads are from ${bdEsc(scoutSourceName(doc))}${doc.scoutSource?.asOf ? ` (as of ${bdEsc(doc.scoutSource.asOf)})` : ''}, and those do move the model: +${SCOUT_AGREE_CONF} confidence on a lean that agrees, −${SCOUT_AGAINST_CONF} on one that doesn't.` : ''}</p>` : '';
+  const made = doc ? `<p class="bd-made">Notes from ${doc.sources.map(s => bdEsc(s.name)).join(', ')} · written ${bdEsc(new Date(doc.at).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }))}. The stat calls are read from what each analyst said, and they're tracked against results before they count for anything.${doc.fights.some(f => Array.isArray(f.scout) && f.scout.length) ? ` The ${SCOUT_MARK} reads are from ${bdEsc(scoutSourceName(doc))}${doc.scoutSource?.asOf ? ` (as of ${bdEsc(doc.scoutSource.asOf)})` : ''}, and those do move the model: +${SCOUT_AGREE_CONF} confidence on a lean that agrees, −${SCOUT_AGAINST_CONF} on one that doesn't.` : ''}</p>` : '';
   body.innerHTML = `${inboxNoteHtml()}${recapNoteHtml(_recapMeta)}${next ? `<p class="bd-next">${next}</p>` : ''}${doc || Object.keys(_bdLeanStore).length ? bdLeansHtml() : ''}${_scLeans.length || Object.keys(_scStore).length ? scoutLeansHtml() : ''}${made}${fights}`;
   // The fight a chip opened stays marked while the window is open; it scrolls into view once.
   if (_bdFocus) {
@@ -53565,6 +53568,9 @@ const RS_VERDICT: Record<ReasonRow['verdict'], [string, string]> = {
 // GLOW-UP 964: a reason's leading emoji (🔎 scout read, ⚡ short notice,
 // 🔥 hot streak, ❄️ cold streak) is drawn as a line icon where the reason is
 // shown as HTML. The text itself keeps the emoji for titles and plain text.
+/** GLOW-UP 1010: the scout-read mark where text names the reads (the Breakdowns notes), drawn like a reason's 🔎 lead. */
+const SCOUT_MARK = LINE_ICON.search.replace('class="lic"', 'class="lic rs-lead rs-scout"');
+
 function reasonLeadHtml(text: string): string {
   const m = /^(🔎|⚡|🔥|❄️?) /u.exec(text);
   if (!m) return text;
@@ -53735,7 +53741,7 @@ function minerSectionHtml(): string {
   const phone = fnIsPhone();
   const rec = (r: { hit: number; miss: number }): string => `${r.hit}–${r.miss} <i>${r.hit + r.miss ? Math.round(mineRate(r) * 100) : 0}%</i>`;
   const intro = `<div class="promo-note">Once a day the laptop searches every settled card for FP, SS and TD rules (one or two conditions from the 🧪 Rule tester's fields, lines and since 659 fighter facts like layoff, streak or a KO loss last time, or the model leaning the other way). A rule has to win on the older cards (<b>${MINE_MIN_TRAIN}+</b> plays, <b>${Math.round(MINE_MIN_RATE * 100)}%+</b>, 6+ points over the side alone) and then again on the newest quarter of the cards, which the search never saw (<b>${MINE_MIN_TEST}+</b> plays, ${Math.round(MINE_MIN_RATE * 100)}%+). A survivor is also run through the 🧪 Rule tester's walk-forward (its numbers refit on the cards before each card) and is adopted only when it stays ahead of the side alone there too. The best survivors become Challengers (up to ${MINED_MAX}): they log live calls and earn a promotion like any other.</div>`;
-  if (!m) return `${intro}<p class="tape-none">${phone ? 'The laptop runs the miner.' : 'Not run yet.'}</p>${phone ? '' : '<div class="rt-row rt-go"><button type="button" class="rt-btn" data-miner-run>▶ RUN NOW</button></div>'}`;
+  if (!m) return `${intro}<p class="tape-none">${phone ? 'The laptop runs the miner.' : 'Not run yet.'}</p>${phone ? '' : `<div class="rt-row rt-go"><button type="button" class="rt-btn" data-miner-run>${LINE_ICON.play} RUN NOW</button></div>`}`;
   const r = m.run;
   const sum = `<div class="vsb-tiles"><div class="vsb-tile" title="Settled cards searched; the newest ${r.testCards} were held out."><span>CARDS</span><b>${r.cards}</b><em>${r.trainCards} searched · ${r.testCards} held out</em></div><div class="vsb-tile" title="Rules tried on the older cards."><span>TRIED</span><b>${r.tried}</b><em>${r.found} won on the older cards</em></div><div class="vsb-tile you" title="Rules that also won on the held-out newest cards."><span>HELD UP</span><b>${r.kept.length}</b><em>${m.adopted.length} adopted as Challengers</em></div></div>`;
   // 863: on the laptop the held-out bar carries a tick at the side alone, and EDGE is the gap between them.
@@ -53758,7 +53764,7 @@ function minerSectionHtml(): string {
   const waiting = r.kept.filter(k => !m.adopted.some(a => a.id === k.id) && !m.dropped.includes(k.id));
   const wt = waiting.length ? `<div class="mine-h">ALSO HELD UP</div><div class="promo-list">${head}${waiting.map(x => row(x, false)).join('')}</div>` : '';
   const when = new Date(m.at).toLocaleString([], { weekday: 'short', hour: 'numeric', minute: '2-digit' });
-  return `<div class="promo-top">${intro}${sum}</div>${ad}${wt}<div class="vsm-foot">Last run ${when}.${phone ? '' : ' <button type="button" class="rt-btn rt-copy" data-miner-run>▶ RUN NOW</button>'}</div>`;
+  return `<div class="promo-top">${intro}${sum}</div>${ad}${wt}<div class="vsm-foot">Last run ${when}.${phone ? '' : ` <button type="button" class="rt-btn rt-copy" data-miner-run>${LINE_ICON.play} RUN NOW</button>`}</div>`;
 }
 
 // ── GLOW-UP 648 · 🧪 RULE TESTER (services/rule-test.ts) ──────────────────────
@@ -53851,14 +53857,14 @@ function rtFormHtml(r: RtRule): string {
   const seg = (name: string, items: Array<[string, string]>, cur: string, cls = ''): string =>
     `<div class="rt-seg ${cls}" data-rt-seg="${name}" role="radiogroup">${items.map(([v, l]) => `<button type="button" class="rt-opt${v === cur ? ' on' : ''}" data-v="${v}" role="radio" aria-checked="${v === cur}">${l}</button>`).join('')}</div>`;
   const cond = (i: number): string => rtSlotHtml(i, r.conds[i]);
-  return `${rtCardHtml()}<div class="rt-presets"><span class="rt-cap">QUICK LOAD</span>${RT_PRESETS.map(([l], i) => `<button type="button" class="rt-preset" data-rt-preset="${i}">⚡ ${tpEsc(l)}</button>`).join('')}</div>
+  return `${rtCardHtml()}<div class="rt-presets"><span class="rt-cap">QUICK LOAD</span>${RT_PRESETS.map(([l], i) => `<button type="button" class="rt-preset" data-rt-preset="${i}">${LINE_ICON.bolt} ${tpEsc(l)}</button>`).join('')}</div>
     <div id="rtSavedRow">${rtSavedHtml()}</div>
     <div class="rt-console">
       <div class="rt-block"><span class="rt-cap">BET</span>${seg('stat', RT_SEG_STATS, r.stat, 'rt-seg-stat')}${seg('side', [['over', '▲ OVER'], ['under', '▼ UNDER']], r.side, 'rt-seg-side')}</div>
       <div class="rt-block rt-block-conds"><span class="rt-cap">WHEN</span><div class="rt-slots">${[0, 1, 2].map(cond).join('')}</div></div>
       <div class="rt-block"><span class="rt-cap">MODEL</span>${seg('model', [['any', 'ANY'], ['same', 'WITH IT'], ['against', 'AGAINST'], ['none', 'NO LEAN']], r.model, 'rt-seg-model')}<label class="rt-conf"><span>MIN CONF</span><input data-rt="conf" type="number" inputmode="numeric" step="1" min="0" max="100" value="${r.minConf ?? ''}" placeholder="any"></label></div>
       <div class="rt-block rt-block-lines"><span class="rt-cap">LINES</span>${seg('book', [['', 'ALL BOOKS'], ...RT_BOOKS], (r.book !== undefined ? r.book : _rtFilter.book) || '', 'rt-seg-book')}${seg('since', [['all', 'ALL CARDS'], ['last10', 'LAST 10 CARDS']], (r.since !== undefined && r.since ? r.since : _rtFilter.since), 'rt-seg-since')}</div>
-      <div class="rt-actions"><button type="button" class="rt-run" data-rt-run>▶ RUN TEST</button><button type="button" class="rt-copy" data-rt-save${_rtLast ? '' : ' disabled'}>★ SAVE</button><button type="button" class="rt-copy" data-rt-copy${_rtLast ? '' : ' disabled'}>📋 COPY FOR THE BRAIN</button></div>
+      <div class="rt-actions"><button type="button" class="rt-run" data-rt-run>${LINE_ICON.play} RUN TEST</button><button type="button" class="rt-copy" data-rt-save${_rtLast ? '' : ' disabled'}>★ SAVE</button><button type="button" class="rt-copy" data-rt-copy${_rtLast ? '' : ' disabled'}>${LINE_ICON.copy} COPY FOR THE BRAIN</button></div>
     </div>`;
 }
 // ── PASS 780 · THIS CARD ─────────────────────────────────────────────────────
@@ -53997,7 +54003,7 @@ function rtCardHtml(): string {
     : _rtCardLoaded
       ? `<div class="rt-card-note">Loaded <b>${tpEsc(_rtCardLoaded)}</b>. Each condition is his number, pointing the way he sits from the typical prop. Change or clear any of them.</div>`
       : '<div class="rt-card-note">Pick a fight, then a prop. It loads that bet with the fighter’s own numbers and runs it. SCAN runs every prop at once; COMBO pairs two.</div>';
-  const acts = `<span class="rt-card-acts"><button type="button" class="rt-card-btn" data-rt-scan-all title="Run every prop on the card with the conditions a tap fills, in one table">▶ SCAN ALL PROPS</button><button type="button" class="rt-card-btn combo${_rtCombo.on ? ' on' : ''}" data-rt-combo aria-pressed="${_rtCombo.on}" title="Pick two props and see how often they hit together">⚭ COMBO</button></span>`;
+  const acts = `<span class="rt-card-acts"><button type="button" class="rt-card-btn" data-rt-scan-all title="Run every prop on the card with the conditions a tap fills, in one table">${LINE_ICON.play} SCAN ALL PROPS</button><button type="button" class="rt-card-btn combo${_rtCombo.on ? ' on' : ''}" data-rt-combo aria-pressed="${_rtCombo.on}" title="Pick two props and see how often they hit together">⚭ COMBO</button></span>`;
   return `<div class="rt-card${_rtCombo.on ? ' is-combo' : ''}" id="rtCard"><div class="rt-card-head"><span class="rt-cap">THIS CARD</span><span class="rt-card-ev">${tpEsc(upcomingEventName || 'Upcoming card')}</span><span class="rt-card-n">${fights.length} fight${fights.length === 1 ? '' : 's'}</span>${acts}</div><div class="rt-ftabs" role="tablist" aria-label="Fights on this card">${tabs}</div><div class="rt-fight">${corner(fx.a, 'a')}<span class="rt-vs" aria-hidden="true">VS</span>${corner(fx.b, 'b')}</div>${ft}${note}</div>`;
 }
 // ── 781 · fill a picked field with his number ────────────────────────────────
@@ -54536,7 +54542,7 @@ function bindRuleTester(): void {
       const { rule, res } = _rtLast;
       const pct = (h: number, m: number): string => (h + m ? ` (${Math.round((h / (h + m)) * 100)}%)` : '');
       const line = `Rule test ${new Date().toISOString().slice(0, 10)} (UFC Analyzer 🧪): ${ruleText(rule)} → ${res.hit}–${res.miss}${pct(res.hit, res.miss)}${res.push ? `, ${res.push} push${res.push === 1 ? '' : 'es'}` : ''}, ${res.cards} cards; the side alone ${res.base.hit}–${res.base.miss}${pct(res.base.hit, res.base.miss)} (${res.gap > 0 ? '+' : ''}${res.gap} pts). Verdict: ${RT_SIDE[res.side][0]}.`;
-      navigator.clipboard.writeText(line).then(() => { cp.textContent = '✓ COPIED'; setTimeout(() => { cp.textContent = '📋 COPY FOR THE BRAIN'; }, 1600); }).catch(() => showToast(line));
+      navigator.clipboard.writeText(line).then(() => { cp.textContent = '✓ COPIED'; setTimeout(() => { cp.innerHTML = `${LINE_ICON.copy} COPY FOR THE BRAIN`; }, 1600); }).catch(() => showToast(line));
     }
   });
   form?.addEventListener('change', (e) => {
@@ -56305,7 +56311,7 @@ async function paintBackupTidy(): Promise<void> {
   const rows = [...plan.keep.map(f => ({ f, why: f.why })), ...plan.remove.map(f => ({ f, why: '' }))].sort((a, b) => b.f.at - a.f.at);
   list.innerHTML = all ? rows.map(({ f, why }) => `<div class="bt-row${why ? '' : ' is-drop'}"><span class="bt-when">${when(f.at)}</span><span class="bt-name" title="${esc(f.name)}">${esc(f.name)}</span><span class="bt-size">${fmtBytes(f.bytes)}</span>${why ? `<u class="fn-st done">${esc(why)}</u>` : '<u class="fn-st dead">DELETE</u>'}</div>`).join('')
     : '<div class="fn-empty">No backups found in Downloads.</div>';
-  if (run) { run.hidden = !plan.remove.length; run.disabled = false; run.textContent = `🧹 DELETE ${plan.remove.length} (${fmtBytes(freed)})`; }
+  if (run) { run.hidden = !plan.remove.length; run.disabled = false; run.innerHTML = `${LINE_ICON.trash} DELETE ${plan.remove.length} (${fmtBytes(freed)})`; }
   if (msg) msg.textContent = plan.remove.length
     ? `Keeps ${plan.keep.length}: the newest of each kind, the last two days, and the last one before each card.`
     : set.lastAt ? `Nothing to delete. Last tidy ${cardWeekAgo(set.lastAt)} deleted ${set.lastRemoved || 0} (${fmtBytes(set.lastBytes || 0)}).` : 'Nothing to delete.';
@@ -56326,7 +56332,7 @@ function bindBackupTidy(): void {
   document.getElementById('backupTidyRunBtn')?.addEventListener('click', async () => {
     const run = document.getElementById('backupTidyRunBtn') as HTMLButtonElement | null;
     if (!_btPlan?.remove.length || !run) return;
-    run.disabled = true; run.textContent = '⏳ DELETING…';
+    run.disabled = true; run.innerHTML = `${LINE_ICON.hourglass} DELETING…`;
     const { removed, bytes } = await runBackupTidy(_btPlan);
     showToast(`🧹 Deleted ${removed} old backup${removed === 1 ? '' : 's'} (${fmtBytes(bytes)}).`, 6000);
     await paintBackupTidy();
