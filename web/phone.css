@@ -5093,3 +5093,13 @@ html.is-phone-web :is(.bp-edge-suspect, .bpv-flag) > .lic { margin-right: 5px; }
   html.is-phone-web:not(#_):not(#__) #fightNightModal { bottom: calc(43px + env(safe-area-inset-bottom, 0px)) !important; }
   html.is-phone-web:not(#_) body > #phoneSyncPill { bottom: calc(58px + env(safe-area-inset-bottom)); }
 }
+/* GLOW-UP 1000 — the phone's slip tiles line up. Each Trust Slips book shows its sizes as three tiles (2-PICK, 3-PICK, 4-PICK), and your usual size had " ·YOU" after its label. On a phone 360–393px wide a tile is 84–95px across, so that label took two lines ("2-PICK", then "·YOU") and pushed the tile's payout, cash chance and return 9px below the other two tiles'. YOU is now a small blue tag on its own line under the label, and the other tiles in that book keep that line empty, so the three payouts sit on one line at every width. A book with a usual size is 4px taller at 360–393px and 16px taller at 430px, where the old label fit on one line. Books without a usual size don't change. */
+@media (max-width: 700px) {
+  html.is-phone-web:not(#_) .ts-sizes:has(> .ts-size.is-usual) > .ts-size > em::after {
+    content: "\00a0"; display: block; width: fit-content; margin: 3px auto 0; padding: 2px 5px;
+    font-size: 9px; line-height: 1; letter-spacing: .16em; visibility: hidden;
+  }
+  html.is-phone-web:not(#_) .ts-sizes:has(> .ts-size.is-usual) > .ts-size.is-usual > em::after {
+    content: "YOU"; visibility: visible; color: var(--blue); background: rgba(86,195,255,.12); box-shadow: inset 0 0 0 1px rgba(86,195,255,.35);
+  }
+}
