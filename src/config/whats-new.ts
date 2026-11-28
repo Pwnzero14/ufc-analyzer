@@ -15,6 +15,11 @@ export interface WhatsNewEntry {
 }
 
 export const WHATS_NEW: WhatsNewEntry[] = [
+  {
+    id: '#619', date: '2026-11-28', title: 'Card grading: the picks each flip rule made',
+    text: 'The morning-after card recap gave each flip rule’s record on the card, such as 1 of 3, but not which picks made it. Under each rule it now lists the leans the rule flipped on that card, each with its line and result, marks the ones that were on the Best Picks board, and lists the leans a switched-off rule would have flipped. A board miss that a rule made now says which rule, so the card note puts that lesson on the rule, not on the model’s read of the fighter. No rule, switch or pick changes.',
+    where: 'Morning-after card recap and card note › Flip rules',
+  },
   { id: '1019', date: '2026-11-28', title: 'TD tab: matchup math and defence against wrestlers', text: 'TD HISTORY adds a MATCHUP row: the fighter\u2019s takedown attempts a fight times the share of attempts this opponent lets through (pulled toward the UFC\u2019s 38% when the sample is thin), giving the takedowns to expect against the line, green above it and red below. TD ALLOWED BY adds a VS row that splits defence into WRESTLERS (opponents who average 4+ takedown attempts a UFC fight, the top quarter) and OTHERS, so a perfect defence built on strikers who never shot shows as untested. Two track-only Challengers grade the attempts read each card: TD over when attempts say the line plus 1 or more, and TD under on 0.5 lines when attempts say under half a takedown (83% of 58 on past posted lines). No lean, line or pick changes.', where: 'Fight Board > open fight > TD' },
   {
     id: '#612', date: '2026-11-28', title: 'Flipped picks: the rule’s live record beside its reason',
