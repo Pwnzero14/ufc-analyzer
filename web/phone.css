@@ -5208,3 +5208,10 @@ html.is-phone-web :is(.bp-edge-suspect, .bpv-flag) > .lic { margin-right: 5px; }
   html.is-phone-web:not(#_) #tapeModal .modal-head > .tix-headbtns { order: 1; margin-left: auto; }
   html.is-phone-web:not(#_) #tapeModal #tapeSub { order: 2; flex: 1 1 100%; min-width: 0; text-wrap: balance; }
 }
+
+/* GLOW-UP 1023 — the report card's hero tiles on the phone: each tile's note shows in full. A tile is one row (ACTIONABLE, the number, then a pill note at the right), and the pill was cut with an ellipsis when it didn't fit: "still loading — reopen in a mo…" at 393px and 360px, and TOP PICK's fighter and side when the name is long ("Sharabutdin Magomedov · UNDER"). The pill now drops to its own line under the label, in full, when it doesn't fit beside the number, and stays at the right when it does. An empty spacer between the number and the pill does the pushing (the tile draws no ::after), so the tile needs no new markup; the meter along its foot is positioned, so it stays at the bottom. */
+@media (max-width: 700px) {
+  html.is-phone-web:not(#_) #reportModal .rc-hero-tile { flex-wrap: wrap; }
+  html.is-phone-web:not(#_) #reportModal .rc-hero-tile::after { content: ""; order: 1; flex: 1 0 0; height: 0; margin-left: -8px; }
+  html.is-phone-web:not(#_) #reportModal .rc-hero-tile > .rc-hero-sub { order: 2; margin-left: 0 !important; max-width: 100%; }
+}
