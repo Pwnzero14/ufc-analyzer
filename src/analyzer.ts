@@ -55902,6 +55902,8 @@ function fnFixesHtml(): string {
 /** 658: the footer, about the grading: how recently it checked and what it does. */
 function fnFootText(st: FightNightState, phase: FnPhase): { text: string; warn: boolean } {
   const now = Date.now();
+  // GLOW-UP 1005: the button's name never splits across two lines of the footer (it broke after the ⚡)
+  const gradeNow = '⚡\u00a0GRADE\u00a0NOW';
   const liveNow = phase === 'pre' || phase === 'on';
   const ago = (ms: number): string => `${fnAgo(ms)}${ms < 60_000 ? '' : ' ago'}`;
   if (fnIsPhone()) {
@@ -55912,15 +55914,15 @@ function fnFootText(st: FightNightState, phase: FnPhase): { text: string; warn: 
     const synced = Date.parse(fnPhone()?.syncedAt?.() || '') || 0;
     if (!_fnFromPhoneFeed && liveNow && synced && now - synced < 15 * 60_000) return { text: `From your laptop's sync ${ago(now - synced)}. Each fight grades about a minute after UFCStats posts its result.`, warn: false };
     if (!_fnFromPhoneFeed) return liveNow
-      ? { text: 'No live update from your laptop yet; this is your last sync. ⚡ GRADE NOW asks it to check (Chrome has to be open there).', warn: true }
+      ? { text: `No live update from your laptop yet; this is your last sync. ${gradeNow} asks it to check (Chrome has to be open there).`, warn: true }
       : { text: 'From your last sync. Live grading comes from your laptop on card day, if Chrome is open there.', warn: false };
     const age = now - st.at;
     if (!liveNow) return { text: `From your laptop ${ago(age)}.`, warn: false };
-    if (age > 15 * 60_000) return { text: `Your laptop last checked ${ago(age)}, longer than it should. It may be asleep, or Chrome is closed there. ⚡ GRADE NOW asks it to check.`, warn: true };
+    if (age > 15 * 60_000) return { text: `Your laptop last checked ${ago(age)}, longer than it should. It may be asleep, or Chrome is closed there. ${gradeNow} asks it to check.`, warn: true };
     return { text: `Laptop checked ${ago(age)}. Each fight grades about a minute after UFCStats posts its result.`, warn: false };
   }
   if (!liveNow) return { text: phase === 'over' ? 'Every fight has a result.' : 'On card day each fight grades about a minute after UFCStats posts its result.', warn: false };
-  if (_fnWatch && _fnWatch.next == null) return { text: "Live grading isn't running (an update can stop it; it comes back within a minute). ⚡ GRADE NOW turns it on now.", warn: true };
+  if (_fnWatch && _fnWatch.next == null) return { text: `Live grading isn't running (an update can stop it; it comes back within a minute). ${gradeNow} turns it on now.`, warn: true };
   const next = _fnWatch?.next ? ` Next full check ${fnClock(_fnWatch.next).slice(1)}.` : '';
   return { text: `Live grading is on: each fight grades about a minute after UFCStats posts its result, with a full check every 5 minutes.${next}`, warn: false };
 }

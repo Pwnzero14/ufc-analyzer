@@ -5129,3 +5129,9 @@ html.is-phone-web :is(.bp-edge-suspect, .bpv-flag) > .lic { margin-right: 5px; }
   html.is-phone-web:not(#_) .lgr-toolbar > .lgr-search-wrap { flex: 1 1 0; min-width: 0; }
   html.is-phone-web:not(#_) .lgr-toolbar > .lgr-search-wrap > .lgr-search { flex: 1 1 auto; width: auto; min-width: 0; }
 }
+
+/* GLOW-UP 1005 — the status line at the foot of Fight Night on the phone (how fresh the grading is, and what to do when it isn't). It sat beside the buttons and was cut at two lines. Away from card day it read "From your last sync. Live grading comes from your laptop on card day, if Chrome is open…" at 360–393px. On card day, with ⚡ GRADE NOW beside it as well, the line had 119–189px, so every message but the shortest was cut: the warning that tells you to press GRADE NOW needed 7 lines at 360px, 5 at 393px and 4 at 430px, and showed 2 ("No live update from your laptop yet; this is your las…"). The line now takes its own row above the buttons, at the footer's full width and without the two-line cut, so every message shows in full: 1–3 lines at 360–393px, 1–2 at 430px. The buttons sit at the right of the row below. The footer grows from 53px to 75–104px and the list above it gives up the difference. In the text, "⚡ GRADE NOW" no longer breaks after the ⚡ (src/analyzer.ts). The laptop is unchanged. */
+@media (max-width: 700px) {
+  html.is-phone-web:not(#_):not(#__) #fightNightModal .cw-foot { flex-wrap: wrap !important; justify-content: flex-end; }
+  html.is-phone-web:not(#_):not(#__) #fightNightModal .cw-foot .cw-msg:not(:empty) { flex: 1 1 100%; display: block; -webkit-line-clamp: none; overflow: visible; }
+}
