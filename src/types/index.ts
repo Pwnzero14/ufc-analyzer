@@ -75,6 +75,8 @@ export interface AllLines {
 
 // ── FIGHT HISTORY ─────────────────────────────────────────────────────────
 export interface FightResult {
+  scheduledRounds?: import('../analyzer/fight-length-lens.js').HistoricalRounds | null;
+  technicalDecision?: boolean;
   splits?: import('../analyzer/round-clear.js').RoundHistory['splits'];
   opp: string;
   fp?: number | null;
@@ -139,6 +141,8 @@ export interface Streak {
 }
 
 export interface OppFightResult {
+  /** Original bout for history research; not the opponent's upcoming schedule. */
+  ssLengthSource?: Pick<FightResult, 'date' | 'sigStr' | 'round' | 'timeSecs' | 'method' | 'scheduledRounds' | 'technicalDecision'>;
   splits?: import('../analyzer/round-clear.js').RoundHistory['splits'];
   opp: string | null;
   fp: number | null;
