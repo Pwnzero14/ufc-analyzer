@@ -90,6 +90,7 @@ export interface FightResult {
   ctrlSecs?: number | null;
   timeSecs?: number | null;
   td?: number | null;
+  tdAtt?: number | null; // 1018: takedowns attempted (UFCStats "X of Y")
   kd?: number | null;
   rev?: number | null;
   sub?: number | null; // submission attempts (PrizePicks scoring: 4pts each)
@@ -111,6 +112,7 @@ export interface FightStats {
   ctrlSecs?: number | null;
   kd?: number | null;
   td?: number | null;
+  tdAtt?: number | null;
   rev?: number | null;
   sub?: number | null;
 }

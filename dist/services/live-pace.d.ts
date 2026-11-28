@@ -6,6 +6,7 @@ export interface LiveRoundStat {
     td: number;
     sub: number;
     ctrl: number;
+    ssReported?: boolean;
 }
 export interface LiveBout {
     at: number;
@@ -13,6 +14,8 @@ export interface LiveBout {
     names: [string, string];
     rounds: [LiveRoundStat[], LiveRoundStat[]];
     final: boolean;
+    /** The laptop's first complete R2 read. Null means R2 was already in an older cache. */
+    firstR2At?: number | null;
 }
 export interface LiveRoundsState {
     v: 1;
@@ -20,12 +23,18 @@ export interface LiveRoundsState {
     at: number;
     bouts: Record<string, LiveBout>;
 }
+/** Only a fresh, non-final response with exactly two rounds can open a receipt. */
+export declare function firstOfficialR2At(read: LiveBout, previous?: LiveBout): number | null | undefined;
+/** A number is a receipt, null means waiting, and undefined means show nothing. */
+export declare function officialR2Receipt(bout: LiveBout, cardAt: number, now: number): number | null | undefined;
 /** What a held leg looks like with the rounds posted so far. */
 export interface FnLive {
     k: number;
     sofar: number | null;
     state: 'hit' | 'miss' | 'live';
     p?: number;
+    /** Display only. Keep separate from p, which is also used for slip chances. */
+    pR2?: number;
     /** 580c: an SS / TD / KD leg still live with rounds to go, if the fight goes the
      *  distance. need = what an over still needs to land (an under: what it can
      *  still give up), per = that per round left, pace = the count so far carried
@@ -43,6 +52,8 @@ export declare const SS_AFTER_R1_FIT: {
     readonly cards: 25;
 };
 export declare function ssOverChanceAfterR1(r1: number, line: number, rounds: number): number;
+/** Central historical 80% band. Flooring matches the over check at half-point lines. */
+export declare function ssFinalRangeAfterR2(sofar: number): [number, number] | null;
 /** The event page's bouts in page order (main event first): the fight page and
  *  whether UFCStats has a result for it (the W/L flag links to the fight page). */
 export declare function eventBoutLinks(html: string): Array<{

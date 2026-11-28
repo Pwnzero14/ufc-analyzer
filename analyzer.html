@@ -61076,6 +61076,11 @@ html:not(#_) .filter-bar-center .search-input.search-wide { flex: 0 1 220px; min
 .sv-x:hover, .sv-x:focus-visible { opacity: 1; color: var(--red, #ff5d6c); outline: none; }
 .sv-run:focus-visible { outline: 2px solid var(--gold, #f8c64a); outline-offset: -2px; border-radius: 6px; }
 .history-bar-row .hist-clear-round { grid-column: 1 / -1; justify-self: start; color: #9fc9da; font: 10px/1.3 var(--mono, monospace); white-space: nowrap; }
+/* 1018: takedown attempts. A TD att / vs him row under the header (same chips as @ line, cyan tint)
+   and the attempts beside each fight's landed count, muted so the landed number still leads. */
+.hist-sens.hist-tdatt .hs-chip b { color: #5fd4ff; }
+.hist-sens.hist-tdatt .hs-label { color: #5fd4ff; opacity: 0.8; }
+.history-bar-val .hv-att { font-style: normal; font-weight: 500; opacity: 0.55; font-size: 0.85em; color: var(--text2, #b8c2d8); text-shadow: none; }
 </style>
 </head>
 <body>

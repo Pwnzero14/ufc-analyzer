@@ -68,6 +68,11 @@ export interface LwState {
     thin: string[];
     events: LwEvent[];
 }
+/** Compare a posted control line only to the first capture at that same book and matchup. */
+export declare function ctrlBookMove(watch: LwState | null, card: string, fighter: string, opponent: string, book: 'p6' | 'pp', posted: number): {
+    from: number;
+    seconds: number;
+} | null;
 /** How far a line has to travel from its last reported number to be a major move. */
 export declare function majorMove(stat: LwStat, open: number): number;
 /** DK American odds → the implied chance of that side. */
@@ -92,7 +97,9 @@ export interface LwCard {
 /** The upcoming card as Line Watch needs it, or null without one. */
 export declare function lwCardFrom(raw: unknown): LwCard | null;
 /** Every posted line on the card, one per fighter|stat|book. */
-export declare function buildObservations(stored: Record<string, unknown>, card: LwCard): LwObs[];
+export declare function buildObservations(stored: Record<string, unknown>, card: LwCard, options?: {
+    includeLowSs?: boolean;
+}): LwObs[];
 /** True for a stored value this module wrote. */
 export declare function isLineWatchState(v: unknown): v is LwState;
 /**
