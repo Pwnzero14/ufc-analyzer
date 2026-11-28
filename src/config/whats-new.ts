@@ -15,6 +15,7 @@ export interface WhatsNewEntry {
 }
 
 export const WHATS_NEW: WhatsNewEntry[] = [
+  { id: '1013', date: '2026-11-28', title: 'Window headers: LINE SHOP on one line, Close easier to hit', text: 'The Line Shop window\'s title now reads LINE SHOP, the name the rest of the app uses, so it fits on one line on the phone (LINE SHOPPING DIFF took two). On the phone, the ✕ CLOSE in What\'s new, Fight night, Breakdowns, Card week, Rule tester and six other windows now takes a tap 44px tall while looking the same, so a thumb landing a little low or to the left still closes the window.', where: 'Line Shop · phone window headers' },
   {
     id: '#607', date: '2026-11-28', title: 'Card grading: the flip rules list saves on every load',
     text: 'The laptop saved each flip rule’s record for the morning-after card recap only when it re-checked the rule switches: from the Archive, after a settle, and while a card’s leans are built. A plain load between cards skipped it, so a recap could come out without its Flip rules section. The list now saves on every load and settle, the way the ready-for-your-call list does, and is rewritten only when a record changes. No rule, switch or pick changes.',
