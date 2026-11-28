@@ -60689,6 +60689,8 @@ html:not(.is-phone-web):not(#_):not(#__) body .apl > .apl-tile > :is(.apl-spark,
   html:not(.is-phone-web):not(#_):not(#__) body #cardContainer .fighter-row:not(.fight-pair > .fighter-row) > .fighter-main > .lean-cell > .confidence-meter { order: 9; flex: 1 0 100%; }
 }
 /* GLOW-UP 974 — the board in a 901–1100px window (a laptop browser at half screen, say). The pair still puts the two fighters side by side, each card about 395px, but each card kept the laptop's five columns (192 + 0 + 180 + 150 + 22px, plus gaps: about 600px). The stat tiles and lean spanned all five, so the lean badge sat past the card's right edge where nobody could see it and the SS tile lost PRED, LINE and PTD. The line-tile rail got the zero-width column, so it didn't show at all. The name column was 192px, so the chips stacked one per line and a closed card ran about 820px tall. The ≤1100px rule that meant to fix this (.fighter-main, two columns) loses to .fight-pair .fighter-main. Here each card is now one column: name, then the stat tiles side by side, then the lean (badge, EV, W.Avg, record, with the confidence bar under them), then the chips across the card, then the line tiles. Open and closed cards both; 900px and under, 1101px and up, and the phone are unchanged. */
+/* GLOW-UP 1011 — Fight night's ⚡ GRADE NOW (the last colour emoji on a window's footer) draws the bolt, at the size 1010 gave the other footer buttons' icons. The phone's footer sizes are in web/phone.css. */
+.cw-foot :is(.cw-run, .cw-archive) > .lic { width: 1.3em; height: 1.3em; vertical-align: -0.28em; margin-right: 2px; stroke-width: 2.1; }
 /* GLOW-UP 1010 — the last colour emoji inside windows draw line icons: Rule tester's ⚡ quick loads, ▶ RUN TEST, ▶ SCAN ALL PROPS, ▶ RUN NOW and 📋 COPY FOR THE BRAIN; Card week's ▶ RUN … and ⏳ RUNNING…; Backups' 🧹 DELETE and ⏳ DELETING…; the tape window's 🔎 ALL TAPE and the 🎞 TAPE INDEX kicker; the Breakdowns inbox note (📥) and its 🔎 scout reads (964's blue magnifier); and the ⚠ SHAKY in Trust slips' how-to, now the tag as it is drawn. An iPhone draws all of these as colour emoji. The button icons sit at the size 957 gave the report card's Copy and Download, in the button's colour. */
 :is(.rt-preset, .rt-run, .rt-card-btn, .rt-copy, .rt-btn, #cardWeekRunBtn, #backupTidyRunBtn, #tapeAllBtn) > .lic { width: 1.3em; height: 1.3em; vertical-align: -0.28em; margin-right: 2px; stroke-width: 2.1; }
 .tix-kicker > .lic { width: 1.3em; height: 1.3em; vertical-align: -0.26em; margin-right: 2px; stroke-width: 2.1; }
@@ -61595,7 +61597,7 @@ html:not(#_) .filter-bar-center .search-input.search-wide { flex: 0 1 220px; min
     <div id="fightNightBody"></div>
     <div class="cw-foot">
       <span class="cw-msg" id="fightNightMsg"></span>
-      <button class="cw-archive fn-grade-btn" id="fightNightGrade" type="button" hidden title="Check UFCStats for results now, rather than at the next check">⚡ GRADE NOW</button>
+      <button class="cw-archive fn-grade-btn" id="fightNightGrade" type="button" hidden title="Check UFCStats for results now, rather than at the next check"><svg class="lic" viewBox="0 0 24 24" aria-hidden="true"><path d="M13 2 4 14h7l-1 8 9-12h-7l1-8z"/></svg> GRADE NOW</button>
       <button class="cw-archive" id="fightNightRefresh" type="button">↻ REFRESH</button>
     </div>
   </div>
