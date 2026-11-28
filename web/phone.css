@@ -5058,3 +5058,38 @@ html.is-phone-web :is(.bp-edge-suspect, .bpv-flag) > .lic { margin-right: 5px; }
   html.is-phone-web:not(#_):not(#__) .filter-bar-top .filter-bar-center > :is(.search-pin, .saved-search-btn) { height: 38px; min-width: 38px; border-radius: 3px 11px; }
   html.is-phone-web:not(#_):not(#__) .filter-bar-top .filter-bar-center > .search-pin { width: 38px; margin-left: 0; }
 }
+
+/* GLOW-UP 997 — the phone turned sideways keeps more of the screen for the page. Sideways the page is 700px wide (989) but only about 323px tall, and the bars took a big share of it: at the top of the page the two-row header (80px) and the tab bar (63px) left 180px for the board, and once you scrolled the top bar (44px) and the tab bar left 216px. Sideways now the header is one row (name, due light, recap chip, sync pill, ⋯ More) at 46px, the top bar is 36px, and the tab bar is 45px with each icon beside its label and the count after it. That leaves 232px at the top of the page and 242px once you scroll. The tab buttons look 36px tall but take taps 4px above and below, so each one is a 44px target. The Data sheet, alerts sheet, search, slip pill, drawers, toasts, slate tray, Fight Night, the ⋯ menu and the bars that pin under the top bar (Parlay Lab, Archive, Calibration, an open fight) move with the new sizes. Phones held upright and tablets are unchanged. */
+@media (max-width: 700px) and (orientation: landscape) and (max-height: 500px) {
+  /* header: one row */
+  html.is-phone-web:not(#_):not(#__):not(#___) .header { grid-template-columns: auto auto minmax(0, auto) minmax(0, 1fr) auto auto; padding-top: calc(6px + env(safe-area-inset-top, 0px)) !important; padding-bottom: 6px !important; }
+  html.is-phone-web:not(#_):not(#__):not(#___) .header .logo { grid-column: 1; grid-row: 1; }
+  html.is-phone-web:not(#_):not(#__):not(#___) .header .due-wrap { grid-column: 2; grid-row: 1; }
+  html.is-phone-web:not(#_):not(#__):not(#___) .header #gradeChip { grid-column: 3; grid-row: 1; }
+  html.is-phone-web:not(#_):not(#__):not(#___) .header #phoneSyncPill { grid-column: 5; grid-row: 1; }
+  html.is-phone-web:not(#_):not(#__):not(#___) .header .header-overflow { grid-column: 6; grid-row: 1; }
+  /* the ⋯ menu hangs 8px under the shorter header and stops 8px above the tab bar */
+  html.is-phone-web:not(#_):not(#__) body .header-overflow-panel.header-overflow-panel:not([hidden]) { max-height: calc(100dvh - 107px); }
+  /* top bar 44 → 36px, and what pins under it */
+  html.is-phone-web:not(#_) #phoneNavBar { height: calc(36px + env(safe-area-inset-top, 0px)); font-size: 14px; }
+  html.is-phone-web:not(#_)[data-phone-view="parlaylab"] .parlay-pool-head-sticky,
+  html.is-phone-web:not(#_):is([data-phone-view="archive"], [data-phone-view="calibration"]) .data-subnav,
+  html.is-phone-web:not(#_) .fight-pair.fp-open > .fight-hub { top: calc(36px + env(safe-area-inset-top, 0px)) !important; }
+  /* tab bar 63 → 45px: icon beside the label, count after it; ::after keeps a 44px tap height */
+  html.is-phone-web:not(#_) #phoneTabBar { padding: 4px 6px calc(4px + env(safe-area-inset-bottom)); }
+  html.is-phone-web:not(#_) #phoneTabBar button { flex-direction: row; justify-content: center; align-items: center; gap: 6px; min-height: 36px; padding: 0 6px; }
+  html.is-phone-web:not(#_) #phoneTabBar button::after { content: ''; position: absolute; inset: -4px 0; }
+  html.is-phone-web:not(#_) #phoneTabBar .ptb-count { position: static !important; }
+  /* what sits on the tab bar comes down the 18px it gave back */
+  html.is-phone-web:not(#_) body { padding-bottom: calc(54px + env(safe-area-inset-bottom)) !important; }
+  html.is-phone-web:not(#_) #phoneDataSheet { padding-bottom: calc(45px + env(safe-area-inset-bottom)); }
+  html.is-phone-web:not(#_) #phoneAlerts { padding-bottom: calc(60px + env(safe-area-inset-bottom)); }
+  html.is-phone-web:not(#_) #cmdPalette:not(.is-hidden):not(.cmd-phone-keyboard) { padding-bottom: calc(50px + env(safe-area-inset-bottom)); }
+  html.is-phone-web:not(#_) #phoneSlipPill:not([hidden]) { bottom: calc(62px + env(safe-area-inset-bottom)); }
+  html.is-phone-web:not(#_) :is(.status-drawer, .quick-view, .compare-dock) { bottom: calc(56px + env(safe-area-inset-bottom, 0px)); }
+  html.is-phone-web:not(#_) .toast { bottom: calc(66px + env(safe-area-inset-bottom)) !important; }
+  html.is-phone-web:not(#_) .toast.over-dock { bottom: calc(114px + env(safe-area-inset-bottom)) !important; }
+  html.is-phone-web:not(#_) .bp-slate-tray { bottom: calc(58px + env(safe-area-inset-bottom)) !important; }
+  html.is-phone-web:not(#_):not(#__) #fightNightModal { bottom: calc(43px + env(safe-area-inset-bottom, 0px)) !important; }
+  html.is-phone-web:not(#_) body > #phoneSyncPill { bottom: calc(58px + env(safe-area-inset-bottom)); }
+}
