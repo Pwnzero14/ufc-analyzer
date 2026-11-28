@@ -51187,9 +51187,10 @@ body.bp-focus .bp-controls { padding-top: 6px; padding-bottom: 6px; }
 }
 /* Ready for your call: a tracked Challenger's record by third; same side: how it did against
    taking its side on everything. Both in the dots' hit and miss colours. */
-:is(.rsb-call, .rsb-base) .rsb-note b { font: 800 11px/1 'JetBrains Mono', ui-monospace, monospace; color: #c8d4ec; white-space: nowrap; }
-:is(.rsb-call, .rsb-base) .rsb-note b.is-up { color: #20df8f; }
-:is(.rsb-call, .rsb-base) .rsb-note b.is-dn { color: #ff5b78; }
+:is(.rsb-call, .rsb-base, .rsb-parts) .rsb-note b { font: 800 11px/1 'JetBrains Mono', ui-monospace, monospace; color: #c8d4ec; white-space: nowrap; }
+:is(.rsb-call, .rsb-base, .rsb-parts) .rsb-note b.is-up { color: #20df8f; }
+:is(.rsb-call, .rsb-base, .rsb-parts) .rsb-note b.is-dn { color: #ff5b78; }
+.rsb-parts .rsb-part { white-space: nowrap; }
 /* === GLOW-UP 571 · Rule Scoreboard + Challengers in the Report Card look =====
    Layered on 544g / 552e (both boards share the .rsb markup), keeping every row,
    its order and its status colour. Faint line grid instead of the dot matrix, a

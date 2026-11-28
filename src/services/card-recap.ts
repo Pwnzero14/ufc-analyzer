@@ -245,7 +245,7 @@ export function buildRecap(inp: RecapInput): Recap | null {
 /** A short signature: the recap is rewritten only when a result lands. */
 export function recapSig(r: Recap): string {
   const t = (x: Tally): string => `${x.hit}/${x.miss}/${x.open}`;
-  const ready = r.ready ? `${r.ready.current ? 1 : 0}:${r.ready.list.map(e => `${e.id}:${e.h}/${e.n}${e.base ? `:${e.base.lines}/${e.base.edge}` : ''}`).join(',')}` : '';
+  const ready = r.ready ? `${r.ready.current ? 1 : 0}:${r.ready.list.map(e => `${e.id}:${e.h}/${e.n}${e.base ? `:${e.base.lines}/${e.base.edge}${e.base.parts ? `:${e.base.parts.map(p => `${p.hit}/${p.legs}`).join(';')}` : ''}` : ''}`).join(',')}` : '';
   return [r.settled, t(r.board), t(r.model), t(r.scout), t(r.bd), t(r.bets), r.checks.map(c => `${c.id}:${c.hit}/${c.miss}`).join(','), ready].join('|');
 }
 

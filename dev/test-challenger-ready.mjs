@@ -4,7 +4,7 @@
 // Run after `npm run build`:
 //   node dev/test-challenger-ready.mjs
 import assert from 'node:assert/strict';
-import { CHAL_READY_N, chalThirds, chalThirdAhead, chalReady, chalStatus, chalReadyStore, chalReadyLine, chalSettledRows, chalBaseClause } from '../dist/services/challenger-ready.js';
+import { CHAL_READY_N, chalThirds, chalThirdAhead, chalReady, chalStatus, chalReadyStore, chalReadyLine, chalSettledRows, chalBaseClause, chalPartsClause } from '../dist/services/challenger-ready.js';
 import { buildRecap, recapMarkdown, recapSig } from '../dist/services/card-recap.js';
 
 const DAY = 86_400_000;
@@ -71,6 +71,22 @@ assert.deepEqual(mixedStore.list[0].base, base, 'a good base is kept as saved');
 assert.ok(mixedStore.list.slice(1).every(e => !('base' in e)), 'a rate over 1, more legs than it has, null or no lines: no base');
 assert.equal(chalReadyLine(mixedStore.list[1]), chalReadyLine({ ...entry, id: 'b-rate' }), 'no base, no clause');
 
+// Calling more than one stat: its split by stat rides on its base, most legs first.
+const parts = [{ stat: 'ss', side: 'under', hit: 9, legs: 20, rate: 0.49 }, { stat: 'ft', side: 'under', hit: 2, legs: 12, rate: 0.214 }, { stat: 'ctrl', side: 'under', hit: 5, legs: 8, rate: 0.46 }];
+const split = { ...entry, base: { ...base, parts } };
+assert.equal(chalPartsClause(parts), 'SS under 9/20 (45%) against 49%, FT under 2/12 (17%) against 21%, CTRL under 5/8 (63%) against 46%');
+assert.equal(chalReadyLine(split), `${chalReadyLine(based)} · by stat: ${chalPartsClause(parts)}`);
+assert.equal(chalReadyLine({ ...entry, base: { ...base, parts: [{ stat: 'ss', side: 'under', hit: 14, legs: 40, rate: 0.41 }] } }), chalReadyLine(based), 'one stat: the split is its whole record, so no clause');
+assert.equal(chalPartsClause([{ stat: 'ss_r1', side: 'over', hit: 3, legs: 4, rate: 0.5 }]), 'R1 SS over 3/4 (75%) against 50%');
+// A split that doesn't add up to its legs, or has a bad part, drops out of its base; the base stays.
+const splitStore = chalReadyStore({ v: 1, at: 5, settled: 6, list: [split,
+  { ...split, id: 'p-sum', base: { ...base, parts: parts.slice(1) } },
+  { ...split, id: 'p-hit', base: { ...base, parts: [{ ...parts[0], hit: 21 }, ...parts.slice(1)] } },
+  { ...split, id: 'p-side', base: { ...base, parts: [{ ...parts[0], side: 'both' }, ...parts.slice(1)] } },
+  { ...split, id: 'p-none', base: { ...base, parts: [] } }] });
+assert.deepEqual(splitStore.list[0].base.parts, parts, 'a split that adds up is kept as saved');
+assert.ok(splitStore.list.slice(1).every(e => e.base && !('parts' in e.base) && e.base.lines === 608), 'a bad split leaves the base without it');
+
 // The card recap carries the list and says whether the count saw every settled result.
 const cardTs = T0 + 21 * DAY;
 const archive = [
@@ -89,6 +105,10 @@ const md = recapMarkdown(recapOf({ v: 1, at: cardTs + DAY, settled: 2, list: [ba
 assert.ok(md.includes(`  - ${chalReadyLine(based)}`), 'the recap line carries its same-side base');
 assert.match(md, /LOSING · same side: taking its side on every posted line of its stats on its cards hit 41% \(608 lines\), so it did 6 points worse/);
 assert.notEqual(recapSig(fresh), recapSig(recapOf({ v: 1, at: cardTs + DAY, settled: 2, list: [based] })), 'a new base rewrites the recap');
+const mdSplit = recapMarkdown(recapOf({ v: 1, at: cardTs + DAY, settled: 2, list: [split] }));
+assert.ok(mdSplit.includes(`  - ${chalReadyLine(split)}`), 'the recap line carries the split by stat');
+assert.match(mdSplit, /so it did 6 points worse · by stat: SS under 9\/20 \(45%\) against 49%, FT under 2\/12/);
+assert.notEqual(recapSig(recapOf({ v: 1, at: cardTs + DAY, settled: 2, list: [split] })), recapSig(recapOf({ v: 1, at: cardTs + DAY, settled: 2, list: [{ ...split, base: { ...base, parts: [{ ...parts[0], hit: 10 }, { ...parts[1], hit: 1 }, parts[2]] } }] })), 'a new split rewrites the recap');
 const mdPlain = recapMarkdown(fresh);
 assert.ok(mdPlain.includes(`  - ${chalReadyLine(entry)}`) && !mdPlain.includes('same side'), 'a store from before the base: the line as it was');
 assert.match(md, /- ⚑ Ready for your call: tracked Challengers with 40\+ settled legs where they differ from the live lean, all cards \(counted by the laptop /);
@@ -106,4 +126,4 @@ const old = recapOf(undefined);
 assert.equal(old.ready, null, 'a laptop on an older build saves no list');
 assert.ok(!recapMarkdown(old).includes('Ready for your call'));
 
-console.log('✓ challenger-ready: thirds, the 40-leg mark, the verdict, the saved list, its same-side base and the card recap');
+console.log('✓ challenger-ready: thirds, the 40-leg mark, the verdict, the saved list, its same-side base, its split by stat and the card recap');
