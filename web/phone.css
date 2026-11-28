@@ -5175,3 +5175,19 @@ html.is-phone-web :is(.bp-edge-suspect, .bpv-flag) > .lic { margin-right: 5px; }
 @media (max-width: 700px) {
   html.is-phone-web:not(#_) :is(#whatsNewModal, #fightNightModal, #breakdownsModal, #cardWeekModal, #ruleTestModal, #nameFixModal, #backupTidyModal, #addBetModal, #manualModal, #dossierModal, #brainModal) .modal-close-btn::after { content: ""; position: absolute; inset: -5px -4px; }
 }
+
+/* GLOW-UP 1020 — phone fight cards: one tidy column under the name. Below the small tags (CHAOS, GOES LONG, 5R 3/3), every row under a fighter's name (the OFF FORECAST warnings, the breakdown and scout reads, TAPE, PROFILE or MATCHUP, and DOSSIER) was as wide as its own label, so the column had a ragged right edge and the two cards of a fight didn't line up. The breakdown chips (2/2 ADESANYA, LEAN WIN −170, SPLIT PICK) were also 19px tall with 4px between them, under the web's 24px floor for a tap. Each row now fills the column. A one-line row is 28px tall like PROFILE and DOSSIER (922), rows sit 6px apart with the card's corner cut, and each label and icon starts 8px in, so the icons line up down the column. Small marks that aren't buttons (a scout read, a split signal) share a row and fill it. A button's tap reaches 3px into the gap on each side, so a tap between two rows still lands on one. */
+@media (max-width: 700px) {
+  html.is-phone-web:not(#_):not(#__) .fight-pair .fighter-main > .fighter-info > div > :is(.bd-chips, div:has(> .ofc-slot > .ofc-chip)) { justify-self: stretch; }
+  html.is-phone-web:not(#_):not(#__) .fight-pair .fighter-info .bd-chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; }
+  html.is-phone-web:not(#_):not(#__) .fight-pair .fighter-info .bd-chips > * { flex: 1 1 auto; min-width: 0; max-width: 100%; min-height: 28px !important; box-sizing: border-box; margin: 0 !important; border-radius: 0 7px 0 7px !important; }
+  html.is-phone-web:not(#_):not(#__) .fight-pair .fighter-info .bd-chips > :is(button, a) { flex-basis: 100%; position: relative; }
+  html.is-phone-web:not(#_):not(#__) .fight-pair .fighter-info .bd-chips > :is(button, a)::after { content: ""; position: absolute; inset: -4px -1px; }
+  html.is-phone-web:not(#_):not(#__) .fight-pair .fighter-info .bd-chips > :is(.bd-chip, .bd-lean, .sc-chip, .bd-sig, .fr-chip, .seen-chip, .stab-chip) { display: block; padding: 6px 8px 5px !important; line-height: 15px !important; text-align: left; white-space: normal; }
+  html.is-phone-web:not(#_):not(#__) .fight-pair .fighter-info .bd-chips > :is(.brain-chip, .ds-chip, .sos-chip) { display: flex !important; align-items: center !important; justify-content: flex-start !important; padding: 0 8px !important; }
+  html.is-phone-web:not(#_):not(#__) .fight-pair .fighter-info .bd-chips > .tape-chip { padding: 3px 8px !important; text-align: left; }
+  /* a split signal (TD ⇅) had no edge; as a full-height row it gets a faint one in its own colour, like the reads around it */
+  html.is-phone-web:not(#_):not(#__) .fight-pair .fighter-info .bd-chips > .bd-sig { border: 1px solid; border-color: color-mix(in srgb, currentColor 38%, transparent); }
+  /* the OFF FORECAST warnings join the column; they still break after OFF FORECAST when the column is narrow (1002) */
+  html.is-phone-web:not(#_):not(#__) .fight-pair .fighter-info .style-matchup-chip.ofc-chip { flex: 1 1 100%; width: auto; padding-left: 8px !important; padding-right: 8px !important; }
+}
