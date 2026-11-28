@@ -14,11 +14,16 @@
 //   bd        the 🎙 breakdown leans (breakdown_leans_v1)
 //   checks    the ⚑ Challenger calls logged for the card (shadow_calls_v1)
 //   bets      his own legs (straight bets and slip legs)
+// It also carries the tracked Challengers ready for his call (40+ legs where they
+// differ from the live lean, as the laptop last counted them: challenger-ready.ts),
+// so the grading can put each one to him.
 // Pure: no storage, no DOM. background.ts gathers the storage and saves the files.
 
 import { bdGradeLeans, BD_STAT_LABEL, scoutEffect } from './breakdowns.js';
 import type { BdLean, BdLeanStore, BdStat } from './breakdowns.js';
 import { fnNormName } from './fight-night.js';
+import { chalReadyStore, chalReadyLine, chalSettledRows } from './challenger-ready.js';
+import type { ChalReadyEntry } from './challenger-ready.js';
 
 export const RECAP_KEY = 'card_recap_v1';
 export const RECAP_DIR = 'ufc_project_v2/breakdowns/recap';
@@ -53,6 +58,9 @@ export interface Recap {
   bets: Tally & { staked: number; returned: number; slips: number };
   misses: Array<RecapRow & { said: string[] }>;
   rows: { board: RecapRow[]; scout: RecapRow[]; bd: RecapRow[]; checks: RecapRow[]; bets: RecapRow[] };
+  /** Tracked Challengers ready for his call, as the laptop last counted them; null on a
+   *  build that doesn't save them. `current`: no result has settled since the count. */
+  ready?: { at: string; current: boolean; list: ChalReadyEntry[] } | null;
 }
 
 const tally = (rows: RecapRow[]): Tally => {
@@ -111,6 +119,8 @@ export interface RecapInput {
   scout: unknown;
   bd: unknown;
   shadow: unknown;
+  /** The laptop's saved ready-for-your-call list (challenger_ready_v1). */
+  ready?: unknown;
   placed: unknown;
   slips: unknown;
   now?: number;
@@ -209,6 +219,12 @@ export function buildRecap(inp: RecapInput): Recap | null {
   };
   const misses = board.filter(r => r.result === 'miss').sort((a, b) => (Number(b.conf) || 0) - (Number(a.conf) || 0)).slice(0, 8).map(r => ({ ...r, said: saidOf(r) }));
 
+  // Tracked Challengers ready for his call. The count is current when it saw every
+  // settled result the archive holds now, so one taken while the card was still
+  // settling (the analyzer open for the early fights) reads as stale.
+  const rs = chalReadyStore(inp.ready);
+  const ready = rs ? { at: new Date(rs.at || now).toISOString(), current: rs.settled > 0 && rs.settled >= chalSettledRows(inp.archive), list: rs.list } : null;
+
   const st = tally(scoutRows);
   const byEffect: Record<'agree' | 'against' | 'none', [number, number]> = { agree: [0, 0], against: [0, 0], none: [0, 0] };
   for (const r of scoutRows) if (r.result === 'hit' || r.result === 'miss') byEffect[(r.tag as 'agree' | 'against' | 'none') || 'none'][r.result === 'hit' ? 0 : 1]++;
@@ -222,13 +238,15 @@ export function buildRecap(inp: RecapInput): Recap | null {
     bets: { ...tally(bets), staked: Math.round(staked * 100) / 100, returned: Math.round(returned * 100) / 100, slips: slipsN },
     misses,
     rows: { board, scout: scoutRows, bd: bdRows, checks: checkRows, bets },
+    ready,
   };
 }
 
 /** A short signature: the recap is rewritten only when a result lands. */
 export function recapSig(r: Recap): string {
   const t = (x: Tally): string => `${x.hit}/${x.miss}/${x.open}`;
-  return [r.settled, t(r.board), t(r.model), t(r.scout), t(r.bd), t(r.bets), r.checks.map(c => `${c.id}:${c.hit}/${c.miss}`).join(',')].join('|');
+  const ready = r.ready ? `${r.ready.current ? 1 : 0}:${r.ready.list.map(e => `${e.id}:${e.h}/${e.n}`).join(',')}` : '';
+  return [r.settled, t(r.board), t(r.model), t(r.scout), t(r.bd), t(r.bets), r.checks.map(c => `${c.id}:${c.hit}/${c.miss}`).join(','), ready].join('|');
 }
 
 const pct = (h: number, m: number): string => (h + m ? `${h}–${m} (${Math.round((h / (h + m)) * 100)}%)` : '—');
@@ -250,6 +268,14 @@ export function recapMarkdown(r: Recap): string {
   if (r.checks.length) {
     L.push('- ⚑ Challengers on this card:');
     for (const c of r.checks) L.push(`  - ${c.id}: ${pct(c.hit, c.miss)}${c.vsLive[0] + c.vsLive[1] ? ` · where the live lean disagreed ${pct(...c.vsLive)}` : ''}`);
+  }
+  if (r.ready) {
+    const when = `counted by the laptop ${r.ready.at}${r.ready.current ? '' : ', before the newest results came in: open the analyzer on the laptop and this recap rewrites itself'}`;
+    if (!r.ready.list.length) L.push(`- ⚑ Ready for your call: none yet. A tracked Challenger needs 40 settled legs where it differs from the live lean (${when}).`);
+    else {
+      L.push(`- ⚑ Ready for your call: tracked Challengers with 40+ settled legs where they differ from the live lean, all cards (${when}):`);
+      for (const e of r.ready.list) L.push(`  - ${chalReadyLine(e)}`);
+    }
   }
   L.push('', '## Biggest board misses (surest first)', '');
   if (!r.misses.length) L.push('None graded yet.');
