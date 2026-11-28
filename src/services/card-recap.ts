@@ -20,7 +20,8 @@
 // rule's record as the Rule Scoreboard grades it (rule-board.ts), with ⚠ on one that
 // needs a look. Under each rule it names the leans the rule flipped on this card, with
 // each line and result, and a board pick a rule made says so, so a miss it made lands
-// on the rule in the lessons.
+// on the rule in the lessons. The board's record is split the same way (the picks a rule
+// made against the rest), and the brain's season table keeps that split card by card.
 // Pure: no storage, no DOM. background.ts gathers the storage and saves the files.
 
 import { bdGradeLeans, BD_STAT_LABEL, scoutEffect } from './breakdowns.js';
@@ -323,6 +324,25 @@ const tl = (x: Tally): string => `${pct(x.hit, x.miss)}${x.open ? `, ${x.open} n
 const byStat = (x: Tally): string => Object.entries(x.byStat).map(([k, v]) => `${k} ${v[0]}–${v[1]}`).join(' · ');
 const rowLine = (r: RecapRow): string => `${r.fighter || 'fight'} ${BD_STAT_LABEL[r.stat as BdStat] || r.stat.toUpperCase()} ${r.dir.toUpperCase()}${r.line != null ? ` ${r.line}` : ''}${r.book ? ` (${r.book})` : ''}: ${r.result === 'hit' ? 'HIT' : r.result === 'miss' ? 'MISS' : r.result === 'void' ? 'no result' : 'not graded'}${r.actual != null ? `, actual ${Math.round(r.actual * 10) / 10}` : ''}`;
 
+/** The board split into the picks a flip rule made (a lean it flipped to the side the board
+ *  showed) and the rest, with each rule's share, so a card's board record says how much of
+ *  it the rules made. Null with no board, or on a recap from a build before the board
+ *  marked a rule's picks (no `flipped`). */
+export function boardSplitLine(r: Recap): string | null {
+  if (!r.flipped || !r.rows.board.length) return null;
+  const made = r.rows.board.filter(b => b.rule);
+  if (!made.length) return 'No pick on the board was a flip rule\'s call.';
+  const per = new Map<string, [number, number]>();
+  for (const b of made) {
+    if (b.result !== 'hit' && b.result !== 'miss') continue;
+    const id = String(b.rule), t = per.get(id) ?? [0, 0];
+    t[b.result === 'hit' ? 0 : 1]++;
+    per.set(id, t);
+  }
+  const rules = [...per].sort((a, b) => (b[1][0] + b[1][1]) - (a[1][0] + a[1][1]) || a[0].localeCompare(b[0])).map(([id, [h, m]]) => ` · \`${id}\` ${h}–${m}`).join('');
+  return `Picks a flip rule made: ${tl(tally(made))}${rules}. The rest of the board: ${tl(tally(r.rows.board.filter(b => !b.rule)))}.`;
+}
+
 /** The recap as Markdown, for a Claude session (and Abdi) to read. Facts only; the lessons are written from it. */
 export function recapMarkdown(r: Recap): string {
   const L: string[] = [];
@@ -330,6 +350,8 @@ export function recapMarkdown(r: Recap): string {
   L.push(`Written by the laptop ${r.generatedAt}. ${r.settled} of ${r.fighters} fighters have settled results. Card key \`${r.card.key}\`.`, '');
   L.push('## Records on this card', '');
   L.push(`- Best Picks board (last saved): ${tl(r.board)}${byStat(r.board) ? ` · ${byStat(r.board)}` : ''}`);
+  const split = boardSplitLine(r);
+  if (split) L.push(`  - ${split}`);
   L.push(`- Model, every stat lean: ${tl(r.model)}${byStat(r.model) ? ` · ${byStat(r.model)}` : ''}`);
   L.push(`- 🔎 Scout reads: ${tl(r.scout)} · backed the model ${pct(...r.scout.byEffect.agree)} · against the model ${pct(...r.scout.byEffect.against)} · no model lean ${pct(...r.scout.byEffect.none)}`);
   L.push(`- 🎙 Breakdown leans: ${tl(r.bd)}${byStat(r.bd) ? ` · ${byStat(r.bd)}` : ''}`);
