@@ -103,6 +103,23 @@ function ssOverChanceAfterR2(sofar: number, line: number): number {
   return (count + 0.5) / (n + 1);
 }
 
+function ssR2ErrorQuantile(p: number): number {
+  const n = SS_R2_ERROR_TAIL[0];
+  const rank = Math.ceil(p * n);
+  const i = SS_R2_ERROR_TAIL.findIndex((_, j) => n - (SS_R2_ERROR_TAIL[j + 1] ?? 0) >= rank);
+  return SS_R2_MIN_ERROR + i;
+}
+const SS_R2_RANGE_ERRORS = [ssR2ErrorQuantile(0.1), ssR2ErrorQuantile(0.9)] as const;
+
+/** Central historical 80% band. Flooring matches the over check at half-point lines. */
+export function ssFinalRangeAfterR2(sofar: number): [number, number] | null {
+  if (!Number.isSafeInteger(sofar) || sofar < 0) return null;
+  const total = (error: number) => sofar + Math.max(0, Math.floor((sofar + error) / 2));
+  const [lo, hi] = SS_R2_RANGE_ERRORS;
+  const upper = total(hi);
+  return Number.isSafeInteger(upper) ? [total(lo), upper] : null;
+}
+
 const clean = (s: string): string => (s || '').replace(/<[^>]+>/g, '').replace(/&nbsp;/g, ' ').replace(/\s+/g, ' ').trim();
 const firstNum = (s: string): number => { const m = String(s || '').match(/\d+/); return m ? parseInt(m[0], 10) : 0; };
 const ctrlSecs = (s: string): number => { const m = String(s || '').match(/(\d+):(\d{2})/); return m ? parseInt(m[1], 10) * 60 + parseInt(m[2], 10) : 0; };

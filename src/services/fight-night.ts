@@ -14,7 +14,7 @@ import { NAME_ALIASES, foldLetters } from '../config/index.js';
 import { cardWeekKey, cardEventName, cardDateMs } from './card-week.js';
 import type { StoredCard } from './card-week.js';
 import { outcomeKind, gradeOutcome, shownOutcomeLabel, mostProp, gradeMost, slipPayoutAfterVoids, type SgpGame } from './outcome-bets.js';
-import { LIVE_ROUNDS_KEY, liveRead, officialR2Receipt } from './live-pace.js';
+import { LIVE_ROUNDS_KEY, liveRead, officialR2Receipt, ssFinalRangeAfterR2 } from './live-pace.js';
 import type { FnLive, LiveRoundsState } from './live-pace.js';
 import { cardFirstBell } from './card-start.js';
 import type { FightStarts } from './card-start.js';
@@ -57,6 +57,21 @@ export interface FnBout {
   onNow?: boolean;
   /** Laptop receipt time in ms; null while waiting, absent if not applicable. */
   r2Receipt?: number | null;
+}
+
+/** One range per fighter with a currently visible Round 2 SS estimate, not per line. */
+export function fnFinalSsRanges(bout: FnBout): Array<{ fighter: string; lo: number; hi: number }> {
+  if (bout.done || !bout.onNow || bout.rounds !== 3) return [];
+  const byFighter = new Map<string, { fighter: string; lo: number; hi: number }>();
+  for (const l of bout.legs) {
+    const lv = l.live;
+    if (l.stat !== 'ss' || l.outcome !== 'pending' || l.void || l.oppChanged || lv?.k !== 2 ||
+        lv.state !== 'live' || lv.pR2 == null || !Number.isFinite(lv.pR2) || lv.sofar == null) continue;
+    const key = fnNormName(l.fighter);
+    const bounds = ssFinalRangeAfterR2(lv.sofar);
+    if (key && bounds && !byFighter.has(key)) byFighter.set(key, { fighter: l.fighter, lo: bounds[0], hi: bounds[1] });
+  }
+  return [...byFighter.values()].sort((a, b) => a.fighter.localeCompare(b.fighter));
 }
 export interface FnSlip {
   id: string; book: string | null; bookLabel: string; n: number; hits: number; misses: number;
