@@ -15,6 +15,7 @@ export interface WhatsNewEntry {
 }
 
 export const WHATS_NEW: WhatsNewEntry[] = [
+  { id: '995', date: '2026-11-27', title: 'Lean Over, Lean Under and sorted rows: the lean reads in one block', text: 'In a laptop window 600–1100px wide, the lean in each Lean Over and Lean Under row, and on the board when it\'s sorted, searched or filtered, was a tall column: the confidence dial on its own line, the lean badge out at the right edge, then the verdict, consensus, archive record, misses, EV and W.Avg one per line under it. It now reads as one block. In Lean Over and Lean Under the badge and chips wrap beside the dial, and on the sorted board they run along a line or two with the confidence bar under them. Each row is 80–130px shorter, so Lean Under is about 2,100px less to scroll at 800px. Fights on the board in card order are unchanged.', where: 'Lean Over, Lean Under, sorted board › laptop window 600–1100px wide' },
   {
     id: '994', date: '2026-11-27', title: 'Fight Night: a Round 2 estimate for significant strikes',
     text: 'In a three-round fight, once UFCStats posts both round counts, Fight Night can show the chance of your significant-strikes over or under as of the end of Round 2. Look for the blue R2 EST chip next to the count on desktop or below it on the phone. The count, pace meter and strikes needed stay in place. It is an estimate, not a live price, and does not change slip chances or grading.',
