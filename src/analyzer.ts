@@ -123,6 +123,7 @@ import { ruleWindow, decideRuleSwitch, ruleSwitchToGo, RULE_SWITCH_CARDS, RULE_S
 import type { RuleSwitchRow } from './services/rule-switch.js';
 import { RULE_BOARD_KEY, RULE_MIN_LEGS, RULE_STATUS_LABEL, ruleStatus, ruleCardRecs, ruleBoardStore, ruleBoardSame } from './services/rule-board.js';
 import type { RuleBoardEntry, RuleBoardStore } from './services/rule-board.js';
+import { ruleChip } from './services/rule-board.js'; // the live record on a flipped pick
 import type { VmLeg, VmModelLeg, VmCell, VmVerdict } from './services/vs-model.js';
 import type { WeighIns, WeighFighter } from './services/weigh-ins.js';
 import { lineBreakdownHtml } from './services/line-breakdown.js';
@@ -8020,7 +8021,7 @@ function calcLean(
       lean = 'over';
       conf = 60;
       v62Flip = true;
-      reasons.unshift({ icon: 'pos', text: `Over, not under: a weak FP under on a favourite (${moneyline}) has hit 5 of 24, so the over has hit 19 of 24; a win usually clears the line` });
+      reasons.unshift({ icon: 'pos', text: `Over, not under: a weak FP under on a favourite (${moneyline}) has hit 5 of 24, so the over has hit 19 of 24; a win usually clears the line`, rule: 'v62' });
     }
   }
   reasons.push({
@@ -8381,7 +8382,7 @@ function calcSSLean(
       lean = 'under';
       conf = 58;
       ssRule = 'v64-ss';
-      reasons.unshift({ icon: 'pos', text: `Under, not over: SS overs below 72 confidence on non-favourites have hit about 42% (n=282), so the under has hit 58%` });
+      reasons.unshift({ icon: 'pos', text: `Under, not over: SS overs below 72 confidence on non-favourites have hit about 42% (n=282), so the under has hit 58%`, rule: 'v64-ss' });
     }
   }
 
@@ -8400,7 +8401,7 @@ function calcSSLean(
       lean = 'over';
       conf = 62;
       ssRule = 'v93-ss';
-      reasons.unshift({ icon: 'pos', text: `Over: ${why} (model v93)` });
+      reasons.unshift({ icon: 'pos', text: `Over: ${why} (model v93)`, rule: 'v93-ss' });
     }
   }
 
@@ -8421,7 +8422,7 @@ function calcSSLean(
       lean = 'under';
       conf = 60;
       ssRule = 'v94-ss';
-      reasons.unshift({ icon: 'neg', text: `Under: ${why} (model v94)` });
+      reasons.unshift({ icon: 'neg', text: `Under: ${why} (model v94)`, rule: 'v94-ss' });
     }
   }
 
@@ -8453,7 +8454,7 @@ function calcSSLean(
         lean = 'over';
         conf = 60;
         ssRule = 'v96-ss';
-        reasons.unshift({ icon: 'pos', text: `Over: ${why} (model v96)` });
+        reasons.unshift({ icon: 'pos', text: `Over: ${why} (model v96)`, rule: 'v96-ss' });
       }
     }
   }
@@ -8802,7 +8803,7 @@ function calcSSR1Lean(
       lean = 'over'; outLine = minL; conf = 60;
       r1Rule = 'v95-r1';
       sensesLead = `Over: ${why} (model v95)`;
-      reasons.unshift({ icon: 'pos', text: sensesLead });
+      reasons.unshift({ icon: 'pos', text: sensesLead, rule: 'v95-r1' });
     }
   }
 
@@ -9202,7 +9203,7 @@ function calcTDLean(
       lean = 'under';
       conf = 60;
       tdRule = 'v64-td';
-      reasons.unshift({ icon: 'pos', text: `Under, not over: TD overs below 63 confidence have hit about 34% (n=29), so the under has hit 66%` });
+      reasons.unshift({ icon: 'pos', text: `Under, not over: TD overs below 63 confidence have hit about 34% (n=29), so the under has hit 66%`, rule: 'v64-td' });
     }
   }
 
@@ -13883,7 +13884,7 @@ function applyTrustVetoToFighter(fighter: AnalyzerFighter): void {
   const off = _rulesOff.has('v85');
   const reason: LeanReason = off
     ? { icon: 'neu', text: `The learned model gives the under ${under}% on ${line}, but the v85 check is switched off: its unders stopped beating the over on recent cards` }
-    : { icon: 'neg', text: `Under, not over: the learned model gives the under ${under}% on ${line}. FP overs it rated 65%+ under have hit 5 of 24 (model v85)` };
+    : { icon: 'neg', text: `Under, not over: the learned model gives the under ${under}% on ${line}. FP overs it rated 65%+ under have hit 5 of 24 (model v85)`, rule: 'v85' };
   lean._tvOrig = { lean: lean.lean, conf: lean.conf, rule: lean.rule, ruleShadow: lean.ruleShadow, reason };
   if (!lean.reasons) lean.reasons = [];
   if (off) { lean.ruleShadow = 'v85'; lean.reasons.push(reason); return; }
@@ -13956,7 +13957,7 @@ function applyFpDogToFighter(fighter: AnalyzerFighter): void {
   const by = Math.round(Math.abs(gap));
   const reason: LeanReason = off
     ? { icon: 'neu', text: `His FP line is ${by} under the opponent's, but the v89 check is switched off: its unders stopped beating the over on recent cards` }
-    : { icon: 'neg', text: `Under, not over: his FP line is ${by} under the opponent's, so the book has him losing, and FP overs need the win. Overs on lines 8+ under the opponent's have hit 45 of 144 (model v89)` };
+    : { icon: 'neg', text: `Under, not over: his FP line is ${by} under the opponent's, so the book has him losing, and FP overs need the win. Overs on lines 8+ under the opponent's have hit 45 of 144 (model v89)`, rule: 'v89' };
   lean._dgOrig = { lean: lean.lean, conf: lean.conf, rule: lean.rule, ruleShadow: lean.ruleShadow, reason };
   if (!lean.reasons) lean.reasons = [];
   if (off) { lean.ruleShadow = 'v89'; lean.reasons.push(reason); return; }
@@ -14008,8 +14009,8 @@ function fpStyleReason(call: FpStyleCall, book: SourcePlatformKey | null, off: b
   const where = `a high ${FP_STYLE_BOOK_NAME[book as SourcePlatformKey] ?? 'FP'} line (${call.cut}+)`;
   if (off) return { icon: 'neu', text: `The v98 style call says ${call.side} on ${where} (${style}), but it is switched off: its side stopped beating the model's on recent cards` };
   return call.side === 'over'
-    ? { icon: 'pos', text: `Over, not under: a ${call.moneyline} favourite who wrestles and finishes (${style}). On ${where} favourites like that went over 32 of 41 (model v98)` }
-    : { icon: 'neg', text: `Under, not over: on ${where} a favourite needs to wrestle and finish to clear it (${style}). Other favourites on those lines went over 54 of 143 (model v98)` };
+    ? { icon: 'pos', text: `Over, not under: a ${call.moneyline} favourite who wrestles and finishes (${style}). On ${where} favourites like that went over 32 of 41 (model v98)`, rule: fpStyleRuleId(call) }
+    : { icon: 'neg', text: `Under, not over: on ${where} a favourite needs to wrestle and finish to clear it (${style}). Other favourites on those lines went over 54 of 143 (model v98)`, rule: fpStyleRuleId(call) };
 }
 function undoFpStyle(fighter: AnalyzerFighter): void {
   const lean = fighter.lean as LeanWithShadow | null | undefined;
@@ -16096,14 +16097,14 @@ function pickDistinctFactors(reasons: LeanReason[] | undefined, max: number): Le
 /** ✓/✗ factor chips + the full prose rationale folded behind a native <details>.
  *  <details> deliberately over a JS accordion: renderFighters() rebuilds these
  *  rows constantly and there are no handlers to re-bind after each render. */
-function buildLeanFactorBlock(reasons: LeanReason[] | undefined, leanDir: string | null | undefined, chipClass = 'lean-factor', rs?: { stat: string; names: string[] }): string {
+function buildLeanFactorBlock(reasons: LeanReason[] | undefined, leanDir: string | null | undefined, chipClass = 'lean-factor', rs?: { stat: string; names: string[]; lean?: LeanResult | null }): string {
   const all = reasons || [];
   if (!all.length) return '';
   const factors = pickDistinctFactors(all, 5);
   // Prose keeps the DIRECTIONAL arrows (↑ up / ↓ down) — that's what the raw
   // reason text describes. Only the chips speak in for/against terms.
   const proseRows = all.map(r =>
-    `<div class="lean-point"><span class="lean-point-icon ${r.icon === 'pos' ? 'pos' : r.icon === 'neg' ? 'neg' : ''}">${r.icon === 'pos' ? '↑' : r.icon === 'neg' ? '↓' : '→'}</span><span>${reasonLeadHtml(r.text)}${rs ? reasonBadge(rs.stat, r, rs.names) : ''}</span></div>`
+    `<div class="lean-point"><span class="lean-point-icon ${r.icon === 'pos' ? 'pos' : r.icon === 'neg' ? 'neg' : ''}">${r.icon === 'pos' ? '↑' : r.icon === 'neg' ? '↓' : '→'}</span><span>${reasonLeadHtml(r.text)}${rs ? reasonBadge(rs.stat, r, rs.names) : ''}${rs?.lean ? ruleReasonChip(rs.lean, r) : ''}</span></div>`
   ).join('');
   // One factor is not a summary — show the prose plainly instead of hiding a
   // single line behind a disclosure that costs a click to read.
@@ -18942,7 +18943,7 @@ function renderBestPicks(container: HTMLElement, renderSeq = 0): Promise<void> {
           const plain = extras.join(' ').replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim();
           return `<span class="bp-badge-extra">${extras.join('')}</span>`
             + `<span class="bp-badge-more" title="${extras.length} more badge${extras.length === 1 ? '' : 's'} on this pick, collapsed by COMPACT to hold the row to one line: ${plain.replace(/"/g, '&quot;')}. Turn COMPACT off to see them inline.">⋯${extras.length}</span>`;
-        })()}</div><div class="best-pick-reason" title="${reason.replace(/"/g, '&quot;')}">${reasonHtml}</div>${factorChips}</div>
+        })()}</div><div class="best-pick-reason" title="${reason.replace(/"/g, '&quot;')}">${(c => (c ? `${c.trim()} ` : ''))(ruleLiveChip(el))}${reasonHtml}</div>${factorChips}</div>
         <div class="best-pick-meta">
           <span class="best-pick-type ${typeClass} bpt-${el._source || 'fp'}" title="${type.toUpperCase()} · ${bpStatTxt}"><span class="bpt-dir">${type.toUpperCase()}<b class="bpt-sep"> · </b></span><i class="bpt-stat">${bpStatTxt}</i></span>
           <span class="best-pick-tier ${tier.label.toLowerCase()}" title="${tier.label.toUpperCase()} tier — signal strength and sample depth, not price">${tier.label}</span>
@@ -43320,14 +43321,14 @@ function buildFighterRow(f: AnalyzerFighter, oppEntry: AnalyzerFighter|null, fig
   const topDriversHTML = topDrivers.length > 0 ? `
     <div class="top-drivers ${lean.lean}">
       <div class="top-drivers-head">Why ${lean.lean === 'over' ? 'OVER' : 'UNDER'} · Top ${topDrivers.length} driver${topDrivers.length > 1 ? 's' : ''}</div>
-      ${topDrivers.map((r, i) => `<div class="top-driver"><span class="top-driver-rank">${i + 1}</span><span class="top-driver-text">${reasonLeadHtml(r.text)}</span></div>`).join('')}
+      ${topDrivers.map((r, i) => `<div class="top-driver"><span class="top-driver-rank">${i + 1}</span><span class="top-driver-text">${reasonLeadHtml(r.text)}${ruleReasonChip(lean, r)}</span></div>`).join('')}
     </div>` : '';
 
   // 660: each reason's record from the Reason Scorecard, once it has one.
   const rsStat = (lean as EffectiveLean)._source || 'fp';
   const reasonRow = (r: LeanReason) => `<div class="lean-point">
     <span class="lean-point-icon ${r.icon==='pos'?'pos':r.icon==='neg'?'neg':''}">${r.icon==='pos'?'↑':r.icon==='neg'?'↓':'→'}</span>
-    <span>${reasonLeadHtml(r.text)}${reasonBadge(rsStat, r, [f.name, f.opponent || ''])}</span>
+    <span>${reasonLeadHtml(r.text)}${reasonBadge(rsStat, r, [f.name, f.opponent || ''])}${ruleReasonChip(lean, r)}</span>
   </div>`;
 
   const leanDirWord = lean.lean === 'over' ? 'OVER' : lean.lean === 'under' ? 'UNDER' : '';
@@ -44211,6 +44212,7 @@ function buildFighterRow(f: AnalyzerFighter, oppEntry: AnalyzerFighter|null, fig
         ${confPct > 0 ? `<div class="lean-dial ${leanClass}" style="--c:${Math.max(0, Math.min(100, Math.round(Number(displayConf) || 0)))}" aria-hidden="true"><b>${Math.round(Number(displayConf) || 0)}</b><i>CONF</i></div>` : ''}
         <div class="lean-badge ${leanClass}" style="${leanGradStyle}" title="${lean.verdict}">${leanText}${confInlineLabel}</div>
         ${confPct > 0 ? `<div class="confidence-meter" title="Confidence${displayGrade}: ${confPct}%${recalConf != null && recalConf !== confPct ? ' (recal: ' + recalConf + '%)' : ''}"><div class="confidence-fill" data-fill-width="${displayConf}%" style="width:0%; background: rgb(${roleRGB}); color: rgb(${roleRGB});"></div></div>` : ''}
+        ${(c => c ? `<div class="rl-cell">${c}</div>` : '')(ruleLiveChip(lean))}
         ${(() => {
           const wm = _weightMissSignals.get(f.name.toLowerCase());
           if (!wm) return weighInOkHtml(f); // 643: on weight, from UFC.com
@@ -44362,7 +44364,7 @@ function buildFighterRow(f: AnalyzerFighter, oppEntry: AnalyzerFighter|null, fig
     dir
       ? `<span class="lp-dir ${dir}" title="The model's side and its confidence: ${conf ?? 0}%"><i class="lp-ring" style="--p:${Math.max(0, Math.min(100, conf ?? 0))}" aria-hidden="true"><b>${conf ?? 0}</b></i>${dir === 'over' ? '▲ OVER' : '▼ UNDER'}</span>`
       : hasRead ? '<span class="lp-dir none" title="The model read this prop and found no edge either way">NO LEAN</span>' : '';
-  const lpVerdict = (cls: string, verdict: string): string => {
+  const lpVerdict = (cls: string, verdict: string, chip = ''): string => {
     const i = verdict.indexOf(' — ');
     const head = i > 0 ? verdict.slice(0, i) : verdict;
     const rest = i > 0 ? verdict.slice(i + 3) : '';
@@ -44370,7 +44372,7 @@ function buildFighterRow(f: AnalyzerFighter, oppEntry: AnalyzerFighter|null, fig
     const m = /(\d+(?:\.\d+)?)m?\s*\((?:proj|avg)\s*(\d+(?:\.\d+)?)/.exec(head);
     const ln = m ? Number(m[1]) : 0, pj = m ? Number(m[2]) : 0;
     const gauge = m && ln > 0 && Number.isFinite(pj) ? `<i class="lv-gauge ${pj >= ln ? 'pos' : 'neg'}" style="--e:${Math.min(50, Math.round((Math.abs(pj - ln) / ln) * 100))}" title="Projection ${pj} against the line ${ln}" aria-hidden="true"><u></u></i>` : '';
-    return `<div class="lean-verdict ${cls}"><b class="lp-vhead">${head}</b>${rest ? `<span class="lp-vdetail">${rest}</span>` : ''}${gauge}</div>`;
+    return `<div class="lean-verdict ${cls}"><b class="lp-vhead">${head}</b>${rest ? `<span class="lp-vdetail">${rest}${chip}</span>` : chip}${gauge}</div>`;
   };
   // GLOW-UP 572 — data-fk names the fight tab(s) a lean panel belongs to.
   const lpPanel = (state: 'over' | 'under' | 'none', fk = ''): string => `detail-panel lean-panel lp-${state}"${fk ? ` data-fk="${fk}` : ''}`;
@@ -44442,10 +44444,10 @@ function buildFighterRow(f: AnalyzerFighter, oppEntry: AnalyzerFighter|null, fig
         </div>` : '',
     (f.lean_ss || ssHasLine) ? `<div class="${lpPanel(ssDir ?? 'none', 'ss')}"${lpConf(!!ssDir, f.lean_ss?.conf)}>${lpFx}
           <div class="detail-panel-title"><span class="lp-name">SS ${f.lean_ss ? 'Lean' : 'Lines'}</span>${lpDir(ssDir, f.lean_ss?.conf, !!f.lean_ss)}${lpBooks([['P6', f.line_p6_ss], ['UD', f.line_ud_ss], ['PP', f.line_pp_ss], ['BT', f.line_betr_ss], ['DK', f.line_dk_ss]])}${buildBookPlacementControl(f, 'ss', ssDir)}</div>
-          ${f.lean_ss ? buildLeanFactorBlock(f.lean_ss.reasons, f.lean_ss.lean, 'lean-factor', { stat: 'ss', names: [f.name, f.opponent || ''] }) : ''}
+          ${f.lean_ss ? buildLeanFactorBlock(f.lean_ss.reasons, f.lean_ss.lean, 'lean-factor', { stat: 'ss', names: [f.name, f.opponent || ''], lean: f.lean_ss }) : ''}
           ${historyReadHtml(f, 'ss', f.lean_ss)}
           ${f.lean_ss
-            ? lpVerdict(f.lean_ss.lean, f.lean_ss.verdict)
+            ? lpVerdict(f.lean_ss.lean, f.lean_ss.verdict, ruleLiveChip(f.lean_ss))
             : noReadNote('significant strikes')}
         </div>` : '',
     // ── GLOW-UP 224 — the R1 SS panel follows the LINE, not the lean ────────
@@ -44459,17 +44461,17 @@ function buildFighterRow(f: AnalyzerFighter, oppEntry: AnalyzerFighter|null, fig
     // FP gates on lines and KD gates on `lean || line` — R1 SS now matches.
     (f.lean_ss_r1 || r1HasLine) ? `<div class="${lpPanel(r1Dir ?? 'none', 'ss')}"${lpConf(!!r1Dir, f.lean_ss_r1?.conf)}>${lpFx}
           <div class="detail-panel-title"><span class="lp-name">R1 SS ${f.lean_ss_r1 ? 'Lean' : 'Lines'}</span>${lpDir(r1Dir, f.lean_ss_r1?.conf, !!f.lean_ss_r1)}${lpBooks([['PP', f.line_pp_ss_r1], ['UD', f.line_ud_ss_r1], ['DK', f.line_dk_ss_r1]])}${buildBookPlacementControl(f, 'ss_r1', r1Dir)}</div>
-          ${f.lean_ss_r1 ? buildLeanFactorBlock(f.lean_ss_r1.reasons, f.lean_ss_r1.lean, 'lean-factor', { stat: 'ss_r1', names: [f.name, f.opponent || ''] }) : ''}
+          ${f.lean_ss_r1 ? buildLeanFactorBlock(f.lean_ss_r1.reasons, f.lean_ss_r1.lean, 'lean-factor', { stat: 'ss_r1', names: [f.name, f.opponent || ''], lean: f.lean_ss_r1 }) : ''}
           ${f.lean_ss_r1
-            ? lpVerdict(f.lean_ss_r1.lean, f.lean_ss_r1.verdict)
+            ? lpVerdict(f.lean_ss_r1.lean, f.lean_ss_r1.verdict, ruleLiveChip(f.lean_ss_r1))
             : '<div class="ctrl-noplay">No round-one read — the model needs round-one history this fighter does not have, so it takes no side. The line is live and either side can still be queued.</div>'}
         </div>` : '',
     (f.lean_td || tdHasLine) ? `<div class="${lpPanel(tdDir ?? 'none', 'td')}"${lpConf(!!tdDir, f.lean_td?.conf)}>${lpFx}
           <div class="detail-panel-title"><span class="lp-name">TD ${f.lean_td ? 'Lean' : 'Lines'}</span>${lpDir(tdDir, f.lean_td?.conf, !!f.lean_td)}${lpBooks([['P6', f.line_p6_td], ['UD', f.line_ud_td], ['PP', f.line_pp_td], ['BT', f.line_betr_td], ['DK', f.line_dk_td]])}${buildBookPlacementControl(f, 'td', tdDir)}</div>
-          ${f.lean_td ? buildLeanFactorBlock(f.lean_td.reasons, f.lean_td.lean, 'lean-factor', { stat: 'td', names: [f.name, f.opponent || ''] }) : ''}
+          ${f.lean_td ? buildLeanFactorBlock(f.lean_td.reasons, f.lean_td.lean, 'lean-factor', { stat: 'td', names: [f.name, f.opponent || ''], lean: f.lean_td }) : ''}
           ${historyReadHtml(f, 'td', f.lean_td)}
           ${f.lean_td
-            ? lpVerdict(f.lean_td.lean, f.lean_td.verdict)
+            ? lpVerdict(f.lean_td.lean, f.lean_td.verdict, ruleLiveChip(f.lean_td))
             : noReadNote('takedown')}
         </div>` : '',
     (f.lean_ft || ftHasLine) ? `<div class="${lpPanel(ftDir ?? 'none', 'ft')}"${lpConf(!!ftDir, f.lean_ft?.conf)}>${lpFx}
@@ -53828,6 +53830,35 @@ function reasonBadge(stat: string, r: LeanReason, names: string[]): string {
   const tip = `Reason Scorecard: when this reason pointed ${row.dir === 'up' ? 'over' : 'under'} on ${RS_STAT[stat] || stat}, the result went its way ${row.right} of ${n} times (${Math.round(row.rate * 100)}%), against ${Math.round(row.base * 100)}% for every ${RS_STAT[stat] || stat} ${row.dir === 'up' ? 'over' : 'under'}. ${RS_VERDICT[row.verdict][1]}`;
   return ` <u class="rs-badge rs-${row.verdict}" title="${tpEsc(tip)}">${glyph} ${Math.round(row.rate * 100)}% · ${n}</u>`;
 }
+// ── LIVE RECORD ON A FLIPPED PICK (services/rule-board.ts ruleChip) ────────────
+// Each flip rule's record since it shipped and its status, from the list the laptop
+// saves (RULE_BOARD_KEY), beside the reason on every pick the rule flipped.
+let _ruleLive = new Map<string, RuleBoardEntry>();
+let _ruleLiveSig = '';
+/** Reads the saved list again; true when what the chips say changed. */
+async function loadRuleLive(): Promise<boolean> {
+  let list: RuleBoardEntry[];
+  try { list = ruleBoardStore((await storageGet<Record<string, unknown>>([RULE_BOARD_KEY]))[RULE_BOARD_KEY])?.list ?? []; } catch { return false; }
+  const sig = JSON.stringify(list.map(e => [e.id, ruleChip(e)]));
+  if (sig === _ruleLiveSig) return false;
+  _ruleLiveSig = sig;
+  _ruleLive = new Map(list.map(e => [e.id, e]));
+  return true;
+}
+/** The rule's live record on a lean a flip rule made. Empty unless the lean still sits
+ *  on the rule's side (a later pass can move it, as the snapshots read it) and the saved
+ *  list has the rule. */
+function ruleLiveChip(l: { lean?: string; rule?: ModelRuleId } | null | undefined): string {
+  const id = l?.rule;
+  const e = id && MODEL_RULE_SIDE[id] === l!.lean ? _ruleLive.get(id) : undefined;
+  if (!e) return '';
+  const c = ruleChip(e);
+  return ` <u class="rs-badge rl-badge rl-${c.tone}${c.warn ? ' rl-warn' : ''}" title="${tpEsc(c.tip)}">${tpEsc(c.text)}</u>`;
+}
+/** The same chip beside the reason the rule added (LeanReason.rule). */
+function ruleReasonChip(l: { lean?: string; rule?: ModelRuleId } | null | undefined, r: LeanReason): string {
+  return r.rule && l?.rule === r.rule ? ruleLiveChip(l) : '';
+}
 function reasonSectionHtml(): { html: string; summary: string } {
   const r = _reasonScore;
   const phone = fnIsPhone();
@@ -58649,6 +58680,11 @@ function initAnalyzerCore(): void {
   void loadPromotions(); // 649
   startLeanSeenSaver(); // 688
   if (typeof chrome !== 'undefined' && chrome.storage?.onChanged) chrome.storage.onChanged.addListener((changes: Record<string, unknown>, area: string) => { if (area === 'local' && PROMO_KEY in changes) void loadPromotions(); });
+  // The flip rules' live records, for the chip on each pick a rule flipped: read at the start
+  // and again whenever the laptop saves the list (the phone gets it with the sync).
+  const ruleLiveRender = (changed: boolean): void => { if (changed && allFighters.length && ['all', 'over', 'under', 'bestpicks'].includes(currentView)) renderFighters(); };
+  void loadRuleLive().then(ruleLiveRender);
+  if (typeof chrome !== 'undefined' && chrome.storage?.onChanged) chrome.storage.onChanged.addListener((changes: Record<string, unknown>, area: string) => { if (area === 'local' && RULE_BOARD_KEY in changes) void loadRuleLive().then(ruleLiveRender); });
   void loadWeighIns(); // 643
   void loadFighterRecords(); // 645
   bindTapeIndex(); // 632
