@@ -56,10 +56,11 @@ export interface RecapRow {
   /** board: the flip rule that made this pick (a lean it flipped to this side). */
   rule?: string;
 }
-/** A lean a flip rule flipped on this card or, while the rule was switched off, would
- *  have flipped (`shadow`), graded on the rule's side at the line it was read at.
- *  `board`: the Best Picks board showed that side for that fighter and stat. */
-export interface RecapFlip extends RecapRow { rule: string; shadow: boolean; board: boolean }
+/** A lean a flip rule flipped on this card or, while the rule was switched off or another
+ *  rule had the last word (`by`), would have flipped (`shadow`), graded on the rule's side
+ *  at the line it was read at. `board`: the Best Picks board showed that side for that
+ *  fighter and stat. */
+export interface RecapFlip extends RecapRow { rule: string; shadow: boolean; board: boolean; by?: string }
 export interface Tally { hit: number; miss: number; open: number; byStat: Record<string, [number, number]> }
 export interface Recap {
   v: 1;
@@ -187,13 +188,15 @@ export function buildRecap(inp: RecapInput): Recap | null {
   const model = grade(modelRows);
 
   // The leans each flip rule made on the card, counted the way the Rule Scoreboard counts
-  // them (snapshotStatLeans in analyzer.ts): one read per fighter and stat, from the newest
-  // pre-card snapshot that has it. A lean carries `rule` while it sits on the side its rule
-  // flipped it to, and `ruleShadow` while a switched-off rule would have flipped it, whose
-  // side is then the other one. Each is graded on the rule's side at the line it was read
-  // at, so the rows under a rule add up to its record on this card.
+  // them (snapshotStatLeans and ruleLiveLegs in analyzer.ts): one read per fighter and
+  // stat, from the newest pre-card snapshot that has it. A lean carries `rule` while it
+  // sits on the side its rule flipped it to, and `ruleShadow` for a rule whose side it
+  // didn't take, the other one: switched off, or another rule had the last word (the FP
+  // style call overrides an earlier flip and keeps that rule as the shadow). One lean can
+  // carry both, and each counts for its own rule. Each is graded on its rule's side at the
+  // line it was read at, so the rows under a rule add up to its record on this card.
   const flipRows: RecapRow[] = [];
-  const flipOf: Array<{ rule: string; shadow: boolean }> = [];
+  const flipOf: Array<{ rule: string; shadow: boolean; by?: string }> = [];
   const read = new Set<string>();
   for (const s of cardSnaps) for (const p of s.picks || []) {
     const who = fnNormName(p?.fighter);
@@ -203,11 +206,10 @@ export function buildRecap(inp: RecapInput): Recap | null {
       read.add(`${who}|${stat}`);
       if (!l || (l.lean !== 'over' && l.lean !== 'under') || !Number.isFinite(Number(l.line))) continue;
       const rule = typeof l.rule === 'string' && l.rule ? l.rule : null;
-      const shadow = !rule && typeof l.ruleShadow === 'string' && l.ruleShadow ? l.ruleShadow : null;
-      if (!rule && !shadow) continue;
-      const dir: 'over' | 'under' = rule ? l.lean : l.lean === 'over' ? 'under' : 'over';
-      flipRows.push({ fighter: String(p.fighter || ''), opponent: p.opponent || null, stat, dir, line: Number(l.line), book: bookLabel(l.platform), conf: Number(l.conf) || null, result: undefined, actual: null });
-      flipOf.push({ rule: (rule || shadow) as string, shadow: !rule });
+      const shadow = typeof l.ruleShadow === 'string' && l.ruleShadow && l.ruleShadow !== rule ? l.ruleShadow : null;
+      const read1 = { fighter: String(p.fighter || ''), opponent: p.opponent || null, stat, line: Number(l.line), book: bookLabel(l.platform), conf: Number(l.conf) || null, result: undefined, actual: null };
+      if (rule) { flipRows.push({ ...read1, dir: l.lean }); flipOf.push({ rule, shadow: false }); }
+      if (shadow) { flipRows.push({ ...read1, dir: l.lean === 'over' ? 'under' : 'over' }); flipOf.push({ rule: shadow, shadow: true, ...(rule ? { by: rule } : {}) }); }
     }
   }
   const pickKey = (r: RecapRow): string => `${fnNormName(r.fighter || '')}|${r.stat}|${r.dir}`;
@@ -348,7 +350,12 @@ export function recapMarkdown(r: Recap): string {
   const flips = r.flipped ?? [];
   const byRule = new Map<string, RecapFlip[]>();
   for (const f of flips) (byRule.get(f.rule) || byRule.set(f.rule, []).get(f.rule)!).push(f);
-  const flipLines = (id: string): string[] => (byRule.get(id) || []).map(f => `    - ${rowLine(f)}${f.board ? ' · on the board' : ''}${f.shadow ? ` · would have flipped it: switched off, so the lean stayed ${f.dir === 'over' ? 'UNDER' : 'OVER'}` : ''}`);
+  const why = (f: RecapFlip): string => {
+    if (!f.shadow) return f.board ? ' · on the board' : '';
+    const other = f.dir === 'over' ? 'UNDER' : 'OVER';
+    return f.by ? ` · \`${f.by}\` had the last word, so the lean went ${other}` : ` · would have flipped it: switched off, so the lean stayed ${other}`;
+  };
+  const flipLines = (id: string): string[] => (byRule.get(id) || []).map(f => `    - ${rowLine(f)}${why(f)}`);
   const listed = new Set<string>();
   if (r.rules) {
     const when = `counted by the laptop ${r.rules.at}${r.rules.current ? '' : ', before the newest results came in: open the analyzer on the laptop and this recap rewrites itself'}`;
@@ -376,7 +383,9 @@ export function recapMarkdown(r: Recap): string {
       ...(!made.length ? [] : [shown.length === made.length ? (made.length === 1 ? 'it was on the board' : 'all were on the board')
         : !shown.length ? (made.length === 1 ? 'it was not on the board' : 'none was on the board')
           : `the ${shown.length === 1 ? 'one' : shown.length} on the board went ${tl(tally(shown))}`]),
-      ...(would.length ? [`switched-off rules would have flipped ${would.length} more, and their side went ${tl(tally(would))}`] : []),
+      ...(!would.length ? [] : [would.some(f => f.by)
+        ? `on ${would.length} more, a rule's side was not taken (switched off, or another rule had the last word), and that side went ${tl(tally(would))}`
+        : `switched-off rules would have flipped ${would.length} more, and their side went ${tl(tally(would))}`]),
     ];
     L.push(`  - On this card ${bits.join('; ')}. Each is listed under its rule, graded on the rule's side at the line it was read at.`);
   }

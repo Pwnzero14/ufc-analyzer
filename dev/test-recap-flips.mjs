@@ -63,7 +63,7 @@ const r = recapOf({ v: 1, at: cardTs + DAY, settled: 7, list });
 
 // One read per fighter and stat, newest first; a rule's side is the lean, a switched-off
 // rule's the other side; only the stats the rules flip; only this card.
-const brief = (f) => `${f.fighter} ${f.stat} ${f.dir} ${f.line} ${f.book} ${f.result} ${f.rule}${f.shadow ? ' shadow' : ''}${f.board ? ' board' : ''}`;
+const brief = (f) => `${f.fighter} ${f.stat} ${f.dir} ${f.line} ${f.book} ${f.result} ${f.rule}${f.shadow ? ' shadow' : ''}${f.by ? ` by ${f.by}` : ''}${f.board ? ' board' : ''}`;
 assert.deepEqual(r.flipped.map(brief), [
   'A One ss over 30.5 PP hit demo-ss board',
   'B Two td under 1.5 UD hit demo-td',
@@ -136,6 +136,28 @@ const plain = recapOf({ v: 1, at: cardTs + DAY, settled: 7, list }, archive, [])
 assert.deepEqual(plain.flipped, []);
 assert.ok(!recapMarkdown(plain).includes('On this card'));
 assert.ok(!recapMarkdown(recapOf(undefined, archive, [])).includes('Flip rules'), 'no list and no flips: no block, as before');
+
+// One lean with both tags: a later rule (the FP style call) took it back from an earlier
+// rule's flip and kept that rule as the shadow. Each counts for its own rule, as on the
+// Rule Scoreboard, and the shadow says which rule had the last word.
+const both = { event: EVENT, capturedAt: '2026-11-21T23:00:00.000Z', picks: [
+  { fighter: 'H Eight', leans: { fp: { lean: 'over', conf: 66, line: 90.5, platform: 'underdog', rule: 'demo-style', ruleShadow: 'demo-fpu' } } },
+] };
+const hArch = [...archive, row('H Eight', 'Fantasy', 80)];
+const hBoard = [{ event: EVENT, date: '2026-11-21', picks: [{ fighter: 'H Eight', source: 'fp', lean: 'over', line: 90.5, platform: 'underdog', displayedConfidence: 66 }] }];
+const hr = buildRecap({
+  card: { event: EVENT, key: KEY, date: '2026-11-22', ts: cardTs, roster: ['H Eight'] },
+  archive: hArch, keyOf, boardSnaps: hBoard, leanSnaps: [both], scout: {}, bd: {}, shadow: [], placed: {}, slips: {}, rules: { v: 1, at: cardTs + DAY, settled: 8, list }, now: cardTs + DAY,
+});
+assert.deepEqual(hr.flipped.map(brief), ['H Eight fp over 90.5 UD miss demo-style board', 'H Eight fp under 90.5 UD hit demo-fpu shadow by demo-style']);
+assert.equal(hr.rows.board[0].rule, 'demo-style', 'the board pick is the rule with the last word');
+const hl = recapMarkdown(hr).split('\n');
+assert.ok(hl.includes('    - H Eight FP UNDER 90.5 (UD): HIT, actual 80 · `demo-style` had the last word, so the lean went OVER'));
+assert.ok(hl.includes('    - H Eight FP OVER 90.5 (UD): MISS, actual 80 · on the board'));
+assert.ok(hl.includes('  - On this card 1 flipped lean went 0–1 (0%); it was on the board; on 1 more, a rule\'s side was not taken (switched off, or another rule had the last word), and that side went 1–0 (100%). Each is listed under its rule, graded on the rule\'s side at the line it was read at.'));
+// A shadow that repeats the lean's own rule is that rule once.
+const same = { ...both, picks: [{ fighter: 'H Eight', leans: { fp: { lean: 'over', conf: 66, line: 90.5, platform: 'underdog', rule: 'demo-style', ruleShadow: 'demo-style' } } }] };
+assert.deepEqual(buildRecap({ card: { event: EVENT, key: KEY, date: '2026-11-22', ts: cardTs, roster: ['H Eight'] }, archive: hArch, keyOf, boardSnaps: [], leanSnaps: [same], scout: {}, bd: {}, shadow: [], placed: {}, slips: {}, now: cardTs + DAY }).flipped.map(brief), ['H Eight fp over 90.5 UD miss demo-style']);
 
 // A result landing on a flipped lean rewrites the recap.
 const sig = recapSig(r);
