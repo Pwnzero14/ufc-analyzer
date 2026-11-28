@@ -60689,6 +60689,10 @@ html:not(.is-phone-web):not(#_):not(#__) body .apl > .apl-tile > :is(.apl-spark,
   html:not(.is-phone-web):not(#_):not(#__) body #cardContainer .fighter-row:not(.fight-pair > .fighter-row) > .fighter-main > .lean-cell > .confidence-meter { order: 9; flex: 1 0 100%; }
 }
 /* GLOW-UP 974 — the board in a 901–1100px window (a laptop browser at half screen, say). The pair still puts the two fighters side by side, each card about 395px, but each card kept the laptop's five columns (192 + 0 + 180 + 150 + 22px, plus gaps: about 600px). The stat tiles and lean spanned all five, so the lean badge sat past the card's right edge where nobody could see it and the SS tile lost PRED, LINE and PTD. The line-tile rail got the zero-width column, so it didn't show at all. The name column was 192px, so the chips stacked one per line and a closed card ran about 820px tall. The ≤1100px rule that meant to fix this (.fighter-main, two columns) loses to .fight-pair .fighter-main. Here each card is now one column: name, then the stat tiles side by side, then the lean (badge, EV, W.Avg, record, with the confidence bar under them), then the chips across the card, then the line tiles. Open and closed cards both; 900px and under, 1101px and up, and the phone are unchanged. */
+/* GLOW-UP 1010 — the last colour emoji inside windows draw line icons: Rule tester's ⚡ quick loads, ▶ RUN TEST, ▶ SCAN ALL PROPS, ▶ RUN NOW and 📋 COPY FOR THE BRAIN; Card week's ▶ RUN … and ⏳ RUNNING…; Backups' 🧹 DELETE and ⏳ DELETING…; the tape window's 🔎 ALL TAPE and the 🎞 TAPE INDEX kicker; the Breakdowns inbox note (📥) and its 🔎 scout reads (964's blue magnifier); and the ⚠ SHAKY in Trust slips' how-to, now the tag as it is drawn. An iPhone draws all of these as colour emoji. The button icons sit at the size 957 gave the report card's Copy and Download, in the button's colour. */
+:is(.rt-preset, .rt-run, .rt-card-btn, .rt-copy, .rt-btn, #cardWeekRunBtn, #backupTidyRunBtn, #tapeAllBtn) > .lic { width: 1.3em; height: 1.3em; vertical-align: -0.28em; margin-right: 2px; stroke-width: 2.1; }
+.tix-kicker > .lic { width: 1.3em; height: 1.3em; vertical-align: -0.26em; margin-right: 2px; stroke-width: 2.1; }
+.inbox-note > .lic:first-child { width: 1.25em; height: 1.25em; vertical-align: -0.26em; color: #a5abff; }
 /* GLOW-UP 1009 — every window title draws a line icon in place of its emoji: 📸 BETR screenshot reader, ⚔ Head-to-head, 🛒 Line shopping diff, 🔗 Name fixes, 📝 What's new, 🎙 Breakdowns, 📓 Brain, 🪪 Dossier, 🧪 Rule tester, 🎞 Tape, 📺 Fight night, 🧹 Backups, 🗓 Card week and ⚠ Fighter news (and 🔔 on the phone's alerts sheet). An iPhone draws each of them as a colour emoji, so every window opened under a picture in a different style from its one-colour title and from the line icons on the buttons that open it (928). Each title now uses the icon its ⋯ More item already draws where it has one (screen, calendar, mic, film strip, flask, cart, link, star, bin), so a window opens under the same mark as the button you pressed. The icon takes the title's colour and glow, at the size 957 gave the report card's title. The news title keeps its icon when it names the fighter (src/analyzer.ts). */
 .modal-title > .lic, #phoneAlerts .pa-title > .lic { width: 1.15em; height: 1.15em; vertical-align: -0.17em; margin-right: 3px; stroke-width: 2.1; }
 /* the window titles glow (text-shadow), so the icon gets the same soft glow 956 gave the model panels' title icons */
@@ -61543,7 +61547,7 @@ html:not(#_) .filter-bar-center .search-input.search-wide { flex: 0 1 220px; min
         <div class="modal-title" id="tapeTitle"><svg class="lic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16v16H4z"/><path d="M8 4v16M16 4v16M4 9h4M4 15h4M16 9h4M16 15h4"/></svg> TAPE</div>
         <div class="modal-sub" id="tapeSub"></div>
       </div>
-      <div class="tix-headbtns"><button id="tapeAllBtn" class="modal-close-btn" title="Open the whole tape index: every fighter on the card, searchable">🔎 ALL TAPE</button>
+      <div class="tix-headbtns"><button id="tapeAllBtn" class="modal-close-btn" title="Open the whole tape index: every fighter on the card, searchable"><svg class="lic" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM16 16l4 4"/></svg> ALL TAPE</button>
       <button id="tapeClose" class="modal-close-btn">✕ CLOSE</button></div>
     </div>
     <div id="tapeBody"></div>
@@ -61554,7 +61558,7 @@ html:not(#_) .filter-bar-center .search-input.search-wide { flex: 0 1 220px; min
   <div class="modal-box tix-modal-box" role="dialog" aria-modal="true" aria-labelledby="tixTitle">
     <div class="tix-head">
       <div class="tix-titlewrap">
-        <div class="tix-kicker">🎞 TAPE INDEX</div>
+        <div class="tix-kicker"><svg class="lic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16v16H4z"/><path d="M8 4v16M16 4v16M4 9h4M4 15h4M16 9h4M16 15h4"/></svg> TAPE INDEX</div>
         <div class="modal-title" id="tixTitle">TAPE INDEX</div>
         <div class="modal-sub" id="tixSub"></div>
       </div>
@@ -61617,7 +61621,7 @@ html:not(#_) .filter-bar-center .search-input.search-wide { flex: 0 1 220px; min
     <div id="backupTidyList" class="bt-list"></div>
     <div class="cw-foot">
       <span class="cw-msg" id="backupTidyMsg"></span>
-      <button class="cw-run" id="backupTidyRunBtn" type="button" hidden>🧹 DELETE</button>
+      <button class="cw-run" id="backupTidyRunBtn" type="button" hidden><svg class="lic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16"/><path d="M9 7V4h6v3"/><path d="M6 7l1 13h10l1-13"/><path d="M10 11v5M14 11v5"/></svg> DELETE</button>
     </div>
   </div>
 </div>
@@ -61643,7 +61647,7 @@ html:not(#_) .filter-bar-center .search-input.search-wide { flex: 0 1 220px; min
     <div class="cw-foot">
       <span class="cw-msg" id="cardWeekMsg"></span>
       <button class="cw-archive" id="cardWeekArchiveBtn" type="button" hidden>OPEN ARCHIVE</button>
-      <button class="cw-run" id="cardWeekRunBtn" type="button">▶ RUN CARD WEEK</button>
+      <button class="cw-run" id="cardWeekRunBtn" type="button"><svg class="lic lic-play" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5z" fill="currentColor"/></svg> RUN CARD WEEK</button>
     </div>
   </div>
 </div>
