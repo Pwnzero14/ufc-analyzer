@@ -16,7 +16,7 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
-    id: '#NUM', date: '2026-11-28', title: 'Challengers: each stat’s record next to its own base',
+    id: '#592', date: '2026-11-28', title: 'Challengers: each stat’s record next to its own base',
     text: 'A Challenger that calls more than one stat is kept or dropped as a whole, but one stat can carry it or sink it. Each such Challenger with a record now has a BY STAT row under SAME SIDE. It gives its record on each stat and side where it differs from the live lean, next to how taking that side did on every posted line of that stat on the same cards: green where it did better than that, red where it did worse. The morning-after recap’s Ready for your call line gives the same split, so the card grading can put a keep or drop to you one stat at a time. No verdict or pick changes.',
     where: 'Archive › Challengers',
     open: '.tab-btn[data-view="archive"]',
