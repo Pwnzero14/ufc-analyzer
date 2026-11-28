@@ -52755,6 +52755,14 @@ html:not(.is-phone-web) #reloadLaptopBtn { display: none; }
 .fn-bout[data-st="next"] .fn-no { color: var(--gold); border-color: var(--gold); box-shadow: 0 0 8px rgba(248,198,74,0.45); }
 .fn-count { margin-left: auto; font-family: 'JetBrains Mono', monospace; font-size: 10px; letter-spacing: 0.06em; color: var(--text3); white-space: nowrap; }
 .fn-legs { display: flex; flex-direction: column; gap: 3px; margin-top: 6px; padding-left: 28px; }
+#fightNightBody .fn-r2-receipt {
+  display: flex; align-items: center; flex-wrap: wrap; gap: 4px 7px; margin: 7px 0 0 28px; padding: 6px 0 1px;
+  border-top: 1px solid color-mix(in srgb, var(--blue) 16%, transparent);
+  color: var(--text2); font: 500 10px/1.35 'JetBrains Mono', monospace;
+}
+.fn-r2-receipt::before { content: ''; width: 5px; height: 5px; flex: none; border-radius: 50%; border: 1px solid var(--text3); }
+.fn-r2-receipt.is-received::before { background: var(--blue); border-color: var(--blue); box-shadow: 0 0 6px color-mix(in srgb, var(--blue) 55%, transparent); }
+.fn-r2-receipt time { color: var(--blue); font-weight: 700; white-space: nowrap; }
 .fn-legs.fn-off { margin-top: 8px; padding-left: 0; }
 .fn-leg { display: flex; align-items: center; gap: 7px; min-width: 0; font-size: 11px; color: var(--text2); }
 .fn-side { flex: none; width: 18px; text-align: center; font-family: 'JetBrains Mono', monospace; font-size: 10px; font-weight: 700; }
@@ -52952,6 +52960,7 @@ html:not(.is-phone-web) #reloadLaptopBtn { display: none; }
   .fn-tile { padding: 8px 9px; }
   .fn-tile > b { font-size: 16px; }
   .fn-legs { padding-left: 0; }
+  #fightNightBody .fn-r2-receipt { margin-left: 0; font-size: 11px; }
   .fn-leg { flex-wrap: wrap; row-gap: 2px; }
 }
 /* GLOW-UP 562 — Card Exposure. Report Card look: faint grid, glass fight rows

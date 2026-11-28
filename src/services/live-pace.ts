@@ -24,8 +24,41 @@ import { SS_R2_ERROR_TAIL, SS_R2_MIN_ERROR } from '../data/live-ss-r2-fit.js';
 export const LIVE_ROUNDS_KEY = 'live_rounds_v1';
 
 export interface LiveRoundStat { kd: number; ss: number; tot: number; td: number; sub: number; ctrl: number; ssReported?: boolean }
-export interface LiveBout { at: number; url: string; names: [string, string]; rounds: [LiveRoundStat[], LiveRoundStat[]]; final: boolean }
+export interface LiveBout {
+  at: number; url: string; names: [string, string]; rounds: [LiveRoundStat[], LiveRoundStat[]]; final: boolean;
+  /** The laptop's first complete R2 read. Null means R2 was already in an older cache. */
+  firstR2At?: number | null;
+}
 export interface LiveRoundsState { v: 1; key: string; at: number; bouts: Record<string, LiveBout> }
+
+const hasOfficialSs = (r?: LiveRoundStat): boolean => !!r?.ssReported && Number.isSafeInteger(r.ss) && r.ss >= 0;
+const hasCompleteR2 = (bout: LiveBout): boolean => bout.rounds.every(side => hasOfficialSs(side[0]) && hasOfficialSs(side[1]));
+const hadR2WithoutReceipt = (bout: LiveBout): boolean => bout.rounds.some(side => side.length > 2) ||
+  bout.rounds.every(side => side.length >= 2 && side.slice(0, 2).every(r =>
+    Number.isSafeInteger(r?.ss) && r.ss >= 0 && r.ssReported !== false));
+function knownReceiptTime(at: unknown): at is number {
+  return typeof at === 'number' && Number.isSafeInteger(at) && at > 0 && at <= 8.64e15;
+}
+
+/** Only a fresh, non-final response with exactly two rounds can open a receipt. */
+export function firstOfficialR2At(read: LiveBout, previous?: LiveBout): number | null | undefined {
+  if (previous) {
+    if (knownReceiptTime(previous.firstR2At)) return previous.firstR2At;
+    if (previous.firstR2At === null || hadR2WithoutReceipt(previous)) return null;
+  }
+  if (read.final || !read.rounds.every(side => side.length === 2) || !hasCompleteR2(read) || !knownReceiptTime(read.at)) return undefined;
+  return read.at;
+}
+
+/** A number is a receipt, null means waiting, and undefined means show nothing. */
+export function officialR2Receipt(bout: LiveBout, cardAt: number, now: number): number | null | undefined {
+  if (bout.final || !knownReceiptTime(bout.at) || bout.at < cardAt || bout.at > now) return undefined;
+  if (knownReceiptTime(bout.firstR2At)) {
+    return bout.firstR2At >= cardAt && bout.firstR2At <= bout.at ? bout.firstR2At : undefined;
+  }
+  if (bout.firstR2At === null || hadR2WithoutReceipt(bout)) return undefined;
+  return bout.rounds.some(side => hasOfficialSs(side[0])) ? null : undefined;
+}
 
 /** What a held leg looks like with the rounds posted so far. */
 export interface FnLive {
