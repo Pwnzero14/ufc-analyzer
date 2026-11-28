@@ -16,7 +16,9 @@
 //   bets      his own legs (straight bets and slip legs)
 // It also carries the tracked Challengers ready for his call (40+ legs where they
 // differ from the live lean, as the laptop last counted them: challenger-ready.ts),
-// each with its same-side base, so the grading can put each one to him.
+// each with its same-side base, so the grading can put each one to him, and each flip
+// rule's record as the Rule Scoreboard grades it (rule-board.ts), with ⚠ on one that
+// needs a look.
 // Pure: no storage, no DOM. background.ts gathers the storage and saves the files.
 
 import { bdGradeLeans, BD_STAT_LABEL, scoutEffect } from './breakdowns.js';
@@ -24,6 +26,8 @@ import type { BdLean, BdLeanStore, BdStat } from './breakdowns.js';
 import { fnNormName } from './fight-night.js';
 import { chalReadyStore, chalReadyLine, chalSettledRows } from './challenger-ready.js';
 import type { ChalReadyEntry } from './challenger-ready.js';
+import { ruleBoardStore, ruleBoardLine, ruleFlags } from './rule-board.js';
+import type { RuleBoardEntry } from './rule-board.js';
 
 export const RECAP_KEY = 'card_recap_v1';
 export const RECAP_DIR = 'ufc_project_v2/breakdowns/recap';
@@ -61,6 +65,9 @@ export interface Recap {
   /** Tracked Challengers ready for his call, as the laptop last counted them; null on a
    *  build that doesn't save them. `current`: no result has settled since the count. */
   ready?: { at: string; current: boolean; list: ChalReadyEntry[] } | null;
+  /** Each flip rule's record as the laptop last counted it; null on a build that
+   *  doesn't save them. `current` as for `ready`. */
+  rules?: { at: string; current: boolean; list: RuleBoardEntry[] } | null;
 }
 
 const tally = (rows: RecapRow[]): Tally => {
@@ -121,6 +128,8 @@ export interface RecapInput {
   shadow: unknown;
   /** The laptop's saved ready-for-your-call list (challenger_ready_v1). */
   ready?: unknown;
+  /** The laptop's saved flip rule records (rule_board_v1). */
+  rules?: unknown;
   placed: unknown;
   slips: unknown;
   now?: number;
@@ -222,8 +231,12 @@ export function buildRecap(inp: RecapInput): Recap | null {
   // Tracked Challengers ready for his call. The count is current when it saw every
   // settled result the archive holds now, so one taken while the card was still
   // settling (the analyzer open for the early fights) reads as stale.
+  const settledNow = chalSettledRows(inp.archive);
   const rs = chalReadyStore(inp.ready);
-  const ready = rs ? { at: new Date(rs.at || now).toISOString(), current: rs.settled > 0 && rs.settled >= chalSettledRows(inp.archive), list: rs.list } : null;
+  const ready = rs ? { at: new Date(rs.at || now).toISOString(), current: rs.settled > 0 && rs.settled >= settledNow, list: rs.list } : null;
+  // The flip rules, read the same way.
+  const rb = ruleBoardStore(inp.rules);
+  const rules = rb ? { at: new Date(rb.at || now).toISOString(), current: rb.settled > 0 && rb.settled >= settledNow, list: rb.list } : null;
 
   const st = tally(scoutRows);
   const byEffect: Record<'agree' | 'against' | 'none', [number, number]> = { agree: [0, 0], against: [0, 0], none: [0, 0] };
@@ -239,6 +252,7 @@ export function buildRecap(inp: RecapInput): Recap | null {
     misses,
     rows: { board, scout: scoutRows, bd: bdRows, checks: checkRows, bets },
     ready,
+    rules,
   };
 }
 
@@ -246,7 +260,8 @@ export function buildRecap(inp: RecapInput): Recap | null {
 export function recapSig(r: Recap): string {
   const t = (x: Tally): string => `${x.hit}/${x.miss}/${x.open}`;
   const ready = r.ready ? `${r.ready.current ? 1 : 0}:${r.ready.list.map(e => `${e.id}:${e.h}/${e.n}${e.base ? `:${e.base.lines}/${e.base.edge}${e.base.parts ? `:${e.base.parts.map(p => `${p.hit}/${p.legs}`).join(';')}` : ''}` : ''}`).join(',')}` : '';
-  return [r.settled, t(r.board), t(r.model), t(r.scout), t(r.bd), t(r.bets), r.checks.map(c => `${c.id}:${c.hit}/${c.miss}`).join(','), ready].join('|');
+  const rules = r.rules ? `${r.rules.current ? 1 : 0}:${r.rules.list.map(e => `${e.id}:${e.status}:${e.h}/${e.n}:${e.recent.map(c => `${c.h}/${c.n}`).join(';')}${e.sw ? `:${e.sw.on ? 1 : 0}${e.sw.h}/${e.sw.n}` : ''}${e.base ? `:${e.base.lines}/${e.base.edge}` : ''}`).join(',')}` : '';
+  return [r.settled, t(r.board), t(r.model), t(r.scout), t(r.bd), t(r.bets), r.checks.map(c => `${c.id}:${c.hit}/${c.miss}`).join(','), ready, rules].join('|');
 }
 
 const pct = (h: number, m: number): string => (h + m ? `${h}–${m} (${Math.round((h / (h + m)) * 100)}%)` : '—');
@@ -276,6 +291,19 @@ export function recapMarkdown(r: Recap): string {
       L.push(`- ⚑ Ready for your call: tracked Challengers with 40+ settled legs where they differ from the live lean, all cards (${when}):`);
       for (const e of r.ready.list) L.push(`  - ${chalReadyLine(e)}`);
     }
+  }
+  if (r.rules) {
+    const when = `counted by the laptop ${r.rules.at}${r.rules.current ? '' : ', before the newest results came in: open the analyzer on the laptop and this recap rewrites itself'}`;
+    const live = r.rules.list.filter(e => e.n > 0);
+    const waiting = r.rules.list.filter(e => e.n === 0);
+    const flagged = live.filter(e => ruleFlags(e).length).length;
+    if (!live.length) L.push(`- ⚑ Flip rules: no settled leg on any rule's side yet (${when}).`);
+    else {
+      L.push(`- ⚑ Flip rules: each rule's side on every lean it flipped since it shipped (and, while switched off, every lean it would have flipped), all cards, with the Rule Scoreboard's status. ${flagged ? `⚠ marks ${flagged === 1 ? 'the one' : `the ${flagged}`} that need${flagged === 1 ? 's' : ''} a look` : 'None needs a look'}: FAILING, switched off, or worse than taking its side on every posted line of its stat on its cards (${when}):`);
+      // The ones that need a look first, then the rest in the board's order.
+      for (const e of [...live.filter(x => ruleFlags(x).length), ...live.filter(x => !ruleFlags(x).length)]) L.push(`  - ${ruleBoardLine(e, r.card.key)}`);
+    }
+    if (waiting.length) L.push(`  - Waiting for a first settled leg: ${waiting.map(e => `v${e.version} ${e.title} (\`${e.id}\`)`).join(', ')}`);
   }
   L.push('', '## Biggest board misses (surest first)', '');
   if (!r.misses.length) L.push('None graded yet.');
