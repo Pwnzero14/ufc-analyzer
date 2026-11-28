@@ -56210,11 +56210,12 @@ function bindFightNight(): void {
     const btn = e.currentTarget as HTMLButtonElement;
     if (btn.disabled) return;
     btn.disabled = true;
-    const label = btn.textContent;
-    btn.textContent = '⚡ GRADING…';
+    // GLOW-UP 1011: the label keeps its drawn bolt (innerHTML), and the wait shows the hourglass
+    const label = btn.innerHTML;
+    btn.innerHTML = `${LINE_ICON.hourglass} GRADING…`;
     const res = await runtimeSendMessage<{ ok?: boolean; queued?: boolean; restored?: boolean }>({ type: 'GRADE_LIVE' });
     btn.disabled = false;
-    btn.textContent = label;
+    btn.innerHTML = label;
     if (res?.queued) { _fnAsked = Date.now(); showToast('⚡ Sent. Your laptop grades on its next sync, within about a minute, if Chrome is open there.', 6000); }
     else if (res?.ok) showToast(res.restored ? '⚡ Graded. Live grading had stopped after an update and is back on.' : '⚡ Checked UFCStats. Every fight with a result is graded.', 5000);
     else showToast('Couldn’t reach the grader. Try again in a moment.', 5000);
