@@ -6,13 +6,15 @@
 // by third of its cards. The laptop also saves the list (CHAL_READY_KEY) so the
 // morning-after card recap can list it for the grading, each with its same-side base
 // (services/challenger-base.ts): how taking its side on every posted line of its stats
-// on its cards did, the bar its card's SAME SIDE row shows. Display only: keeping,
-// dropping or promoting one is his call.
+// on its cards did, the bar its card's SAME SIDE row shows, and for one that calls
+// more than one stat, each stat's record beside that stat's base (its BY STAT row).
+// Display only: keeping, dropping or promoting one is his call.
 // Pure: no storage, no DOM.
 
 import { PROMO_MIN_N } from '../config/index.js';
 import { coinZ } from './fdr.js';
 import type { PromoLeg } from './fdr.js';
+import { chalStatLabel } from './challenger-base.js';
 
 export const CHAL_READY_N = PROMO_MIN_N;
 export const CHAL_READY_KEY = 'challenger_ready_v1';
@@ -68,6 +70,9 @@ export function chalReady(legs: PromoLeg[], min: number = CHAL_READY_N): ChalRea
   return { h, n: legs.length, cards: new Set(legs.map(l => l.card)).size, thirds, ahead: thirds.filter(chalThirdAhead).length, through };
 }
 
+/** One stat and side of its legs as its card's BY STAT row shows it: its hits and legs
+ *  with a posted line there, and that part's base rate, 0 to 1. */
+export interface ChalBasePart { stat: string; side: 'over' | 'under'; hit: number; legs: number; rate: number }
 /** Its same-side base as its card's SAME SIDE row shows it (services/challenger-base.ts). */
 export interface ChalBaseSummary {
   /** The base hit rate, 0 to 1. */
@@ -76,6 +81,8 @@ export interface ChalBaseSummary {
   edge: number;
   /** Posted lines graded, and its legs with a posted line to compare. */
   lines: number; legs: number;
+  /** Each stat and side, most legs first, when it calls more than one. */
+  parts?: ChalBasePart[];
 }
 export interface ChalReadyEntry extends ChalReady { id: string; tag: string; title: string; status: ChalStatus; base?: ChalBaseSummary }
 export interface ChalReadyStore {
@@ -103,8 +110,15 @@ export function chalReadyStore(raw: unknown): ChalReadyStore | null {
   const rec = (x: unknown): x is ChalRec => !!x && typeof x === 'object' && Number.isFinite((x as ChalRec).h) && Number.isFinite((x as ChalRec).n);
   const list = s.list.filter((e): e is ChalReadyEntry => !!e && typeof e.id === 'string' && Number.isFinite(e.h) && Number(e.n) > 0
     && Array.isArray(e.thirds) && e.thirds.length === 3 && e.thirds.every(rec) && e.status in CHAL_STATUS_LABEL)
-    // A base that doesn't read drops out on its own; the entry stays.
-    .map(e => (e.base === undefined || chalBaseOk(e.base, e.n) ? e : (({ base: _drop, ...rest }) => rest)(e)));
+    // A base that doesn't read drops out on its own, and a split that doesn't add up
+    // drops out of its base; the entry stays.
+    .map(e => {
+      if (e.base === undefined) return e;
+      if (!chalBaseOk(e.base, e.n)) { const { base: _drop, ...rest } = e; return rest; }
+      if (e.base.parts === undefined || chalPartsOk(e.base.parts, e.base.legs)) return e;
+      const { parts: _parts, ...base } = e.base;
+      return { ...e, base };
+    });
   return { v: 1, at: Number(s.at) || 0, settled: Number(s.settled) || 0, list };
 }
 
@@ -112,6 +126,23 @@ function chalBaseOk(b: unknown, n: number): b is ChalBaseSummary {
   const x = b as ChalBaseSummary | null;
   return !!x && typeof x === 'object' && Number.isFinite(x.rate) && x.rate >= 0 && x.rate <= 1 && Number.isFinite(x.edge)
     && Number(x.lines) > 0 && Number(x.legs) > 0 && x.legs <= n;
+}
+
+function chalPartsOk(parts: unknown, legs: number): parts is ChalBasePart[] {
+  if (!Array.isArray(parts) || !parts.length) return false;
+  let sum = 0;
+  for (const p of parts as ChalBasePart[]) {
+    if (!p || typeof p.stat !== 'string' || (p.side !== 'over' && p.side !== 'under') || !(Number(p.legs) > 0)
+      || !Number.isFinite(p.hit) || p.hit < 0 || p.hit > p.legs || !Number.isFinite(p.rate) || p.rate < 0 || p.rate > 1) return false;
+    sum += p.legs;
+  }
+  return sum === legs;
+}
+
+/** Its record by stat beside each stat's base, e.g. "SS under 26/57 (46%) against 49%,
+ *  FT under 4/24 (17%) against 21%". */
+export function chalPartsClause(parts: ChalBasePart[]): string {
+  return parts.map(p => `${chalStatLabel(p.stat)} ${p.side} ${p.hit}/${p.legs} (${Math.round((p.hit / p.legs) * 100)}%) against ${Math.round(p.rate * 100)}%`).join(', ');
 }
 
 /** Its same-side base for the recap line, e.g. "taking its side on every posted line of
@@ -126,5 +157,5 @@ export function chalBaseClause(b: ChalBaseSummary, n: number): string {
 /** One line per ready Challenger, for the card recap. */
 export function chalReadyLine(e: ChalReadyEntry): string {
   const th = e.thirds.map(t => (t.n ? `${t.h}/${t.n}` : '—')).join(', ');
-  return `${e.tag ? `${e.tag} ` : ''}${e.title || e.id} (\`${e.id}\`): ${e.h}–${e.n - e.h} (${Math.round((e.h / e.n) * 100)}%) where it differs from the live lean, on ${e.cards} card${e.cards === 1 ? '' : 's'} · by third ${th}, ahead in ${e.ahead} of 3 · ${CHAL_STATUS_LABEL[e.status]}${e.base ? ` · same side: ${chalBaseClause(e.base, e.n)}` : ''}`;
+  return `${e.tag ? `${e.tag} ` : ''}${e.title || e.id} (\`${e.id}\`): ${e.h}–${e.n - e.h} (${Math.round((e.h / e.n) * 100)}%) where it differs from the live lean, on ${e.cards} card${e.cards === 1 ? '' : 's'} · by third ${th}, ahead in ${e.ahead} of 3 · ${CHAL_STATUS_LABEL[e.status]}${e.base ? ` · same side: ${chalBaseClause(e.base, e.n)}` : ''}${e.base?.parts && e.base.parts.length > 1 ? ` · by stat: ${chalPartsClause(e.base.parts)}` : ''}`;
 }

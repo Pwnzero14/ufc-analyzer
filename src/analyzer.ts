@@ -104,7 +104,7 @@ import { fdrPass, FDR_Q, promoWindow, promoSwitch, PROMO_SWITCH_CARDS, PROMO_SWI
 import type { PromoLeg } from './services/fdr.js';
 import { CHAL_READY_N, CHAL_READY_KEY, chalReady, chalStatus, chalThirdAhead, chalReadyStore, chalSettledRows } from './services/challenger-ready.js';
 import type { ChalReadyEntry, ChalReadyStore } from './services/challenger-ready.js';
-import { chalSideBase, sideRecord } from './services/challenger-base.js';
+import { chalSideBase, sideRecord, CHAL_STAT_LABEL } from './services/challenger-base.js';
 import type { BaseSide } from './services/challenger-base.js';
 import { readSeen, writeSeen, leanChanges, SEEN_STATS } from './services/lean-seen.js';
 import type { SeenFighter, SeenStore } from './services/lean-seen.js';
@@ -29426,8 +29426,11 @@ async function saveChallengerReady(diff: Map<string, ChalDiffLeg[]>, archive: un
     if (!r) continue;
     // Its same-side base, as its card's SAME SIDE row shows it, for the grading.
     const b = chalSideBase(legs.map(l => ({ card: l.card, stat: l.stat, side: l.side, hit: l.hit })), sideRate);
+    const r3 = (x: number): number => Math.round(x * 1000) / 1000;
     list.push({ id: spec.id, tag: spec.tag, title: spec.title, status: chalStatus(r.h, r.n, gate.has(spec.id)), ...r,
-      ...(b ? { base: { rate: Math.round(b.rate * 1000) / 1000, edge: b.edge, lines: b.lines, legs: b.legs } } : {}) });
+      ...(b ? { base: { rate: r3(b.rate), edge: b.edge, lines: b.lines, legs: b.legs,
+        // Its BY STAT row, when it calls more than one stat.
+        ...(b.parts.length > 1 ? { parts: b.parts.map(p => ({ stat: p.stat, side: p.side, hit: p.hit, legs: p.legs, rate: r3(p.rate) })) } : {}) } } : {}) });
   }
   const settled = chalSettledRows(archive);
   const cur = chalReadyStore((await storageGet<Record<string, unknown>>([CHAL_READY_KEY]))[CHAL_READY_KEY]);
@@ -29617,7 +29620,7 @@ function challengersHtml(
   const cardLabel = (ts: number): string => (Number.isFinite(ts) && ts > 0
     ? new Date(ts).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }).toUpperCase()
     : '—');
-  const STAT_LABEL: Record<string, string> = { fp: 'FP', ss: 'SS', ss_r1: 'R1 SS', td: 'TD', ft: 'FT', ctrl: 'CTRL', ss_body: 'BODY', ss_leg: 'LEG' };
+  const STAT_LABEL = CHAL_STAT_LABEL;
   const callLabel = (c: ShadowCall): string => `${c.fighter} ${STAT_LABEL[c.stat] || c.stat} ${c.side} ${c.line}`;
   // Same-side base (services/challenger-base.ts), each card, stat and side graded once.
   const sideRate = makeSideRate(rowsForEvent);
@@ -29686,6 +29689,19 @@ function challengersHtml(
         <span class="rsb-note">taking ${taking} on every posted ${statList} line on its ${base.cards} card${base.cards === 1 ? '' : 's'}, weighted like its legs${base.legs < D ? ` (${base.legs} of its ${D})` : ''} · it did ${edge}</span>
       </div>`;
     })() : '';
+    // Calling more than one stat: each stat's record beside that stat's own base.
+    const partsRow = base && base.parts.length > 1 ? (() => {
+      const better = base.parts.filter(p => p.edge > 0).length;
+      const items = base.parts.map(p => {
+        const cls = p.edge > 0 ? ' class="is-up"' : p.edge < 0 ? ' class="is-dn"' : '';
+        return `<span class="rsb-part">${STAT_LABEL[p.stat] || p.stat.toUpperCase()} ${p.side} <b${cls}>${p.hit}/${p.legs}</b> (${pct(p.hit, p.legs)}%) against ${Math.round(p.rate * 100)}%</span>`;
+      }).join(' · ');
+      return `<div class="rsb-row rsb-parts" title="Its legs on each stat and side it called, where it differs from the live lean, next to that stat's own same-side base: taking that side on every posted line of that stat on the same cards, weighted like those legs. Green where it did better than that base, red where it did worse.">
+        <span class="rsb-k">BY STAT</span>
+        <span class="rsb-v"><b>${better} of ${base.parts.length}</b> <em>better</em></span>
+        <span class="rsb-note">${items}</span>
+      </div>`;
+    })() : '';
     const callRow = ready
       ? `<div class="rsb-row rsb-call" title="Track only, so it never promotes itself. With ${CHAL_READY_N}+ settled legs where it differs from the live lean, keeping, dropping or promoting it is your call. By third: its ${ready.cards} graded card${ready.cards === 1 ? '' : 's'} split in three by date, oldest first; green where it hit more than it missed.">
         <span class="rsb-k">YOUR CALL</span>
@@ -29738,6 +29754,7 @@ function challengersHtml(
           <div class="rsb-row"><span class="rsb-k">BUILT ON</span><span class="rsb-v"><b class="is-gold">${spec.built}%</b></span><span class="rsb-note">${spec.builtNote}</span></div>
           ${callsRow}
           ${baseRow}
+          ${partsRow}
           ${callRow}
         </div>
         <div class="rsb-strip">${strip}</div>
