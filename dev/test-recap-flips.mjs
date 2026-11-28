@@ -1,11 +1,12 @@
 // 11-28 · checks the flipped picks in the card grading (services/card-recap.ts): the
 // morning-after recap names the leans each flip rule flipped on the card under that rule,
 // each graded on the rule's side at the line it was read at, marks the board picks a rule
-// made, and says so on a board miss, so the lesson lands on the rule.
+// made, splits the board record into those and the rest, and says so on a board miss, so
+// the lesson lands on the rule.
 // Made-up numbers throughout. Run after `npm run build`:
 //   node dev/test-recap-flips.mjs
 import assert from 'node:assert/strict';
-import { buildRecap, recapMarkdown, recapSig } from '../dist/services/card-recap.js';
+import { buildRecap, recapMarkdown, recapSig, boardSplitLine } from '../dist/services/card-recap.js';
 import { ruleBoardLine } from '../dist/services/rule-board.js';
 
 const DAY = 86_400_000;
@@ -109,6 +110,17 @@ assert.ok(L.includes('  - flipped to this side by v77 Demo TD overs → under (`
 assert.ok(L.includes('- F Six TD UNDER 0.5 (UD): MISS, actual 1 · 70% · flipped by `demo-td`'), 'in the board list');
 assert.ok(L.includes('- B Two TD OVER 1.5 (UD): MISS, actual 0 · 58%'));
 
+// The board record split into the picks a rule made and the rest, under the board line:
+// each rule's share by count, then by name; a pick not graded yet counts in the total only.
+const bAt = L.findIndex(x => x.startsWith('- Best Picks board (last saved): '));
+assert.equal(L[bAt], '- Best Picks board (last saved): 1–3 (25%) · SS 1–0 · TD 0–2 · FP 0–1');
+assert.equal(L[bAt + 1], '  - Picks a flip rule made: 1–1 (50%) · `demo-ss` 1–0 · `demo-td` 0–1. The rest of the board: 0–2 (0%).');
+const noSix = recapMarkdown(recapOf({ v: 1, at: cardTs + DAY, settled: 6, list }, archive.filter(x => x.fighter !== 'F Six'))).split('\n');
+assert.ok(noSix.includes('  - Picks a flip rule made: 1–0 (100%), 1 not graded · `demo-ss` 1–0. The rest of the board: 0–2 (0%).'));
+assert.ok(recapMarkdown(recapOf({ v: 1, at: cardTs + DAY, settled: 7, list }, archive, [])).split('\n').includes('  - No pick on the board was a flip rule\'s call.'));
+assert.equal(boardSplitLine({ ...r, flipped: undefined }), null, 'a recap from before the board marked them: no line');
+assert.equal(boardSplitLine({ ...r, rows: { ...r.rows, board: [] } }), null, 'no board: no line');
+
 // A rule the laptop's count has no settled leg for yet still gets its leans.
 const waiting = { ...ss, status: 'wait', h: 0, n: 0, cards: 0, recent: [], sw: { on: true, h: 0, n: 0, cards: 0, changedAt: null } };
 const wl = recapMarkdown(recapOf({ v: 1, at: cardTs + DAY, settled: 7, list: [waiting, td, off] })).split('\n');
@@ -165,4 +177,4 @@ assert.equal(recapSig(recapOf({ v: 1, at: cardTs + 2 * DAY, settled: 7, list }))
 const later = archive.map(x => (x.fighter === 'E Five' ? { ...x, result: 2 } : x));
 assert.notEqual(recapSig(recapOf({ v: 1, at: cardTs + DAY, settled: 7, list }, later)), sig, 'a flipped lean graded again rewrites it');
 
-console.log('✓ recap-flips: each rule\'s flipped leans on the card under its line, the board picks a rule made, and the board miss it made');
+console.log('✓ recap-flips: each rule\'s flipped leans on the card under its line, the board picks a rule made, the board split into those and the rest, and the board miss it made');

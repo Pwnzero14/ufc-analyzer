@@ -15,6 +15,11 @@ export interface WhatsNewEntry {
 }
 
 export const WHATS_NEW: WhatsNewEntry[] = [
+  {
+    id: '#623', date: '2026-11-28', title: 'Card grading: the board split into rule picks and the rest',
+    text: 'The morning-after card recap gave the Best Picks board one record for the card. A line under it now splits that record into the picks a flip rule made, with each rule’s share, and the rest of the board, so a card where the rules’ picks pulled the board down shows it. The brain’s season table keeps the same split card by card.',
+    where: 'Morning-after card recap and card note › Records on this card',
+  },
   { id: '1022', date: '2026-11-28', title: 'Tape window on the phone: TAPE beside its buttons', text: 'On the phone, a fighter\'s tape window put ALL TAPE and CLOSE on a row of their own above the title, with empty space to their left. TAPE now sits on the same row as the two buttons and the event line runs underneath, so the header is a row shorter. The event line also breaks into even lines, so the time no longer sits alone on the second.', where: 'Phone site › a fighter\'s TAPE chip on the Board' },
   { id: '1021', date: '2026-11-28', title: 'Phone header: bigger taps for DUE, NOT GRADED and MORE', text: 'On the phone, DUE, NOT GRADED and ⋯ MORE now answer a tap 44px tall, and the laptop sync pill above MORE and the P6 · UD · Card Order strip under the header answer a larger tap too, so a thumb that lands a little off still hits them. They look the same as before.', where: 'Phone site › the header at the top of every tab' },
   {
