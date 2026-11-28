@@ -5167,3 +5167,8 @@ html.is-phone-web :is(.bp-edge-suspect, .bpv-flag) > .lic { margin-right: 5px; }
   html.is-phone-web:not(#_) #tapeModal .tix-headbtns > .modal-close-btn { height: 44px; min-height: 44px; padding: 0 14px; font-size: 12px; }
   html.is-phone-web:not(#_) #tapeModal .tix-headbtns { gap: 8px; }
 }
+
+/* GLOW-UP 1013 — the Close in eleven phone windows (What's new, Fight night, Breakdowns, Card week, Rule tester, Name fixes, Backups, Add bet, Manual entry, Dossier and Brain) is a 72×34 chip, so a thumb landing a few pixels low or to the left missed it. Each now takes an 80×44 tap, the height the Line shop, Report, Head-to-head and News sheets' Close already is, without changing how it looks: an invisible layer reaches 5px above and below the chip and 4px to each side. Every one of these Closes is already position: relative, and none draws a ::after. */
+@media (max-width: 700px) {
+  html.is-phone-web:not(#_) :is(#whatsNewModal, #fightNightModal, #breakdownsModal, #cardWeekModal, #ruleTestModal, #nameFixModal, #backupTidyModal, #addBetModal, #manualModal, #dossierModal, #brainModal) .modal-close-btn::after { content: ""; position: absolute; inset: -5px -4px; }
+}
