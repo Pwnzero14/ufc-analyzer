@@ -36312,6 +36312,7 @@ Save anyway?`)) return;
     });
   });
 
+  fightNightEstimateBoard.wire(container);
   __lap('innerHTML');
   // ── Collapsible section toggle ───────────────────────────────────────
   container.querySelectorAll<HTMLElement>('.best-picks-section[data-section-id]').forEach(section => {
