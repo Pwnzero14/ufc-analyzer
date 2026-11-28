@@ -16,6 +16,11 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: '1007', date: '2026-11-28', title: 'Fight Night: an optional final strike range',
+    text: 'Open Final SS range below a live three-round matchup’s props to see a historical 80% range for each fighter with a Round 2 strike estimate. Quick finishes can land below it. It starts collapsed, stays open through refreshes if you open it, and leaves the strike count, pace, estimate and grading unchanged.',
+    where: 'Fight Night › a live significant-strikes row after Round 2', open: '#fightNightBtn',
+  },
+  {
     id: '#600', date: '2026-11-28', title: 'Rule Scoreboard: how taking the same side did, beside each flip rule',
     text: 'A flip rule is judged against the side it replaced, so 50% on its flipped legs is its bar. That shows the flip beat the old lean, not whether the rule reads fights: a flip to the under can look on track in a run of cards where nearly every under hit. Each flip rule with 10 or more settled legs now has the SAME SIDE row the Challengers have. It shows how taking its side on every posted line of its stat did on the cards it flipped legs on, weighted like its flipped legs, and how many points better or worse its flips did. Level with it means the rule rides a side rather than reading the fight. No rule, switch or pick changes.',
     where: 'Archive › Rule Scoreboard',

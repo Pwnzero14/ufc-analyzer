@@ -39,7 +39,7 @@ import type { BcLeg, BcSignal, BcLevel, BcRead } from './services/bet-check.js';
 import { SOS_KEY, isSosStore, sosTier } from './services/tapology-sos.js';
 import type { SosStore, SosFighter } from './services/tapology-sos.js';
 import type { CardWeekStep, CardWeekCard, CardWeekState, CardWeekAutoStatus } from './services/card-week.js';
-import { buildFightNight, FIGHT_NIGHT_KEYS, fnNormName, fnAgo, fnPhase, sameFighter as fnSameFighter, fnGradeKey, fnLegGrades } from './services/fight-night.js';
+import { buildFightNight, FIGHT_NIGHT_KEYS, fnNormName, fnAgo, fnPhase, sameFighter as fnSameFighter, fnGradeKey, fnLegGrades, fnFinalSsRanges } from './services/fight-night.js';
 import { OUTCOME_KINDS, outcomeKind, outcomeLabel, shownOutcomeLabel, gradeOutcome, nextHandGrade, winRoundsPick, fightRoundMethodPick, decimalOdds, mostProp, gradeMost, slipPayoutAfterVoids, sgpDecimal, type SgpGame } from './services/outcome-bets.js';
 import type { FightNightState, FnLeg, FnSlip, FnBout, FnRecap, FnPhase, FnOutcome, FnLegGrade } from './services/fight-night.js';
 import { BACKUP_TIDY_KEY, backupKindOf, planBackupTidy } from './services/backup-tidy.js';
@@ -55492,6 +55492,8 @@ const _fnRecent = new Map<string, number>();
 const fnFlashOn = (id: string): boolean => { const t = _fnRecent.get(id); return t != null && Date.now() - t < 6000; };
 const fnRecentOn = (id: string): boolean => { const t = _fnRecent.get(id); return t != null && Date.now() - t < 10 * 60_000; };
 let _fnDoneOpen = false, _fnBustOpen = false;
+const _fnSsRangesOpen = new Set<string>();
+let _fnSsRangeCard = '';
 let _fnAsked = 0;
 let _fnWatch: { next: number | null } | null = null;
 let _fnEta = new Map<number, number>();
@@ -55822,6 +55824,17 @@ function fnRecapHtml(r: FnRecap): string {
     ${near ? `<div class="fn-sub-sect">NEAR MISSES <i>lost by 2 strikes, 1 takedown, 3 points or a minute or less · saved for the weekly study</i></div><div class="fn-legs fn-off fn-near-list">${near}</div>` : ''}`;
 }
 
+function fnFinalSsRangeHtml(b: FnBout, esc: (s: string) => string): string {
+  const ranges = fnFinalSsRanges(b);
+  if (!ranges.length) return '';
+  const key = [fnNormName(b.f1), fnNormName(b.f2)].sort().join('|');
+  const sharedSurname = surnameOf(b.f1).toLowerCase() === surnameOf(b.f2).toLowerCase();
+  const rows = ranges.map(r => `<div class="fn-ss-range-row"><span>${esc(sharedSurname ? r.fighter : surnameOf(r.fighter))}</span><strong>${r.lo}&ndash;${r.hi} <small>SS</small></strong></div>`).join('');
+  return `<details class="fn-ss-range" data-ss-range="${esc(key)}"${_fnSsRangesOpen.has(key) ? ' open' : ''}>
+    <summary>Final SS range</summary><div class="fn-ss-range-body">${rows}<p class="fn-ss-range-note">Historical 80% range. Quick finishes can land below it.</p></div>
+  </details>`;
+}
+
 function fnBoutHtml(b: FnBout, next: number | null, live: boolean, shift = 0): string {
   const esc = (x: string): string => x.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
   const st = b.done ? 'done' : live && b.no === next ? 'next' : 'later';
@@ -55841,6 +55854,7 @@ function fnBoutHtml(b: FnBout, next: number | null, live: boolean, shift = 0): s
       ${!b.done ? fnRootHtml(b) : ''}
       ${legs.length ? `<div class="fn-legs">${legs.map(fnLegHtml).join('')}</div>` : ''}
       ${receipt}
+      ${live && _fn?.live ? fnFinalSsRangeHtml(b, esc) : ''}
     </div>`;
 }
 
@@ -55944,12 +55958,22 @@ function paintFightNight(): void {
   const esc = (x: string): string => x.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
   const short = (ev: string): string => ev.match(/^UFC\s+\d+/i)?.[0] || ev.split(':').slice(1).join(':').trim() || ev;
   if (!st) {
+    _fnSsRangesOpen.clear();
+    _fnSsRangeCard = '';
     if (sub) sub.textContent = 'No card yet';
     body.innerHTML = '<div class="fn-empty ies"><b>NO CARD YET</b><span>Once UFCStats lists the next card, your bets on it show up here in fight order.</span></div>';
     if (msg) msg.textContent = '';
     if (grade) grade.hidden = true;
     return;
   }
+  const rangeCard = `${st.key}|${st.ts}`;
+  if (_fnSsRangeCard !== rangeCard) {
+    _fnSsRangesOpen.clear();
+    _fnSsRangeCard = rangeCard;
+  }
+  const focusedRange = body.contains(document.activeElement)
+    ? document.activeElement?.closest<HTMLDetailsElement>('details[data-ss-range]')?.dataset.ssRange
+    : undefined;
   const phase = fnPhase(st);
   const day = new Date(st.ts).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
   // 658: TONIGHT with the first bell until a fight starts, LIVE through the card, FINAL after.
@@ -56011,6 +56035,7 @@ function paintFightNight(): void {
     ${fnTimelineHtml(st)}
     ${during ? fightsHtml + slipsHtml : slipsHtml + fightsHtml}
     ${st.off.length ? `<div class="fn-sect"><span>NOT ON THE CARD</span><i>bout fell off or a name didn't match</i></div><div class="fn-legs fn-off">${st.off.map(fnLegHtml).join('')}</div>` : ''}`;
+  if (focusedRange) body.querySelector<HTMLElement>(`[data-ss-range="${CSS.escape(focusedRange)}"] > summary`)?.focus({ preventScroll: true });
 }
 
 /** The top bar chip: on card day (through noon after) when you hold bets on it. */
@@ -56084,12 +56109,16 @@ function bindFightNight(): void {
   });
   // 580g: the hedge helper.
   const fnBody = document.getElementById('fightNightBody');
-  // 658: the folded DONE fights and BUSTED slips stay as you left them through repaints
+  // 658: folds and strike ranges stay as you left them through repaints
   // (toggle doesn't bubble, so this listens on the way down).
   fnBody?.addEventListener('toggle', (e) => {
     const d = e.target as HTMLDetailsElement;
     if (d.dataset?.fold === 'done') _fnDoneOpen = d.open;
     else if (d.dataset?.fold === 'bust') _fnBustOpen = d.open;
+    else if (d.dataset?.ssRange) {
+      if (d.open) _fnSsRangesOpen.add(d.dataset.ssRange);
+      else _fnSsRangesOpen.delete(d.dataset.ssRange);
+    }
   }, true);
   fnBody?.addEventListener('click', (e) => {
     const btn = (e.target as HTMLElement).closest<HTMLElement>('[data-hedge]');
