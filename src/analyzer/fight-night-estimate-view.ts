@@ -1,7 +1,69 @@
-import { FN_ESTIMATE_CARD_LIMIT, summarizeFightNightEstimates } from '../services/fight-night-estimate-score.js';
+import { FN_ESTIMATE_CARD_LIMIT, fightNightEstimateCards, summarizeFightNightEstimates, type FnEstimateCardDetail, type FnEstimateDetail } from '../services/fight-night-estimate-score.js';
 
-export function fightNightEstimateHtml(storage: unknown): { summary: string; html: string } {
+const escapeHtml = (v: string | number): string => String(v).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]!));
+const cardDate = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+const showName = (v: string): string => escapeHtml(v.replace(/\b\w/g, c => c.toUpperCase()));
+
+function readRow(row: FnEstimateDetail): string {
+  let label: string;
+  let detail: string;
+  switch (row.status) {
+    case 'read':
+      label = 'Read saved';
+      detail = `Read at ${row.first.ss} strikes. Official final: ${row.counts.total}.`;
+      break;
+    case 'missed':
+      label = 'No read saved';
+      detail = `Eligible at Round 2: ${row.counts.throughR2} strikes. Official final: ${row.counts.total}.`;
+      break;
+    case 'waiting':
+      label = 'Waiting for final';
+      detail = 'No verified final count yet.';
+      break;
+    case 'cleared':
+      label = 'Not eligible';
+      detail = `Already over ${row.line} by Round 2 (${row.counts.throughR2} strikes).`;
+      break;
+    case 'excluded':
+      label = 'Not eligible';
+      switch (row.reason) {
+        case 'not-three-rounds': detail = 'The official schedule was not three rounds.'; break;
+        case 'before-round-3': detail = 'The bout ended before Round 3.'; break;
+        case 'no-round-3-time': detail = 'The official final lists 0:00 in Round 3.'; break;
+        case 'no-contest': detail = 'Official result: no contest.'; break;
+        default: detail = 'The older Scorecard did not store the exclusion reason.';
+      }
+      break;
+  }
+  return `<li class="fn-read-row" data-state="${row.status}">
+    <strong>${showName(row.fighter)} <span>&middot; ${escapeHtml(row.line)} SS</span></strong>
+    <span class="fn-read-mark">${label}</span>
+    <small>${row.opponent ? `vs ${showName(row.opponent)} &middot; ` : ''}${escapeHtml(detail)}</small>
+  </li>`;
+}
+
+function renderReadCard(card: FnEstimateCardDetail): string {
+  return `<div class="fn-read-cardhead"><b>${escapeHtml(cardDate.format(card.card))}</b><span>
+    ${card.eligible ? `${card.reads} of ${card.eligible} eligible ${card.eligible === 1 ? 'line' : 'lines'} read` : 'No verified eligible lines'}
+  </span></div><ul class="fn-read-rows" aria-label="Tracked significant-strikes lines">${card.rows.map(readRow).join('')}</ul>`;
+}
+
+function readBreakdown(cards: FnEstimateCardDetail[], missed: number): string {
+  const hint = missed ? `${missed} without a read` : cards.length ? 'Tracked lines by card' : 'No reads yet';
+  return `<details class="fn-read-breakdown"><summary><b>Round 2 read breakdown</b><span>${hint}</span></summary>
+    <div class="fn-read-body">
+      ${cards.length > 1 ? `<label class="fn-read-picker">Card <select data-fn-read-picker>
+        ${cards.map(c => `<option value="${c.card}">${escapeHtml(cardDate.format(c.card))}</option>`).join('')}
+      </select></label>` : ''}
+      <div class="fn-read-card" data-fn-read-card>${cards.length ? renderReadCard(cards[0])
+        : '<p class="fn-read-empty">No lines tracked yet. Once a line is tracked, this will show whether its read was saved and its final verified.</p>'}</div>
+    </div>
+  </details>`;
+}
+
+export function fightNightEstimateHtml(storage: unknown): { summary: string; html: string; wire: (root: ParentNode) => void } {
   const s = summarizeFightNightEstimates(storage);
+  const cards = fightNightEstimateCards(storage);
   const ratio = (n: number, d: number) => d ? `${n}/${d}` : '—';
   const pct = (v: number | null) => v == null ? '—' : `${Math.round(v * 100)}%`;
   const brier = (v: number | null) => v == null ? '—' : v.toFixed(3);
@@ -18,6 +80,15 @@ export function fightNightEstimateHtml(storage: unknown): { summary: string; htm
   </tr>`).join('');
   return {
     summary: s.eligible ? `${s.graded} of ${s.eligible} read · ${s.cards} card${s.cards === 1 ? '' : 's'}` : s.tracked ? 'waiting for verified results' : 'waiting for live reads',
+    wire(root) {
+      const picker = root.querySelector<HTMLSelectElement>('[data-fn-read-picker]');
+      const cardView = root.querySelector<HTMLElement>('[data-fn-read-card]');
+      if (!picker || !cardView) return;
+      picker.addEventListener('change', () => {
+        const card = cards.find(c => c.card === Number(picker.value));
+        if (card) cardView.innerHTML = renderReadCard(card);
+      });
+    },
     html: `<div class="fn-score">
       <p class="why-how"><b>Does the Round 2 estimate hold up?</b> One first live read per fighter and line, compared with the official final strike count. The same line on two books counts once.</p>
       <div class="fn-score-tiles">
@@ -34,6 +105,7 @@ export function fightNightEstimateHtml(storage: unknown): { summary: string; htm
           <thead><tr><th scope="col">Result</th><th scope="col">R2 reads</th><th scope="col">Brier</th></tr></thead><tbody>${cohorts}</tbody>
         </table>
       </div>` : `<div class="sbk-empty">${empty}</div>`}
+      ${readBreakdown(cards, s.unavailable)}
       <p class="fn-score-foot">${s.unavailable} missed reads · ${s.unresolved} unverified · ${s.excluded} not eligible.
         A read counts when the laptop saved it before the official result, not when the phone displayed it. Early endings and lines cleared through Round 2 are not eligible. Pace ties are left out of both call records. Last ${FN_ESTIMATE_CARD_LIMIT} tracked cards.</p>
     </div>`,

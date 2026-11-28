@@ -35,6 +35,17 @@ export const LW_STAT_LABEL = { fp: 'FP', ss: 'SS', ss_r1: 'R1 SS', td: 'TD', ft:
 const BOOK_BY_KEY = {
     lines_pick6: 'p6', lines_underdog: 'ud', lines_betr: 'betr', lines_prizepicks: 'pp', lines_draftkings_sportsbook: 'dk',
 };
+/** Compare a posted control line only to the first capture at that same book and matchup. */
+export function ctrlBookMove(watch, card, fighter, opponent, book, posted) {
+    if (!watch || !card || watch.card !== card || !fighter || !opponent)
+        return null;
+    const k = watch.keys[`${fighter}|ctrl|${book}`];
+    if (!k || k.gone || k.miss || !lwSameFighter(fnNormName(k.opp), fnNormName(opponent)) ||
+        k.line !== posted || !Number.isFinite(k.open) || k.open <= 0)
+        return null;
+    const seconds = Math.round(posted * 60) - Math.round(k.open * 60);
+    return seconds ? { from: k.open, seconds } : null;
+}
 const MAX_EVENTS = 200;
 const PRICED = { dk: 'american', ud: 'mult' };
 const MISSES_TO_PULL = { p6: 2 };
@@ -168,7 +179,7 @@ function pricedVsSomeoneElse(side, rawOpp) {
     return !o.split(' ').some(w => w.length > 2 && ow.has(w));
 }
 /** Every posted line on the card, one per fighter|stat|book. */
-export function buildObservations(stored, card) {
+export function buildObservations(stored, card, options) {
     const out = new Map();
     for (const key of LINE_WATCH_LINE_KEYS) {
         const b = BOOK_BY_KEY[key];
@@ -187,7 +198,8 @@ export function buildObservations(stored, card) {
                 const raw = s === 'fp' ? (num(row[field]) ?? num(row.line)) : num(row[field]);
                 if (raw == null)
                     continue;
-                const [lo, hi] = PLAUSIBLE[s];
+                const [min, hi] = PLAUSIBLE[s];
+                const lo = s === 'ss' && options?.includeLowSs ? Number.EPSILON : min;
                 if (raw < lo || raw > hi)
                     continue;
                 let over = null, under = null;
@@ -299,7 +311,8 @@ export function stepLineWatch(prevRaw, obs, card, now) {
     // Lines posted this fetch.
     for (const [k, o] of present) {
         const st = state.keys[k];
-        if (!st) {
+        // A replacement opponent opens a new control market, not a move from the old fight.
+        if (!st || (o.s === 'ctrl' && (o.b === 'p6' || o.b === 'pp') && !lwSameFighter(fnNormName(st.opp), fnNormName(o.opp)))) {
             state.keys[k] = { f: o.f, name: o.name, opp: o.opp, s: o.s, b: o.b, line: o.line, over: o.over, under: o.under, open: o.line, seen: now, gone: 0, miss: 0, ref: o.line, pxO: o.over, pxU: o.under };
             continue;
         }

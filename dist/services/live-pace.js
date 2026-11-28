@@ -7,7 +7,8 @@
 //  - decided by the official count: SS / TD / KD already past an over's line,
 //    an R1 SS leg once round 1 posts, a fight time line the fight has already run past;
 //  - SS after round 1: the chance the over lands, from round 1's count against
-//    the line (fit below);
+//    the line (fit below). In scheduled three-round bouts, also show a separate
+//    end-of-Round-2 estimate once both strike counts are reported;
 //  - otherwise the count so far.
 // Display only: grading still waits for the settle.
 //
@@ -16,9 +17,39 @@
 // counts, logistic, held out one card at a time. Brier 0.240 (base rate) ->
 // 0.142, better on 20 of 25 cards; calls at 80%+ or 20% and under were 57% of
 // legs and right 89%. Its weak spot: a 3-round fighter at 20-30% of the line
-// after round 1 reads about 37% and went over 25%. Round 2 and later have no
-// stored history to fit, so they get counts only.
+// after round 1 reads about 37% and went over 25%.
+import { SS_R2_ERROR_TAIL, SS_R2_MIN_ERROR } from '../data/live-ss-r2-fit.js';
 export const LIVE_ROUNDS_KEY = 'live_rounds_v1';
+const hasOfficialSs = (r) => !!r?.ssReported && Number.isSafeInteger(r.ss) && r.ss >= 0;
+const hasCompleteR2 = (bout) => bout.rounds.every(side => hasOfficialSs(side[0]) && hasOfficialSs(side[1]));
+const hadR2WithoutReceipt = (bout) => bout.rounds.some(side => side.length > 2) ||
+    bout.rounds.every(side => side.length >= 2 && side.slice(0, 2).every(r => Number.isSafeInteger(r?.ss) && r.ss >= 0 && r.ssReported !== false));
+function knownReceiptTime(at) {
+    return typeof at === 'number' && Number.isSafeInteger(at) && at > 0 && at <= 8.64e15;
+}
+/** Only a fresh, non-final response with exactly two rounds can open a receipt. */
+export function firstOfficialR2At(read, previous) {
+    if (previous) {
+        if (knownReceiptTime(previous.firstR2At))
+            return previous.firstR2At;
+        if (previous.firstR2At === null || hadR2WithoutReceipt(previous))
+            return null;
+    }
+    if (read.final || !read.rounds.every(side => side.length === 2) || !hasCompleteR2(read) || !knownReceiptTime(read.at))
+        return undefined;
+    return read.at;
+}
+/** A number is a receipt, null means waiting, and undefined means show nothing. */
+export function officialR2Receipt(bout, cardAt, now) {
+    if (bout.final || !knownReceiptTime(bout.at) || bout.at < cardAt || bout.at > now)
+        return undefined;
+    if (knownReceiptTime(bout.firstR2At)) {
+        return bout.firstR2At >= cardAt && bout.firstR2At <= bout.at ? bout.firstR2At : undefined;
+    }
+    if (bout.firstR2At === null || hadR2WithoutReceipt(bout))
+        return undefined;
+    return bout.rounds.some(side => hasOfficialSs(side[0])) ? null : undefined;
+}
 /** 580c: what a live count leg still needs, per scheduled round left. */
 function paceRead(sofar, k, rounds, line, over) {
     const left = rounds - k;
@@ -37,6 +68,31 @@ export function ssOverChanceAfterR1(r1, line, rounds) {
     const r5 = rounds === 5 ? 1 : 0;
     const w = SS_AFTER_R1_FIT.w;
     return 1 / (1 + Math.exp(-(w[0] + w[1] * lr + w[2] * r5 + w[3] * lr * r5)));
+}
+/** Round 3 pace = so-far / 2 plus a historical pace error. Use doubled strike
+ *  counts for an exact lookup, including half-strike pace and half-point lines. */
+function ssOverChanceAfterR2(sofar, line) {
+    const needed = Math.floor(line) + 1 - sofar;
+    const index = 2 * needed - sofar - SS_R2_MIN_ERROR;
+    const n = SS_R2_ERROR_TAIL[0];
+    const count = SS_R2_ERROR_TAIL[Math.max(0, index)] ?? 0;
+    return (count + 0.5) / (n + 1);
+}
+function ssR2ErrorQuantile(p) {
+    const n = SS_R2_ERROR_TAIL[0];
+    const rank = Math.ceil(p * n);
+    const i = SS_R2_ERROR_TAIL.findIndex((_, j) => n - (SS_R2_ERROR_TAIL[j + 1] ?? 0) >= rank);
+    return SS_R2_MIN_ERROR + i;
+}
+const SS_R2_RANGE_ERRORS = [ssR2ErrorQuantile(0.1), ssR2ErrorQuantile(0.9)];
+/** Central historical 80% band. Flooring matches the over check at half-point lines. */
+export function ssFinalRangeAfterR2(sofar) {
+    if (!Number.isSafeInteger(sofar) || sofar < 0)
+        return null;
+    const total = (error) => sofar + Math.max(0, Math.floor((sofar + error) / 2));
+    const [lo, hi] = SS_R2_RANGE_ERRORS;
+    const upper = total(hi);
+    return Number.isSafeInteger(upper) ? [total(lo), upper] : null;
 }
 const clean = (s) => (s || '').replace(/<[^>]+>/g, '').replace(/&nbsp;/g, ' ').replace(/\s+/g, ' ').trim();
 const firstNum = (s) => { const m = String(s || '').match(/\d+/); return m ? parseInt(m[0], 10) : 0; };
@@ -83,7 +139,11 @@ export function parseLiveRounds(html, url, at) {
                 continue;
             for (const i of [0, 1]) {
                 const v = (col) => tds[col]?.[i] ?? '';
-                rounds[i].push({ kd: firstNum(v(1)), ss: firstNum(v(2)), tot: firstNum(v(4)), td: firstNum(v(5)), sub: firstNum(v(7)), ctrl: ctrlSecs(v(9)) });
+                const strikes = v(2);
+                const pair = /^(\d+) of (\d+)$/i.exec(strikes);
+                // "0 of 0" is real data; a missing or placeholder cell is not.
+                const ssReported = !!pair && Number(pair[1]) <= Number(pair[2]);
+                rounds[i].push({ kd: firstNum(v(1)), ss: firstNum(strikes), tot: firstNum(v(4)), td: firstNum(v(5)), sub: firstNum(v(7)), ctrl: ctrlSecs(v(9)), ssReported });
             }
         }
     }
@@ -109,6 +169,11 @@ export function liveRead(leg, me, rounds) {
             if (k === 1) {
                 const pOver = ssOverChanceAfterR1(me[0].ss, line, rounds);
                 return { k, sofar: s, state: 'live', p: over ? pOver : 1 - pOver, ...paceRead(s, k, rounds, line, over) };
+            }
+            if (k === 2 && rounds === 3 && line > 0 && line % 1 === 0.5 &&
+                me.every(r => r.ssReported && Number.isSafeInteger(r.ss) && r.ss >= 0)) {
+                const pOver = ssOverChanceAfterR2(s, line);
+                return { k, sofar: s, state: 'live', pR2: over ? pOver : 1 - pOver, ...paceRead(s, k, rounds, line, over) };
             }
             return { k, sofar: s, state: 'live', ...paceRead(s, k, rounds, line, over) };
         }

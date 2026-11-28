@@ -1,5 +1,7 @@
+import { type RoundHistory } from './round-clear.js';
 import type { CareerStats } from '../types/index.js';
-export interface OppStats {
+import { type FightLengthEvidence } from './fight-length-lens.js';
+export interface OppStats extends RoundHistory {
     oppName?: string | null;
     kd?: number | null;
     sigStr?: number | null;
@@ -8,11 +10,12 @@ export interface OppStats {
     sigStrLeg?: number | null;
     totStr?: number | null;
     td?: number | null;
+    tdAtt?: number | null;
     sub?: number | null;
     rev?: number | null;
     ctrlSecs?: number | null;
 }
-export interface UFCFightHistory {
+export interface UFCFightHistory extends RoundHistory, FightLengthEvidence {
     result: string;
     opponent: string;
     event: string;
@@ -26,6 +29,7 @@ export interface UFCFightHistory {
     sigStrLeg?: number | null;
     totStr?: number | null;
     td?: number | null;
+    tdAtt?: number | null;
     sub?: number | null;
     rev?: number | null;
     ctrlSecs?: number | null;
@@ -35,7 +39,7 @@ export interface UFCFightHistory {
 }
 export declare function parseCareerStats(html: string): CareerStats;
 export declare function parseFightHistoryLinks(html: string): UFCFightHistory[];
-export declare function parseFightDetailStats(html: string, fighterName: string, fighterDetailUrl: string | null): {
+export declare function parseFightDetailStats(html: string, fighterName: string, fighterDetailUrl: string | null): RoundHistory & FightLengthEvidence & {
     kd?: number | null;
     sigStr?: number | null;
     sigStrR1?: number | null;
@@ -43,6 +47,7 @@ export declare function parseFightDetailStats(html: string, fighterName: string,
     sigStrLeg?: number | null;
     totStr?: number | null;
     td?: number | null;
+    tdAtt?: number | null;
     sub?: number | null;
     rev?: number | null;
     ctrlSecs?: number | null;

@@ -68,6 +68,7 @@ import { fpStyleCall, fpStyleLegRead, type FpStyleCall } from './services/fp-sty
 import { atlasFightsReady, atlasMatch, atlasPair, loadAtlasFights, ATLAS_K, type AtlasStat } from './services/corr-atlas.js';
 import { loadTmLines, tmFeatures, tmHistory, tmLine, TM_BLEND, type TmStat } from './services/tm-lines.js';
 import { prepSsInfluence, prepSsReceiptForLine } from './services/prep-ss-influence.js';
+import { FIGHT_LENGTH_OPTIONS, fightLengthGroup, loadFightLengthSchedules, matchedFightLengthRounds, type FightLengthMode, type HistoricalRounds } from './analyzer/fight-length-lens.js';
 import ODDS_HISTORY from './data/odds-history.js';
 import { oddsHistoryRows } from './services/odds-history-key.js';
 import { sensesKey, loadSenses, sensesReady, sensesR1, sensesCtrl, sensesTd, sensesSs, sensesFt, sensesFightMap, type SensesRead, type SensesCtrlRead, type SensesTdRead, type SensesSsRead, type FightMap } from './services/senses.js';
@@ -2181,8 +2182,9 @@ function buildFighterDB(name: string, ufcData: UFCStatsData|null): FighterDB {
     return {
       opp: f.opponent, fp: fpP6, fp_p6: fpP6, fp_ud: fpUd,
       splits: f.splits, sigStr: f.sigStr, sigStrR1: f.sigStrR1, sigStrBody: f.sigStrBody, sigStrLeg: f.sigStrLeg, totStr: f.totStr, ctrlSecs: f.ctrlSecs, timeSecs: f.timeSecs,
-      td: f.td, kd: f.kd, rev: f.rev, sub: f.sub, method: f.method, result: f.result, date: f.date ?? undefined, round: f.round ?? undefined,
+      td: f.td, tdAtt: f.tdAtt ?? null, kd: f.kd, rev: f.rev, sub: f.sub, method: f.method, result: f.result, date: f.date ?? undefined, round: f.round ?? undefined,
       event: f.event || undefined, // 679: the knockout-risk read leaves Contender Series bouts out
+      scheduledRounds: f.scheduledRounds, technicalDecision: f.technicalDecision,
       oppStats: f.oppStats as FightStats | null | undefined,
     };
   }).filter(f => f.fp != null);
@@ -2300,6 +2302,7 @@ function buildFighterDB(name: string, ufcData: UFCStatsData|null): FighterDB {
           sigStrLeg: os.sigStrLeg ?? null,
           totStr: os.totStr ?? null,
           td: os.td ?? null,
+          tdAtt: os.tdAtt ?? null,
           kd: os.kd ?? null,
           rev: (os as { rev?: number | null }).rev ?? null,
           sub: os.sub ?? null,
@@ -2307,6 +2310,8 @@ function buildFighterDB(name: string, ufcData: UFCStatsData|null): FighterDB {
           timeSecs: f.timeSecs ?? null,
           method: f.method ?? null,
           round: f.round ?? null,
+          ssLengthSource: { date: f.date, sigStr: f.sigStr, round: f.round, timeSecs: f.timeSecs, method: f.method,
+            scheduledRounds: f.scheduledRounds, technicalDecision: f.technicalDecision },
         };
       })
       .filter(f => f.fp != null || f.sigStr != null),
@@ -2464,7 +2469,25 @@ async function readSavedUFCStats(name: string): Promise<UFCStatsData | null> {
   return hit && Array.isArray(hit.fightHistory) ? hit : null;
 }
 
+// 1018: a copy saved before takedown attempts were read is fetched once more. If that
+// fetch fails, keep showing the saved copy (landed only) instead of NO HISTORY. The
+// outcome stays 'failed', so Generate still retries and lists the fighter; a copy older
+// than the fighter's last graded card is not reused.
 async function fetchFromUFCStats(name: string): Promise<UFCStatsData|null> {
+  const fresh = await fetchFromUFCStatsOnce(name);
+  if (fresh) return fresh;
+  const saved = await readSavedUFCStats(name);
+  if (saved && (saved.fightHistory as Array<{ td?: number | null; tdAtt?: unknown }>).some(f => f?.td != null && !('tdAtt' in f))) {
+    const stamp = (await loadCardResultStamps()).get((normalizeName(name) || name).toLowerCase());
+    if (!stamp || saved.fetchedAt >= stamp.resultsAt) return saved;
+  }
+  return null;
+}
+
+/** 1018: the saved copy a takedown-attempts refetch replaces, so fight pages that fail keep their old stats. */
+const _tdAttPrev = new Map<string, UFCStatsData>();
+
+async function fetchFromUFCStatsOnce(name: string): Promise<UFCStatsData|null> {
   const outcomeKey = name.trim().toLowerCase();
   const aliased = UFCSTATS_NAME_ALIASES[name.trim().toLowerCase()];
   if (aliased && aliased !== name) {
@@ -2479,7 +2502,10 @@ async function fetchFromUFCStats(name: string): Promise<UFCStatsData|null> {
     // 865: copies saved before opponents' reversals were read score the opponent
     // 5 short per reversal in FP ALLOWED; fetch those once more.
     const noOppRev = !!hit && Array.isArray(hit.fightHistory) && (hit.fightHistory as Array<{ oppStats?: Record<string, unknown> | null }>).some(f => f?.oppStats && !('rev' in f.oppStats));
-    if (hit && !noOppRev && (Date.now() - hit.fetchedAt < hitTtl)) {
+    // 1018: copies saved before takedown attempts were read show landed only; fetch those once more.
+    const noTdAtt = !!hit && Array.isArray(hit.fightHistory) && (hit.fightHistory as Array<{ td?: number | null; tdAtt?: unknown }>).some(f => f?.td != null && !('tdAtt' in f));
+    if (noTdAtt) _tdAttPrev.set(cacheKey, hit!);
+    if (hit && !noOppRev && !noTdAtt && (Date.now() - hit.fetchedAt < hitTtl)) {
       // Within the TTL, but did this fighter compete since we cached them?
       const stamp = (await loadCardResultStamps()).get((normalizeName(name) || name).toLowerCase());
       if (stamp && cached[cacheKey]!.fetchedAt < stamp.resultsAt) {
@@ -2669,12 +2695,16 @@ async function fetchFromUFCStats(name: string): Promise<UFCStatsData|null> {
           debugLog(`  vs ${fight.opponent}: ${fight.result} kd=${stats?.kd} sig=${stats?.sigStr} tot=${stats?.totStr} td=${stats?.td} ctrl=${stats?.ctrlSecs}s rnd=${round} method=${method} urlMatch=${fHtml.includes(detailUrlId)}`);
         } else {
           debugLog(`  fight fetch error ${fight.fightUrl}: ${(settled.reason as Error).message}`);
-          fightHistory[idx] = { ...fight, fightUrl: undefined };
+          // 1018: a refetch for takedown attempts keeps the saved stats of a page that failed.
+          const prev = (_tdAttPrev.get(cacheKey)?.fightHistory as UFCFightHistory[] | undefined)
+            ?.find(o => o && o.opponent === fight.opponent && o.date === fight.date);
+          fightHistory[idx] = prev ? { ...prev, fightUrl: undefined } : { ...fight, fightUrl: undefined };
           failedFights++;
         }
       }
     }
 
+    _tdAttPrev.delete(cacheKey);
     const result: UFCStatsData = { name, fetchedAt: Date.now(), careerStats, fightHistory, detailUrl };
     if (failedFights > 0) result.partial = true;
     if (typeof chrome !== 'undefined' && chrome.storage) chrome.storage.local.set({ [cacheKey]: result });
@@ -36309,6 +36339,7 @@ Save anyway?`)) return;
     });
   });
 
+  fightNightEstimateBoard.wire(container);
   __lap('innerHTML');
   // ── Collapsible section toggle ───────────────────────────────────────
   container.querySelectorAll<HTMLElement>('.best-picks-section[data-section-id]').forEach(section => {
@@ -42373,7 +42404,14 @@ function getClvBoost(f: AnalyzerFighter, el: EffectiveLean): { delta: number; ma
 // Lazy-render: the .fighter-detail HTML for each row is built on first expand
 // instead of at row creation. Builder closures captured here, keyed by row el.
 // Cuts initial render from ~1000ms to ~250ms by deferring detail innerHTML.
-const _pendingDetailBuilders = new WeakMap<HTMLElement, () => string>();
+type SsLengthView = Exclude<FightLengthMode, 'all'>;
+type SsLengthRenderer = (mode: SsLengthView) => string;
+type DetailBuilder = { html: () => string; ssLengthOwn: SsLengthRenderer; ssLengthAllowed: SsLengthRenderer };
+const _pendingDetailBuilders = new WeakMap<HTMLElement, DetailBuilder>();
+const _ssLengthPanels = new WeakMap<HTMLElement, {
+  render: SsLengthRenderer; all?: HTMLElement[]; current?: FightLengthMode; filtered?: HTMLElement[];
+}>();
+const _fightLengthModes = new WeakMap<HTMLElement, FightLengthMode>();
 
 // Set of "platform:stat" keys present somewhere on the active slate. Populated
 // by the render loop before iterating fighters; lineCell skips slots not in
@@ -42748,7 +42786,7 @@ function buildFighterRow(f: AnalyzerFighter, oppEntry: AnalyzerFighter|null, fig
   const oppName   = oppEntry ? oppEntry.name : (f.opponent || null);
   debugLog(`SS/TD chart: ${f.name} → oppEntry="${oppEntry?.name ?? 'NOT FOUND'}" oppSsLine=${oppSsLine} oppTdLine=${oppTdLine} (opp ss p6=${oppEntry?.line_p6_ss ?? '—'} ud=${oppEntry?.line_ud_ss ?? '—'} pp=${oppEntry?.line_pp_ss ?? '—'} bt=${oppEntry?.line_betr_ss ?? '—'} | opp td p6=${oppEntry?.line_p6_td ?? '—'} ud=${oppEntry?.line_ud_td ?? '—'} pp=${oppEntry?.line_pp_td ?? '—'} bt=${oppEntry?.line_betr_td ?? '—'})`);
 
-  type HistoryRow = RoundHistory & { opp?: string | null; fp?: number | null; sigStr?: number | null; sigStrR1?: number | null; sigStrBody?: number | null; sigStrLeg?: number | null; td?: number | null; kd?: number | null; timeSecs?: number | null; ctrlSecs?: number | null; result?: string | null; method?: string | null; date?: string | null; round?: number | null };
+  type HistoryRow = RoundHistory & { opp?: string | null; fp?: number | null; sigStr?: number | null; sigStrR1?: number | null; sigStrBody?: number | null; sigStrLeg?: number | null; td?: number | null; tdAtt?: number | null; kd?: number | null; timeSecs?: number | null; ctrlSecs?: number | null; result?: string | null; method?: string | null; date?: string | null; round?: number | null };
 
   function formatMinutesAsClock(minutes: number | null | undefined): string {
     if (minutes == null || !Number.isFinite(minutes)) return '—';
@@ -42771,6 +42809,9 @@ function buildFighterRow(f: AnalyzerFighter, oppEntry: AnalyzerFighter|null, fig
     // sensitivity strip — history hit rate recomputed at EVERY book's line.
     bookLines: Array<{ tag: string; line: number }> | null = null,
     market?: RoundMarket,
+    // 1018: TD panels show attempts beside landed ("3/7"). 'own' = his takedowns,
+    // 'allowed' = what the opponents shot and landed in those fights.
+    tdMode?: 'own' | 'allowed',
   ): string {
     if (!fights?.length) return db.loaded
       ? '<div class="history-empty">No fight history found on UFCStats</div>'
@@ -42839,6 +42880,23 @@ function buildFighterRow(f: AnalyzerFighter, oppEntry: AnalyzerFighter|null, fig
             : 'No losses in this sample — every fight on record is a win, so the W average IS the overall average and there is nothing to split.')
       : '';
 
+    // 1018: takedown accuracy (own) or defence (allowed) over the fights that carry attempts.
+    let tdAttHTML = '';
+    if (tdMode) {
+      const withAtt = recentRows.filter(h => typeof h.td === 'number' && typeof h.tdAtt === 'number');
+      const landed = withAtt.reduce((s2, h) => s2 + (h.td as number), 0);
+      const shot = withAtt.reduce((s2, h) => s2 + (h.tdAtt as number), 0);
+      if (withAtt.length && shot > 0) {
+        const n = withAtt.length;
+        const perFight = (shot / n).toFixed(1);
+        tdAttHTML = tdMode === 'own'
+          ? `<div class="hist-sens hist-tdatt" title="Takedowns landed / attempted across ${n} fight${n === 1 ? '' : 's'}: ${landed} of ${shot}, ${perFight} attempts a fight"><span class="hs-label">TD att</span><span class="hs-chip"><b>ACC</b> ${Math.round(landed / shot * 100)}% <i>${landed}/${shot}</i></span><span class="hs-chip"><b>SHOTS</b> ${perFight} <i>a fight</i></span></div>`
+          : `<div class="hist-sens hist-tdatt" title="Opponents shot ${shot} takedowns in ${n} fight${n === 1 ? '' : 's'} (${perFight} a fight) and landed ${landed}; ${shot - landed} were stopped"><span class="hs-label">opp TD att</span><span class="hs-chip"><b>DEF</b> ${Math.round((shot - landed) / shot * 100)}% <i>${landed}/${shot} landed</i></span><span class="hs-chip"><b>SHOTS</b> ${perFight} <i>a fight</i></span></div>`;
+      } else if (withAtt.length) {
+        tdAttHTML = `<div class="hist-sens hist-tdatt"><span class="hs-label">${tdMode === 'own' ? 'TD att' : 'opp TD att'}</span><span class="hs-chip">no takedown attempts <i>${withAtt.length} fight${withAtt.length === 1 ? '' : 's'}</i></span></div>`;
+      }
+    }
+
     let metaHTML = '';
     if (line != null && line > 0) {
       const overs = values.filter(v => v > line).length;
@@ -42870,6 +42928,8 @@ function buildFighterRow(f: AnalyzerFighter, oppEntry: AnalyzerFighter|null, fig
       const linePct = line ? Math.min(100, (line / maxVal) * 100) : null;
       const isOver = line ? val > line : true;
       const displayVal = fmtVal(val);
+      const att = tdMode && typeof h.tdAtt === 'number' ? h.tdAtt : null;
+      const valHTML = att != null ? `${displayVal}<i class="hv-att">/${att}</i>` : displayVal;
 
       // Result dot + tooltip payload (opp rows lack result/method — degrade gracefully)
       const res = (h.result || '').toLowerCase();
@@ -42891,7 +42951,7 @@ function buildFighterRow(f: AnalyzerFighter, oppEntry: AnalyzerFighter|null, fig
       // shouldn't read as loud as last year's (hover restores full brightness).
       const clear = !market || val == null ? '' : clearedRound(h, market, market === 'ctrl' ? Math.round(val * 60) : val, line == null ? null : market === 'ctrl' ? Math.round(line * 60) : line);
       const oldRow = yr !== '' && (new Date().getFullYear() - Number(yr)) >= 3;
-      return `<div class="history-bar-row has-tip${oldRow ? ' hist-old' : ''}" data-ht-opp="${escAttr(oppName)}" data-ht-res="${resCls}" data-ht-restext="${escAttr(resText)}" data-ht-date="${escAttr(h.date || '')}" data-ht-val="${escAttr(displayVal)}" data-ht-line="${line != null && line > 0 ? escAttr(fmtVal(line)) : ''}" data-ht-delta="${escAttr(deltaText)}" data-ht-over="${isOver ? '1' : '0'}">
+      return `<div class="history-bar-row has-tip${oldRow ? ' hist-old' : ''}" data-ht-opp="${escAttr(oppName)}" data-ht-res="${resCls}" data-ht-restext="${escAttr(resText)}" data-ht-date="${escAttr(h.date || '')}" data-ht-val="${escAttr(att != null ? `${displayVal} of ${att} attempted` : displayVal)}" data-ht-line="${line != null && line > 0 ? escAttr(fmtVal(line)) : ''}" data-ht-delta="${escAttr(deltaText)}" data-ht-over="${isOver ? '1' : '0'}">
         <div class="history-opp">${resCls ? `<span class="hist-res ${resCls}"></span>` : ''}${oppName}</div>
         <div class="history-bar-wrap">
           <div class="history-bar-fill ${isOver ? 'over-line' : 'under-line'}" data-fill-width="${pct}%" style="width:0%"></div>
@@ -42899,7 +42959,7 @@ function buildFighterRow(f: AnalyzerFighter, oppEntry: AnalyzerFighter|null, fig
         </div>
         <span class="hist-yr" title="${escAttr(h.date || '')}">${yr ? `'${yr.slice(2)}` : ''}</span>
         ${resCls ? `<span class="hist-outcome ${resCls}" title="${escAttr(resText)}${h.method ? ' — ' + escAttr(h.method) : ''}">${resCls === 'w' ? 'W' : 'L'}${methodAbbr ? `<i>${methodAbbr}</i>` : ''}</span>` : '<span class="hist-outcome empty"></span>'}
-        <div class="history-bar-val">${displayVal}</div>
+        <div class="history-bar-val"${att != null ? ` title="${tdMode === 'own' ? `Landed ${displayVal} of ${att} takedown attempts` : `${escAttr(oppName)} landed ${displayVal} of ${att} takedown attempts`}"` : ''}>${valHTML}</div>
         ${clear ? `<small class="hist-clear-round">${clear}</small>` : ''}
       </div>`;
     };
@@ -42941,7 +43001,7 @@ function buildFighterRow(f: AnalyzerFighter, oppEntry: AnalyzerFighter|null, fig
       }
     }
 
-    return metaHTML + sensHTML + trendHTML + rowsHTML;
+    return metaHTML + tdAttHTML + sensHTML + trendHTML + rowsHTML;
   }
 
   const fights    = db.history    || [];
@@ -43141,7 +43201,7 @@ function buildFighterRow(f: AnalyzerFighter, oppEntry: AnalyzerFighter|null, fig
     ...(f.line_pp_ss_leg != null ? [{ tag: 'PP', raw: f.line_pp_ss_leg }] : []),
   ]);
   const legHistoryHTML = buildHistoryBars(fights, h => h.sigStrLeg, legLine, legLine, null, null, 'ss', null, sensBooks('ss_leg'));
-  const tdHistoryHTML = buildHistoryBars(fights, h => h.td,     activeLine, ssLine, researchTd, ftLine, 'td', null, sensBooks('td'), 'td');
+  const tdHistoryHTML = buildHistoryBars(fights, h => h.td,     activeLine, ssLine, researchTd, ftLine, 'td', null, sensBooks('td'), 'td', 'own');
   // Knockdowns (PrizePicks-only prop). History shows with or without a line (GLOW-UP 485).
   const kdLine = f.line_pp_kd ?? null;
   const kdHistoryHTML = buildHistoryBars(fights, h => h.kd, kdLine, null, kdLine, null, 'td');
@@ -43179,6 +43239,30 @@ function buildFighterRow(f: AnalyzerFighter, oppEntry: AnalyzerFighter|null, fig
   const oppSsR1Badge = oppSsR1Sources.length === 1 ? `${oppSsR1Sources[0]}-only` : oppSsR1Sources.join('+');
   const oppFPHistory   = buildHistoryBars(oppFights, h => getFightFantasyValueForPlatform(h, historyPlatform), oppCompareFpLine ?? oppEst?.fp ?? null, oppCompareSsLine, oppCompareTdLine, null, 'fp');
   const oppSSHistory   = buildHistoryBars(oppFights, h => h.sigStr, oppCompareFpLine, oppCompareSsLine ?? oppEst?.ss ?? null, oppCompareTdLine, null, 'ss', null, null, 'ss');
+  function ssLengthHistory(mode: SsLengthView, allowed: boolean): string {
+    const groups = new Map<HistoricalRounds | null, HistoryRow[]>();
+    const rowsWithSource = allowed
+      ? oppFights.map(h => ({ h, owner: h.ssLengthSource && { ...h.ssLengthSource, oppStats: { sigStr: h.sigStr } } }))
+      : fights.map(h => ({ h, owner: h }));
+    for (const { h, owner } of rowsWithSource) {
+      if (h.sigStr == null || !Number.isFinite(h.sigStr) || h.sigStr < 0) continue;
+      if (!owner) continue;
+      const group = fightLengthGroup(owner, matchedFightLengthRounds(f.name, owner));
+      if (!group || group.mode !== mode) continue;
+      const rows = groups.get(group.rounds) ?? [];
+      rows.push({ ...h, date: owner.date });
+      groups.set(group.rounds, rows);
+    }
+    const line = allowed ? oppCompareSsLine ?? oppEst?.ss ?? null : researchSs;
+    const content = ([3, 5, null] as const).map(rounds => {
+      const rows = groups.get(rounds);
+      if (!rows?.length) return '';
+      const sample = rounds == null ? 'Scheduled rounds unknown' : `${rounds}-round sample`;
+      return `<div class="ss-length-sample">${sample}<span>${rows.length} ${rows.length === 1 ? 'fight' : 'fights'}</span></div>`
+        + buildHistoryBars(rows, h => h.sigStr, null, line, null, null, 'ss', null, allowed ? null : sensBooks('ss'), 'ss');
+    }).join('');
+    return content || `<div class="history-empty">No ${mode === 'full' ? 'verified full-distance fights' : 'recorded finishes'} in this history</div>`;
+  }
   const oppSSR1History = buildHistoryBars(oppFights, h => h.sigStrR1, null, oppCompareSsR1Line ?? oppEst?.ss_r1 ?? null, null, null, 'ss');
   // Opp body/leg "scored vs" charts — what this fighter's past opponents landed to
   // body/leg, vs the upcoming opponent's body/leg line (active-platform aware, same as
@@ -43191,7 +43275,7 @@ function buildFighterRow(f: AnalyzerFighter, oppEntry: AnalyzerFighter|null, fig
   const oppLegBadge  = oppLegSources.length === 1 ? `${oppLegSources[0]}-only` : oppLegSources.join('+');
   const oppBodyHistory = buildHistoryBars(oppFights, h => h.sigStrBody, oppCompareBodyLine, oppCompareBodyLine, null, null, 'ss');
   const oppLegHistory  = buildHistoryBars(oppFights, h => h.sigStrLeg,  oppCompareLegLine,  oppCompareLegLine,  null, null, 'ss');
-  const oppTDHistory   = buildHistoryBars(oppFights, h => h.td,     oppCompareFpLine, oppCompareSsLine, oppCompareTdLine ?? oppEst?.td ?? null, null, 'td', null, null, 'td');
+  const oppTDHistory   = buildHistoryBars(oppFights, h => h.td,     oppCompareFpLine, oppCompareSsLine, oppCompareTdLine ?? oppEst?.td ?? null, null, 'td', null, null, 'td', 'allowed');
   const oppCompareKdLine = oppEntry?.line_pp_kd ?? null;
   const oppKDHistory   = buildHistoryBars(oppFights, h => h.kd, oppCompareKdLine, null, oppCompareKdLine, null, 'td');
   // GLOW-UP 485 — R1 SS and KD history show like SS/TD/CTRL whether or not a book
@@ -44420,7 +44504,7 @@ function buildFighterRow(f: AnalyzerFighter, oppEntry: AnalyzerFighter|null, fig
     methodPanel('sub'),
   ].filter(Boolean).join('');
 
-  _pendingDetailBuilders.set(row, () => `<div class="detail-grid">
+  _pendingDetailBuilders.set(row, { ssLengthOwn: mode => ssLengthHistory(mode, false), ssLengthAllowed: mode => ssLengthHistory(mode, true), html: () => `<div class="detail-grid">
         <div class="detail-signal-bar">${leanPanelsHtml ? `<button class="detail-signal-toggle" type="button" data-signal-toggle title="Hide reference panels — show only the actionable leans">${LINE_ICON.bolt} SIGNAL ONLY</button>` : ''}</div>
         ${leanPanelsHtml ? `<div class="detail-leans-section"><div class="detail-section-head"><div class="dsh-t">${LINE_ICON.bolt} Leans — the play</div>${(() => {
           const plays = (leanPanelsHtml.match(/lean-panel lp-(?:over|under)/g) || []).length;
@@ -44436,11 +44520,11 @@ function buildFighterRow(f: AnalyzerFighter, oppEntry: AnalyzerFighter|null, fig
         <div class="detail-panel"><div class="detail-panel-title">⚔️ Opp FP Scored vs ${f.name}${oppCompareFpLine != null ? ` · ${oppName} line ${oppCompareFpLine}` : prepOpenerBadge(oppEst?.fp)}</div>${oppFights.length?oppFPHistory:'<div class="history-empty">Clear cache &amp; reload to fetch</div>'}</div>
         </div>
         <div class="stat-pair" data-stat="ss">
-        <div class="detail-panel"><div class="detail-panel-title">Sig Strikes History${ssLine != null ? ` vs Line ${ssLine}` : prepSsEstimateBadge(ownEst, f.name, researchName)}${trendChip(ssTrend,`SS ${_twLabel} avg: ${ssTrend.recentAvg} · Career: ${ssTrend.careerAvg}`)}</div>${ssHistoryHTML}${synthFor(researchSs, h => h.sigStr)}${ssLine != null ? `<div class="panel-meta"><div class="panel-meta-line"></div>${buildPanelMetaChips([
+        <div class="detail-panel" data-ss-length-panel="own"><div class="detail-panel-title">Sig Strikes History${ssLine != null ? ` vs Line ${ssLine}` : prepSsEstimateBadge(ownEst, f.name, researchName)}${trendChip(ssTrend,`SS ${_twLabel} avg: ${ssTrend.recentAvg} · Career: ${ssTrend.careerAvg}`)}</div>${ssHistoryHTML}${synthFor(researchSs, h => h.sigStr)}${ssLine != null ? `<div class="panel-meta"><div class="panel-meta-line"></div>${buildPanelMetaChips([
           { tag: 'P6', raw: f.line_p6_ss }, { tag: 'UD', raw: f.line_ud_ss }, { tag: 'PP', raw: f.line_pp_ss }, { tag: 'BT', raw: f.line_betr_ss },
           ...(f.line_dk_ss != null ? [{ tag: 'DK', raw: f.line_dk_ss }] : []),
         ])}</div>` : ''}</div>
-        <div class="detail-panel"><div class="detail-panel-title">⚔️ Opp SS Scored vs ${f.name}${oppCompareSsLine != null ? ` · ${oppName} SS line ${oppCompareSsLine}` : prepOpenerBadge(oppEst?.ss)}</div>${oppFights.length?oppSSHistory:'<div class="history-empty">Clear cache &amp; reload to fetch</div>'}</div>
+        <div class="detail-panel" data-ss-length-panel="allowed"><div class="detail-panel-title">⚔️ Opp SS Scored vs ${f.name}${oppCompareSsLine != null ? ` · ${oppName} SS line ${oppCompareSsLine}` : prepOpenerBadge(oppEst?.ss)}</div>${oppFights.length?oppSSHistory:'<div class="history-empty">Clear cache &amp; reload to fetch</div>'}</div>
         </div>
         ${showR1Pair ? `<div class="stat-pair" data-stat="r1">
         <div class="detail-panel"><div class="detail-panel-title">R1 Sig Strikes History${ssR1Line != null ? ` vs Line ${ssR1Line} <span class="panel-confidence low">${ssR1Badge}</span>` : prepOpenerBadge(ownEst?.ss_r1)}</div>${ssR1HistoryHTML}${ssR1Line != null ? `<div class="panel-meta"><div class="panel-meta-line"></div> ${ssR1Meta}</div>` : ''}</div>
@@ -44541,7 +44625,7 @@ function buildFighterRow(f: AnalyzerFighter, oppEntry: AnalyzerFighter|null, fig
         </div>
         ${buildLineTimelinePanel(f)}
         ${buildStyleMatchupPanel(db, oppEntry?.db || null, platformStatLine(f, 'ss'), platformStatLine(f, 'td'))}
-      </div>`);
+      </div>` });
 
   // Async fighter headshot — same cached pipeline as the H2H modal.
   // Falls back silently to the flag emoji when no image resolves.
@@ -44583,7 +44667,11 @@ function expandRowDetailPanel(row: HTMLElement): void {
   // First expand: build the detail-panel HTML now (deferred from row creation).
   const builder = _pendingDetailBuilders.get(row);
   if (builder) {
-    detail.innerHTML = withFillWidths(builder());
+    detail.innerHTML = withFillWidths(builder.html());
+    detail.querySelectorAll<HTMLElement>('[data-ss-length-panel]').forEach(panel => {
+      const render = panel.dataset.ssLengthPanel === 'own' ? builder.ssLengthOwn : builder.ssLengthAllowed;
+      _ssLengthPanels.set(panel, { render });
+    });
     _pendingDetailBuilders.delete(row);
     hydrateCareerTrends(detail);
     // GLOW-UP 193 L5 — SIGNAL-ONLY toggle: collapse reference/history panels to
@@ -45414,13 +45502,25 @@ function buildFightHub(nameA: string, nameB: string): HTMLElement {
     + `<div class="fhub-names" title="${prettyName(nameA)} vs ${prettyName(nameB)}"><b>${surname(nameA)}</b><i>vs</i><b>${surname(nameB)}</b></div>`
     + `<div class="fhub-tabs" role="tablist">${FIGHT_TABS.map(([k, label]) => `<button type="button" role="tab" data-ftab="${k}">${label}</button>`).join('')}</div>`
     + `<span class="fgh-pos fhub-pos"></span>`
-    + `<button class="fgh-step fhub-step" data-step="1" type="button" title="Next fight (→)">›</button>`;
+    + `<button class="fgh-step fhub-step" data-step="1" type="button" title="Next fight (→)">›</button>`
+    + `<div class="fhub-length-slot"><div class="fhub-length"><b aria-hidden="true">Fight length</b><div role="group" aria-label="Fight length for significant strikes history">`
+    + FIGHT_LENGTH_OPTIONS.map(([mode, label]) => `<button type="button" data-ss-length-mode="${mode}" aria-pressed="${mode === 'all'}">${label}</button>`).join('')
+    + '</div></div></div>';
   hub.addEventListener('click', (ev) => {
     ev.stopPropagation();
     // 577: the fight the bar sits in when clicked (a board update can move it into the one on screen).
     const pair = hub.parentElement;
     if (!pair) return;
     const t = ev.target as HTMLElement;
+    const filter = t.closest<HTMLButtonElement>('[data-ss-length-mode]');
+    if (filter) {
+      const mode = FIGHT_LENGTH_OPTIONS.find(([m]) => m === filter.dataset.ssLengthMode)?.[0];
+      if (mode) {
+        _fightLengthModes.set(pair, mode);
+        applyFightLengthLens(pair);
+      }
+      return;
+    }
     const step = t.closest<HTMLElement>('.fgh-step');
     if (step) { stepFight(pair, step.dataset['step'] === '-1' ? -1 : 1); return; }
     const tab = t.closest<HTMLElement>('[data-ftab]');
@@ -45444,6 +45544,44 @@ function applyFightTab(pair: HTMLElement): void {
     const on = b.dataset['ftab'] === _fightTab;
     if (b.classList.contains('on') !== on) { b.classList.toggle('on', on); b.setAttribute('aria-selected', String(on)); }
   });
+  applyFightLengthLens(pair);
+}
+
+function applyFightLengthLens(pair: HTMLElement): void {
+  const onSs = pair.dataset.ftab === 'ss';
+  const mode = onSs ? _fightLengthModes.get(pair) ?? 'all' : 'all';
+  pair.querySelectorAll<HTMLButtonElement>(':scope > .fight-hub [data-ss-length-mode]').forEach(b => {
+    b.setAttribute('aria-pressed', String(b.dataset.ssLengthMode === mode));
+  });
+  const render = (): void => {
+    const currentMode = pair.dataset.ftab === 'ss' ? _fightLengthModes.get(pair) ?? 'all' : 'all';
+    if (!pair.isConnected || currentMode !== mode) return;
+    for (const panel of Array.from(pair.querySelectorAll<HTMLElement>('[data-ss-length-panel]'))) {
+      const state = _ssLengthPanels.get(panel);
+      if (!state || (state.current ?? 'all') === mode) continue;
+      // Keep the original history nodes, title, receipts and posted line controls
+      // intact. Only the history body switches; desktop can re-home the panel.
+      state.all ??= Array.from(panel.querySelectorAll<HTMLElement>(
+        ':scope > :is(.hist-meta, .hist-sens, .hist-trend, .history-bar-row, .history-empty, .hist-synth)'
+      ));
+      for (const node of state.filtered ?? state.all) node.remove();
+      const anchor = panel.querySelector(':scope > .panel-meta');
+      if (mode === 'all') {
+        for (const node of state.all) panel.insertBefore(node, anchor);
+        state.filtered = undefined;
+        delete panel.dataset.ssLengthActive;
+      } else {
+        const content = document.createElement('template');
+        content.innerHTML = withFillWidths(state.render(mode));
+        state.filtered = Array.from(content.content.children) as HTMLElement[];
+        panel.insertBefore(content.content, anchor);
+        panel.dataset.ssLengthActive = mode;
+      }
+      state.current = mode;
+    }
+  };
+  if (mode === 'all') render();
+  else void loadFightLengthSchedules().then(render);
 }
 
 /** Header above and foot below a fight show the steps while it is open. */

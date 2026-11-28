@@ -10,9 +10,11 @@ interface EstimateLine {
   line: number;
   first?: { at: number; ss: number; pOver: number; pace: number };
 }
+type EstimateCounts = { throughR2: number; total: number };
+type EstimateExclusion = 'not-three-rounds' | 'before-round-3' | 'no-round-3-time' | 'no-contest';
 type EstimateFinal =
-  | { excluded: true }
-  | { excluded: false; lateFinish: boolean; counts: Record<string, { throughR2: number; total: number }> };
+  | { excluded: true; reason?: EstimateExclusion }
+  | { excluded: false; lateFinish: boolean; counts: Record<string, EstimateCounts> };
 interface EstimateBout {
   card: number;
   names: [string, string];
@@ -20,6 +22,20 @@ interface EstimateBout {
   final?: EstimateFinal;
 }
 export interface FnEstimateStore { v: 1; bouts: Record<string, EstimateBout> }
+type EstimateState =
+  | { status: 'waiting' }
+  | { status: 'excluded'; reason?: EstimateExclusion }
+  | { status: 'cleared'; counts: EstimateCounts }
+  | { status: 'missed'; counts: EstimateCounts; lateFinish: boolean }
+  | { status: 'read'; counts: EstimateCounts; lateFinish: boolean; first: NonNullable<EstimateLine['first']> };
+
+export type FnEstimateDetail = Pick<EstimateLine, 'fighter' | 'line'> & { opponent: string } & EstimateState;
+export interface FnEstimateCardDetail {
+  card: number;
+  rows: FnEstimateDetail[];
+  eligible: number;
+  reads: number;
+}
 
 const boutId = (url: string) => /^https?:\/\/(?:www\.)?ufcstats\.com\/fight-details\/([a-f0-9]+)$/i.exec(url)?.[1].toLowerCase();
 const samePair = (a: readonly string[], b: readonly string[]) =>
@@ -133,8 +149,14 @@ export function settleEstimateFight(store: FnEstimateStore, url: string, html: s
   if (!Number.isInteger(scheduled) || !Number.isInteger(last) || !time || last < 1 || last > scheduled) return false;
   const secs = 60 * Number(time[1]) + Number(time[2]);
   if (Number(time[2]) >= 60 || secs > 300) return false;
-  let final: EstimateFinal = { excluded: true };
-  if (scheduled === 3 && last === 3 && secs > 0 && !fightPageStatuses(html).includes('N')) {
+  const reason: EstimateExclusion | null = fightPageStatuses(html).includes('N') ? 'no-contest'
+    : scheduled !== 3 ? 'not-three-rounds'
+    : last !== 3 ? 'before-round-3'
+    : secs === 0 ? 'no-round-3-time'
+    : null;
+  let final: EstimateFinal;
+  if (reason) final = { excluded: true, reason };
+  else {
     const totals = finalStrikeTotals(html);
     if (totals.length !== 2 || page.rounds.some((side, i) => side.length !== 3 ||
       side.some(r => !r.ssReported || !Number.isSafeInteger(r.ss) || r.ss < 0) ||
@@ -150,6 +172,39 @@ export function settleEstimateFight(store: FnEstimateStore, url: string, html: s
   return true;
 }
 
+/** Used by the existing score and the display drilldown so the rows add up to the tiles. */
+function estimateState(bout: EstimateBout, row: EstimateLine): EstimateState {
+  const final = bout.final;
+  if (!final) return { status: 'waiting' };
+  if (final.excluded) return { status: 'excluded', reason: final.reason };
+  const counts = final.counts?.[row.fighter];
+  if (!counts) return { status: 'waiting' };
+  if (counts.throughR2 > row.line) return { status: 'cleared', counts };
+  return row.first ? { status: 'read', counts, lateFinish: final.lateFinish, first: row.first }
+    : { status: 'missed', counts, lateFinish: final.lateFinish };
+}
+
+export function fightNightEstimateCards(storage: unknown): FnEstimateCardDetail[] {
+  const byCard = new Map<number, FnEstimateCardDetail>();
+  const order: Record<EstimateState['status'], number> = { missed: 0, read: 1, waiting: 2, cleared: 3, excluded: 4 };
+  for (const bout of Object.values(fnEstimateStore(storage).bouts)) {
+    if (bout.card <= 0 || !Number.isFinite(new Date(bout.card).getTime())) continue;
+    for (const row of Object.values(bout.lines)) {
+      const card = byCard.get(bout.card) ?? { card: bout.card, eligible: 0, reads: 0, rows: [] };
+      const state = estimateState(bout, row);
+      const opponent = bout.names.find(n => n !== row.fighter) ?? '';
+      card.rows.push({ fighter: row.fighter, opponent, line: row.line, ...state });
+      if (state.status === 'read' || state.status === 'missed') card.eligible++;
+      if (state.status === 'read') card.reads++;
+      byCard.set(bout.card, card);
+    }
+  }
+  return [...byCard.values()].sort((a, b) => b.card - a.card).map(card => ({
+    ...card,
+    rows: card.rows.sort((a, b) => order[a.status] - order[b.status] || a.fighter.localeCompare(b.fighter) || a.line - b.line),
+  }));
+}
+
 export function summarizeFightNightEstimates(storage: unknown) {
   let tracked = 0, eligible = 0, unavailable = 0, excluded = 0, unresolved = 0;
   let graded = 0, brier = 0, comparable = 0, estRight = 0, paceRight = 0;
@@ -162,18 +217,15 @@ export function summarizeFightNightEstimates(storage: unknown) {
   for (const bout of Object.values(fnEstimateStore(storage).bouts)) {
     for (const row of Object.values(bout.lines)) {
       tracked++;
-      const final = bout.final;
-      if (!final) { unresolved++; continue; }
-      if (final.excluded) { excluded++; continue; }
-      const counts = final.counts[row.fighter];
-      if (!counts) { unresolved++; continue; }
-      if (counts.throughR2 > row.line) { excluded++; continue; }
-      const split = splits[final.lateFinish ? 0 : 1];
+      const state = estimateState(bout, row);
+      if (state.status === 'waiting') { unresolved++; continue; }
+      if (state.status === 'excluded' || state.status === 'cleared') { excluded++; continue; }
+      const split = splits[state.lateFinish ? 0 : 1];
       eligible++;
       split.eligible++;
       cards.add(bout.card);
-      const first = row.first;
-      if (!first) { unavailable++; continue; }
+      if (state.status === 'missed') { unavailable++; continue; }
+      const { first, counts } = state;
       const over = Number(counts.total > row.line);
       const error = (first.pOver - over) ** 2;
       graded++;
