@@ -16,6 +16,12 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: '#600', date: '2026-11-28', title: 'Rule Scoreboard: how taking the same side did, beside each flip rule',
+    text: 'A flip rule is judged against the side it replaced, so 50% on its flipped legs is its bar. That shows the flip beat the old lean, not whether the rule reads fights: a flip to the under can look on track in a run of cards where nearly every under hit. Each flip rule with 10 or more settled legs now has the SAME SIDE row the Challengers have. It shows how taking its side on every posted line of its stat did on the cards it flipped legs on, weighted like its flipped legs, and how many points better or worse its flips did. Level with it means the rule rides a side rather than reading the fight. No rule, switch or pick changes.',
+    where: 'Archive › Rule Scoreboard',
+    open: '.tab-btn[data-view="archive"]',
+  },
+  {
     id: '1006', date: '2026-11-28', title: 'Fight Night: see when Round 2 strike counts arrived',
     text: 'Below the live prop rows in a three-round fight, Fight Night now says when the laptop first received the official Round 2 strike counts, or that it is still waiting. The time stays put when the counts refresh. It is not the Round 2 bell or the phone’s last sync. Strike counts, pace, estimates and grading stay the same.',
     where: 'Fight Night › a live three-round matchup with a significant-strikes line', open: '#fightNightBtn',
