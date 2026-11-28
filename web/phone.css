@@ -5200,3 +5200,11 @@ html.is-phone-web :is(.bp-edge-suspect, .bpv-flag) > .lic { margin-right: 5px; }
   html.is-phone-web:not(#_) .header #phoneSyncPill::after { content: ""; position: absolute; inset: -10px -5px -2px; }
   html.is-phone-web:not(#_) #phoneCtlRow::after { content: ""; position: absolute; inset: -5px -1px -4px; }
 }
+
+/* GLOW-UP 1022 — a fighter's tape window on the phone: TAPE beside its buttons. Every phone window puts the title block on its own row under the header's buttons, so a long title has room. The tape window's title is one short word, so its row held only TAPE, and the 44px ALL TAPE and CLOSE (1012) sat alone on a row above it, with 154px of empty header to their left. The title now shares the top row with the buttons, centred against them, and the event line runs full width underneath, which saves a row. The event line also breaks into even lines, so its time no longer sits alone on the second. If the buttons don't fit beside the title (a phone narrower than 360px), they drop under it, still above the event line. The laptop is unchanged. */
+@media (max-width: 700px) {
+  html.is-phone-web:not(#_) #tapeModal .modal-head > div:first-child { display: contents; }
+  html.is-phone-web:not(#_) #tapeModal #tapeTitle { order: 0; flex: 0 1 auto; min-width: 0; align-self: center; }
+  html.is-phone-web:not(#_) #tapeModal .modal-head > .tix-headbtns { order: 1; margin-left: auto; }
+  html.is-phone-web:not(#_) #tapeModal #tapeSub { order: 2; flex: 1 1 100%; min-width: 0; text-wrap: balance; }
+}
