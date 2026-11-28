@@ -16,6 +16,11 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: '1003', date: '2026-11-28', title: 'Fight Night: a scorecard for the Round 2 estimate',
+    text: 'Archive now tracks the first live Round 2 estimate and pace call at each eligible significant-strikes line. Once the official final counts are verified, see how often a read was available, how often each call picked the right side, and whether the percentages matched the results. The same fighter and line count once across books. Starts with new live reads; nothing changes in Fight Night or grading.',
+    where: 'Archive › Scoreboards › Fight Night', open: '.tab-btn[data-view="archive"]',
+  },
+  {
     id: '#592', date: '2026-11-28', title: 'Challengers: each stat’s record next to its own base',
     text: 'A Challenger that calls more than one stat is kept or dropped as a whole, but one stat can carry it or sink it. Each such Challenger with a record now has a BY STAT row under SAME SIDE. It gives its record on each stat and side where it differs from the live lean, next to how taking that side did on every posted line of that stat on the same cards: green where it did better than that, red where it did worse. The morning-after recap’s Ready for your call line gives the same split, so the card grading can put a keep or drop to you one stat at a time. No verdict or pick changes.',
     where: 'Archive › Challengers',
