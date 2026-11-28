@@ -5117,3 +5117,15 @@ html.is-phone-web :is(.bp-edge-suspect, .bpv-flag) > .lic { margin-right: 5px; }
   html.is-phone-web:not(#_) .fighter-info .style-matchup-chip.ofc-chip { flex-wrap: wrap; row-gap: 1px; width: min-content; max-width: 100%; }
   html.is-phone-web:not(#_) .fighter-info .style-matchup-chip.ofc-chip > .ofc-v { margin-left: calc(2ch + 1px); }
 }
+/* GLOW-UP 1003 — the phone's ledger filter shows all four choices. ALL / HITS / MISSES / PENDING (ALL / CASHED / BUST / PENDING on the parlay ledger) is one control, and with each count after its label it needed about 350px. The phone gives it 276–346px, so PENDING was cut to "PEN" at 375px and lost its count even at 430px. Each count now sits under its label, so the four segments share the row and fit at every phone width. The segments split the width evenly, a longer label takes a little more, and the control keeps its 36px height. The fighter search under it now fills the row beside COLLAPSE ALL, which at 360px used to drop to a row of its own. The laptop layout is unchanged. */
+@media (max-width: 700px) {
+  html.is-phone-web:not(#_) .lgr-toolbar > .lgr-seg-wrap { display: flex; flex: 1 1 100%; min-width: 0; }
+  html.is-phone-web:not(#_) .lgr-seg-wrap > .lgr-seg {
+    flex: 1 1 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
+    row-gap: 3px; padding: 3px 6px; line-height: 1.1;
+  }
+  html.is-phone-web:not(#_) .lgr-seg-wrap > .lgr-seg > .lgr-seg-n { margin-left: 0; line-height: 1; }
+  /* the fighter search fills the row beside COLLAPSE ALL (at 360px its fixed 130px pushed the button onto a row of its own) */
+  html.is-phone-web:not(#_) .lgr-toolbar > .lgr-search-wrap { flex: 1 1 0; min-width: 0; }
+  html.is-phone-web:not(#_) .lgr-toolbar > .lgr-search-wrap > .lgr-search { flex: 1 1 auto; width: auto; min-width: 0; }
+}

@@ -15,6 +15,7 @@ export interface WhatsNewEntry {
 }
 
 export const WHATS_NEW: WhatsNewEntry[] = [
+  { id: '1003', date: '2026-11-28', title: 'Phone Bets: the ledger filter shows all four choices', text: 'On the phone, the ALL / HITS / MISSES / PENDING filter above your ledgers was wider than the screen. PENDING was cut off (down to PEN on most iPhones), and even on the widest phones its count was hidden. Each count now sits under its label, so all four choices fit at every phone width. The parlay ledger\'s ALL / CASHED / BUST / PENDING works the same way. The fighter search under the filter also fills the row beside COLLAPSE ALL, so on smaller phones the button no longer drops to a row of its own.', where: 'Phone site › Bets › your ledgers' },
   {
     id: '1003', date: '2026-11-28', title: 'Fight Night: a scorecard for the Round 2 estimate',
     text: 'Archive now tracks the first live Round 2 estimate and pace call at each eligible significant-strikes line. Once the official final counts are verified, see how often a read was available, how often each call picked the right side, and whether the percentages matched the results. The same fighter and line count once across books. Starts with new live reads; nothing changes in Fight Night or grading.',
