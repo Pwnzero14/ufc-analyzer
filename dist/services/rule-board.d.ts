@@ -75,4 +75,14 @@ export declare function ruleBoardSame(a: readonly RuleBoardEntry[], b: readonly 
 export declare function ruleFlags(e: RuleBoardEntry): string[];
 /** One line per flip rule for the card recap, `cardKey` the recap's card. */
 export declare function ruleBoardLine(e: RuleBoardEntry, cardKey: string): string;
+export interface RuleChip {
+    /** "⚠ v64 live 6/12 · FAILING" */
+    text: string;
+    tip: string;
+    /** The status, for its colour. */
+    tone: RuleStatus;
+    warn: boolean;
+}
+/** The chip a pick a rule flipped wears beside the rule's reason. */
+export declare function ruleChip(e: RuleBoardEntry): RuleChip;
 //# sourceMappingURL=rule-board.d.ts.map
