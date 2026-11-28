@@ -13,7 +13,7 @@
 import { NAME_ALIASES, foldLetters } from '../config/index.js';
 import { cardWeekKey, cardEventName, cardDateMs } from './card-week.js';
 import { outcomeKind, gradeOutcome, shownOutcomeLabel, mostProp, gradeMost, slipPayoutAfterVoids } from './outcome-bets.js';
-import { LIVE_ROUNDS_KEY, liveRead } from './live-pace.js';
+import { LIVE_ROUNDS_KEY, liveRead, officialR2Receipt, ssFinalRangeAfterR2 } from './live-pace.js';
 import { cardFirstBell } from './card-start.js';
 // 580e: card-start.ts imports fnNormName from here, so its key constants are
 // spelled out rather than imported (a circular import's constants aren't set yet).
@@ -23,6 +23,23 @@ const CARD_START = 'card_start_v1';
 export const FIGHT_NIGHT_RECAP_KEY = 'fight_night_recap_v1';
 /** Storage keys buildFightNight reads. */
 export const FIGHT_NIGHT_KEYS = ['upcoming_ufc_card', 'last_completed_ufc_card', 'best_picks_placed_v1', 'parlay_placed_v1', 'prop_archive_v1', LIVE_ROUNDS_KEY, FIGHT_STARTS, CARD_START];
+/** One range per fighter with a currently visible Round 2 SS estimate, not per line. */
+export function fnFinalSsRanges(bout) {
+    if (bout.done || !bout.onNow || bout.rounds !== 3)
+        return [];
+    const byFighter = new Map();
+    for (const l of bout.legs) {
+        const lv = l.live;
+        if (l.stat !== 'ss' || l.outcome !== 'pending' || l.void || l.oppChanged || lv?.k !== 2 ||
+            lv.state !== 'live' || lv.pR2 == null || !Number.isFinite(lv.pR2) || lv.sofar == null)
+            continue;
+        const key = fnNormName(l.fighter);
+        const bounds = ssFinalRangeAfterR2(lv.sofar);
+        if (key && bounds && !byFighter.has(key))
+            byFighter.set(key, { fighter: l.fighter, lo: bounds[0], hi: bounds[1] });
+    }
+    return [...byFighter.values()].sort((a, b) => a.fighter.localeCompare(b.fighter));
+}
 /** 806: one leg's identity for matching a ledger leg to a Fight Night leg. */
 export function fnGradeKey(fighter, stat, dir, line, book, pick, threeWay) {
     return `${fnNormName(fighter)}|${String(stat || '').toLowerCase()}|${String(dir || '').toUpperCase() === 'UNDER' ? 'UNDER' : 'OVER'}|${num(line) ?? ''}|${book ?? ''}|${pick == null ? '' : String(pick)}${threeWay ? '|3w' : ''}`;
@@ -325,6 +342,12 @@ export function buildFightNight(raw, now = Date.now()) {
                 return;
             if (lb.rounds[0].length)
                 b.onNow = true;
+            if (b.onNow && b.rounds === 3 && b.legs.some(l => l.stat === 'ss' && l.outcome === 'pending' &&
+                !l.void && !l.oppChanged && l.line != null && l.line > 0 && l.line % 1 === 0.5)) {
+                const receipt = officialR2Receipt(lb, card.ts, now);
+                if (receipt !== undefined)
+                    b.r2Receipt = receipt;
+            }
             const p0 = fnNormName(lb.names[0]);
             for (const leg of b.legs) {
                 if (leg.outcome !== 'pending')

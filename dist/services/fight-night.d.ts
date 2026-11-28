@@ -44,7 +44,15 @@ export interface FnBout {
     eta?: number;
     /** 580e: UFCStats has posted rounds for it and it has no result yet. */
     onNow?: boolean;
+    /** Laptop receipt time in ms; null while waiting, absent if not applicable. */
+    r2Receipt?: number | null;
 }
+/** One range per fighter with a currently visible Round 2 SS estimate, not per line. */
+export declare function fnFinalSsRanges(bout: FnBout): Array<{
+    fighter: string;
+    lo: number;
+    hi: number;
+}>;
 export interface FnSlip {
     id: string;
     book: string | null;

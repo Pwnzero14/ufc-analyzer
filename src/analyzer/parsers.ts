@@ -7,8 +7,8 @@ import type { CareerStats } from '../types/index.js';
 import { parsePhysicals } from '../services/fighter-facts.js';
 import { fightLengthEvidence, type FightLengthEvidence } from './fight-length-lens.js';
 
-export interface OppStats extends RoundHistory { oppName?: string|null; kd?: number|null; sigStr?: number|null; sigStrR1?: number|null; sigStrBody?: number|null; sigStrLeg?: number|null; totStr?: number|null; td?: number|null; sub?: number|null; rev?: number|null; ctrlSecs?: number|null }
-export interface UFCFightHistory extends RoundHistory, FightLengthEvidence { result: string; opponent: string; event: string; method: string; round: number|null; date: string|null; kd?: number|null; sigStr?: number|null; sigStrR1?: number|null; sigStrBody?: number|null; sigStrLeg?: number|null; totStr?: number|null; td?: number|null; sub?: number|null; rev?: number|null; ctrlSecs?: number|null; timeSecs?: number|null; oppStats?: OppStats|null; fightUrl?: string }
+export interface OppStats extends RoundHistory { oppName?: string|null; kd?: number|null; sigStr?: number|null; sigStrR1?: number|null; sigStrBody?: number|null; sigStrLeg?: number|null; totStr?: number|null; td?: number|null; tdAtt?: number|null; sub?: number|null; rev?: number|null; ctrlSecs?: number|null }
+export interface UFCFightHistory extends RoundHistory, FightLengthEvidence { result: string; opponent: string; event: string; method: string; round: number|null; date: string|null; kd?: number|null; sigStr?: number|null; sigStrR1?: number|null; sigStrBody?: number|null; sigStrLeg?: number|null; totStr?: number|null; td?: number|null; tdAtt?: number|null; sub?: number|null; rev?: number|null; ctrlSecs?: number|null; timeSecs?: number|null; oppStats?: OppStats|null; fightUrl?: string }
 
 export function parseCareerStats(html: string): CareerStats {
   const stats: CareerStats = {};
@@ -78,9 +78,10 @@ export function parseFightHistoryLinks(html: string): UFCFightHistory[] {
   return fights;
 }
 
-export function parseFightDetailStats(html: string, fighterName: string, fighterDetailUrl: string|null): RoundHistory & FightLengthEvidence & { kd?: number|null; sigStr?: number|null; sigStrR1?: number|null; sigStrBody?: number|null; sigStrLeg?: number|null; totStr?: number|null; td?: number|null; sub?: number|null; rev?: number|null; ctrlSecs?: number|null; timeSecs?: number|null; method?: string|null; round?: number|null } {
+export function parseFightDetailStats(html: string, fighterName: string, fighterDetailUrl: string|null): RoundHistory & FightLengthEvidence & { kd?: number|null; sigStr?: number|null; sigStrR1?: number|null; sigStrBody?: number|null; sigStrLeg?: number|null; totStr?: number|null; td?: number|null; tdAtt?: number|null; sub?: number|null; rev?: number|null; ctrlSecs?: number|null; timeSecs?: number|null; method?: string|null; round?: number|null } {
   const clean = (s: string) => (s||'').replace(/<[^>]+>/g,'').replace(/&nbsp;/g,' ').replace(/\s+/g,' ').trim();
   const firstNum = (s: string) => { const m = (s||'').match(/(\d+)/); return m ? parseInt(m[1]) : null; };
+  const attemptsOf = (s: string) => { const m = (s||'').match(/(\d+)\s*of\s*(\d+)/i); return m ? parseInt(m[2]) : null; };
 
   let detailMethod: string|null = null;
   let detailRound: number|null = null;
@@ -162,6 +163,8 @@ export function parseFightDetailStats(html: string, fighterName: string, fighter
   const sigStr = firstNum(val(2));
   const totStr = firstNum(val(4));
   const td     = firstNum(val(5));
+  // 1018: takedowns read "3 of 7"; the second number is the attempts.
+  const tdAtt  = attemptsOf(val(5));
   const sub    = firstNum(val(7));
   const rev    = firstNum(val(8));
   let ctrlSecs: number|null = null;
@@ -209,12 +212,13 @@ export function parseFightDetailStats(html: string, fighterName: string, fighter
     }
   }
 
-  return { splits: readRoundSplits(perRoundTable, fIdx), kd, sigStr, sigStrR1, sigStrBody, sigStrLeg, totStr, td, sub, rev, ctrlSecs, timeSecs: detailTimeSecs, method: detailMethod, round: detailRound, ...lengthEvidence };
+  return { splits: readRoundSplits(perRoundTable, fIdx), kd, sigStr, sigStrR1, sigStrBody, sigStrLeg, totStr, td, tdAtt, sub, rev, ctrlSecs, timeSecs: detailTimeSecs, method: detailMethod, round: detailRound, ...lengthEvidence };
 }
 
 export function parseFightDetailStatsOpponent(html: string, fighterName: string, fighterDetailUrl: string|null): OppStats|null {
   const clean = (s: string) => (s||'').replace(/<[^>]+>/g,'').replace(/&nbsp;/g,' ').replace(/\s+/g,' ').trim();
   const firstNum = (s: string) => { const m = (s||'').match(/(\d+)/); return m ? parseInt(m[1]) : null; };
+  const attemptsOf = (s: string) => { const m = (s||'').match(/(\d+)\s*of\s*(\d+)/i); return m ? parseInt(m[2]) : null; };
 
   const kdCtrlTables: string[] = [];
   for (const tableM of html.matchAll(/<table[^>]*>([\s\S]*?)<\/table>/gi)) {
@@ -264,6 +268,8 @@ export function parseFightDetailStatsOpponent(html: string, fighterName: string,
   const sigStr = firstNum(val(2));
   const totStr = firstNum(val(4));
   const td     = firstNum(val(5));
+  // 1018: takedowns read "3 of 7"; the second number is the attempts.
+  const tdAtt  = attemptsOf(val(5));
   const sub    = firstNum(val(7));
   // 865: reversals too, or the opponent's FP misses 5 a reversal (Horiguchi 11-21: 71.5 vs 76.47).
   const rev    = firstNum(val(8));
@@ -310,5 +316,5 @@ export function parseFightDetailStatsOpponent(html: string, fighterName: string,
     }
   }
 
-  return { splits: readRoundSplits(perRoundTable, oppIdx), oppName, kd, sigStr, sigStrR1, sigStrBody, sigStrLeg, totStr, td, sub, rev, ctrlSecs };
+  return { splits: readRoundSplits(perRoundTable, oppIdx), oppName, kd, sigStr, sigStrR1, sigStrBody, sigStrLeg, totStr, td, tdAtt, sub, rev, ctrlSecs };
 }
