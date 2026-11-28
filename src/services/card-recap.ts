@@ -16,7 +16,7 @@
 //   bets      his own legs (straight bets and slip legs)
 // It also carries the tracked Challengers ready for his call (40+ legs where they
 // differ from the live lean, as the laptop last counted them: challenger-ready.ts),
-// so the grading can put each one to him.
+// each with its same-side base, so the grading can put each one to him.
 // Pure: no storage, no DOM. background.ts gathers the storage and saves the files.
 
 import { bdGradeLeans, BD_STAT_LABEL, scoutEffect } from './breakdowns.js';
@@ -245,7 +245,7 @@ export function buildRecap(inp: RecapInput): Recap | null {
 /** A short signature: the recap is rewritten only when a result lands. */
 export function recapSig(r: Recap): string {
   const t = (x: Tally): string => `${x.hit}/${x.miss}/${x.open}`;
-  const ready = r.ready ? `${r.ready.current ? 1 : 0}:${r.ready.list.map(e => `${e.id}:${e.h}/${e.n}`).join(',')}` : '';
+  const ready = r.ready ? `${r.ready.current ? 1 : 0}:${r.ready.list.map(e => `${e.id}:${e.h}/${e.n}${e.base ? `:${e.base.lines}/${e.base.edge}` : ''}`).join(',')}` : '';
   return [r.settled, t(r.board), t(r.model), t(r.scout), t(r.bd), t(r.bets), r.checks.map(c => `${c.id}:${c.hit}/${c.miss}`).join(','), ready].join('|');
 }
 

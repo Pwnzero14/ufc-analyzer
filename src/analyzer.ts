@@ -29363,22 +29363,48 @@ async function persistShadowCalls(fighters: AnalyzerFighter[]): Promise<void> {
 
 /** 685: each Challenger's settled legs where it differs from the live lean, with
  *  the card they came from (the record the luck gate and the promo switch read). */
+type ChalDiffLeg = PromoLeg & { stat: ShadowStat; side: ShadowSide };
 function challengerDiffLegs(
   log: ShadowCall[],
   rowsForEvent: (key: string) => PropArchiveRecord[],
   keyOf: (event: string) => string,
-): Map<string, PromoLeg[]> {
+): Map<string, ChalDiffLeg[]> {
   const { resultFor, gradeLeg } = makeLegGrader(rowsForEvent);
-  const out = new Map<string, PromoLeg[]>();
+  const out = new Map<string, ChalDiffLeg[]>();
   for (const c of log) {
     if (!c?.id || c.live === c.side) continue;
     const ek = keyOf(String(c.event || '')) || c.ek;
     if (resultFor(ek, c.fighter, c.stat, c.book) == null) continue;
     const hit = gradeLeg(ek, c.fighter, c.stat, c.book, c.side, Number(c.line));
     if (hit == null) continue;
-    (out.get(c.id) || out.set(c.id, []).get(c.id)!).push({ card: ek, ts: Number(c.cardTs) || 0, hit });
+    (out.get(c.id) || out.set(c.id, []).get(c.id)!).push({ card: ek, ts: Number(c.cardTs) || 0, hit, stat: c.stat, side: c.side });
   }
   return out;
+}
+/** The same-side base's grader (services/challenger-base.ts): every posted line of a stat
+ *  on a card, graded at its line on one side with the result the legs are graded on.
+ *  Memoised, so Challengers sharing a card and stat grade its lines once. */
+function makeSideRate(rowsForEvent: (key: string) => PropArchiveRecord[]): (ek: string, stat: string, side: BaseSide) => { h: number; n: number } | null {
+  const { resultFor } = makeLegGrader(rowsForEvent);
+  const postedTypes = (stat: string): string[] => (stat === 'fp' ? ['Fantasy', 'Fantasy_PP'] : RSB_PROP_TYPES[stat] || []);
+  const resMemo = new Map<string, number | null>();
+  const memoResult = (ek: string, fighter: string, stat: string, platform: string): number | null => {
+    const k = `${ek}|${normalizeName(fighter)?.toLowerCase() || fighter}|${stat}|${stat === 'fp' && platform === 'prizepicks' ? 'pp' : ''}`;
+    if (!resMemo.has(k)) resMemo.set(k, resultFor(ek, fighter, stat, platform));
+    return resMemo.get(k)!;
+  };
+  const postedMemo = new Map<string, Array<{ line: number; result: number | null }>>();
+  return (ek, stat, side) => {
+    const k = `${ek}|${stat}`;
+    if (!postedMemo.has(k)) {
+      const types = postedTypes(stat);
+      postedMemo.set(k, rowsForEvent(ek)
+        .filter(r => !r.dismissed && !!r.platform && types.includes(String(r.propType)) && r.line != null && Number.isFinite(Number(r.line)))
+        .map(r => ({ line: Number(r.line), result: memoResult(ek, r.fighter, stat, String(r.platform).toLowerCase()) })));
+    }
+    const rec = sideRecord(postedMemo.get(k)!, side);
+    return rec.n ? rec : null;
+  };
 }
 /** 685: the Challengers that keep WINNING once all of them are judged together. */
 function challengerLuckGate(diff: Map<string, PromoLeg[]>): Set<string> {
@@ -29390,13 +29416,18 @@ function challengerLuckGate(diff: Map<string, PromoLeg[]>): Set<string> {
 /** The track-only Challengers ready for his call (services/challenger-ready.ts), saved
  *  so the morning-after card recap can list them. The laptop counts them each time it
  *  loads or a result settles; the store says how many settled results it had seen. */
-async function saveChallengerReady(diff: Map<string, PromoLeg[]>, archive: unknown): Promise<void> {
+async function saveChallengerReady(diff: Map<string, ChalDiffLeg[]>, archive: unknown, sideRate: ReturnType<typeof makeSideRate>): Promise<void> {
   const gate = challengerLuckGate(diff);
   const list: ChalReadyEntry[] = [];
   for (const spec of SHADOW_CHALLENGERS) {
     if (!spec.trackOnly) continue;
-    const r = chalReady(diff.get(spec.id) || []);
-    if (r) list.push({ id: spec.id, tag: spec.tag, title: spec.title, status: chalStatus(r.h, r.n, gate.has(spec.id)), ...r });
+    const legs = diff.get(spec.id) || [];
+    const r = chalReady(legs);
+    if (!r) continue;
+    // Its same-side base, as its card's SAME SIDE row shows it, for the grading.
+    const b = chalSideBase(legs.map(l => ({ card: l.card, stat: l.stat, side: l.side, hit: l.hit })), sideRate);
+    list.push({ id: spec.id, tag: spec.tag, title: spec.title, status: chalStatus(r.h, r.n, gate.has(spec.id)), ...r,
+      ...(b ? { base: { rate: Math.round(b.rate * 1000) / 1000, edge: b.edge, lines: b.lines, legs: b.legs } } : {}) });
   }
   const settled = chalSettledRows(archive);
   const cur = chalReadyStore((await storageGet<Record<string, unknown>>([CHAL_READY_KEY]))[CHAL_READY_KEY]);
@@ -29588,28 +29619,8 @@ function challengersHtml(
     : '—');
   const STAT_LABEL: Record<string, string> = { fp: 'FP', ss: 'SS', ss_r1: 'R1 SS', td: 'TD', ft: 'FT', ctrl: 'CTRL', ss_body: 'BODY', ss_leg: 'LEG' };
   const callLabel = (c: ShadowCall): string => `${c.fighter} ${STAT_LABEL[c.stat] || c.stat} ${c.side} ${c.line}`;
-  // Same-side base (services/challenger-base.ts): every posted line of a stat on a card,
-  // graded at its line on one side with the result the legs are graded on. Shared
-  // across Challengers, so each card, stat and side is graded once.
-  const postedTypes = (stat: string): string[] => (stat === 'fp' ? ['Fantasy', 'Fantasy_PP'] : RSB_PROP_TYPES[stat] || []);
-  const resMemo = new Map<string, number | null>();
-  const memoResult = (ek: string, fighter: string, stat: string, platform: string): number | null => {
-    const k = `${ek}|${normalizeName(fighter)?.toLowerCase() || fighter}|${stat}|${stat === 'fp' && platform === 'prizepicks' ? 'pp' : ''}`;
-    if (!resMemo.has(k)) resMemo.set(k, resultFor(ek, fighter, stat, platform));
-    return resMemo.get(k)!;
-  };
-  const postedMemo = new Map<string, Array<{ line: number; result: number | null }>>();
-  const sideRate = (ek: string, stat: string, side: BaseSide): { h: number; n: number } | null => {
-    const k = `${ek}|${stat}`;
-    if (!postedMemo.has(k)) {
-      const types = postedTypes(stat);
-      postedMemo.set(k, rowsForEvent(ek)
-        .filter(r => !r.dismissed && !!r.platform && types.includes(String(r.propType)) && r.line != null && Number.isFinite(Number(r.line)))
-        .map(r => ({ line: Number(r.line), result: memoResult(ek, r.fighter, stat, String(r.platform).toLowerCase()) })));
-    }
-    const rec = sideRecord(postedMemo.get(k)!, side);
-    return rec.n ? rec : null;
-  };
+  // Same-side base (services/challenger-base.ts), each card, stat and side graded once.
+  const sideRate = makeSideRate(rowsForEvent);
 
   let winning = 0, losing = 0, close = 0, early = 0, logged = 0, lucky = 0, readyN = 0;
   // 685: WINNING has to survive every Challenger being judged at once.
@@ -53134,10 +53145,11 @@ async function loadFighterRecords(): Promise<void> {
     // 685: promoted Challengers switch themselves off (and back on) on their recent record.
     if (log.length && !fnIsPhone()) {
       const rows = (Array.isArray(raw[STORAGE_PROP_ARCHIVE_KEY]) ? raw[STORAGE_PROP_ARCHIVE_KEY] : []) as PropArchiveRecord[];
-      const diff = challengerDiffLegs(log, makeRowsByEvent(rows, frDedupeKey), frDedupeKey);
+      const byEvent = makeRowsByEvent(rows, frDedupeKey);
+      const diff = challengerDiffLegs(log, byEvent, frDedupeKey);
       await checkPromoSwitches(diff);
       // The tracked Challengers ready for his call, for the morning-after recap.
-      await saveChallengerReady(diff, rows).catch(() => { /* the recap goes without the list */ });
+      await saveChallengerReady(diff, rows, makeSideRate(byEvent)).catch(() => { /* the recap goes without the list */ });
     }
   } catch { /* fixed sizes */ }
   // 652: grade the FP brains' logged calls and save their earned weights for the next lean build.
