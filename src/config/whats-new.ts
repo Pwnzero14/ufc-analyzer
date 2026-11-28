@@ -16,7 +16,7 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
-    id: '#NUM', date: '2026-11-27', title: 'Challengers: how taking the same side did, beside each record',
+    id: '#589', date: '2026-11-27', title: 'Challengers: how taking the same side did, beside each record',
     text: 'A Challenger is judged against the live lean, so 50% is its bar. Where the live model has no lean, that bar is a coin: on cards where unders lost, an under idea looked far behind even when it did about as well as taking the under on everything. Each Challenger with a record (12 or more legs where it differs from the live lean) now has a SAME SIDE row. It shows how taking its side on every posted line of the same stats did on the same cards, weighted like its own legs, and how many points better or worse the idea did. No verdict or pick changes.',
     where: 'Archive › Challengers',
     open: '.tab-btn[data-view="archive"]',
