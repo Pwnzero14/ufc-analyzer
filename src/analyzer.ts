@@ -47861,7 +47861,7 @@ function showToast(msg: string, visibleMs = TOAST_VISIBLE_MS, action?: { label: 
   // 923: an Undo on screen outranks a status line (the reload a cancel triggers says
   // "Loaded N fighters" a moment later): the plain message is dropped, not queued.
   if (!action && t.classList.contains('show') && t.classList.contains('has-action')) return;
-  t.textContent = msg;
+  fillToast(t, msg); // 1014: its emoji drawn as line icons
   // 923: an optional action button (Undo); the drain bar runs for as long as the toast stays
   t.classList.toggle('has-action', !!action);
   if (action) {
@@ -47960,9 +47960,11 @@ const LINE_ICON = {
   warn: '<svg class="lic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.8 21.2 19.8H2.8z"/><path d="M12 10v4.6M12 17.3v.01"/></svg>',
   // 951: the tape's film marks (▶ renders as a colour emoji on some phones)
   play: '<svg class="lic lic-play" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5z" fill="currentColor"/></svg>',
-  // GLOW-UP 1010: the report card's copy mark and the ⋯ More bin, for buttons the code labels
-  copy: '<svg class="lic" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4.5H5.5v16h13v-16H16"/><path d="M8.5 3h7v3h-7zM9 11h6M9 14.5h6M9 18h3.5"/></svg>',
+  // GLOW-UP 1010: the ⋯ More bin, for buttons the code labels (COPY FOR THE BRAIN uses 960's clipboard)
   trash: '<svg class="lic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16"/><path d="M9 7V4h6v3"/><path d="M6 7l1 13h10l1-13"/><path d="M10 11v5M14 11v5"/></svg>',
+  // GLOW-UP 1014: for toasts — ⋯ More's Card week calendar (📅 🗓) and a switch (⚙ a rule switching itself on or off)
+  calendar: '<svg class="lic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16v14H4z"/><path d="M4 10h16"/><path d="M8 3v5M16 3v5"/></svg>',
+  toggle: '<svg class="lic" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7h10a5 5 0 0 1 0 10H7A5 5 0 0 1 7 7z"/><path d="M16 14.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z"/></svg>',
   // 952: AI Best Picks' pairing marks (↔ ⬇ ↕ can render as colour emoji on some phones)
   arrowsH: '<svg class="lic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 12h17M7.5 8l-4 4 4 4M16.5 8l4 4-4 4"/></svg>',
   arrowDown: '<svg class="lic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4.5v15M6.5 14l5.5 5.5 5.5-5.5"/></svg>',
@@ -47986,6 +47988,28 @@ const LINE_ICON = {
   // 964: the fighter page's ↗ View on UFCStats link (the reason leads 🔎 ⚡ 🔥 ❄️ reuse search, bolt, flame and snow; the Loss methods ⚠ reuses warn)
   external: '<svg class="lic" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9"/><path d="M18 14v6H4V6h6"/></svg>',
 } as const;
+
+/** GLOW-UP 1014: the colour emoji toasts carry (⚡ fetching and grading, 📡 Line Watch, 📋 scorecards,
+ *  📅 a card found, 🗓 Card week, 🧹 backups, 🎬 card capture, ⚙ a rule switching itself), drawn as the
+ *  app's line icons wherever they sit in the message. The leading one takes the toast's gold (.toast-lead).
+ *  Everything else stays text nodes, so nothing in a message is read as HTML. */
+const TOAST_ICON: Record<string, string> = {
+  '⚡': LINE_ICON.bolt, '📡': LINE_ICON.radar, '📋': LINE_ICON.clipboard, '📅': LINE_ICON.calendar, '🗓': LINE_ICON.calendar,
+  '🧹': LINE_ICON.trash, '🎬': LINE_ICON.clapper, '⚙': LINE_ICON.toggle,
+};
+const TOAST_ICON_RE = /(⚡|📡|📋|📅|🗓|🧹|🎬|⚙)\uFE0F?/gu;
+function fillToast(t: HTMLElement, msg: string): void {
+  t.textContent = '';
+  let last = 0;
+  for (const m of msg.matchAll(TOAST_ICON_RE)) {
+    const at = m.index ?? 0;
+    if (at > last) t.append(msg.slice(last, at));
+    const icon = TOAST_ICON[m[1] ?? ''] ?? '';
+    t.insertAdjacentHTML('beforeend', at === 0 ? icon.replace('class="lic"', 'class="lic toast-lead"') : icon);
+    last = at + m[0].length;
+  }
+  if (last < msg.length) t.append(msg.slice(last));
+}
 
 /** 941: two-letter monogram for the avatar while there is no headshot (was a 🏴 placeholder flag). */
 function fighterInitials(name: string): string {
@@ -53973,7 +53997,7 @@ function rtFormHtml(r: RtRule): string {
       <div class="rt-block rt-block-conds"><span class="rt-cap">WHEN</span><div class="rt-slots">${[0, 1, 2].map(cond).join('')}</div></div>
       <div class="rt-block"><span class="rt-cap">MODEL</span>${seg('model', [['any', 'ANY'], ['same', 'WITH IT'], ['against', 'AGAINST'], ['none', 'NO LEAN']], r.model, 'rt-seg-model')}<label class="rt-conf"><span>MIN CONF</span><input data-rt="conf" type="number" inputmode="numeric" step="1" min="0" max="100" value="${r.minConf ?? ''}" placeholder="any"></label></div>
       <div class="rt-block rt-block-lines"><span class="rt-cap">LINES</span>${seg('book', [['', 'ALL BOOKS'], ...RT_BOOKS], (r.book !== undefined ? r.book : _rtFilter.book) || '', 'rt-seg-book')}${seg('since', [['all', 'ALL CARDS'], ['last10', 'LAST 10 CARDS']], (r.since !== undefined && r.since ? r.since : _rtFilter.since), 'rt-seg-since')}</div>
-      <div class="rt-actions"><button type="button" class="rt-run" data-rt-run>${LINE_ICON.play} RUN TEST</button><button type="button" class="rt-copy" data-rt-save${_rtLast ? '' : ' disabled'}>★ SAVE</button><button type="button" class="rt-copy" data-rt-copy${_rtLast ? '' : ' disabled'}>${LINE_ICON.copy} COPY FOR THE BRAIN</button></div>
+      <div class="rt-actions"><button type="button" class="rt-run" data-rt-run>${LINE_ICON.play} RUN TEST</button><button type="button" class="rt-copy" data-rt-save${_rtLast ? '' : ' disabled'}>★ SAVE</button><button type="button" class="rt-copy" data-rt-copy${_rtLast ? '' : ' disabled'}>${LINE_ICON.clipboard} COPY FOR THE BRAIN</button></div>
     </div>`;
 }
 // ── PASS 780 · THIS CARD ─────────────────────────────────────────────────────
@@ -54651,7 +54675,7 @@ function bindRuleTester(): void {
       const { rule, res } = _rtLast;
       const pct = (h: number, m: number): string => (h + m ? ` (${Math.round((h / (h + m)) * 100)}%)` : '');
       const line = `Rule test ${new Date().toISOString().slice(0, 10)} (UFC Analyzer 🧪): ${ruleText(rule)} → ${res.hit}–${res.miss}${pct(res.hit, res.miss)}${res.push ? `, ${res.push} push${res.push === 1 ? '' : 'es'}` : ''}, ${res.cards} cards; the side alone ${res.base.hit}–${res.base.miss}${pct(res.base.hit, res.base.miss)} (${res.gap > 0 ? '+' : ''}${res.gap} pts). Verdict: ${RT_SIDE[res.side][0]}.`;
-      navigator.clipboard.writeText(line).then(() => { cp.textContent = '✓ COPIED'; setTimeout(() => { cp.innerHTML = `${LINE_ICON.copy} COPY FOR THE BRAIN`; }, 1600); }).catch(() => showToast(line));
+      navigator.clipboard.writeText(line).then(() => { cp.textContent = '✓ COPIED'; setTimeout(() => { cp.innerHTML = `${LINE_ICON.clipboard} COPY FOR THE BRAIN`; }, 1600); }).catch(() => showToast(line));
     }
   });
   form?.addEventListener('change', (e) => {
