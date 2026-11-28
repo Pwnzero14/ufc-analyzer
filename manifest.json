@@ -21,6 +21,8 @@
     "https://*.betr.app/*",
     "http://ufcstats.com/*",
     "http://www.ufcstats.com/*",
+    "https://ufcstats.com/*",
+    "https://www.ufcstats.com/*",
     "https://api.anthropic.com/*",
     "https://api.prizepicks.com/*",
     "https://app.prizepicks.com/*",
