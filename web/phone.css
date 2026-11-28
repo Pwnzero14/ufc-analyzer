@@ -5103,3 +5103,12 @@ html.is-phone-web :is(.bp-edge-suspect, .bpv-flag) > .lic { margin-right: 5px; }
     content: "YOU"; visibility: visible; color: var(--blue); background: rgba(86,195,255,.12); box-shadow: inset 0 0 0 1px rgba(86,195,255,.35);
   }
 }
+/* GLOW-UP 1001 — the phone's FP, R1 SS and TD target rows share one two-line layout. Before, each row broke wherever its parts ran out of room: in FP TARGETS one row's chance chip dropped to the second line and pulled W · L over to the right while the rows around it kept the chip on top, at 360px a TD gap could sit alone at the start of a second line, and the one-line rows left their + only 26px tall. Now line one is the pick (arrow, rank, name, line, book) with the row's headline number pinned right: the FP chance, or the R1 SS / TD gap to the predictor. Line two starts under the rank with the model's own number (props or pred), then W · L for FP, or the 5R tag, the ⚑ checks and the board's model chip (pinned right) for R1 SS and TD. Every row is about 44px tall, so its + is a full-height tap. The laptop layout is unchanged. */
+@media (max-width: 700px) {
+  html.is-phone-web:not(#_) .bp-fp-targets .fpt-leg { row-gap: 1.5px; }
+  html.is-phone-web:not(#_) .bp-fp-targets .fpt-leg::after { content: ""; order: 1; flex: 0 0 100%; height: 0; }
+  html.is-phone-web:not(#_) .bp-fp-targets .fpt-leg > :is(.fpt-fair, .ssk-fin, .stt-5r, .stt-flag) { order: 2; }
+  html.is-phone-web:not(#_) .bp-fp-targets .fpt-leg > .fpt-fair { margin-left: 11px; }
+  html.is-phone-web:not(#_) .bp-fp-targets .stt-leg > .stt-gap { margin-left: auto; }
+  html.is-phone-web:not(#_) .bp-fp-targets .stt-leg > .ssk-lean { order: 3; }
+}
