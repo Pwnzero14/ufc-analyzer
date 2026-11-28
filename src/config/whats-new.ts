@@ -15,6 +15,7 @@ export interface WhatsNewEntry {
 }
 
 export const WHATS_NEW: WhatsNewEntry[] = [
+  { id: '1021', date: '2026-11-28', title: 'Phone header: bigger taps for DUE, NOT GRADED and MORE', text: 'On the phone, DUE, NOT GRADED and ⋯ MORE now answer a tap 44px tall, and the laptop sync pill above MORE and the P6 · UD · Card Order strip under the header answer a larger tap too, so a thumb that lands a little off still hits them. They look the same as before.', where: 'Phone site › the header at the top of every tab' },
   {
     id: '#619', date: '2026-11-28', title: 'Card grading: the picks each flip rule made',
     text: 'The morning-after card recap gave each flip rule’s record on the card, such as 1 of 3, but not which picks made it. Under each rule it now lists the leans the rule flipped on that card, each with its line and result, marks the ones that were on the Best Picks board, and lists the leans a switched-off rule would have flipped. A board miss that a rule made now says which rule, so the card note puts that lesson on the rule, not on the model’s read of the fighter. No rule, switch or pick changes.',
