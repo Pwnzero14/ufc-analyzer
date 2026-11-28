@@ -16,7 +16,7 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
-    id: '#NUM', date: '2026-11-28', title: 'Card grading: the flip rules list saves on every load',
+    id: '#607', date: '2026-11-28', title: 'Card grading: the flip rules list saves on every load',
     text: 'The laptop saved each flip rule’s record for the morning-after card recap only when it re-checked the rule switches: from the Archive, after a settle, and while a card’s leans are built. A plain load between cards skipped it, so a recap could come out without its Flip rules section. The list now saves on every load and settle, the way the ready-for-your-call list does, and is rewritten only when a record changes. No rule, switch or pick changes.',
     where: 'Morning-after card recap and card note › Flip rules',
   },
