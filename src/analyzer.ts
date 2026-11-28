@@ -37930,7 +37930,7 @@ async function renderCalibrationPanel(container: HTMLElement): Promise<void> {
       <div class="bias-plat-overview">
         <span class="bias-plat-stat">Avg Edge: <b style="color:${edgeColor}">${overallEdge > 0 ? '+' : ''}${overallEdge}</b></span>
         <span class="bias-plat-stat">Over Rate: <b style="color:${overallRate >= 55 ? 'var(--green)' : overallRate >= 45 ? 'var(--amber)' : 'var(--red)'}">${overallRate}%</b></span>
-        <span class="bias-plat-stat" style="color:var(--text-muted)">${o.total} props</span>
+        <span class="bias-plat-stat" style="color:var(--text-muted)">Props: <b>${o.total}</b></span>
       </div>
       ${statBars}
     </div>`;
