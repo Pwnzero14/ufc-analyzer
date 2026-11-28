@@ -18,7 +18,9 @@
 // differ from the live lean, as the laptop last counted them: challenger-ready.ts),
 // each with its same-side base, so the grading can put each one to him, and each flip
 // rule's record as the Rule Scoreboard grades it (rule-board.ts), with ⚠ on one that
-// needs a look.
+// needs a look. Under each rule it names the leans the rule flipped on this card, with
+// each line and result, and a board pick a rule made says so, so a miss it made lands
+// on the rule in the lessons.
 // Pure: no storage, no DOM. background.ts gathers the storage and saves the files.
 
 import { bdGradeLeans, BD_STAT_LABEL, scoutEffect } from './breakdowns.js';
@@ -26,13 +28,15 @@ import type { BdLean, BdLeanStore, BdStat } from './breakdowns.js';
 import { fnNormName } from './fight-night.js';
 import { chalReadyStore, chalReadyLine, chalSettledRows } from './challenger-ready.js';
 import type { ChalReadyEntry } from './challenger-ready.js';
-import { ruleBoardStore, ruleBoardLine, ruleFlags } from './rule-board.js';
+import { ruleBoardStore, ruleBoardLine, ruleFlags, RULE_STATUS_LABEL } from './rule-board.js';
 import type { RuleBoardEntry } from './rule-board.js';
 
 export const RECAP_KEY = 'card_recap_v1';
 export const RECAP_DIR = 'ufc_project_v2/breakdowns/recap';
 
 const GRADED_STATS = new Set<string>(['fp', 'ss', 'ss_r1', 'td', 'ft', 'ctrl', 'kd']);
+/** The stats the flip rules flip, as the Rule Scoreboard reads them. */
+const FLIP_STATS = new Set<string>(['fp', 'ss', 'td', 'ss_r1']);
 type Res = 'hit' | 'miss' | 'void' | undefined;
 
 export interface RecapCard { event: string; key: string; date: string; ts: number; roster: string[] }
@@ -49,7 +53,14 @@ export interface RecapRow {
   note?: string;
   /** checks: which challenger; scout: what it did to the model. */
   tag?: string;
+  /** board: the flip rule that made this pick (a lean it flipped to this side). */
+  rule?: string;
 }
+/** A lean a flip rule flipped on this card or, while the rule was switched off or another
+ *  rule had the last word (`by`), would have flipped (`shadow`), graded on the rule's side
+ *  at the line it was read at. `board`: the Best Picks board showed that side for that
+ *  fighter and stat. */
+export interface RecapFlip extends RecapRow { rule: string; shadow: boolean; board: boolean; by?: string }
 export interface Tally { hit: number; miss: number; open: number; byStat: Record<string, [number, number]> }
 export interface Recap {
   v: 1;
@@ -68,6 +79,8 @@ export interface Recap {
   /** Each flip rule's record as the laptop last counted it; null on a build that
    *  doesn't save them. `current` as for `ready`. */
   rules?: { at: string; current: boolean; list: RuleBoardEntry[] } | null;
+  /** The leans the flip rules flipped on this card (and would have, while switched off). */
+  flipped?: RecapFlip[];
 }
 
 const tally = (rows: RecapRow[]): Tally => {
@@ -90,6 +103,11 @@ const bookLabel = (b: string | null | undefined): string | null => {
   if (/betr|^bt$/i.test(s)) return 'BT';
   if (/draft|^dk$/i.test(s)) return 'DK';
   return s;
+};
+/** A flip rule by name and Rule Scoreboard status, from the saved list when it has it. */
+const ruleName = (id: string, list: readonly RuleBoardEntry[] | null | undefined): string => {
+  const e = list?.find(x => x.id === id);
+  return e ? `v${e.version} ${e.title} (\`${id}\`), ${RULE_STATUS_LABEL[e.status]}${ruleFlags(e).length ? ' ⚠' : ''}` : `\`${id}\``;
 };
 
 /** Grades plain rows (fighter, stat, side, line) from the archive with bdGradeLeans. */
@@ -149,7 +167,7 @@ export function buildRecap(inp: RecapInput): Recap | null {
   // Board: the newest Best Picks snapshot of the card.
   const bsnap = ((Array.isArray(inp.boardSnaps) ? inp.boardSnaps : []) as Array<{ event?: string; date?: string; picks?: Array<Record<string, unknown>> }>)
     .filter(s => s && same(s.event) && Array.isArray(s.picks)).sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')))[0];
-  const board = grade((bsnap?.picks || []).filter(p => p && (p['lean'] === 'over' || p['lean'] === 'under')).map(p => ({
+  const boardRows = grade((bsnap?.picks || []).filter(p => p && (p['lean'] === 'over' || p['lean'] === 'under')).map(p => ({
     fighter: String(p['fighter'] || ''), opponent: (p['opponent'] as string) || null, stat: String(p['source'] || 'fp'), dir: p['lean'] as 'over' | 'under',
     line: Number.isFinite(Number(p['line'])) ? Number(p['line']) : null, book: bookLabel(p['platform'] as string),
     conf: Number.isFinite(Number(p['displayedConfidence'])) ? Number(p['displayedConfidence']) : Number(p['confidence']) || null,
@@ -157,8 +175,9 @@ export function buildRecap(inp: RecapInput): Recap | null {
   })));
 
   // Model: every stat lean in the newest lean snapshot.
-  const lsnap = ((Array.isArray(inp.leanSnaps) ? inp.leanSnaps : []) as Array<{ event?: string; capturedAt?: string; picks?: Array<{ fighter?: string; opponent?: string | null; leans?: Record<string, { lean?: string; conf?: number; line?: number | null; platform?: string | null }> }> }>)
-    .filter(s => s && same(s.event) && Array.isArray(s.picks)).sort((a, b) => String(b.capturedAt || '').localeCompare(String(a.capturedAt || '')))[0];
+  const cardSnaps = ((Array.isArray(inp.leanSnaps) ? inp.leanSnaps : []) as Array<{ event?: string; capturedAt?: string; picks?: Array<{ fighter?: string; opponent?: string | null; leans?: Record<string, { lean?: string; conf?: number; line?: number | null; platform?: string | null; rule?: unknown; ruleShadow?: unknown }> }> }>)
+    .filter(s => s && same(s.event) && Array.isArray(s.picks)).sort((a, b) => String(b.capturedAt || '').localeCompare(String(a.capturedAt || '')));
+  const lsnap = cardSnaps[0];
   const modelRows: RecapRow[] = [];
   for (const p of lsnap?.picks || []) {
     for (const [stat, l] of Object.entries(p.leans || {})) {
@@ -167,6 +186,38 @@ export function buildRecap(inp: RecapInput): Recap | null {
     }
   }
   const model = grade(modelRows);
+
+  // The leans each flip rule made on the card, counted the way the Rule Scoreboard counts
+  // them (snapshotStatLeans and ruleLiveLegs in analyzer.ts): one read per fighter and
+  // stat, from the newest pre-card snapshot that has it. A lean carries `rule` while it
+  // sits on the side its rule flipped it to, and `ruleShadow` for a rule whose side it
+  // didn't take, the other one: switched off, or another rule had the last word (the FP
+  // style call overrides an earlier flip and keeps that rule as the shadow). One lean can
+  // carry both, and each counts for its own rule. Each is graded on its rule's side at the
+  // line it was read at, so the rows under a rule add up to its record on this card.
+  const flipRows: RecapRow[] = [];
+  const flipOf: Array<{ rule: string; shadow: boolean; by?: string }> = [];
+  const read = new Set<string>();
+  for (const s of cardSnaps) for (const p of s.picks || []) {
+    const who = fnNormName(p?.fighter);
+    if (!who) continue;
+    for (const [stat, l] of Object.entries(p.leans || {})) {
+      if (!FLIP_STATS.has(stat) || read.has(`${who}|${stat}`)) continue;
+      read.add(`${who}|${stat}`);
+      if (!l || (l.lean !== 'over' && l.lean !== 'under') || !Number.isFinite(Number(l.line))) continue;
+      const rule = typeof l.rule === 'string' && l.rule ? l.rule : null;
+      const shadow = typeof l.ruleShadow === 'string' && l.ruleShadow && l.ruleShadow !== rule ? l.ruleShadow : null;
+      const read1 = { fighter: String(p.fighter || ''), opponent: p.opponent || null, stat, line: Number(l.line), book: bookLabel(l.platform), conf: Number(l.conf) || null, result: undefined, actual: null };
+      if (rule) { flipRows.push({ ...read1, dir: l.lean }); flipOf.push({ rule, shadow: false }); }
+      if (shadow) { flipRows.push({ ...read1, dir: l.lean === 'over' ? 'under' : 'over' }); flipOf.push({ rule: shadow, shadow: true, ...(rule ? { by: rule } : {}) }); }
+    }
+  }
+  const pickKey = (r: RecapRow): string => `${fnNormName(r.fighter || '')}|${r.stat}|${r.dir}`;
+  const shownOnBoard = new Set(boardRows.map(pickKey));
+  const flipped: RecapFlip[] = grade(flipRows).map((r, i) => ({ ...r, ...flipOf[i], board: !flipOf[i].shadow && shownOnBoard.has(pickKey(r)) }));
+  // A board pick a rule made: the board showed the side the rule flipped that lean to.
+  const madeBy = new Map(flipped.filter(f => f.board).map(f => [pickKey(f), f.rule]));
+  const board = boardRows.map(r => (madeBy.has(pickKey(r)) ? { ...r, rule: madeBy.get(pickKey(r)) } : r));
 
   // Scout reads and breakdown leans: already locked and graded by the background.
   const scoutCard = ((inp.scout && typeof inp.scout === 'object' ? inp.scout : {}) as BdLeanStore)[card.key];
@@ -216,18 +267,6 @@ export function buildRecap(inp: RecapInput): Recap | null {
   }
   const bets = grade(betRows);
 
-  // Biggest misses: the board's misses, surest first, with what each source said.
-  const key = (r: RecapRow): string => `${fnNormName(r.fighter || '')}|${r.stat}`;
-  const saidOf = (r: RecapRow): string[] => {
-    const out: string[] = [];
-    for (const s of scoutRows) if (key(s) === key(r)) out.push(`scout ${s.dir.toUpperCase()}${s.dir === r.dir ? ' (agreed)' : ' (against)'}${s.note ? `: ${s.note}` : ''}`);
-    for (const s of bdRows) if (key(s) === key(r)) out.push(`breakdowns ${s.tag} ${s.dir.toUpperCase()}${s.dir === r.dir ? ' (agreed)' : ' (against)'}${s.note ? `: ${s.note}` : ''}`);
-    calls.forEach((c, i) => { if (fnNormName(String(c.fighter || '')) === fnNormName(r.fighter || '') && c.stat === r.stat) out.push(`check ${c.id} ${String(c.side).toUpperCase()}${c.side === r.dir ? ' (agreed)' : ' (against)'}${checkRows[i]?.result ? ` → ${checkRows[i].result}` : ''}`); });
-    if (betRows.some(b => key(b) === key(r) && b.dir === r.dir)) out.push('you bet it');
-    return out;
-  };
-  const misses = board.filter(r => r.result === 'miss').sort((a, b) => (Number(b.conf) || 0) - (Number(a.conf) || 0)).slice(0, 8).map(r => ({ ...r, said: saidOf(r) }));
-
   // Tracked Challengers ready for his call. The count is current when it saw every
   // settled result the archive holds now, so one taken while the card was still
   // settling (the analyzer open for the early fights) reads as stale.
@@ -237,6 +276,19 @@ export function buildRecap(inp: RecapInput): Recap | null {
   // The flip rules, read the same way.
   const rb = ruleBoardStore(inp.rules);
   const rules = rb ? { at: new Date(rb.at || now).toISOString(), current: rb.settled > 0 && rb.settled >= settledNow, list: rb.list } : null;
+
+  // Biggest misses: the board's misses, surest first, with what each source said.
+  const key = (r: RecapRow): string => `${fnNormName(r.fighter || '')}|${r.stat}`;
+  const saidOf = (r: RecapRow): string[] => {
+    const out: string[] = [];
+    if (r.rule) out.push(`flipped to this side by ${ruleName(r.rule, rules?.list)}`);
+    for (const s of scoutRows) if (key(s) === key(r)) out.push(`scout ${s.dir.toUpperCase()}${s.dir === r.dir ? ' (agreed)' : ' (against)'}${s.note ? `: ${s.note}` : ''}`);
+    for (const s of bdRows) if (key(s) === key(r)) out.push(`breakdowns ${s.tag} ${s.dir.toUpperCase()}${s.dir === r.dir ? ' (agreed)' : ' (against)'}${s.note ? `: ${s.note}` : ''}`);
+    calls.forEach((c, i) => { if (fnNormName(String(c.fighter || '')) === fnNormName(r.fighter || '') && c.stat === r.stat) out.push(`check ${c.id} ${String(c.side).toUpperCase()}${c.side === r.dir ? ' (agreed)' : ' (against)'}${checkRows[i]?.result ? ` → ${checkRows[i].result}` : ''}`); });
+    if (betRows.some(b => key(b) === key(r) && b.dir === r.dir)) out.push('you bet it');
+    return out;
+  };
+  const misses = board.filter(r => r.result === 'miss').sort((a, b) => (Number(b.conf) || 0) - (Number(a.conf) || 0)).slice(0, 8).map(r => ({ ...r, said: saidOf(r) }));
 
   const st = tally(scoutRows);
   const byEffect: Record<'agree' | 'against' | 'none', [number, number]> = { agree: [0, 0], against: [0, 0], none: [0, 0] };
@@ -253,6 +305,7 @@ export function buildRecap(inp: RecapInput): Recap | null {
     rows: { board, scout: scoutRows, bd: bdRows, checks: checkRows, bets },
     ready,
     rules,
+    flipped,
   };
 }
 
@@ -261,7 +314,8 @@ export function recapSig(r: Recap): string {
   const t = (x: Tally): string => `${x.hit}/${x.miss}/${x.open}`;
   const ready = r.ready ? `${r.ready.current ? 1 : 0}:${r.ready.list.map(e => `${e.id}:${e.h}/${e.n}${e.base ? `:${e.base.lines}/${e.base.edge}${e.base.parts ? `:${e.base.parts.map(p => `${p.hit}/${p.legs}`).join(';')}` : ''}` : ''}`).join(',')}` : '';
   const rules = r.rules ? `${r.rules.current ? 1 : 0}:${r.rules.list.map(e => `${e.id}:${e.status}:${e.h}/${e.n}:${e.recent.map(c => `${c.h}/${c.n}`).join(';')}${e.sw ? `:${e.sw.on ? 1 : 0}${e.sw.h}/${e.sw.n}` : ''}${e.base ? `:${e.base.lines}/${e.base.edge}` : ''}`).join(',')}` : '';
-  return [r.settled, t(r.board), t(r.model), t(r.scout), t(r.bd), t(r.bets), r.checks.map(c => `${c.id}:${c.hit}/${c.miss}`).join(','), ready, rules].join('|');
+  const flips = (r.flipped ?? []).map(f => `${f.rule}${f.shadow ? '~' : ''}${f.board ? '*' : ''}:${f.result ?? ''}`).join(',');
+  return [r.settled, t(r.board), t(r.model), t(r.scout), t(r.bd), t(r.bets), r.checks.map(c => `${c.id}:${c.hit}/${c.miss}`).join(','), ready, rules, flips].join('|');
 }
 
 const pct = (h: number, m: number): string => (h + m ? `${h}–${m} (${Math.round((h / (h + m)) * 100)}%)` : '—');
@@ -292,6 +346,17 @@ export function recapMarkdown(r: Recap): string {
       for (const e of r.ready.list) L.push(`  - ${chalReadyLine(e)}`);
     }
   }
+  // The leans each rule flipped on this card, listed under the rule.
+  const flips = r.flipped ?? [];
+  const byRule = new Map<string, RecapFlip[]>();
+  for (const f of flips) (byRule.get(f.rule) || byRule.set(f.rule, []).get(f.rule)!).push(f);
+  const why = (f: RecapFlip): string => {
+    if (!f.shadow) return f.board ? ' · on the board' : '';
+    const other = f.dir === 'over' ? 'UNDER' : 'OVER';
+    return f.by ? ` · \`${f.by}\` had the last word, so the lean went ${other}` : ` · would have flipped it: switched off, so the lean stayed ${other}`;
+  };
+  const flipLines = (id: string): string[] => (byRule.get(id) || []).map(f => `    - ${rowLine(f)}${why(f)}`);
+  const listed = new Set<string>();
   if (r.rules) {
     const when = `counted by the laptop ${r.rules.at}${r.rules.current ? '' : ', before the newest results came in: open the analyzer on the laptop and this recap rewrites itself'}`;
     const live = r.rules.list.filter(e => e.n > 0);
@@ -300,10 +365,29 @@ export function recapMarkdown(r: Recap): string {
     if (!live.length) L.push(`- ⚑ Flip rules: no settled leg on any rule's side yet (${when}).`);
     else {
       L.push(`- ⚑ Flip rules: each rule's side on every lean it flipped since it shipped (and, while switched off, every lean it would have flipped), all cards, with the Rule Scoreboard's status. ${flagged ? `⚠ marks ${flagged === 1 ? 'the one' : `the ${flagged}`} that need${flagged === 1 ? 's' : ''} a look` : 'None needs a look'}: FAILING, switched off, or worse than taking its side on every posted line of its stat on its cards (${when}):`);
-      // The ones that need a look first, then the rest in the board's order.
-      for (const e of [...live.filter(x => ruleFlags(x).length), ...live.filter(x => !ruleFlags(x).length)]) L.push(`  - ${ruleBoardLine(e, r.card.key)}`);
+      // The ones that need a look first, then the rest in the board's order, each with
+      // the leans it flipped on this card.
+      for (const e of [...live.filter(x => ruleFlags(x).length), ...live.filter(x => !ruleFlags(x).length)]) {
+        L.push(`  - ${ruleBoardLine(e, r.card.key)}`, ...flipLines(e.id));
+        listed.add(e.id);
+      }
     }
     if (waiting.length) L.push(`  - Waiting for a first settled leg: ${waiting.map(e => `v${e.version} ${e.title} (\`${e.id}\`)`).join(', ')}`);
+  } else if (flips.length) L.push('- ⚑ Flip rules: the laptop saved no rule records with this recap, so here are only the leans each rule flipped on this card:');
+  // A rule the laptop's count hadn't graded yet (or doesn't list) still gets its leans.
+  for (const id of [...byRule.keys()].filter(x => !listed.has(x))) L.push(`  - ${ruleName(id, r.rules?.list)}, on this card:`, ...flipLines(id));
+  if (flips.length) {
+    const made = flips.filter(f => !f.shadow), shown = made.filter(f => f.board), would = flips.filter(f => f.shadow);
+    const bits = [
+      made.length ? `${made.length} flipped lean${made.length === 1 ? '' : 's'} went ${tl(tally(made))}` : 'no rule flipped a lean',
+      ...(!made.length ? [] : [shown.length === made.length ? (made.length === 1 ? 'it was on the board' : 'all were on the board')
+        : !shown.length ? (made.length === 1 ? 'it was not on the board' : 'none was on the board')
+          : `the ${shown.length === 1 ? 'one' : shown.length} on the board went ${tl(tally(shown))}`]),
+      ...(!would.length ? [] : [would.some(f => f.by)
+        ? `on ${would.length} more, a rule's side was not taken (switched off, or another rule had the last word), and that side went ${tl(tally(would))}`
+        : `switched-off rules would have flipped ${would.length} more, and their side went ${tl(tally(would))}`]),
+    ];
+    L.push(`  - On this card ${bits.join('; ')}. Each is listed under its rule, graded on the rule's side at the line it was read at.`);
   }
   L.push('', '## Biggest board misses (surest first)', '');
   if (!r.misses.length) L.push('None graded yet.');
@@ -320,7 +404,7 @@ export function recapMarkdown(r: Recap): string {
   section('Scout reads', r.rows.scout, x => ` · ${x.tag === 'agree' ? 'backed the model' : x.tag === 'against' ? 'against the model' : 'no model lean'}${x.note ? ` · ${x.note}` : ''}`);
   section('Breakdown leans', r.rows.bd, x => ` · ${x.tag}${x.note ? ` · ${x.note}` : ''}`);
   section('Your legs', r.rows.bets);
-  section('Best Picks board', r.rows.board, x => (x.conf != null ? ` · ${Math.round(Number(x.conf))}%` : ''));
+  section('Best Picks board', r.rows.board, x => `${x.conf != null ? ` · ${Math.round(Number(x.conf))}%` : ''}${x.rule ? ` · flipped by \`${x.rule}\`` : ''}`);
   section('⚑ Challenger calls', r.rows.checks, x => (x.tag ? ` · ${x.tag}` : ''));
   L.push('', '---', 'Next: tell Claude "grade the card". It writes the brain\'s card note and dated lessons from this file (grade-card skill).');
   return L.join('\n');
