@@ -119,6 +119,8 @@ import type { StabDay, StabRecord, StabRec } from './services/lean-stability.js'
 import { ruleMatches } from './services/rule-test.js';
 import { ruleWindow, decideRuleSwitch, ruleSwitchToGo, RULE_SWITCH_CARDS, RULE_SWITCH_MIN_LEGS, RULE_SWITCH_ON_AT } from './services/rule-switch.js';
 import type { RuleSwitchRow } from './services/rule-switch.js';
+import { RULE_BOARD_KEY, RULE_MIN_LEGS, RULE_STATUS_LABEL, ruleStatus, ruleCardRecs, ruleBoardStore } from './services/rule-board.js';
+import type { RuleBoardEntry, RuleBoardStore } from './services/rule-board.js';
 import type { VmLeg, VmModelLeg, VmCell, VmVerdict } from './services/vs-model.js';
 import type { WeighIns, WeighFighter } from './services/weigh-ins.js';
 import { lineBreakdownHtml } from './services/line-breakdown.js';
@@ -27237,8 +27239,6 @@ const RULE_SCOREBOARD: RuleScoreSpec[] = [
     what: 'Parlay Lab prices every leg 55–57%; v55 priced them about 52%',
     promise: 56, promiseNote: 'legs should hit about the price v63 puts on them', keepAt: 54, floor: 50 },
 ];
-const RULE_MIN_LEGS = 10;
-
 type RuleLeg = { ek: string; date: string; hit: boolean };
 const RSB_PROP_TYPES: Record<string, string[]> = {
   ss: ['SS'], ss_r1: ['SS_R1'], td: ['TD'], ft: ['FightTime'], ctrl: ['ctrl', 'Control'], kd: ['KD'], ko: ['KO'], sub: ['SUB'],
@@ -27336,6 +27336,41 @@ function ruleLiveLegs(graded: SnapStatLean[], id: ModelRuleId): RuleLeg[] {
   }
   return out;
 }
+/** A flip rule's same-side base (its SAME SIDE row): taking its side on every posted
+ *  line of its stat on the cards it has legs on, once it has RULE_MIN_LEGS of them. */
+function ruleSideBase(r: RuleScoreSpec, live: RuleLeg[], sideRate: ReturnType<typeof makeSideRate>): SideBase | null {
+  if (!r.stat || live.length < RULE_MIN_LEGS) return null;
+  const side = MODEL_RULE_SIDE[r.id as ModelRuleId];
+  return chalSideBase(live.map(l => ({ card: l.ek, stat: r.stat!, side, hit: l.hit })), sideRate);
+}
+/** Each flip rule's record as the Rule Scoreboard grades it (services/rule-board.ts),
+ *  saved so the morning-after card recap can list them. Laptop only: the switch check
+ *  calls it with the state it applied, and it writes only when something changed. */
+async function saveRuleBoard(graded: SnapStatLean[], state: RuleSwitchState, rowsForEvent: (key: string) => PropArchiveRecord[], archive: unknown): Promise<void> {
+  const sideRate = makeSideRate(rowsForEvent);
+  const r3 = (x: number): number => Math.round(x * 1000) / 1000;
+  const list: RuleBoardEntry[] = [];
+  for (const r of RULE_SCOREBOARD) {
+    if (r.stat == null) continue; // v63 prices parlay legs; it flips nothing
+    const id = r.id as ModelRuleId;
+    const live = ruleLiveLegs(graded, id);
+    const h = live.filter(l => l.hit).length;
+    const sw = state.rules?.[id];
+    const b = ruleSideBase(r, live, sideRate);
+    list.push({
+      id, version: r.version, title: r.title, stat: r.stat, side: MODEL_RULE_SIDE[id], promise: r.promise,
+      status: ruleStatus(h, live.length, r.keepAt, r.floor, sw?.on === false),
+      h, n: live.length, cards: new Set(live.map(l => l.ek)).size, recent: ruleCardRecs(live),
+      ...(sw ? { sw: { on: sw.on, h: sw.h, n: sw.n, cards: sw.cards, changedAt: sw.changedAt } } : {}),
+      ...(b ? { base: { rate: r3(b.rate), edge: b.edge, lines: b.lines, legs: b.legs } } : {}),
+    });
+  }
+  const settled = chalSettledRows(archive);
+  const cur = ruleBoardStore((await storageGet<Record<string, unknown>>([RULE_BOARD_KEY]))[RULE_BOARD_KEY]);
+  if (cur && cur.settled === settled && JSON.stringify(cur.list) === JSON.stringify(list)) return;
+  const store: RuleBoardStore = { v: 1, at: Date.now(), settled, list };
+  await storageSet({ [RULE_BOARD_KEY]: store });
+}
 
 // ── GLOW-UP 552f · RULE SWITCH (MODEL v69, window MODEL v99) ─────────────────
 // Each flip rule is checked on its last 10 graded cards every time the analyzer
@@ -27373,11 +27408,14 @@ const RULE_SWITCH_NAME: Record<ModelRuleId, string> = { v62: 'v62 FP flip', 'v64
  *  rebuilds the leans when one switches. Runs when the analyzer first reads the
  *  settled record and on every Archive render (so a settle there is picked up). A
  *  switch is judged against the state this page applied, so a store that does not
- *  keep writes (the phone site) cannot toast twice. Returns the state it applied. */
+ *  keep writes (the phone site) cannot toast twice. On the laptop it also saves each
+ *  rule's record for the card recap (saveRuleBoard, from `archive`, the settled
+ *  record it read). Returns the state it applied. */
 function checkRuleSwitches(
   snapshots: Array<Record<string, any>>,
   rowsForEvent: (key: string) => PropArchiveRecord[],
   keyOf: (event: string) => string,
+  archive: unknown,
 ): Promise<RuleSwitchState | null> {
   if (_ruleSwitchRun) return _ruleSwitchRun;
   _ruleSwitchRun = (async (): Promise<RuleSwitchState | null> => {
@@ -27405,6 +27443,10 @@ function checkRuleSwitches(
         showToast(`⚙ ${changed.join(' · ')}`);
         requestDataReload();
       }
+      // Each flip rule's record, for the morning-after card recap. A failed save never
+      // touches the switch: the recap goes without the list.
+      try { if (!fnIsPhone()) await saveRuleBoard(graded, next, rowsForEvent, archive); }
+      catch (e) { debugLog(`rule board save failed: ${(e as Error).message}`); }
       return next;
     } catch (e) {
       debugLog(`rule switch check failed: ${(e as Error).message}`);
@@ -27437,7 +27479,7 @@ function recheckRuleSwitchesSoon(): void {
         const rows = Array.isArray(p[STORAGE_PROP_ARCHIVE_KEY]) ? (p[STORAGE_PROP_ARCHIVE_KEY] as PropArchiveRecord[]) : [];
         const snaps = preCardSnaps(p[STORAGE_AI_LEAN_SNAPSHOT_KEY], ruleSwitchEventKey, archiveCardDays(rows, ruleSwitchEventKey)); // 676
         if (!rows.length || !snaps.length) return;
-        await checkRuleSwitches(snaps, makeRowsByEvent(rows, ruleSwitchEventKey), ruleSwitchEventKey);
+        await checkRuleSwitches(snaps, makeRowsByEvent(rows, ruleSwitchEventKey), ruleSwitchEventKey, rows);
       } catch { /* the next page load re-checks */ }
     })();
   }, 2000);
@@ -27534,17 +27576,14 @@ function ruleScoreboardHtml(
     // until they hold 20 legs (v99).
     const sw = flipRule ? switchState?.rules?.[r.id as ModelRuleId] : undefined;
     const off = sw?.on === false;
-    const status = off ? 'off'
-      : L.n === 0 ? 'wait' : L.n < RULE_MIN_LEGS ? 'early' : L.p >= r.keepAt ? 'on' : L.p > r.floor || (!flipRule && L.p >= r.floor) ? 'behind' : 'fail';
+    const status = ruleStatus(L.h, L.n, r.keepAt, r.floor, off, !flipRule);
     if (status === 'on') onTrack++; else if (status === 'behind') behind++; else if (status === 'fail') failing++; else if (status === 'off') switchedOff++; else waiting++;
-    const statusLabel = ({ wait: 'WAITING', early: 'EARLY', on: 'ON TRACK', behind: 'BEHIND', fail: 'FAILING', off: 'SWITCHED OFF' } as Record<string, string>)[status];
+    const statusLabel = RULE_STATUS_LABEL[status];
     stand.push({ id: `rsb-r-${r.id}`, tag: `v${r.version}`, title: r.title, status, p: L.n ? L.p : null, h: L.h, n: L.n, mark: r.promise, floor: flipRule ? 50 : 52 });
     const side = flipRule ? MODEL_RULE_SIDE[r.id as ModelRuleId] : 'under';
     // Beside the side it replaced, how taking its side on every posted line of its stat did
     // on the cards it flipped legs on: a rule level with it rides a side, not a read.
-    const base = flipRule && r.stat && L.n >= RULE_MIN_LEGS
-      ? chalSideBase(live.map(l => ({ card: l.ek, stat: r.stat!, side, hit: l.hit })), sideRate)
-      : null;
+    const base = flipRule ? ruleSideBase(r, live, sideRate) : null;
     const baseRow = base && r.stat
       ? sameSideRowHtml(base, L.n, 'flipped legs', `How simply taking the ${side} did on the same stat and cards: every posted ${STAT_LABEL[r.stat] || r.stat.toUpperCase()} line on each card it flipped legs on, graded at that line, with each of its ${base.legs} flipped legs counting its own card. Better means its flips picked better legs than taking the ${side} on every line; level means it rides a side that did as well across the board.`)
       : '';
@@ -32281,7 +32320,7 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
   })();
   // 552f — re-check the rule switch on the record this render reads (a settle just
   // ran here, or the card week did), then show the state it applied.
-  const switchState = await checkRuleSwitches(aiSnapshots, rowsForEvent, eventDedupeKey)
+  const switchState = await checkRuleSwitches(aiSnapshots, rowsForEvent, eventDedupeKey, allRows)
     ?? (result[RULE_SWITCH_KEY] && typeof result[RULE_SWITCH_KEY] === 'object' ? (result[RULE_SWITCH_KEY] as RuleSwitchState) : null);
   const ruleBoard = (() => {
     const raw = result[STORAGE_PARLAY_PLACED_KEY];
@@ -46975,7 +47014,7 @@ async function initRecalibrationMap(): Promise<void> {
     if (!allRows.length || !aiSnapshots.length) return;
     // 552f — the rule switch reads the same settled record, once per page load
     // (a later settle re-checks it from the ARCHIVE_SETTLED message).
-    void checkRuleSwitches(aiSnapshots, rowsForEvent, eventDedupeKey);
+    void checkRuleSwitches(aiSnapshots, rowsForEvent, eventDedupeKey, allRows);
 
     const londonTs = Date.parse(UFC_LONDON_CUTOFF_ISO);
     const nowTs = Date.now();
