@@ -5149,3 +5149,21 @@ html.is-phone-web :is(.bp-edge-suspect, .bpv-flag) > .lic { margin-right: 5px; }
 @media (max-width: 700px) {
   html.is-phone-web:not(#_) .modal-overlay:is(#lineShopModal, #h2hModal) .modal-title > .lic { flex: none; margin-right: 8px; }
 }
+
+/* GLOW-UP 1011 — window footers on the phone: one button size, and no empty strip. The buttons at the foot of Card week, Backups, Add bet and Fight night were 28px tall (36px in Fight night, 42px in What's new); each is now a 44px tap with a 12px label, and the plain ones take the HUD corners the window's Close has (Card week keeps its cut corners). A footer with no message and no button showing (Name fixes, and Backups on the phone, where nothing can be deleted) drew an empty band with a rule above it at the foot of the sheet. It now draws nothing and keeps only the sheet's bottom spacing; when a message or a button comes back, so does the band. */
+@media (max-width: 700px) {
+  html.is-phone-web:not(#_) :is(#addBetModal, #cardWeekModal, #backupTidyModal, #nameFixModal, #fightNightModal, #whatsNewModal) .cw-foot :is(.cw-run, .cw-archive):not([hidden]) {
+    height: 44px !important; min-height: 44px !important; padding: 0 16px !important; font-size: 12px !important;
+  }
+  html.is-phone-web:not(#_) :is(#addBetModal, #backupTidyModal, #nameFixModal) .cw-foot :is(.cw-run, .cw-archive) { border-radius: 3px 11px !important; }
+  html.is-phone-web:not(#_) :is(#addBetModal, #cardWeekModal, #backupTidyModal, #nameFixModal) > .modal-box > .cw-foot:not(:has(> .cw-msg:not(:empty), > button:not([hidden]))) {
+    position: static !important; margin: 0 !important; padding: 0 0 calc(18px + env(safe-area-inset-bottom, 0px)) !important;
+    background: none !important; border-top: 0 !important; -webkit-backdrop-filter: none; backdrop-filter: none;
+  }
+}
+
+/* GLOW-UP 1012 — the fighter tape window's ALL TAPE and ✕ CLOSE were 26px taps on the phone (the tape index's Close is in analyzer.html). Each is now 44px tall with a 12px label; the pair still sits above the title, right-aligned. */
+@media (max-width: 700px) {
+  html.is-phone-web:not(#_) #tapeModal .tix-headbtns > .modal-close-btn { height: 44px; min-height: 44px; padding: 0 14px; font-size: 12px; }
+  html.is-phone-web:not(#_) #tapeModal .tix-headbtns { gap: 8px; }
+}

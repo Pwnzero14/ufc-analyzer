@@ -67,6 +67,7 @@ import { staleRoster } from './services/stale-roster.js';
 import { fpStyleCall, fpStyleLegRead, type FpStyleCall } from './services/fp-style.js';
 import { atlasFightsReady, atlasMatch, atlasPair, loadAtlasFights, ATLAS_K, type AtlasStat } from './services/corr-atlas.js';
 import { loadTmLines, tmFeatures, tmHistory, tmLine, TM_BLEND, type TmStat } from './services/tm-lines.js';
+import { prepSsInfluence, prepSsReceiptForLine } from './services/prep-ss-influence.js';
 import ODDS_HISTORY from './data/odds-history.js';
 import { oddsHistoryRows } from './services/odds-history-key.js';
 import { sensesKey, loadSenses, sensesReady, sensesR1, sensesCtrl, sensesTd, sensesSs, sensesFt, sensesFightMap, type SensesRead, type SensesCtrlRead, type SensesTdRead, type SensesSsRead, type FightMap } from './services/senses.js';
@@ -21187,7 +21188,7 @@ function savedProjectionValue(pred: PropPrediction, stat: string, book: string |
 
 const PREP_MARKETS = [['ss', 'SS'], ['ss_r1', 'R1 SS'], ['td', 'TD'], ['fp', 'FP'], ['ctrl', 'CTRL']] as const;
 type PrepMarket = typeof PREP_MARKETS[number][0];
-type PrepOpeners = Record<PrepMarket, number | null> & { ctrlInfo?: PropPrediction['ctrlOpener'] };
+type PrepOpeners = Record<PrepMarket, number | null> & { ctrlInfo?: PropPrediction['ctrlOpener']; ssInfluence?: PropPrediction['ssInfluence'] };
 
 function prepResearchOpeners(event: PredictionEvent | null, fighter: string, opponent: string, book: string): PrepOpeners | null {
   // A late replacement can share the same card and fighter but not the same forecast.
@@ -21197,7 +21198,7 @@ function prepResearchOpeners(event: PredictionEvent | null, fighter: string, opp
     const value = savedProjectionValue(p, stat, book);
     return value == null ? null : Math.round(value * 10) / 10;
   };
-  return { fp: threshold('fp'), ss: threshold('ss'), ss_r1: threshold('ss_r1'), td: threshold('td'), ctrl: p.ctrlOpener?.minutes ?? null, ctrlInfo: p.ctrlOpener };
+  return { fp: threshold('fp'), ss: threshold('ss'), ss_r1: threshold('ss_r1'), td: threshold('td'), ctrl: p.ctrlOpener?.minutes ?? null, ctrlInfo: p.ctrlOpener, ssInfluence: p.ssInfluence };
 }
 
 function prepOpenersRow(lines: PrepOpeners | null, fighter: string): string {
@@ -21242,6 +21243,40 @@ document.addEventListener('click', ev => {
 function prepOpenerBadge(value: number | null | undefined): string {
   return value == null ? '' : ` <span class="prep-opener-badge" title="Estimated book opener, not a posted line">EST. ${value}</span>`;
 }
+
+function prepSsEstimateBadge(est: PrepOpeners | null, fighter: string, opponent: string): string {
+  const receipt = prepSsReceiptForLine(est?.ssInfluence, est?.ss ?? null);
+  if (!receipt) return prepOpenerBadge(est?.ss);
+  const date = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' }).format(new Date(receipt.date));
+  const source = receipt.side === 'both' ? 'Prior matchup' : prettyName(receipt.side === 'opponent' ? opponent : fighter) + ' history';
+  const payload = {
+    matchup: `${prettyName(fighter)} vs ${prettyName(opponent)}`,
+    bout: `vs ${prettyName(receipt.pastOpponent)}`,
+    context: `${date} · ${source} · ${receipt.landed} SS landed`,
+    saved: receipt.estimate.toFixed(1),
+    without: receipt.without.toFixed(1),
+    delta: `${Math.abs(receipt.without - receipt.estimate).toFixed(1)} strikes ${receipt.without < receipt.estimate ? 'lower' : 'higher'}.`,
+  };
+  return ` <button type="button" class="prep-opener-badge ss-influence-trigger" aria-haspopup="dialog" aria-label="Explain significant strikes estimate of ${receipt.estimate} for ${escapeHtmlText(prettyName(fighter))}" data-ss-influence="${escapeHtmlText(JSON.stringify(payload))}">EST. ${receipt.estimate} <span aria-hidden="true">&#9432;</span></button>`;
+}
+
+const ssInfluenceDialog = document.getElementById('ssInfluenceDialog') as HTMLDialogElement | null;
+let ssInfluenceTrigger: HTMLButtonElement | null = null;
+ssInfluenceDialog?.addEventListener('close', () => {
+  ssInfluenceTrigger?.focus({ preventScroll: true });
+  ssInfluenceTrigger = null;
+});
+document.addEventListener('click', ev => {
+  const button = ev.target instanceof Element ? ev.target.closest<HTMLButtonElement>('button.ss-influence-trigger') : null;
+  if (!button?.dataset.ssInfluence || !ssInfluenceDialog || ssInfluenceDialog.open) return;
+  ev.stopPropagation();
+  const fields = JSON.parse(button.dataset.ssInfluence) as Record<string, string>;
+  ssInfluenceDialog.querySelectorAll<HTMLElement>('[data-ssi-field]').forEach(el => {
+    el.textContent = fields[el.dataset.ssiField ?? ''] ?? '';
+  });
+  ssInfluenceTrigger = button;
+  ssInfluenceDialog.showModal();
+}, true);
 
 /** mulberry32 — small, fast, good enough for a display estimate. Seeded from
  *  a string so the same inputs always draw the same sequence. */
@@ -25926,11 +25961,12 @@ async function generatePredictions(container: HTMLElement): Promise<void> {
       return dk != null ? { min: dk, source: null } : marketExpectedFightMinutesFromTotals(name, opp, rounds);
     };
     const m1 = mktMin(pair.f1, pair.f2), m2 = mktMin(pair.f2, pair.f1);
+    const ft1 = marketFt(pair.f1), ft2 = marketFt(pair.f2);
     let p1 = PropLinePredictorService.predictFighter(
-      pair.f1, pair.f2, f1DB, f2DB, rounds, weights, f1Trend, pair.weightClass, f1Book, marketFt(pair.f1), m1?.min ?? null, m1?.source ?? null,
+      pair.f1, pair.f2, f1DB, f2DB, rounds, weights, f1Trend, pair.weightClass, f1Book, ft1, m1?.min ?? null, m1?.source ?? null,
     );
     let p2 = PropLinePredictorService.predictFighter(
-      pair.f2, pair.f1, f2DB, f1DB, rounds, weights, f2Trend, pair.weightClass, f2Book, marketFt(pair.f2), m2?.min ?? null, m2?.source ?? null,
+      pair.f2, pair.f1, f2DB, f1DB, rounds, weights, f2Trend, pair.weightClass, f2Book, ft2, m2?.min ?? null, m2?.source ?? null,
     );
     // ── MODEL v47 — FP takes the price for EVERY fighter, opposite shades per side ──
     // Pair-normalised, so the fight's midpoint is untouched; strength ramps down from
@@ -26006,9 +26042,13 @@ async function generatePredictions(container: HTMLElement): Promise<void> {
     // below the posted line, and the two rows with the strongest historical OVER case
     // (Hooker 67%, Peek 100%) were pushed to the UNDER side.
     const anchorShift = (stat: string): number => (bookCal?.global?.[stat] ?? 0);
+    const ssInputs = new Map<string, { prior: ReturnType<typeof PropLinePredictorService.computeBookPrior>; posted: number | null }>();
     for (const [p, name, ml, oppMl, tmF] of [[p1, pair.f1, ml1, ml2, tmF1], [p2, pair.f2, ml2, ml1, tmF2]] as Array<[PropPrediction, string, number | null, number | null, Record<string, number> | null]>) {
       const entry = allFighters.find(x => namesMatch(normalizeName(x.name) || '', normalizeName(name) || ''));
-      p.ss = PropLinePredictorService.stamp(PropLinePredictorService.applyBookPrior(p.ss, PropLinePredictorService.computeBookPrior(propArchive, name, ['SS']), 'SS'), 'How books priced him');
+      const prior = PropLinePredictorService.computeBookPrior(propArchive, name, ['SS']);
+      const posted = entry ? getSourceActiveLine(entry, 'ss') : null;
+      ssInputs.set(p.fighter, { prior, posted });
+      p.ss = PropLinePredictorService.stamp(PropLinePredictorService.applyBookPrior(p.ss, prior, 'SS'), 'How books priced him');
       p.td = PropLinePredictorService.stamp(PropLinePredictorService.applyBookPrior(p.td, PropLinePredictorService.computeBookPrior(propArchive, name, ['TD']), 'TD'), 'How books priced him');
       if (p.ss_r1) p.ss_r1 = PropLinePredictorService.stamp(PropLinePredictorService.applyBookPrior(p.ss_r1, PropLinePredictorService.computeBookPrior(propArchive, name, ['SS_R1']), 'R1 SS'), 'How books priced him');
       // MODEL v60: price and fight length on SS / R1 SS, before the anchor bounds them.
@@ -26019,9 +26059,32 @@ async function generatePredictions(container: HTMLElement): Promise<void> {
       p.ss = tmBlend(p.ss, 'SS', tmF) ?? p.ss;   // 719
       p.td = tmBlend(p.td, 'TD', tmF) ?? p.td;
       if (p.ss_r1) p.ss_r1 = tmBlend(p.ss_r1, 'R1 SS', tmF);
-      p.ss = PropLinePredictorService.stamp(PropLinePredictorService.applyMarketAnchorFor(p.ss, entry ? getSourceActiveLine(entry, 'ss') : null, anchorShift('SS'), 'SS', 6), 'Market anchor');
+      p.ss = PropLinePredictorService.stamp(PropLinePredictorService.applyMarketAnchorFor(p.ss, posted, anchorShift('SS'), 'SS', 6), 'Market anchor');
       p.td = PropLinePredictorService.stamp(PropLinePredictorService.applyMarketAnchorFor(p.td, entry ? getSourceActiveLine(entry, 'td') : null, anchorShift('TD'), 'TD', 0.5), 'Market anchor');
       if (p.ss_r1) p.ss_r1 = PropLinePredictorService.stamp(PropLinePredictorService.applyMarketAnchorFor(p.ss_r1, entry ? getSourceActiveLine(entry, 'ss_r1') : null, anchorShift('R1 SS'), 'R1 SS', 3), 'Market anchor');
+    }
+
+    // Save the explanation with the estimate, not with whatever history is present on tap.
+    // Replay only the SS stages that can move a no-posted-line estimate for a non-debut.
+    for (const [p, db, oppDb, ml, oppMl, trend, ft, market] of [
+      [p1, f1DB, f2DB, ml1, ml2, f1Trend, ft1, m1],
+      [p2, f2DB, f1DB, ml2, ml1, f2Trend, ft2, m2],
+    ] as const) {
+      const inputs = ssInputs.get(p.fighter);
+      if (!inputs || inputs.posted != null) continue;
+      try {
+        const finalSs = (ss: StatPrediction): number => bookCal && bookCal.events >= 3
+          ? PropLinePredictorService.calibrateToBooks({ ...p, ss }, bookCal).ss.line : ss.line;
+        const saved = finalSs(p.ss);
+        const find = prepSsInfluence(p.fighter, p.opponent, db, oppDb, saved, tmCardMs, normalizeName, (own, opp) => {
+          let ss = PropLinePredictorService.predictSS(own, opp, rounds, weights, trend, pair.weightClass, ft, market?.min, market?.source);
+          ss = PropLinePredictorService.applyBookPrior(ss, inputs.prior, 'SS');
+          ss = PropLinePredictorService.applyStrikeShape({ ...p, ss }, ml, oppMl, rounds).ss;
+          if (tmReady) ss = tmBlend(ss, 'SS', tmFeatures(own.history, opp.history, tmCardMs, rounds, tmPw(ml, oppMl))) ?? ss;
+          return finalSs(ss);
+        });
+        if (find) p.ssInfluence = find;
+      } catch (e) { debugLog('SS estimate explanation skipped: ' + String(e)); }
     }
 
     // ── MODEL v43 · SUGGESTION 4 — debut-vs-debut fights were perfect mirrors ─────
@@ -44371,7 +44434,7 @@ function buildFighterRow(f: AnalyzerFighter, oppEntry: AnalyzerFighter|null, fig
         <div class="detail-panel"><div class="detail-panel-title">⚔️ Opp FP Scored vs ${f.name}${oppCompareFpLine != null ? ` · ${oppName} line ${oppCompareFpLine}` : prepOpenerBadge(oppEst?.fp)}</div>${oppFights.length?oppFPHistory:'<div class="history-empty">Clear cache &amp; reload to fetch</div>'}</div>
         </div>
         <div class="stat-pair" data-stat="ss">
-        <div class="detail-panel"><div class="detail-panel-title">Sig Strikes History${ssLine != null ? ` vs Line ${ssLine}` : prepOpenerBadge(ownEst?.ss)}${trendChip(ssTrend,`SS ${_twLabel} avg: ${ssTrend.recentAvg} · Career: ${ssTrend.careerAvg}`)}</div>${ssHistoryHTML}${synthFor(researchSs, h => h.sigStr)}${ssLine != null ? `<div class="panel-meta"><div class="panel-meta-line"></div>${buildPanelMetaChips([
+        <div class="detail-panel"><div class="detail-panel-title">Sig Strikes History${ssLine != null ? ` vs Line ${ssLine}` : prepSsEstimateBadge(ownEst, f.name, researchName)}${trendChip(ssTrend,`SS ${_twLabel} avg: ${ssTrend.recentAvg} · Career: ${ssTrend.careerAvg}`)}</div>${ssHistoryHTML}${synthFor(researchSs, h => h.sigStr)}${ssLine != null ? `<div class="panel-meta"><div class="panel-meta-line"></div>${buildPanelMetaChips([
           { tag: 'P6', raw: f.line_p6_ss }, { tag: 'UD', raw: f.line_ud_ss }, { tag: 'PP', raw: f.line_pp_ss }, { tag: 'BT', raw: f.line_betr_ss },
           ...(f.line_dk_ss != null ? [{ tag: 'DK', raw: f.line_dk_ss }] : []),
         ])}</div>` : ''}</div>
@@ -56162,11 +56225,12 @@ function bindFightNight(): void {
     const btn = e.currentTarget as HTMLButtonElement;
     if (btn.disabled) return;
     btn.disabled = true;
-    const label = btn.textContent;
-    btn.textContent = '⚡ GRADING…';
+    // GLOW-UP 1011: the label keeps its drawn bolt (innerHTML), and the wait shows the hourglass
+    const label = btn.innerHTML;
+    btn.innerHTML = `${LINE_ICON.hourglass} GRADING…`;
     const res = await runtimeSendMessage<{ ok?: boolean; queued?: boolean; restored?: boolean }>({ type: 'GRADE_LIVE' });
     btn.disabled = false;
-    btn.textContent = label;
+    btn.innerHTML = label;
     if (res?.queued) { _fnAsked = Date.now(); showToast('⚡ Sent. Your laptop grades on its next sync, within about a minute, if Chrome is open there.', 6000); }
     else if (res?.ok) showToast(res.restored ? '⚡ Graded. Live grading had stopped after an update and is back on.' : '⚡ Checked UFCStats. Every fight with a result is graded.', 5000);
     else showToast('Couldn’t reach the grader. Try again in a moment.', 5000);
