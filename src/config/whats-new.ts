@@ -15,6 +15,7 @@ export interface WhatsNewEntry {
 }
 
 export const WHATS_NEW: WhatsNewEntry[] = [
+  { id: '1014', date: '2026-11-28', title: 'Toasts: line icons in place of emoji', text: 'The short notes that pop up at the bottom now draw the app\'s line icons in place of the colour emoji they carried: ⚡ when lines are fetched or a card is graded, 📡 Line Watch, 📋 scorecards, 📅 a new card found, 🗓 Card week, 🧹 old backups deleted, 🎬 card capture and ⚙ a rule switching itself on or off. The first icon is gold, like the toast\'s edge.', where: 'Toasts, laptop and phone' },
   { id: '1013', date: '2026-11-28', title: 'Window headers: LINE SHOP on one line, Close easier to hit', text: 'The Line Shop window\'s title now reads LINE SHOP, the name the rest of the app uses, so it fits on one line on the phone (LINE SHOPPING DIFF took two). On the phone, the ✕ CLOSE in What\'s new, Fight night, Breakdowns, Card week, Rule tester and six other windows now takes a tap 44px tall while looking the same, so a thumb landing a little low or to the left still closes the window.', where: 'Line Shop · phone window headers' },
   {
     id: '#607', date: '2026-11-28', title: 'Card grading: the flip rules list saves on every load',
