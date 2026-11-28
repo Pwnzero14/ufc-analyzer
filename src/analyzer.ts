@@ -71,7 +71,7 @@ import { prepSsInfluence, prepSsReceiptForLine } from './services/prep-ss-influe
 import { FIGHT_LENGTH_OPTIONS, fightLengthGroup, loadFightLengthSchedules, matchedFightLengthRounds, type FightLengthMode, type HistoricalRounds } from './analyzer/fight-length-lens.js';
 import ODDS_HISTORY from './data/odds-history.js';
 import { oddsHistoryRows } from './services/odds-history-key.js';
-import { sensesKey, loadSenses, sensesReady, sensesR1, sensesCtrl, sensesTd, sensesSs, sensesFt, sensesFightMap, type SensesRead, type SensesCtrlRead, type SensesTdRead, type SensesSsRead, type FightMap } from './services/senses.js';
+import { sensesKey, loadSenses, sensesReady, sensesR1, sensesCtrl, sensesTd, sensesSs, sensesFt, sensesFightMap, sensesTdShotsPerFight, type SensesRead, type SensesCtrlRead, type SensesTdRead, type SensesSsRead, type FightMap } from './services/senses.js';
 import { loadLeanTrust, leanTrustReady, trustSidePct, isTrustStat } from './services/lean-trust.js';
 import { fpMidLineUnder, fpBelowHighOver, FP_MID_FAV } from './services/fp-style.js';
 import { isFullAgree, rankFaPicks, faRecord, FA_MIN_SRCS, FA_LOG_MAX, type FaPick, type FaLog, type FaLogLeg, type FaLogCard, type FaRecord, type FaCount } from './services/full-agree.js';
@@ -42796,6 +42796,13 @@ function buildFighterRow(f: AnalyzerFighter, oppEntry: AnalyzerFighter|null, fig
     return `${mm}:${String(ss).padStart(2, '0')}`;
   }
 
+  // 1019: an opponent who averages this many takedown attempts a UFC fight counts as a wrestler
+  // (the top quarter of the 715 fighters with 3+ fights in the round-by-round data).
+  const TD_SHOOTER_PER_FIGHT = 4;
+  // 1019: UFC takedown accuracy (landed / attempted, every fight in the round-by-round data) and
+  // how many attempts of it the matchup math adds to a thin let-through sample.
+  const TD_LEAGUE_ACC = 0.38;
+  const TD_PRIOR_ATT = 8;
   function buildHistoryBars(
     fights: HistoryRow[] | undefined,
     valFn: (h: HistoryRow) => number | null | undefined,
@@ -42812,6 +42819,8 @@ function buildFighterRow(f: AnalyzerFighter, oppEntry: AnalyzerFighter|null, fig
     // 1018: TD panels show attempts beside landed ("3/7"). 'own' = his takedowns,
     // 'allowed' = what the opponents shot and landed in those fights.
     tdMode?: 'own' | 'allowed',
+    // 1019: the TD matchup math row (built by the caller), shown under the TD att row.
+    tdExtra = '',
   ): string {
     if (!fights?.length) return db.loaded
       ? '<div class="history-empty">No fight history found on UFCStats</div>'
@@ -42896,6 +42905,28 @@ function buildFighterRow(f: AnalyzerFighter, oppEntry: AnalyzerFighter|null, fig
         tdAttHTML = `<div class="hist-sens hist-tdatt"><span class="hs-label">${tdMode === 'own' ? 'TD att' : 'opp TD att'}</span><span class="hs-chip">no takedown attempts <i>${withAtt.length} fight${withAtt.length === 1 ? '' : 's'}</i></span></div>`;
       }
     }
+    // 1019: defence split by whether the opponent really shoots (4+ takedown attempts a UFC
+    // fight in their own record, from the round-by-round data file). A 100% defence against
+    // strikers who never tried says little about a wrestler.
+    if (tdMode === 'allowed') {
+      const split = { sh: { n: 0, l: 0, a: 0 }, ot: { n: 0, l: 0, a: 0 }, unk: 0 };
+      for (const h of recentRows) {
+        if (typeof h.td !== 'number' || typeof h.tdAtt !== 'number') continue;
+        const r = sensesTdShotsPerFight(h.opp);
+        if (!r) { split.unk++; continue; }
+        const g = r.perFight >= TD_SHOOTER_PER_FIGHT ? split.sh : split.ot;
+        g.n++; g.l += h.td; g.a += h.tdAtt;
+      }
+      if (split.sh.n + split.ot.n > 0) {
+        const chip = (lbl: string, g: { n: number; l: number; a: number }): string => g.n === 0
+          ? `<span class="hs-chip"><b>${lbl}</b> untested <i>0 fights</i></span>`
+          : g.a === 0
+            ? `<span class="hs-chip"><b>${lbl}</b> no shots <i>${g.n} fight${g.n === 1 ? '' : 's'}</i></span>`
+            : `<span class="hs-chip"><b>${lbl}</b> DEF ${Math.round((g.a - g.l) / g.a * 100)}% <i>${g.l}/${g.a} · ${g.n} fight${g.n === 1 ? '' : 's'}</i></span>`;
+        tdAttHTML += `<div class="hist-sens hist-tdatt" title="WRESTLERS: opponents who average ${TD_SHOOTER_PER_FIGHT}+ takedown attempts a UFC fight in their own record. OTHERS: the rest.${split.unk ? ` ${split.unk} opponent${split.unk === 1 ? ' is' : 's are'} not in the data (no UFC fight since 2024) and left out.` : ''}"><span class="hs-label">vs</span>${chip('WRESTLERS', split.sh)}${chip('OTHERS', split.ot)}</div>`;
+      }
+    }
+    tdAttHTML += tdExtra;
 
     let metaHTML = '';
     if (line != null && line > 0) {
@@ -43201,7 +43232,24 @@ function buildFighterRow(f: AnalyzerFighter, oppEntry: AnalyzerFighter|null, fig
     ...(f.line_pp_ss_leg != null ? [{ tag: 'PP', raw: f.line_pp_ss_leg }] : []),
   ]);
   const legHistoryHTML = buildHistoryBars(fights, h => h.sigStrLeg, legLine, legLine, null, null, 'ss', null, sensBooks('ss_leg'));
-  const tdHistoryHTML = buildHistoryBars(fights, h => h.td,     activeLine, ssLine, researchTd, ftLine, 'td', null, sensBooks('td'), 'td', 'own');
+  // 1019: TD matchup math. His takedown attempts a fight times the share of attempts this
+  // opponent has let through, pulled toward the UFC's ~40% takedown accuracy by 8 attempts so
+  // a thin sample can't read 0% or 100%. Display only.
+  const tdMatchupHTML = ((): string => {
+    const own = fights.filter(h => typeof h.td === 'number' && typeof h.tdAtt === 'number');
+    const allowed = (oppEntry?.db?.oppHistory ?? []).filter(h => typeof h.td === 'number' && typeof h.tdAtt === 'number');
+    if (own.length < 3 || allowed.length < 3) return '';
+    const shots = own.reduce((a, h) => a + (h.tdAtt as number), 0) / own.length;
+    const oLanded = allowed.reduce((a, h) => a + (h.td as number), 0);
+    const oShot = allowed.reduce((a, h) => a + (h.tdAtt as number), 0);
+    const through = (oLanded + TD_LEAGUE_ACC * TD_PRIOR_ATT) / (oShot + TD_PRIOR_ATT);
+    const exp = shots * through;
+    const line = researchTd;
+    const cls = line == null ? '' : exp > line ? ' tdm-over' : ' tdm-under';
+    const oppShort = prettyName(oppEntry?.name || 'opponent').split(/\s+/).pop() || 'opponent';
+    return `<div class="hist-sens hist-tdatt hist-tdmatch${cls}" title="${shots.toFixed(1)} takedown attempts a fight (${own.length} fights) × ${Math.round(through * 100)}% of attempts ${escapeHtmlText(oppShort)} lets through (${oLanded} of ${oShot} landed in ${allowed.length} fights, pulled toward the UFC's ~${Math.round(TD_LEAGUE_ACC * 100)}% by ${TD_PRIOR_ATT} attempts) ≈ ${exp.toFixed(1)} takedowns. Per fight, not scaled for fight length. Display only: the lean doesn't read it."><span class="hs-label">matchup</span><span class="hs-chip"><b>${shots.toFixed(1)}</b> shots × <b>${Math.round(through * 100)}%</b> <i>through vs ${escapeHtmlText(oppShort)}</i></span><span class="hs-chip tdm-exp"><b>≈ ${exp.toFixed(1)}</b>${line != null ? ` <i>vs ${line}</i>` : ' <i>TD</i>'}</span></div>`;
+  })();
+  const tdHistoryHTML = buildHistoryBars(fights, h => h.td,     activeLine, ssLine, researchTd, ftLine, 'td', null, sensBooks('td'), 'td', 'own', tdMatchupHTML);
   // Knockdowns (PrizePicks-only prop). History shows with or without a line (GLOW-UP 485).
   const kdLine = f.line_pp_kd ?? null;
   const kdHistoryHTML = buildHistoryBars(fights, h => h.kd, kdLine, null, kdLine, null, 'td');

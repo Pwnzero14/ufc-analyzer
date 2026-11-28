@@ -112,4 +112,11 @@ export interface FightMap {
     oppN: number;
 }
 export declare function sensesFightMap(name: string, oppName: string | null | undefined, cardMs: number): FightMap | null;
+/** 1019: a fighter's own takedown attempts per UFC fight across the data file, for telling
+ *  opponents who really shoot from those who don't. Null when the data isn't loaded or the
+ *  fighter isn't in it (the file holds fighters active since 2024). */
+export declare function sensesTdShotsPerFight(name: string | null | undefined): {
+    perFight: number;
+    n: number;
+} | null;
 //# sourceMappingURL=senses.d.ts.map

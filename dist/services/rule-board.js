@@ -135,4 +135,29 @@ export function ruleBoardLine(e, cardKey) {
     const flags = ruleFlags(e);
     return `${flags.length ? '⚠ ' : ''}v${e.version} ${e.title} (\`${e.id}\`): ${RULE_STATUS_LABEL[e.status]} · ${parts.join(' · ')}${flags.length ? ` · needs a look: ${flags.join(', ')}` : ''}`;
 }
+/** The chip a pick a rule flipped wears beside the rule's reason. */
+export function ruleChip(e) {
+    const flags = ruleFlags(e);
+    const warn = flags.length > 0;
+    const label = RULE_STATUS_LABEL[e.status];
+    // No-break spaces keep the status with its dot and the ⚠ with the rule when a narrow cell wraps it.
+    const text = `${warn ? '⚠\u00a0' : ''}v${e.version} ${e.n ? `live ${e.h}/${e.n} ` : ''}·\u00a0${label}`;
+    const tip = [`v${e.version} ${e.title}: ${label} on the Rule Scoreboard.`];
+    tip.push(e.n
+        ? `Since it shipped the ${e.side} hit ${e.h} of ${e.n} (${pct(e.h, e.n)}%) on ${e.cards} card${e.cards === 1 ? '' : 's'}; it promised ${e.promise}%.`
+        : `No settled leg on its side yet; it promised ${e.promise}%.`);
+    if (e.base) {
+        const did = e.base.edge > 0 ? `did ${pts(e.base.edge)} better` : e.base.edge < 0 ? `did ${pts(-e.base.edge)} worse` : 'was level with it';
+        tip.push(`Taking the ${e.side} on every posted ${chalStatLabel(e.stat)} line on its cards hit ${Math.round(e.base.rate * 100)}%, so it ${did}.`);
+    }
+    if (e.sw) {
+        tip.push(e.sw.on
+            ? e.sw.n < RULE_SWITCH_MIN_LEGS ? `The switch judges it at ${RULE_SWITCH_MIN_LEGS} legs.` : 'The switch turns it off at 50% or less.'
+            : `Switched off${e.sw.changedAt ? ` since ${md(e.sw.changedAt)}` : ''}; it comes back on at ${RULE_SWITCH_ON_AT}%+.`);
+    }
+    if (warn)
+        tip.push(`Needs a look: ${flags.join(', ')}.`);
+    tip.push('Display only: the pick keeps its side.');
+    return { text, tip: tip.join(' '), tone: e.status, warn };
+}
 //# sourceMappingURL=rule-board.js.map

@@ -2753,6 +2753,7 @@ html.is-phone-web #archiveBackfillBtn { display: none !important; }
   html.is-phone-web .fight-pair .fighter-detail .hist-sens:not(.hist-tdatt) { display: none !important; }
   /* 1018: the TD att row is not a repeat of the card, so it stays; chips wrap at phone width. */
   html.is-phone-web .fight-pair .fighter-detail .hist-sens.hist-tdatt { display: flex !important; flex-wrap: wrap; gap: 4px; }
+  html.is-phone-web .fight-pair .fighter-detail .hist-sens.hist-tdatt .hs-chip { max-width: 100%; white-space: normal !important; }
   html.is-phone-web .fight-pair .fighter-detail .stat-pair .detail-panel-title {
     font-size: 11.5px !important; letter-spacing: .05em !important; line-height: 1.3 !important;
     gap: 4px 6px !important; padding-right: 30px !important;

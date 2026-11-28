@@ -126,6 +126,7 @@ export interface OppFightResult {
     sigStrLeg?: number | null;
     totStr: number | null;
     td: number | null;
+    tdAtt?: number | null;
     kd: number | null;
     sub?: number | null;
     ctrlSecs: number | null;

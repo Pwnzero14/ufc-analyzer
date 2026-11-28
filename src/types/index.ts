@@ -154,6 +154,7 @@ export interface OppFightResult {
   sigStrLeg?: number | null;
   totStr: number | null;
   td: number | null;
+  tdAtt?: number | null; // 1018: takedowns the opponent attempted
   kd: number | null;
   sub?: number | null;
   ctrlSecs: number | null;

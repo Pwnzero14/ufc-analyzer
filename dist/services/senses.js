@@ -278,4 +278,15 @@ export function sensesFightMap(name, oppName, cardMs) {
     const r1 = 1 / (1 + Math.exp(-(0.315 * (a.r1 - b.r1) + 0.312 * (b.or1 - a.or1))));
     return { ctrl, oppCtrl, open: 1 - ctrl - oppCtrl, tda, oppTda, r1, n: Math.min(HA.length, MAP_WINDOW), oppN: Math.min(HB.length, MAP_WINDOW) };
 }
+/** 1019: a fighter's own takedown attempts per UFC fight across the data file, for telling
+ *  opponents who really shoot from those who don't. Null when the data isn't loaded or the
+ *  fighter isn't in it (the file holds fighters active since 2024). */
+export function sensesTdShotsPerFight(name) {
+    if (!_data || !name)
+        return null;
+    const f = _data.fighters[sensesKey(name)];
+    if (!f?.f?.length)
+        return null;
+    return { perFight: f.f.reduce((a, x) => a + (x[7] || 0), 0) / f.f.length, n: f.f.length };
+}
 //# sourceMappingURL=senses.js.map
