@@ -16,6 +16,12 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: '#NUM', date: '2026-11-27', title: 'Challengers: a tracked one says when it’s ready for your call',
+    text: 'A tracked Challenger only records its calls and never changes a pick by itself, so nothing said when one had enough legs to decide on. Once one has 40 settled legs where it differs from the live lean, its card in Archive › Challengers gets a YOUR CALL row marked READY, with that record and its record by third of its cards (oldest first, green where it hit more than it missed), and its verdict starts with “Ready for your call.” The board’s summary counts the ready ones, and the morning-after card recap lists them, so the card grading asks you whether to keep, drop or promote each one. No pick changes: the call stays yours.',
+    where: 'Archive › Challengers',
+    open: '.tab-btn[data-view="archive"]',
+  },
+  {
     id: '994', date: '2026-11-27', title: 'Fight Night: a Round 2 estimate for significant strikes',
     text: 'In a three-round fight, once UFCStats posts both round counts, Fight Night can show the chance of your significant-strikes over or under as of the end of Round 2. Look for the blue R2 EST chip next to the count on desktop or below it on the phone. The count, pace meter and strikes needed stay in place. It is an estimate, not a live price, and does not change slip chances or grading.',
     where: 'Fight Night › a live significant-strikes row',

@@ -102,6 +102,8 @@ import { nudgeScale, sizedNudge, NUDGE_MIN_N } from './services/nudge-size.js';
 import type { NudgeRec } from './services/nudge-size.js';
 import { fdrPass, FDR_Q, promoWindow, promoSwitch, PROMO_SWITCH_CARDS, PROMO_SWITCH_MIN_LEGS, PROMO_SWITCH_ON_AT } from './services/fdr.js';
 import type { PromoLeg } from './services/fdr.js';
+import { CHAL_READY_N, CHAL_READY_KEY, chalReady, chalStatus, chalThirdAhead, chalReadyStore } from './services/challenger-ready.js';
+import type { ChalReadyEntry, ChalReadyStore } from './services/challenger-ready.js';
 import { readSeen, writeSeen, leanChanges, SEEN_STATS } from './services/lean-seen.js';
 import type { SeenFighter, SeenStore } from './services/lean-seen.js';
 import { leanHistories, stabilityRecord, flipCount, stabBucket } from './services/lean-stability.js';
@@ -29383,6 +29385,24 @@ function challengerLuckGate(diff: Map<string, PromoLeg[]>): Set<string> {
     return { id: spec.id, hit: legs.filter(l => l.hit).length, n: legs.length };
   }), SHADOW_MIN_LEGS);
 }
+/** The track-only Challengers ready for his call (services/challenger-ready.ts), saved
+ *  so the morning-after card recap can list them. The laptop counts them each time it
+ *  loads or a result settles; the store says which card it had counted up to. */
+async function saveChallengerReady(diff: Map<string, PromoLeg[]>): Promise<void> {
+  const gate = challengerLuckGate(diff);
+  const list: ChalReadyEntry[] = [];
+  for (const spec of SHADOW_CHALLENGERS) {
+    if (!spec.trackOnly) continue;
+    const r = chalReady(diff.get(spec.id) || []);
+    if (r) list.push({ id: spec.id, tag: spec.tag, title: spec.title, status: chalStatus(r.h, r.n, gate.has(spec.id)), ...r });
+  }
+  let through = 0;
+  for (const legs of diff.values()) for (const l of legs) through = Math.max(through, Number(l.ts) || 0);
+  const cur = chalReadyStore((await storageGet<Record<string, unknown>>([CHAL_READY_KEY]))[CHAL_READY_KEY]);
+  if (cur && cur.through === through && JSON.stringify(cur.list) === JSON.stringify(list)) return;
+  const store: ChalReadyStore = { v: 1, at: Date.now(), through, list };
+  await storageSet({ [CHAL_READY_KEY]: store });
+}
 
 // ── 833 · MATCHUP READS SCORECARD ──────────────────────────────────────────────
 // Every read built in 823-832 graded in one place after each card: the three lean rules
@@ -29568,7 +29588,7 @@ function challengersHtml(
   const STAT_LABEL: Record<string, string> = { fp: 'FP', ss: 'SS', ss_r1: 'R1 SS', td: 'TD', ft: 'FT', ctrl: 'CTRL', ss_body: 'BODY', ss_leg: 'LEG' };
   const callLabel = (c: ShadowCall): string => `${c.fighter} ${STAT_LABEL[c.stat] || c.stat} ${c.side} ${c.line}`;
 
-  let winning = 0, losing = 0, close = 0, early = 0, logged = 0, lucky = 0;
+  let winning = 0, losing = 0, close = 0, early = 0, logged = 0, lucky = 0, readyN = 0;
   // 685: WINNING has to survive every Challenger being judged at once.
   const gate = challengerLuckGate(challengerDiffLegs(log, rowsForEvent, keyOf));
   const tested = SHADOW_CHALLENGERS.length;
@@ -29595,10 +29615,12 @@ function challengersHtml(
     const diff = legs.filter(l => l.differs);
     const D = diff.length, W = diff.filter(l => l.hit).length;
     const agreed = legs.length - D;
-    const z = D ? (W - D / 2) / Math.sqrt(D / 4) : 0;
     const status = !legs.length ? (pending.length ? 'logged' : 'wait')
       : D < SHADOW_MIN_LEGS ? 'early'
-      : z >= 1.28 ? (gate.has(spec.id) ? 'on' : 'lucky') : z <= -1.28 ? 'fail' : 'behind';
+      : chalStatus(W, D, gate.has(spec.id));
+    // A track-only Challenger never promotes, so at 40 legs where it differs the call is his.
+    const ready = spec.trackOnly ? chalReady(diff.map(l => ({ card: l.ek, ts: Number(l.c.cardTs) || 0, hit: l.hit }))) : null;
+    if (ready) readyN++;
     if (status === 'on') winning++; else if (status === 'lucky') lucky++; else if (status === 'fail') losing++; else if (status === 'behind') close++; else if (status === 'early') early++; else logged++;
     const statusLabel = ({ wait: 'WAITING', logged: 'LOGGED', early: 'EARLY', on: 'WINNING', lucky: 'LUCKY?', behind: 'TOO CLOSE', fail: 'LOSING' } as Record<string, string>)[status];
     stand.push({ id: `rsb-c-${spec.id}`, tag: spec.tag, title: spec.title, status: status === 'logged' ? 'wait' : status, p: D ? pct(W, D) : null, h: W, n: D, mark: spec.built, floor: 50 });
@@ -29610,12 +29632,19 @@ function challengersHtml(
         : status === 'early'
           ? `Too few legs to call yet: ${D} of ${SHADOW_MIN_LEGS} where it differs from the live lean.`
           : status === 'on'
-            ? `Beating the live lean by more than luck, even judged beside all ${tested} Challengers. Ready to offer as a model change.`
+            ? `Beating the live lean by more than luck, even judged beside all ${tested} Challengers. ${spec.trackOnly ? 'Track only, so it changes no pick unless you say so.' : 'Ready to offer as a model change.'}`
             : status === 'lucky'
-              ? `Ahead of the live lean, but with ${tested} Challengers tested at once a lead this size turns up by chance. Keep testing before it can be promoted.`
+              ? `Ahead of the live lean, but with ${tested} Challengers tested at once a lead this size turns up by chance. ${spec.trackOnly ? 'Keep tracking.' : 'Keep testing before it can be promoted.'}`
             : status === 'fail'
               ? 'Losing to the live lean. Drop it.'
               : 'Too close to call. Keep testing.';
+    const callRow = ready
+      ? `<div class="rsb-row rsb-call" title="Track only, so it never promotes itself. With ${CHAL_READY_N}+ settled legs where it differs from the live lean, keeping, dropping or promoting it is your call. By third: its ${ready.cards} graded card${ready.cards === 1 ? '' : 's'} split in three by date, oldest first; green where it hit more than it missed.">
+        <span class="rsb-k">YOUR CALL</span>
+        <span class="rsb-v"><b class="is-gold">READY</b> <em>${ready.h}/${ready.n}</em></span>
+        <span class="rsb-note">by third ${ready.thirds.map(t => (t.n ? `<b class="${chalThirdAhead(t) ? 'is-up' : 'is-dn'}">${t.h}/${t.n}</b>` : '<b>—</b>')).join(' · ')} · ahead in ${ready.ahead} of 3</span>
+      </div>`
+      : '';
     const big = D
       ? `<b>${pct(W, D)}<i>%</i></b><em>${W} of ${D} legs hit where it differs from the live lean${D - W ? ` · the live lean would have hit ${D - W}` : ''}</em>`
       : `<b class="is-none">--<i>%</i></b><em>no settled legs where it differs from the live lean yet</em>`;
@@ -29660,16 +29689,17 @@ function challengersHtml(
         <div class="rsb-rows">
           <div class="rsb-row"><span class="rsb-k">BUILT ON</span><span class="rsb-v"><b class="is-gold">${spec.built}%</b></span><span class="rsb-note">${spec.builtNote}</span></div>
           ${callsRow}
+          ${callRow}
         </div>
         <div class="rsb-strip">${strip}</div>
-        <div class="rsb-verdict">${verdict}</div>
+        <div class="rsb-verdict">${ready ? `Ready for your call. ${verdict}` : verdict}</div>
       </div>`;
   });
 
   const n = SHADOW_CHALLENGERS.length;
   const summary = winning + losing + close + early === 0
     ? `${n} challengers · ${pendingCards.size ? `calls logged for ${pendingCards.size} card${pendingCards.size === 1 ? '' : 's'}, waiting for results` : 'logging before the next card'}`
-    : [winning && `${winning} winning`, lucky && `${lucky} lucky?`, losing && `${losing} losing`, close && `${close} too close`, early && `${early} early`, logged && `${logged} waiting`].filter(Boolean).join(' · ') + ` · ${gradedCards.size} card${gradedCards.size === 1 ? '' : 's'}`;
+    : [readyN && `${readyN} ready for your call`, winning && `${winning} winning`, lucky && `${lucky} lucky?`, losing && `${losing} losing`, close && `${close} too close`, early && `${early} early`, logged && `${logged} waiting`].filter(Boolean).join(' · ') + ` · ${gradedCards.size} card${gradedCards.size === 1 ? '' : 's'}`;
   const html = `<div class="rsb rsb-board-chal">
       <div class="rsb-intro"><span class="rsb-live"></span><span>Ideas tested live before they can change a pick. Each one's calls are saved before the card next to what the live model says on the same line, then graded once the card settles. Only the legs where they differ count, so <b>over 50%</b> means the idea beats the live lean. All ${tested} are judged together, so <b>WINNING</b> means a lead that luck across that many ideas wouldn't explain (false-discovery rate ${Math.round(FDR_Q * 100)}%); a lead that doesn't clear it shows <b>LUCKY?</b>.</span></div>
       ${rsbStandingsHtml(stand, [['on', 'WINNING'], ['lucky', 'LUCKY?'], ['fail', 'LOSING'], ['behind', 'TOO CLOSE'], ['early', 'EARLY'], ['wait', 'WAITING']], `All ${tested} on the legs where each differs from the live lean. Gold tick: its record before it was added. Click one to jump to its card.`)}
@@ -53066,7 +53096,10 @@ async function loadFighterRecords(): Promise<void> {
     // 685: promoted Challengers switch themselves off (and back on) on their recent record.
     if (log.length && !fnIsPhone()) {
       const rows = (Array.isArray(raw[STORAGE_PROP_ARCHIVE_KEY]) ? raw[STORAGE_PROP_ARCHIVE_KEY] : []) as PropArchiveRecord[];
-      await checkPromoSwitches(challengerDiffLegs(log, makeRowsByEvent(rows, frDedupeKey), frDedupeKey));
+      const diff = challengerDiffLegs(log, makeRowsByEvent(rows, frDedupeKey), frDedupeKey);
+      await checkPromoSwitches(diff);
+      // The tracked Challengers ready for his call, for the morning-after recap.
+      await saveChallengerReady(diff).catch(() => { /* the recap goes without the list */ });
     }
   } catch { /* fixed sizes */ }
   // 652: grade the FP brains' logged calls and save their earned weights for the next lean build.
