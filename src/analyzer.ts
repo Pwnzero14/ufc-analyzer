@@ -71,7 +71,7 @@ import { prepSsInfluence, prepSsReceiptForLine } from './services/prep-ss-influe
 import { FIGHT_LENGTH_OPTIONS, fightLengthGroup, loadFightLengthSchedules, matchedFightLengthRounds, type FightLengthMode, type HistoricalRounds } from './analyzer/fight-length-lens.js';
 import ODDS_HISTORY from './data/odds-history.js';
 import { oddsHistoryRows } from './services/odds-history-key.js';
-import { sensesKey, loadSenses, sensesReady, sensesR1, sensesCtrl, sensesTd, sensesSs, sensesFt, sensesFightMap, sensesTdShotsPerFight, type SensesRead, type SensesCtrlRead, type SensesTdRead, type SensesSsRead, type FightMap } from './services/senses.js';
+import { sensesKey, loadSenses, sensesReady, sensesR1, sensesCtrl, sensesTd, sensesSs, sensesFt, sensesFightMap, sensesTdShotsPerFight, sensesTdExpected, type SensesRead, type SensesCtrlRead, type SensesTdRead, type SensesSsRead, type FightMap } from './services/senses.js';
 import { loadLeanTrust, leanTrustReady, trustSidePct, isTrustStat } from './services/lean-trust.js';
 import { fpMidLineUnder, fpBelowHighOver, FP_MID_FAV } from './services/fp-style.js';
 import { isFullAgree, rankFaPicks, faRecord, FA_MIN_SRCS, FA_LOG_MAX, type FaPick, type FaLog, type FaLogLeg, type FaLogCard, type FaRecord, type FaCount } from './services/full-agree.js';
@@ -28384,6 +28384,33 @@ const SHADOW_CHALLENGERS: ShadowChallengerSpec[] = [
       const leg = shadowLeanLeg(f, 'td');
       const l = leanForStat(f, 'td');
       return leg ? [{ stat: 'td', ...leg, side: 'under', live: shadowSide(l), conf: l?.conf ?? null }] : [];
+    } },
+  // 1019 (Abdi's pick, 11-28): takedown attempts. His attempts a UFC fight times the share
+  // of attempts this opponent lets through (pulled toward the UFC's 38% by 8 attempts),
+  // from the round-by-round data file. Tested on 254 real posted TD lines
+  // (engine-diag/td-attempts-1019/t1.py); not yet head to head with the TD lean, so both track.
+  { id: 'td-attempts-over', tag: 'TD', title: 'Attempts say well over the line \u2192 TD over',
+    what: 'A fighter whose takedown attempts a fight times the share of attempts this opponent lets through comes to the TD line plus 1 or more is called over on TD (both 3+ UFC fights in the round-by-round data)',
+    built: 60, builtNote: '254 real posted TD lines (11-26 backup): these overs hit 18 of 30 (11 of 20 in the first half, 7 of 10 in the second) where TD overs hit 34% in general; with the rest called under the read went 174 of 254 against 168 for always-under. The margin of 1 was picked after looking (0.5 gave 27 of 49). engine-diag/td-attempts-1019',
+    trackOnly: true,
+    calls: (f, opp) => {
+      const leg = shadowLeanLeg(f, 'td');
+      const e = leg && opp ? sensesTdExpected(f.name, opp.name) : null;
+      if (!leg || !e || e.exp < leg.line + 1) return [];
+      const l = leanForStat(f, 'td');
+      return [{ stat: 'td', ...leg, side: 'over', live: shadowSide(l), conf: l?.conf ?? null }];
+    } },
+  { id: 'td-attempts-sure-under', tag: 'TD', title: 'Attempts say under half a takedown \u2192 TD under 0.5',
+    what: 'On a 0.5 TD line, a fighter whose takedown attempts a fight times the share of attempts this opponent lets through comes to under 0.5 is called under (both 3+ UFC fights in the round-by-round data)',
+    built: 83, builtNote: '254 real posted TD lines (11-26 backup): on 0.5 lines these went under 48 of 58 (83%; 23 of 28 and 25 of 30 by half) against 73% for every 0.5 line. engine-diag/td-attempts-1019',
+    trackOnly: true,
+    calls: (f, opp) => {
+      const leg = shadowLeanLeg(f, 'td');
+      if (!leg || leg.line !== 0.5 || !opp) return [];
+      const e = sensesTdExpected(f.name, opp.name);
+      if (!e || e.exp >= 0.5) return [];
+      const l = leanForStat(f, 'td');
+      return [{ stat: 'td', ...leg, side: 'under', live: shadowSide(l), conf: l?.conf ?? null }];
     } },
   { id: 'step-down-ss-over', tag: 'SS', title: 'Favourite vs hittable, durable, no-KO-threat opponent → SS over',
     what: 'A fighter the moneyline gives 55% or more (vig removed) against an opponent who takes 4.5+ SS a minute, has no knockout win and no knockdown in his last 5, and is durable (at most one KO loss and 60%+ decisions in those fights) is called over on SS',

@@ -313,3 +313,16 @@ export function sensesTdShotsPerFight(name: string | null | undefined): { perFig
   if (!f?.f?.length) return null;
   return { perFight: f.f.reduce((a, x) => a + (x[7] || 0), 0) / f.f.length, n: f.f.length };
 }
+
+/** 1019: expected takedowns from attempts: his attempts a UFC fight times the share of
+ *  attempts the opponent has let through, pulled toward the UFC's 38% by 8 attempts. Both
+ *  need 3+ UFC fights in the data. The same read the TD attempts Challengers were tested on
+ *  (engine-diag/td-attempts-1019/t1.py). */
+export function sensesTdExpected(name: string, oppName: string | null | undefined): { shots: number; through: number; exp: number } | null {
+  if (!_data || !oppName) return null;
+  const me = _data.fighters[sensesKey(name)], op = _data.fighters[sensesKey(oppName)];
+  if (!me || !op || me.f.length < 3 || op.f.length < 3) return null;
+  const shots = me.f.reduce((a, x) => a + x[7], 0) / me.f.length;
+  const through = (op.f.reduce((a, x) => a + x[8], 0) + 0.38 * 8) / (op.f.reduce((a, x) => a + x[9], 0) + 8);
+  return { shots, through, exp: shots * through };
+}
