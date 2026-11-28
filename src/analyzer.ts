@@ -58660,7 +58660,8 @@ function initAnalyzerCore(): void {
       const contentEl = document.getElementById('newsModalContent');
       const nm = document.getElementById('newsModal');
       if (!nm || !contentEl) return;
-      if (titleEl) titleEl.textContent = `⚠ ${fighterName.toUpperCase()} — NEWS`;
+      // GLOW-UP 1009: the title draws the warning line icon (⚠ is a colour emoji on an iPhone); the name goes in as text
+      if (titleEl) { titleEl.innerHTML = LINE_ICON.warn; titleEl.append(` ${fighterName.toUpperCase()} — NEWS`); }
       if (subEl) subEl.textContent = `${alertItems.length} alert headline${alertItems.length !== 1 ? 's' : ''} · ${cached.items.length} total in last 7 days`;
       const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
       const safeHref = (url: string) => (url && /^https?:\/\//i.test(url) ? esc(url) : '#');
