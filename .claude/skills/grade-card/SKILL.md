@@ -15,6 +15,8 @@ project: `breakdowns/recap/<date>-<card>.md` and a `.json` copy with the same da
 - each ⚑ Challenger
 - his own legs
 
+It also lists the tracked Challengers that are ready for his call, counted over all cards so far.
+
 It also lists the biggest board misses, each with what every source said about it.
 This skill turns that recap into the brain's card note and lessons.
 
@@ -41,12 +43,13 @@ This skill turns that recap into the brain's card note and lessons.
    - Check the scout grades with the brain's grader, which uses the archive's main posted line (DK, then UD, PP, Pick6, Betr): get a backup (`node dev/fetch-snapshot.mjs` prints its path; on the laptop the newest `ufc-storage-backup-*.json` in Downloads works too), then in the brain run `python3 tools/scout_grade.py <backup> "Cards/<card>.md"` (`python` or `py` on Windows). Where its grade differs from the recap's, say which line each used.
    - Then run `python3 tools/scout_grade.py <backup> --by-type` and replace the **Running record** line under "Scout read record by type" in the brain's `Roadmap/Future Research Queue.md` with the new totals and each type's record against its base rate, dated today. If a type that moves leans sits below its base rate over 40 or more reads, tell him; the model only changes on his OK. The backup holds his ledgers: keep it out of both repos.
    - Add the **breakdown leans** and **Challengers** records, with one line each. A Challenger that has lost is worth flagging.
+   - If the recap lists **⚑ Ready for your call**, add a **Ready for your call** line to the card note for each Challenger in it. These are tracked Challengers with 40+ settled legs where they differ from the live lean. Give each one's record, its record by third and its status (WINNING, LUCKY?, TOO CLOSE or LOSING). Then ask him in your reply whether to keep tracking it, drop it or promote it. If the recap says the count came before this card's results, say so. Don't drop a Challenger or change the model without his OK.
    - Grade the **brain reads**, if the card note has a "Brain reads before the card" section (locked on card week, before the first fight). Grade each call against the recap: an SS verdict against that fighter's main strikes line, a CTRL read against his control line (or, with no line, whether he controlled a quarter of the fight), and the round 1 and control calls against who actually landed or controlled more. Give one record per kind of call, and say how the calls that disagreed with the board did. Never rewrite the locked calls after the card.
    - Under **Lessons**, write two to five lessons, each tied to a miss or a pattern in the recap, with its numbers. Write facts in your own words. A lesson isn't a rule.
 4. Add one dated line to `Lessons/Lessons.md` that links the card, in the same style as the lines above it.
 5. Arcs: when the card changed a fighter's story (a first KO loss, a big win, a layoff), update `source/arcs.json` or `source/fighters.json` and rebuild (`python3 tools/build.py source .`). Don't hand-edit `Fighters/`.
 6. Only propose a new rule in `Rules/` or the playbook when the numbers across cards back it, not one card. Otherwise, park it as a trend to watch in the card note.
-7. Commit and push the brain. Tell him the headline (model, board, scout, his legs) and the one or two lessons that matter. Ask before changing any model code.
+7. Commit and push the brain. Tell him the headline (model, board, scout, his legs), the one or two lessons that matter, and any Challenger ready for his call. Ask before changing any model code.
 
 ## House rules
 
