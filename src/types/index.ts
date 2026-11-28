@@ -442,6 +442,8 @@ export interface PropPrediction {
   modelVersion?: number; // missing on rows predating version stamping (≙ v1)
   weightClass?: WeightClass;
   ss: StatPrediction;
+  /** Prep research only, saved with this exact SS estimate. Never used to price or pick. */
+  ssInfluence?: import('../services/prep-ss-influence.js').PrepSsInfluence;
   td: StatPrediction;
   fantasy: StatPrediction;
   /** MODEL v42. Optional: predictions generated before v42 have no R1 SS. */
