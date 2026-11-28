@@ -60689,6 +60689,10 @@ html:not(.is-phone-web):not(#_):not(#__) body .apl > .apl-tile > :is(.apl-spark,
   html:not(.is-phone-web):not(#_):not(#__) body #cardContainer .fighter-row:not(.fight-pair > .fighter-row) > .fighter-main > .lean-cell > .confidence-meter { order: 9; flex: 1 0 100%; }
 }
 /* GLOW-UP 974 — the board in a 901–1100px window (a laptop browser at half screen, say). The pair still puts the two fighters side by side, each card about 395px, but each card kept the laptop's five columns (192 + 0 + 180 + 150 + 22px, plus gaps: about 600px). The stat tiles and lean spanned all five, so the lean badge sat past the card's right edge where nobody could see it and the SS tile lost PRED, LINE and PTD. The line-tile rail got the zero-width column, so it didn't show at all. The name column was 192px, so the chips stacked one per line and a closed card ran about 820px tall. The ≤1100px rule that meant to fix this (.fighter-main, two columns) loses to .fight-pair .fighter-main. Here each card is now one column: name, then the stat tiles side by side, then the lean (badge, EV, W.Avg, record, with the confidence bar under them), then the chips across the card, then the line tiles. Open and closed cards both; 900px and under, 1101px and up, and the phone are unchanged. */
+/* GLOW-UP 1009 — every window title draws a line icon in place of its emoji: 📸 BETR screenshot reader, ⚔ Head-to-head, 🛒 Line shopping diff, 🔗 Name fixes, 📝 What's new, 🎙 Breakdowns, 📓 Brain, 🪪 Dossier, 🧪 Rule tester, 🎞 Tape, 📺 Fight night, 🧹 Backups, 🗓 Card week and ⚠ Fighter news (and 🔔 on the phone's alerts sheet). An iPhone draws each of them as a colour emoji, so every window opened under a picture in a different style from its one-colour title and from the line icons on the buttons that open it (928). Each title now uses the icon its ⋯ More item already draws where it has one (screen, calendar, mic, film strip, flask, cart, link, star, bin), so a window opens under the same mark as the button you pressed. The icon takes the title's colour and glow, at the size 957 gave the report card's title. The news title keeps its icon when it names the fighter (src/analyzer.ts). */
+.modal-title > .lic, #phoneAlerts .pa-title > .lic { width: 1.15em; height: 1.15em; vertical-align: -0.17em; margin-right: 3px; stroke-width: 2.1; }
+/* the window titles glow (text-shadow), so the icon gets the same soft glow 956 gave the model panels' title icons */
+.modal-title > .lic { filter: drop-shadow(0 0 5px color-mix(in srgb, currentColor 55%, transparent)); }
 /* GLOW-UP 1004 — the book-line tiles along the foot of each fighter card on the laptop board (P6 FP, P6 SS … UD FT). Each tile took its own width (60px, a few more for a three-digit line), so the row stopped where the tiles ran out: 276–296px of it empty at 1,920px, 116–136px at 1,600px, 50–70px at 1,440px. Below about 1,340px it went the other way: the eight tiles were wider than the card, so the last one or two slid behind the card's cut corner and needed a sideways scroll (16–36px of tiles out of sight at 1,280px, 105–125px at 1,101px, and up to 162px on an opened card). The tiles now share the row (flex: 1 1 0) and end flush with the box above on both sides. Each is at least as wide as its content, with the book and stat kept on one line, and at most an eighth of the row, so a fighter with fewer lines gets tiles of the same width instead of a few very wide ones: 97px each at 1,920px, 64px at 1,366px. A fighter with more lines than fit still scrolls as before. The more-to-the-right hint after the last tile no longer takes 10px at the end of the row: its margin now cancels its own width, padding and the gap before it. From 1,101 to 1,340px, and on an opened card up to 1,440px, the tiles are tighter (3px gaps, 3px side padding, 15px numbers instead of 17px, a narrower book tag), so all eight fit on a closed card from about 1,150px and on an opened card from about 1,200px; below that a row still scrolls, but by at most 21px closed and 58px opened. Phones, and the lean rows in the Over and Under views, are unchanged. */
 @media (min-width: 1101px) {
   html:not(.is-phone-web):not(#_) body .fight-pair .fighter-main > .platform-lines { gap: 5px; }
@@ -61335,7 +61339,7 @@ html:not(#_) .filter-bar-center .search-input.search-wide { flex: 0 1 220px; min
   <div class="modal-box">
     <div class="modal-head">
       <div>
-        <div class="modal-title">📸 BETR SCREENSHOT READER</div>
+        <div class="modal-title"><svg class="lic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><path d="M12 16.5a3 3 0 1 0 0-6 3 3 0 0 0 0 6z"/></svg> BETR SCREENSHOT READER</div>
         <div class="modal-sub">Drop screenshots from the Betr app — AI reads the lines automatically</div>
       </div>
       <button id="manualModalClose" class="modal-close-btn">✕ CLOSE</button>
@@ -61363,7 +61367,7 @@ html:not(#_) .filter-bar-center .search-input.search-wide { flex: 0 1 220px; min
 <div id="h2hModal" class="modal-overlay is-hidden">
   <div class="modal-box h2h-modal-box">
     <div class="modal-head">
-      <div class="modal-title">⚔ HEAD-TO-HEAD</div>
+      <div class="modal-title"><svg class="lic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 4.5 15 15M13 17l4-4M16.5 16.5l3 3M19.5 4.5 9 15M11 17l-4-4M7.5 16.5l-3 3"/></svg> HEAD-TO-HEAD</div>
       <button id="h2hModalClose" class="modal-close-btn">✕ CLOSE</button>
     </div>
     <div id="h2hContent"></div>
@@ -61392,7 +61396,7 @@ html:not(#_) .filter-bar-center .search-input.search-wide { flex: 0 1 220px; min
   <div class="modal-box lineshop-modal-box">
     <div class="modal-head">
       <div>
-        <div class="modal-title">🛒 LINE SHOPPING DIFF</div>
+        <div class="modal-title"><svg class="lic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h2l2.4 11h10.2L20 8H6.2"/><path d="M9 20h.01M17 20h.01"/></svg> LINE SHOPPING DIFF</div>
         <div class="modal-sub" id="lineShopSub">All platforms · sorted by biggest discrepancy</div>
       </div>
       <button id="lineShopClose" class="modal-close-btn">✕ CLOSE</button>
@@ -61443,7 +61447,7 @@ html:not(#_) .filter-bar-center .search-input.search-wide { flex: 0 1 220px; min
   <div class="modal-box addbet-modal-box">
     <div class="modal-head">
       <div>
-        <div class="modal-title">🔗 NAME FIXES</div>
+        <div class="modal-title"><svg class="lic" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></svg> NAME FIXES</div>
         <div class="modal-sub">When a book spells a fighter differently, mark it once here. His lines join the card and his bets grade from the next Refresh.</div>
       </div>
       <button id="nameFixClose" class="modal-close-btn">✕ CLOSE</button>
@@ -61457,7 +61461,7 @@ html:not(#_) .filter-bar-center .search-input.search-wide { flex: 0 1 220px; min
   <div class="modal-box whatsnew-modal-box">
     <div class="modal-head">
       <div>
-        <div class="modal-title">📝 WHAT'S NEW</div>
+        <div class="modal-title"><svg class="lic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l2.3 5.6 6 .5-4.6 3.9 1.4 5.9L12 15.8 6.9 18.9l1.4-5.9L3.7 9.1l6-.5z"/></svg> WHAT'S NEW</div>
         <div class="modal-sub"><span class="cw-route" id="whatsNewSub"></span></div>
       </div>
       <button id="whatsNewClose" class="modal-close-btn">✕ CLOSE</button>
@@ -61477,7 +61481,7 @@ html:not(#_) .filter-bar-center .search-input.search-wide { flex: 0 1 220px; min
   <div class="modal-box bd-modal-box" role="dialog" aria-modal="true" aria-labelledby="bdTitle">
     <div class="modal-head">
       <div>
-        <div class="modal-title" id="bdTitle">🎙 BREAKDOWNS</div>
+        <div class="modal-title" id="bdTitle"><svg class="lic" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5a3 3 0 0 1 6 0v6a3 3 0 0 1-6 0z"/><path d="M5 11a7 7 0 0 0 14 0"/><path d="M12 18v3"/></svg> BREAKDOWNS</div>
         <div class="modal-sub" id="bdSub"></div>
       </div>
       <button id="bdClose" class="modal-close-btn">✕ CLOSE</button>
@@ -61496,7 +61500,7 @@ html:not(#_) .filter-bar-center .search-input.search-wide { flex: 0 1 220px; min
   <div class="modal-box brain-modal-box" role="dialog" aria-modal="true" aria-labelledby="brainTitle">
     <div class="modal-head">
       <div>
-        <div class="modal-title" id="brainTitle">📓 BRAIN</div>
+        <div class="modal-title" id="brainTitle"><svg class="lic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h11a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6z"/><path d="M6 3v18M4 7.5h4M4 12h4M4 16.5h4M10.5 8h5"/></svg> BRAIN</div>
         <div class="modal-sub" id="brainSub"></div>
       </div>
       <button id="brainClose" class="modal-close-btn">✕ CLOSE</button>
@@ -61509,7 +61513,7 @@ html:not(#_) .filter-bar-center .search-input.search-wide { flex: 0 1 220px; min
   <div class="modal-box ds-modal-box" role="dialog" aria-modal="true" aria-labelledby="dossierTitle">
     <div class="modal-head">
       <div>
-        <div class="modal-title" id="dossierTitle">🪪 DOSSIER · <span id="dossierName"></span></div>
+        <div class="modal-title" id="dossierTitle"><svg class="lic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18v12H3z"/><path d="M8.5 12a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM5.5 16a3 3 0 0 1 6 0M14 10h4M14 13.5h3"/></svg> DOSSIER · <span id="dossierName"></span></div>
         <div class="modal-sub" id="dossierSub"></div>
       </div>
       <button id="dossierClose" class="modal-close-btn">✕ CLOSE</button>
@@ -61522,7 +61526,7 @@ html:not(#_) .filter-bar-center .search-input.search-wide { flex: 0 1 220px; min
   <div class="modal-box rt-modal-box" role="dialog" aria-modal="true" aria-labelledby="ruleTestTitle">
     <div class="modal-head">
       <div>
-        <div class="modal-title" id="ruleTestTitle">🧪 RULE TESTER</div>
+        <div class="modal-title" id="ruleTestTitle"><svg class="lic" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3h6"/><path d="M10 3v6L4.5 19a1.5 1.5 0 0 0 1.3 2h12.4a1.5 1.5 0 0 0 1.3-2L14 9V3"/><path d="M7 15h10"/></svg> RULE TESTER</div>
         <div class="modal-sub" id="ruleTestSub">Every settled card in the archive</div>
       </div>
       <button id="ruleTestClose" class="modal-close-btn">✕ CLOSE</button>
@@ -61536,7 +61540,7 @@ html:not(#_) .filter-bar-center .search-input.search-wide { flex: 0 1 220px; min
   <div class="modal-box tape-modal-box" role="dialog" aria-modal="true" aria-labelledby="tapeTitle">
     <div class="modal-head">
       <div>
-        <div class="modal-title" id="tapeTitle">🎞 TAPE</div>
+        <div class="modal-title" id="tapeTitle"><svg class="lic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16v16H4z"/><path d="M8 4v16M16 4v16M4 9h4M4 15h4M16 9h4M16 15h4"/></svg> TAPE</div>
         <div class="modal-sub" id="tapeSub"></div>
       </div>
       <div class="tix-headbtns"><button id="tapeAllBtn" class="modal-close-btn" title="Open the whole tape index: every fighter on the card, searchable">🔎 ALL TAPE</button>
@@ -61579,7 +61583,7 @@ html:not(#_) .filter-bar-center .search-input.search-wide { flex: 0 1 220px; min
   <div class="modal-box fightnight-modal-box">
     <div class="modal-head">
       <div>
-        <div class="modal-title">📺 FIGHT NIGHT</div>
+        <div class="modal-title"><svg class="lic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16v11H4z"/><path d="M8 3l4 4 4-4"/></svg> FIGHT NIGHT</div>
         <div class="modal-sub" id="fightNightSub"></div>
       </div>
       <button id="fightNightClose" class="modal-close-btn">✕ CLOSE</button>
@@ -61598,7 +61602,7 @@ html:not(#_) .filter-bar-center .search-input.search-wide { flex: 0 1 220px; min
   <div class="modal-box backuptidy-modal-box">
     <div class="modal-head">
       <div>
-        <div class="modal-title">🧹 BACKUPS</div>
+        <div class="modal-title"><svg class="lic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16"/><path d="M9 7V4h6v3"/><path d="M6 7l1 13h10l1-13"/><path d="M10 11v5M14 11v5"/></svg> BACKUPS</div>
         <div class="modal-sub" id="backupTidySub"></div>
       </div>
       <button id="backupTidyClose" class="modal-close-btn">✕ CLOSE</button>
@@ -61622,7 +61626,7 @@ html:not(#_) .filter-bar-center .search-input.search-wide { flex: 0 1 220px; min
   <div class="modal-box cardweek-modal-box">
     <div class="modal-head">
       <div>
-        <div class="modal-title">🗓 CARD WEEK</div>
+        <div class="modal-title"><svg class="lic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16v14H4z"/><path d="M4 10h16"/><path d="M8 3v5M16 3v5"/></svg> CARD WEEK</div>
         <div class="modal-sub" id="cardWeekSub"></div>
       </div>
       <button id="cardWeekClose" class="modal-close-btn">✕ CLOSE</button>
@@ -61649,7 +61653,7 @@ html:not(#_) .filter-bar-center .search-input.search-wide { flex: 0 1 220px; min
   <div class="modal-box news-modal-box">
     <div class="modal-head">
       <div>
-        <div class="modal-title" id="newsModalTitle">⚠ FIGHTER NEWS</div>
+        <div class="modal-title" id="newsModalTitle"><svg class="lic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.8 21.2 19.8H2.8z"/><path d="M12 10v4.6M12 17.3v.01"/></svg> FIGHTER NEWS</div>
         <div class="modal-sub" id="newsModalSub">Recent headlines · Google News</div>
       </div>
       <button id="newsModalClose" class="modal-close-btn">✕ CLOSE</button>

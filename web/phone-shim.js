@@ -1080,7 +1080,7 @@
       sheet.id = 'phoneAlerts';
       sheet.hidden = true;
       sheet.innerHTML = `<div class="pa-card" role="dialog" aria-modal="true" aria-label="Alerts on this phone">
-        <div class="pa-title">🔔 Alerts on this phone</div>
+        <div class="pa-title"><svg class="lic" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18a3 3 0 0 0 6 0M5 16c2-2 2-4 2-7a5 5 0 0 1 10 0c0 3 0 5 2 7z"/></svg> Alerts on this phone</div>
         <ul class="pa-what">
           <li><b>Bets you hold</b> Line Watch: a line pulled, money moving against you, or the line moving past your number</li>
           <li><b>Fight looks off</b> every book pulled a fighter’s lines</li>
