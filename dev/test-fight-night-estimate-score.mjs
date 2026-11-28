@@ -1,6 +1,6 @@
 // Run after npm run build: node dev/test-fight-night-estimate-score.mjs
 import assert from 'node:assert/strict';
-import { estimateNeedsFinal, fnEstimateStore, freezeEstimateReads, settleEstimateFight, summarizeFightNightEstimates, trackEstimateLines } from '../dist/services/fight-night-estimate-score.js';
+import { estimateNeedsFinal, fightNightEstimateCards, fnEstimateStore, freezeEstimateReads, settleEstimateFight, summarizeFightNightEstimates, trackEstimateLines } from '../dist/services/fight-night-estimate-score.js';
 import { fightNightEstimateHtml } from '../dist/analyzer/fight-night-estimate-view.js';
 import { buildFightNight } from '../dist/services/fight-night.js';
 import { parseLiveRounds } from '../dist/services/live-pace.js';
@@ -28,6 +28,8 @@ const live = (id, r2 = ['18 of 27', '16 of 22']) => parseLiveRounds(fighters() +
 
 const store = fnEstimateStore(null);
 assert.match(fightNightEstimateHtml(store).html, /Older cards are not backfilled/);
+assert.match(fightNightEstimateHtml(store).html, /No lines tracked yet/);
+assert.deepEqual(fightNightEstimateCards(store), []);
 assert.equal(trackEstimateLines(store, parseCard({ scheduledRounds: 5 }), [link('abc')]), false);
 assert.equal(trackEstimateLines(store, parseCard({}, [leg(44.5, { opponent: 'Old Opponent' })]), [link('abc')]), false);
 assert.equal(trackEstimateLines(store, card, [link('abc', { done: true })]), false);
@@ -57,7 +59,9 @@ assert.deepEqual([graded.tracked, graded.eligible, graded.graded, graded.exclude
 assert.deepEqual([graded.comparable, graded.estRight, graded.paceRight], [2, 2, 2]);
 assert.equal(graded.splits[0].graded, 2);
 assert.match(fightNightEstimateHtml(store).html, /Over chance vs. result/);
+assert.deepEqual(fightNightEstimateCards(store)[0].rows.map(r => [r.line, r.status]), [[44.5, 'read'], [60.5, 'read'], [14.5, 'cleared']]);
 
+const exclusions = { aab: 'before-round-3', abd: 'no-round-3-time', abe: 'no-contest', abf: 'not-three-rounds' };
 for (const [id, fixture] of [['def', result(3, '5:00')], ['aab', result(2)], ['abd', result(3, '0:00')],
   ['abe', result(3, '2:37', undefined, ['N','N'])], ['abf', result(3, '2:37', undefined, undefined, 5)]]) {
   const c = parseCard({}, [leg(44.5)]);
@@ -69,6 +73,9 @@ for (const [id, fixture] of [['def', result(3, '5:00')], ['aab', result(2)], ['a
   assert.equal(s.unavailable, Number(id === 'def'));
   assert.equal(s.excluded, Number(id !== 'def'));
   assert.equal(s.unresolved, 0);
+  const row = fightNightEstimateCards(sample)[0].rows[0];
+  assert.equal(row.status, id === 'def' ? 'missed' : 'excluded');
+  assert.equal(row.reason, exclusions[id]);
 }
 
 const ties = fnEstimateStore(null), tieCard = parseCard({}, [leg(49.5)]);
@@ -76,4 +83,40 @@ assert(trackEstimateLines(ties, tieCard, [link('abc')]));
 assert(freezeEstimateReads(ties, tieCard, live('abc', ['19 of 27', '16 of 22'])));
 assert(settleEstimateFight(ties, url('abc'), result(), ts + 8000));
 assert.deepEqual([summarizeFightNightEstimates(ties).graded, summarizeFightNightEstimates(ties).comparable], [1, 0]);
-console.log('Estimate Scorecard: frozen first read, duplicate sides/books, missing vs excluded, final checks, pace ties, and empty/populated report.');
+
+const reports = structuredClone(store);
+delete reports.bouts.abc.lines['alex demo|60.5'].first;
+reports.bouts.abc.lines['jordan sample|36.5'] = { fighter: 'jordan sample', line: 36.5 };
+const waiting = structuredClone(reports.bouts.abc);
+waiting.card += 604800000;
+delete waiting.final;
+waiting.lines = { 'alex demo|44.5': waiting.lines['alex demo|44.5'] }; // A live read alone is not a verified final.
+const older = { card: ts - 604800000, names: ['<alex>', 'jordan sample'],
+  lines: { '<alex>|44.5': { fighter: '<alex>', line: 44.5 } }, final: { excluded: true } };
+reports.bouts = { ...reports.bouts, ddd: waiting, aaa: older };
+const summaries = fightNightEstimateCards(reports);
+assert.deepEqual(summaries.map(c => c.card), [waiting.card, ts, older.card]);
+assert.deepEqual(summaries.map(c => [c.reads, c.eligible]), [[0, 0], [1, 3], [0, 0]]);
+assert.deepEqual(summaries[0].rows.map(r => r.status), ['waiting']);
+assert.deepEqual(summaries[1].rows.map(r => r.status), ['missed', 'missed', 'read', 'cleared']);
+const totals = summarizeFightNightEstimates(reports);
+const lines = summaries.flatMap(c => c.rows);
+assert.equal(totals.tracked, lines.length);
+assert.equal(totals.eligible, summaries.reduce((n, c) => n + c.eligible, 0));
+assert.equal(totals.graded, lines.filter(r => r.status === 'read').length);
+assert.equal(totals.unavailable, lines.filter(r => r.status === 'missed').length);
+assert.equal(totals.excluded, lines.filter(r => r.status === 'cleared' || r.status === 'excluded').length);
+assert.equal(totals.unresolved, lines.filter(r => r.status === 'waiting').length);
+const reportHtml = fightNightEstimateHtml(reports);
+assert.match(reportHtml.html, /data-fn-read-picker/);
+assert.match(reportHtml.html, /Waiting for final/);
+assert.doesNotMatch(reportHtml.html, /Official final: 46/); // The latest card is selected initially.
+let change;
+const picker = { value: String(older.card), addEventListener: (event, fn) => { assert.equal(event, 'change'); change = fn; } };
+const cardView = {};
+reportHtml.wire({ querySelector: sel => sel === '[data-fn-read-picker]' ? picker : cardView });
+change();
+assert.match(cardView.innerHTML, /exclusion reason/);
+assert.match(cardView.innerHTML, /&lt;Alex&gt;/);
+assert.doesNotMatch(cardView.innerHTML, /<Alex>/);
+console.log('Estimate Scorecard: frozen reads, duplicate sides/books, final checks, pace ties, and card breakdown totals and reasons.');
