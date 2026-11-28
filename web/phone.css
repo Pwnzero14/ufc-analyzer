@@ -5191,3 +5191,12 @@ html.is-phone-web :is(.bp-edge-suspect, .bpv-flag) > .lic { margin-right: 5px; }
   /* the OFF FORECAST warnings join the column; they still break after OFF FORECAST when the column is narrow (1002) */
   html.is-phone-web:not(#_):not(#__) .fight-pair .fighter-info .style-matchup-chip.ofc-chip { flex: 1 1 100%; width: auto; padding-left: 8px !important; padding-right: 8px !important; }
 }
+
+/* GLOW-UP 1021 — phone header: full-size taps. DUE, NOT GRADED and ⋯ MORE are 32px chips 8px apart, the laptop-sync pill above MORE is a 77×24 chip 7px above it, and the P6 · UD · Card Order strip under the header is 36px tall. Without changing how any of them look, each now takes a larger tap through an invisible layer: the three chips 44px tall (5px above, 7px below and 4px to each side, so DUE and NOT GRADED meet in the middle of the gap between them), the pill 34px (from the top of the header down to 1px short of MORE's layer) and the strip 43px. MORE clipped its overflow only for the shine its .btn::before draws, and that shine is switched off (display: none), so on the phone it stops clipping and its layer can reach past its edge. None of the five draws a ::after already. */
+@media (max-width: 700px) {
+  html.is-phone-web:not(#_) .header :is(#dueLight, #gradeChip, #headerOverflowBtn, #phoneSyncPill) { position: relative; }
+  html.is-phone-web:not(#_) .header #headerOverflowBtn { overflow: visible; }
+  html.is-phone-web:not(#_) .header :is(#dueLight, #gradeChip, #headerOverflowBtn)::after { content: ""; position: absolute; inset: -6px -5px -8px; }
+  html.is-phone-web:not(#_) .header #phoneSyncPill::after { content: ""; position: absolute; inset: -10px -5px -2px; }
+  html.is-phone-web:not(#_) #phoneCtlRow::after { content: ""; position: absolute; inset: -5px -1px -4px; }
+}
