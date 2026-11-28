@@ -2469,17 +2469,22 @@ async function readSavedUFCStats(name: string): Promise<UFCStatsData | null> {
 }
 
 // 1018: a copy saved before takedown attempts were read is fetched once more. If that
-// fetch fails, keep showing the saved copy (landed only) instead of NO HISTORY.
+// fetch fails, keep showing the saved copy (landed only) instead of NO HISTORY. The
+// outcome stays 'failed', so Generate still retries and lists the fighter; a copy older
+// than the fighter's last graded card is not reused.
 async function fetchFromUFCStats(name: string): Promise<UFCStatsData|null> {
   const fresh = await fetchFromUFCStatsOnce(name);
   if (fresh) return fresh;
   const saved = await readSavedUFCStats(name);
   if (saved && (saved.fightHistory as Array<{ td?: number | null; tdAtt?: unknown }>).some(f => f?.td != null && !('tdAtt' in f))) {
-    _ufcstatsOutcome.set(name.trim().toLowerCase(), saved.partial ? 'partial' : 'ok');
-    return saved;
+    const stamp = (await loadCardResultStamps()).get((normalizeName(name) || name).toLowerCase());
+    if (!stamp || saved.fetchedAt >= stamp.resultsAt) return saved;
   }
   return null;
 }
+
+/** 1018: the saved copy a takedown-attempts refetch replaces, so fight pages that fail keep their old stats. */
+const _tdAttPrev = new Map<string, UFCStatsData>();
 
 async function fetchFromUFCStatsOnce(name: string): Promise<UFCStatsData|null> {
   const outcomeKey = name.trim().toLowerCase();
@@ -2498,6 +2503,7 @@ async function fetchFromUFCStatsOnce(name: string): Promise<UFCStatsData|null> {
     const noOppRev = !!hit && Array.isArray(hit.fightHistory) && (hit.fightHistory as Array<{ oppStats?: Record<string, unknown> | null }>).some(f => f?.oppStats && !('rev' in f.oppStats));
     // 1018: copies saved before takedown attempts were read show landed only; fetch those once more.
     const noTdAtt = !!hit && Array.isArray(hit.fightHistory) && (hit.fightHistory as Array<{ td?: number | null; tdAtt?: unknown }>).some(f => f?.td != null && !('tdAtt' in f));
+    if (noTdAtt) _tdAttPrev.set(cacheKey, hit!);
     if (hit && !noOppRev && !noTdAtt && (Date.now() - hit.fetchedAt < hitTtl)) {
       // Within the TTL, but did this fighter compete since we cached them?
       const stamp = (await loadCardResultStamps()).get((normalizeName(name) || name).toLowerCase());
@@ -2688,12 +2694,16 @@ async function fetchFromUFCStatsOnce(name: string): Promise<UFCStatsData|null> {
           debugLog(`  vs ${fight.opponent}: ${fight.result} kd=${stats?.kd} sig=${stats?.sigStr} tot=${stats?.totStr} td=${stats?.td} ctrl=${stats?.ctrlSecs}s rnd=${round} method=${method} urlMatch=${fHtml.includes(detailUrlId)}`);
         } else {
           debugLog(`  fight fetch error ${fight.fightUrl}: ${(settled.reason as Error).message}`);
-          fightHistory[idx] = { ...fight, fightUrl: undefined };
+          // 1018: a refetch for takedown attempts keeps the saved stats of a page that failed.
+          const prev = (_tdAttPrev.get(cacheKey)?.fightHistory as UFCFightHistory[] | undefined)
+            ?.find(o => o && o.opponent === fight.opponent && o.date === fight.date);
+          fightHistory[idx] = prev ? { ...prev, fightUrl: undefined } : { ...fight, fightUrl: undefined };
           failedFights++;
         }
       }
     }
 
+    _tdAttPrev.delete(cacheKey);
     const result: UFCStatsData = { name, fetchedAt: Date.now(), careerStats, fightHistory, detailUrl };
     if (failedFights > 0) result.partial = true;
     if (typeof chrome !== 'undefined' && chrome.storage) chrome.storage.local.set({ [cacheKey]: result });
