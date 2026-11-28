@@ -109,6 +109,15 @@ export function ruleBoardStore(raw: unknown): RuleBoardStore | null {
   return { v: 1, at: Number(s.at) || 0, settled: Number(s.settled) || 0, list };
 }
 
+/** True when two lists hold the same records, whatever order each object's keys come
+ *  in: the laptop's storage hands objects back with their keys sorted, so comparing the
+ *  saved list's JSON with a new one's would always differ. */
+export function ruleBoardSame(a: readonly RuleBoardEntry[], b: readonly RuleBoardEntry[]): boolean {
+  const canon = (x: unknown): unknown => Array.isArray(x) ? x.map(canon)
+    : x && typeof x === 'object' ? Object.fromEntries(Object.keys(x as object).sort().map(k => [k, canon((x as Record<string, unknown>)[k])])) : x;
+  return JSON.stringify(canon(a)) === JSON.stringify(canon(b));
+}
+
 /** Why a rule needs a look in the grading: FAILING, switched off, or worse than its
  *  same-side base. Empty when it doesn't. */
 export function ruleFlags(e: RuleBoardEntry): string[] {
