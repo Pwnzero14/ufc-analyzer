@@ -32,7 +32,7 @@ import { buildFightNight, FIGHT_NIGHT_KEYS, FIGHT_NIGHT_RECAP_KEY } from './serv
 import { FN_ESTIMATE_SCORE_KEY, estimateNeedsFinal, fnEstimateStore, freezeEstimateReads, settleEstimateFight, trackEstimateLines, type FnEstimateStore } from './services/fight-night-estimate-score.js';
 import { methodCode } from './services/outcome-bets.js';
 import { fnNormName } from './services/fight-night.js';
-import { LIVE_ROUNDS_KEY, eventBoutLinks, parseLiveRounds } from './services/live-pace.js';
+import { LIVE_ROUNDS_KEY, eventBoutLinks, firstOfficialR2At, parseLiveRounds } from './services/live-pace.js';
 import { capturePage } from './services/card-night-capture.js';
 import { syncRoundTotalsArchive, watchRoundTotals } from './services/round-totals-archive.js';
 import { syncFightOddsArchive, watchFightOdds } from './services/fight-odds-archive.js';
@@ -6593,7 +6593,12 @@ async function readLiveRounds(): Promise<boolean> {
       if (lb.final && html) await updateEstimateScore(s => settleEstimateFight(s, l.url, html, lb.at));
       else if (sameCardDate && lb.rounds.some(side => side.length === 2)) await updateEstimateScore(s => freezeEstimateReads(s, st, lb));
       const was = bouts[l.url];
-      if (!was || was.final !== lb.final || JSON.stringify(was.rounds) !== JSON.stringify(lb.rounds)) { bouts[l.url] = lb; changed = true; }
+      const firstR2At = firstOfficialR2At(lb, was);
+      if (firstR2At !== undefined) lb.firstR2At = firstR2At;
+      if (!was || was.firstR2At !== lb.firstR2At || was.final !== lb.final || JSON.stringify(was.rounds) !== JSON.stringify(lb.rounds)) {
+        bouts[l.url] = lb;
+        changed = true;
+      }
       if (lb.final && !was?.final) fresh = true;
       console.log(`[Live pace] ${l.names.join(' vs ')}: ${lb.rounds[0].length} round(s) posted${lb.final ? ', final' : ''}`);
     }

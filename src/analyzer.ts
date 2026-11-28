@@ -55830,10 +55830,17 @@ function fnBoutHtml(b: FnBout, next: number | null, live: boolean, shift = 0): s
     : b.eta != null ? `<span class="fn-eta" title="Estimated walkout: the card's first bell from Underdog / PrizePicks start times, then each fight before it at its real length (or an average one) plus about 15 minutes of walkouts. Moves later when the night runs behind.">${fnClock(b.eta + shift)}</span>` : '';
   const tag = (st === 'done' ? '<u class="fn-st done">DONE</u>' : st === 'next' && !b.onNow ? '<u class="fn-st next">NEXT</u>' : '') + when;
   const legs = b.legs.slice().sort((a, c) => a.fighter.localeCompare(c.fighter));
+  const receiptTime = typeof b.r2Receipt === 'number' ? new Date(b.r2Receipt) : null;
+  const receipt = !live || b.done || !b.onNow ? '' : b.r2Receipt === null
+    ? '<p class="fn-r2-receipt">Waiting for official R2 strike counts</p>'
+    : receiptTime && Number.isFinite(receiptTime.getTime())
+      ? `<p class="fn-r2-receipt is-received">Laptop received R2 strike counts <time datetime="${receiptTime.toISOString()}">${receiptTime.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })}</time></p>`
+      : '';
   return `<div class="fn-bout${b.legs.length ? '' : ' is-empty'}" data-st="${st}">
       <div class="fn-bout-head"><span class="fn-no">${b.no}</span><b>${esc(surnameOf(b.f1))} <s>vs</s> ${esc(surnameOf(b.f2))}</b>${b.rounds === 5 ? '<u class="fn-tag">5 RD</u>' : ''}${b.legs.length ? `<span class="fn-count">${b.legs.length} bet${b.legs.length === 1 ? '' : 's'}</span>` : ''}${tag}</div>
       ${!b.done ? fnRootHtml(b) : ''}
       ${legs.length ? `<div class="fn-legs">${legs.map(fnLegHtml).join('')}</div>` : ''}
+      ${receipt}
     </div>`;
 }
 
