@@ -15,6 +15,11 @@ export interface WhatsNewEntry {
 }
 
 export const WHATS_NEW: WhatsNewEntry[] = [
+  {
+    id: '#612', date: '2026-11-28', title: 'Flipped picks: the rule’s live record beside its reason',
+    text: 'A pick a flip rule made explains itself with the record the rule was built on, such as “so the under has hit 66%”. The rule switch waits for 20 legs, so a rule could be failing for several cards while its picks still read like that. Each of those picks now carries a chip beside the reason with the rule’s record since it shipped and its Rule Scoreboard status, such as “v64 live 7/15 · FAILING”, with ⚠ when the rule is failing, switched off, or doing worse than simply taking its side. Hover it for the details. Display only: no pick changes.',
+    where: 'Board lean cell, Best Picks reason line, and the fighter card’s lean panels',
+  },
   { id: '1013', date: '2026-11-28', title: 'Window headers: LINE SHOP on one line, Close easier to hit', text: 'The Line Shop window\'s title now reads LINE SHOP, the name the rest of the app uses, so it fits on one line on the phone (LINE SHOPPING DIFF took two). On the phone, the ✕ CLOSE in What\'s new, Fight night, Breakdowns, Card week, Rule tester and six other windows now takes a tap 44px tall while looking the same, so a thumb landing a little low or to the left still closes the window.', where: 'Line Shop · phone window headers' },
   {
     id: '#607', date: '2026-11-28', title: 'Card grading: the flip rules list saves on every load',
