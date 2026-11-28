@@ -41969,6 +41969,17 @@ function generateLineShopModal(): void {
   _lsTopGain = Math.max(0, ...rows.map(r => r.max_gain));
   const liveRows = sorted.filter(r => rowSpread(r) > 0);
   const flatRows = sorted.filter(r => rowSpread(r) === 0);
+  // GLOW-UP 1008 — the note when no row is left offers the step that changes something. In the
+  // default view (Δ ≥ 2.5 on, all stats, no book picked) its "reset" went back to that same view,
+  // so the table came back empty. There it now offers the fighters with smaller gaps, which the
+  // filter hides, and with none of those it says so without a button that changes nothing.
+  const lsFiltered = lsStatFilter !== 'all' || !!lsBiasBook;
+  const lsSmallGaps = lsBigOnly && !lsFiltered ? rows.filter(r => { const sp = rowSpread(r); return sp > 0 && sp < 2.5; }).length : 0;
+  const lsEmptyNote = lsFiltered
+    ? 'No shoppable disagreement under this filter — <button class="ls-reset-inline" data-ls-reset>reset</button>'
+    : lsSmallGaps
+      ? `No books are 2.5 or more apart — <button class="ls-reset-inline" data-ls-big>show ${lsSmallGaps} fighter${lsSmallGaps === 1 ? '' : 's'} with smaller gaps</button>`
+      : 'No shoppable disagreement right now';
 
   // L3 — cells are controls, not readouts. The panel's entire purpose is naming a
   // book to use, so clicking that book queues exactly it into My Slate via the
@@ -42192,7 +42203,7 @@ function generateLineShopModal(): void {
             </th>`;
           }).join('')}
       </tr></thead>
-      <tbody>${rowsHtml || `<tr><td colspan="${(lsStatFilter === 'all' ? 3 : 1) + 1}" class="ls-empty-row">No shoppable disagreement under this filter — <button class="ls-reset-inline" data-ls-reset>reset</button></td></tr>`}</tbody>
+      <tbody>${rowsHtml || `<tr><td colspan="${(lsStatFilter === 'all' ? 3 : 1) + 1}" class="ls-empty-row"><span class="ls-empty-msg">${lsEmptyNote}</span></td></tr>`}</tbody>
       ${flatRows.length ? `<tbody class="ls-flat-body">
         <tr><td colspan="${(lsStatFilter === 'all' ? 3 : 1) + 1}" class="ls-fold-row"><button class="ls-fold" data-ls-fold>${lsShowFlat ? '▾' : '▸'} ${flatRows.length} fighter${flatRows.length === 1 ? '' : 's'} with no book disagreement</button></td></tr>
         ${flatHtml}

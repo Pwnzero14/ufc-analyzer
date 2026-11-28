@@ -5135,3 +5135,12 @@ html.is-phone-web :is(.bp-edge-suspect, .bpv-flag) > .lic { margin-right: 5px; }
   html.is-phone-web:not(#_):not(#__) #fightNightModal .cw-foot { flex-wrap: wrap !important; justify-content: flex-end; }
   html.is-phone-web:not(#_):not(#__) #fightNightModal .cw-foot .cw-msg:not(:empty) { flex: 1 1 100%; display: block; -webkit-line-clamp: none; overflow: visible; }
 }
+
+/* GLOW-UP 1008 — Line Shop's note when no row is left ("No books are 2.5 or more apart — show 28 fighters with smaller gaps", or "No shoppable disagreement under this filter — reset" with a stat or book picked). With Δ ≥ 2.5 on by default, it is what Line Shop shows whenever no two books are 2.5 apart. On the phone the table scrolls sideways (398px of table in 326px at 360) and the note sat in a cell as wide as the whole table, so it ran past the screen: its button started at 359px, out of sight at 360px and cut to "re" at 393px. The note is now exactly as wide as the visible part of the table (100cqw of the table, or 100vw − 34px where container units aren't supported), so it wraps and centres there, and it is sticky with the cell's side padding taken off, so it stays in place across the whole sideways scroll instead of sliding off (25px of text cut at 360 when scrolled to the end). Its button takes the note's 11px size, and a clear area around it (::after) gives it 37px of height to tap instead of 18px. The laptop is unchanged. */
+@media (max-width: 700px) {
+  html.is-phone-web:not(#_) #lineShopModal .lineshop-table { container-type: inline-size; }
+  html.is-phone-web:not(#_) #lineShopModal .lineshop-table td.ls-empty-row { padding-left: 0 !important; padding-right: 0 !important; }
+  html.is-phone-web:not(#_) #lineShopModal .ls-empty-row > .ls-empty-msg { display: block; box-sizing: border-box; width: calc(100vw - 34px); width: 100cqw; padding: 0 10px; position: sticky; left: 0; white-space: normal; text-align: center; }
+  html.is-phone-web:not(#_) #lineShopModal .ls-empty-msg > .ls-reset-inline { position: relative; font-size: inherit; }
+  html.is-phone-web:not(#_) #lineShopModal .ls-empty-msg > .ls-reset-inline::after { content: ""; position: absolute; inset: -13px -12px; }
+}
