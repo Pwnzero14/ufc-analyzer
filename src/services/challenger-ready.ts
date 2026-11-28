@@ -71,9 +71,18 @@ export interface ChalReadyStore {
   v: 1;
   /** When the laptop counted it. */
   at: number;
-  /** The newest card any Challenger leg came from when it was counted. */
-  through: number;
+  /** Settled results in the archive when it was counted (chalSettledRows): a recap
+   *  that sees more knows results came in after the count. */
+  settled: number;
   list: ChalReadyEntry[];
+}
+
+/** Archive rows with a settled result, read the way the card recap counts them. */
+export function chalSettledRows(archive: unknown): number {
+  if (!Array.isArray(archive)) return 0;
+  let n = 0;
+  for (const r of archive as Array<{ result?: unknown } | null>) if (r && r.result != null && Number.isFinite(Number(r.result))) n++;
+  return n;
 }
 
 /** The saved list, or null when there isn't one. */
@@ -83,7 +92,7 @@ export function chalReadyStore(raw: unknown): ChalReadyStore | null {
   const rec = (x: unknown): x is ChalRec => !!x && typeof x === 'object' && Number.isFinite((x as ChalRec).h) && Number.isFinite((x as ChalRec).n);
   const list = s.list.filter((e): e is ChalReadyEntry => !!e && typeof e.id === 'string' && Number.isFinite(e.h) && Number(e.n) > 0
     && Array.isArray(e.thirds) && e.thirds.length === 3 && e.thirds.every(rec) && e.status in CHAL_STATUS_LABEL);
-  return { v: 1, at: Number(s.at) || 0, through: Number(s.through) || 0, list };
+  return { v: 1, at: Number(s.at) || 0, settled: Number(s.settled) || 0, list };
 }
 
 /** One line per ready Challenger, for the card recap. */

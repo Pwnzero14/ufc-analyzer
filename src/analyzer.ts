@@ -102,7 +102,7 @@ import { nudgeScale, sizedNudge, NUDGE_MIN_N } from './services/nudge-size.js';
 import type { NudgeRec } from './services/nudge-size.js';
 import { fdrPass, FDR_Q, promoWindow, promoSwitch, PROMO_SWITCH_CARDS, PROMO_SWITCH_MIN_LEGS, PROMO_SWITCH_ON_AT } from './services/fdr.js';
 import type { PromoLeg } from './services/fdr.js';
-import { CHAL_READY_N, CHAL_READY_KEY, chalReady, chalStatus, chalThirdAhead, chalReadyStore } from './services/challenger-ready.js';
+import { CHAL_READY_N, CHAL_READY_KEY, chalReady, chalStatus, chalThirdAhead, chalReadyStore, chalSettledRows } from './services/challenger-ready.js';
 import type { ChalReadyEntry, ChalReadyStore } from './services/challenger-ready.js';
 import { readSeen, writeSeen, leanChanges, SEEN_STATS } from './services/lean-seen.js';
 import type { SeenFighter, SeenStore } from './services/lean-seen.js';
@@ -29387,8 +29387,8 @@ function challengerLuckGate(diff: Map<string, PromoLeg[]>): Set<string> {
 }
 /** The track-only Challengers ready for his call (services/challenger-ready.ts), saved
  *  so the morning-after card recap can list them. The laptop counts them each time it
- *  loads or a result settles; the store says which card it had counted up to. */
-async function saveChallengerReady(diff: Map<string, PromoLeg[]>): Promise<void> {
+ *  loads or a result settles; the store says how many settled results it had seen. */
+async function saveChallengerReady(diff: Map<string, PromoLeg[]>, archive: unknown): Promise<void> {
   const gate = challengerLuckGate(diff);
   const list: ChalReadyEntry[] = [];
   for (const spec of SHADOW_CHALLENGERS) {
@@ -29396,11 +29396,10 @@ async function saveChallengerReady(diff: Map<string, PromoLeg[]>): Promise<void>
     const r = chalReady(diff.get(spec.id) || []);
     if (r) list.push({ id: spec.id, tag: spec.tag, title: spec.title, status: chalStatus(r.h, r.n, gate.has(spec.id)), ...r });
   }
-  let through = 0;
-  for (const legs of diff.values()) for (const l of legs) through = Math.max(through, Number(l.ts) || 0);
+  const settled = chalSettledRows(archive);
   const cur = chalReadyStore((await storageGet<Record<string, unknown>>([CHAL_READY_KEY]))[CHAL_READY_KEY]);
-  if (cur && cur.through === through && JSON.stringify(cur.list) === JSON.stringify(list)) return;
-  const store: ChalReadyStore = { v: 1, at: Date.now(), through, list };
+  if (cur && cur.settled === settled && JSON.stringify(cur.list) === JSON.stringify(list)) return;
+  const store: ChalReadyStore = { v: 1, at: Date.now(), settled, list };
   await storageSet({ [CHAL_READY_KEY]: store });
 }
 
@@ -53099,7 +53098,7 @@ async function loadFighterRecords(): Promise<void> {
       const diff = challengerDiffLegs(log, makeRowsByEvent(rows, frDedupeKey), frDedupeKey);
       await checkPromoSwitches(diff);
       // The tracked Challengers ready for his call, for the morning-after recap.
-      await saveChallengerReady(diff).catch(() => { /* the recap goes without the list */ });
+      await saveChallengerReady(diff, rows).catch(() => { /* the recap goes without the list */ });
     }
   } catch { /* fixed sizes */ }
   // 652: grade the FP brains' logged calls and save their earned weights for the next lean build.

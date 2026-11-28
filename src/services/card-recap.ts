@@ -22,7 +22,7 @@
 import { bdGradeLeans, BD_STAT_LABEL, scoutEffect } from './breakdowns.js';
 import type { BdLean, BdLeanStore, BdStat } from './breakdowns.js';
 import { fnNormName } from './fight-night.js';
-import { chalReadyStore, chalReadyLine } from './challenger-ready.js';
+import { chalReadyStore, chalReadyLine, chalSettledRows } from './challenger-ready.js';
 import type { ChalReadyEntry } from './challenger-ready.js';
 
 export const RECAP_KEY = 'card_recap_v1';
@@ -59,7 +59,7 @@ export interface Recap {
   misses: Array<RecapRow & { said: string[] }>;
   rows: { board: RecapRow[]; scout: RecapRow[]; bd: RecapRow[]; checks: RecapRow[]; bets: RecapRow[] };
   /** Tracked Challengers ready for his call, as the laptop last counted them; null on a
-   *  build that doesn't save them. `current`: the count includes this card's results. */
+   *  build that doesn't save them. `current`: no result has settled since the count. */
   ready?: { at: string; current: boolean; list: ChalReadyEntry[] } | null;
 }
 
@@ -219,10 +219,11 @@ export function buildRecap(inp: RecapInput): Recap | null {
   };
   const misses = board.filter(r => r.result === 'miss').sort((a, b) => (Number(b.conf) || 0) - (Number(a.conf) || 0)).slice(0, 8).map(r => ({ ...r, said: saidOf(r) }));
 
-  // Tracked Challengers ready for his call. Cards are days apart, so a count whose newest
-  // leg came from within two days before this card's date has its results in it.
+  // Tracked Challengers ready for his call. The count is current when it saw every
+  // settled result the archive holds now, so one taken while the card was still
+  // settling (the analyzer open for the early fights) reads as stale.
   const rs = chalReadyStore(inp.ready);
-  const ready = rs ? { at: new Date(rs.at || now).toISOString(), current: rs.through >= card.ts - 2 * 86_400_000, list: rs.list } : null;
+  const ready = rs ? { at: new Date(rs.at || now).toISOString(), current: rs.settled > 0 && rs.settled >= chalSettledRows(inp.archive), list: rs.list } : null;
 
   const st = tally(scoutRows);
   const byEffect: Record<'agree' | 'against' | 'none', [number, number]> = { agree: [0, 0], against: [0, 0], none: [0, 0] };
@@ -269,7 +270,7 @@ export function recapMarkdown(r: Recap): string {
     for (const c of r.checks) L.push(`  - ${c.id}: ${pct(c.hit, c.miss)}${c.vsLive[0] + c.vsLive[1] ? ` · where the live lean disagreed ${pct(...c.vsLive)}` : ''}`);
   }
   if (r.ready) {
-    const when = `counted by the laptop ${r.ready.at}${r.ready.current ? '' : ', before this card\'s results: open the analyzer on the laptop and this recap rewrites itself'}`;
+    const when = `counted by the laptop ${r.ready.at}${r.ready.current ? '' : ', before the newest results came in: open the analyzer on the laptop and this recap rewrites itself'}`;
     if (!r.ready.list.length) L.push(`- ⚑ Ready for your call: none yet. A tracked Challenger needs 40 settled legs where it differs from the live lean (${when}).`);
     else {
       L.push(`- ⚑ Ready for your call: tracked Challengers with 40+ settled legs where they differ from the live lean, all cards (${when}):`);

@@ -4,7 +4,7 @@
 // Run after `npm run build`:
 //   node dev/test-challenger-ready.mjs
 import assert from 'node:assert/strict';
-import { CHAL_READY_N, chalThirds, chalThirdAhead, chalReady, chalStatus, chalReadyStore, chalReadyLine } from '../dist/services/challenger-ready.js';
+import { CHAL_READY_N, chalThirds, chalThirdAhead, chalReady, chalStatus, chalReadyStore, chalReadyLine, chalSettledRows } from '../dist/services/challenger-ready.js';
 import { buildRecap, recapMarkdown, recapSig } from '../dist/services/card-recap.js';
 
 const DAY = 86_400_000;
@@ -47,31 +47,41 @@ assert.equal(chalStatus(15, 40, false), 'fail');
 const entry = { id: 'demo-under', tag: 'BASE', title: 'Demo → under', status: 'fail', ...r };
 assert.equal(chalReadyStore(null), null);
 assert.equal(chalReadyStore({ v: 2, list: [] }), null);
-assert.equal(chalReadyStore({ v: 1, at: 5, through: 6, list: 'x' }), null);
-const kept = chalReadyStore({ v: 1, at: 5, through: 6, list: [entry, { id: 'bad', h: 1, n: 0, thirds: [], status: 'fail' }, { ...entry, id: 'odd', status: 'maybe' }] });
+assert.equal(chalReadyStore({ v: 1, at: 5, settled: 6, list: 'x' }), null);
+const kept = chalReadyStore({ v: 1, at: 5, settled: 6, list: [entry, { id: 'bad', h: 1, n: 0, thirds: [], status: 'fail' }, { ...entry, id: 'odd', status: 'maybe' }] });
 assert.deepEqual(kept?.list.map(e => e.id), ['demo-under']);
+assert.equal(kept?.settled, 6);
+// Settled results are counted the way the recap counts a settled fighter: a number, not null.
+assert.equal(chalSettledRows([{ result: 4 }, { result: 0 }, { result: '12' }, { result: null }, { result: 'x' }, {}, null]), 3);
+assert.equal(chalSettledRows('nope'), 0);
 assert.equal(chalReadyLine(entry), 'BASE Demo → under (`demo-under`): 14–26 (35%) where it differs from the live lean, on 3 cards · by third 4/14, 4/13, 6/13, ahead in 0 of 3 · LOSING');
 assert.match(chalReadyLine({ ...entry, thirds: [{ h: 30, n: 40 }, { h: 0, n: 0 }, { h: 0, n: 0 }], cards: 1 }), /on 1 card · by third 30\/40, —, —/);
 
-// The card recap carries the list and says whether it counted this card.
+// The card recap carries the list and says whether the count saw every settled result.
 const cardTs = T0 + 21 * DAY;
+const archive = [
+  { event: 'Demo Card', fighter: 'A One', propType: 'SS', line: 30.5, result: 40, date: '2026-09-26' },
+  { event: 'Demo Card', fighter: 'B Two', propType: 'SS', line: 25.5, result: 20, date: '2026-09-26' },
+  { event: 'Demo Card', fighter: 'B Two', propType: 'TD', line: 1.5, result: null, date: '2026-09-26' },
+];
 const recapOf = (ready) => buildRecap({
   card: { event: 'Demo Card', key: 'demo card', date: '2026-09-26', ts: cardTs, roster: ['A One', 'B Two'] },
-  archive: [{ event: 'Demo Card', fighter: 'A One', propType: 'SS', line: 30.5, result: 40, date: '2026-09-26' }],
-  keyOf: (e) => String(e || '').toLowerCase(), boardSnaps: [], leanSnaps: [], scout: {}, bd: {}, shadow: [], placed: {}, slips: {},
+  archive, keyOf: (e) => String(e || '').toLowerCase(), boardSnaps: [], leanSnaps: [], scout: {}, bd: {}, shadow: [], placed: {}, slips: {},
   ready, now: cardTs + DAY,
 });
-const fresh = recapOf({ v: 1, at: cardTs + DAY, through: cardTs + 3 * 3_600_000, list: [entry] });
-assert.equal(fresh.ready.current, true, 'a count whose newest leg is this card has its results');
+const fresh = recapOf({ v: 1, at: cardTs + DAY, settled: 2, list: [entry] });
+assert.equal(fresh.ready.current, true, 'a count that saw both settled results is current');
 const md = recapMarkdown(fresh);
 assert.match(md, /- ⚑ Ready for your call: tracked Challengers with 40\+ settled legs where they differ from the live lean, all cards \(counted by the laptop /);
 assert.ok(md.includes(`  - ${chalReadyLine(entry)}`), 'one line per ready Challenger');
 assert.ok(!md.includes('before this card'), 'no stale note on a current count');
-const stale = recapOf({ v: 1, at: cardTs - DAY, through: cardTs - 7 * DAY, list: [entry] });
-assert.equal(stale.ready.current, false, 'a count from the card before');
-assert.match(recapMarkdown(stale), /before this card's results: open the analyzer on the laptop and this recap rewrites itself/);
+// Counted with the analyzer open for the first fight, then closed before the second settled.
+const stale = recapOf({ v: 1, at: cardTs, settled: 1, list: [entry] });
+assert.equal(stale.ready.current, false, 'a count taken while the card was still settling');
+assert.match(recapMarkdown(stale), /before the newest results came in: open the analyzer on the laptop and this recap rewrites itself/);
+assert.equal(recapOf({ v: 1, at: cardTs, list: [entry] }).ready.current, false, 'a store without the count is never current');
 assert.notEqual(recapSig(fresh), recapSig(stale), 'a recount rewrites the recap');
-const none = recapOf({ v: 1, at: cardTs + DAY, through: cardTs, list: [] });
+const none = recapOf({ v: 1, at: cardTs + DAY, settled: 2, list: [] });
 assert.match(recapMarkdown(none), /- ⚑ Ready for your call: none yet\. A tracked Challenger needs 40 settled legs/);
 const old = recapOf(undefined);
 assert.equal(old.ready, null, 'a laptop on an older build saves no list');
