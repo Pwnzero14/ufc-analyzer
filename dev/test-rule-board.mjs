@@ -4,7 +4,7 @@
 // Made-up numbers throughout. Run after `npm run build`:
 //   node dev/test-rule-board.mjs
 import assert from 'node:assert/strict';
-import { RULE_BOARD_KEY, RULE_MIN_LEGS, RULE_STATUS_LABEL, ruleStatus, ruleCardRecs, ruleBoardStore, ruleFlags, ruleBoardLine } from '../dist/services/rule-board.js';
+import { RULE_BOARD_KEY, RULE_MIN_LEGS, RULE_STATUS_LABEL, ruleStatus, ruleCardRecs, ruleBoardStore, ruleBoardSame, ruleFlags, ruleBoardLine } from '../dist/services/rule-board.js';
 import { buildRecap, recapMarkdown, recapSig } from '../dist/services/card-recap.js';
 
 assert.equal(RULE_BOARD_KEY, 'rule_board_v1');
@@ -83,6 +83,16 @@ assert.ok(store.list.slice(1, 4).every(e => !('base' in e) && e.sw), 'a bad base
 assert.ok(store.list.slice(4).every(e => !('sw' in e) && e.base), 'a bad switch drops out; its base stays');
 assert.equal(store.settled, 6);
 assert.deepEqual(ruleFlags(store.list[1]), ['FAILING'], 'no base, no base flag');
+// The laptop's storage hands objects back with their keys sorted: the same records in
+// another key order are the same list, so a reload with nothing new writes nothing.
+const sorted = (x) => Array.isArray(x) ? x.map(sorted) : x && typeof x === 'object' ? Object.fromEntries(Object.keys(x).sort().map(k => [k, sorted(x[k])])) : x;
+assert.notEqual(JSON.stringify(sorted([td])), JSON.stringify([td]), 'the key order really differs');
+assert.equal(ruleBoardSame(sorted([td, early]), [td, early]), true);
+assert.equal(ruleBoardSame([td, early], [early, td]), false, 'the rules in another order are another list');
+assert.equal(ruleBoardSame([td], [{ ...td, h: 8 }]), false);
+assert.equal(ruleBoardSame([td], [{ ...td, recent: td.recent.slice(1) }]), false);
+assert.equal(ruleBoardSame([td], [{ ...td, sw: { ...td.sw, on: false } }]), false);
+assert.equal(ruleBoardSame([early], [{ ...early, base: td.base }]), false, 'a new base is a change');
 
 // The card recap lists them: the ones that need a look first, then the rest in the
 // board's order, and the rules still waiting for a leg on one line.

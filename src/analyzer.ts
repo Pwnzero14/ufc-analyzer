@@ -119,7 +119,7 @@ import type { StabDay, StabRecord, StabRec } from './services/lean-stability.js'
 import { ruleMatches } from './services/rule-test.js';
 import { ruleWindow, decideRuleSwitch, ruleSwitchToGo, RULE_SWITCH_CARDS, RULE_SWITCH_MIN_LEGS, RULE_SWITCH_ON_AT } from './services/rule-switch.js';
 import type { RuleSwitchRow } from './services/rule-switch.js';
-import { RULE_BOARD_KEY, RULE_MIN_LEGS, RULE_STATUS_LABEL, ruleStatus, ruleCardRecs, ruleBoardStore } from './services/rule-board.js';
+import { RULE_BOARD_KEY, RULE_MIN_LEGS, RULE_STATUS_LABEL, ruleStatus, ruleCardRecs, ruleBoardStore, ruleBoardSame } from './services/rule-board.js';
 import type { RuleBoardEntry, RuleBoardStore } from './services/rule-board.js';
 import type { VmLeg, VmModelLeg, VmCell, VmVerdict } from './services/vs-model.js';
 import type { WeighIns, WeighFighter } from './services/weigh-ins.js';
@@ -27344,8 +27344,9 @@ function ruleSideBase(r: RuleScoreSpec, live: RuleLeg[], sideRate: ReturnType<ty
   return chalSideBase(live.map(l => ({ card: l.ek, stat: r.stat!, side, hit: l.hit })), sideRate);
 }
 /** Each flip rule's record as the Rule Scoreboard grades it (services/rule-board.ts),
- *  saved so the morning-after card recap can list them. Laptop only: the switch check
- *  calls it with the state it applied, and it writes only when something changed. */
+ *  saved so the morning-after card recap can list them. Laptop only: the per-load record
+ *  loader calls it on every load and settle with the saved switch state, and the switch
+ *  check with the state it just applied. It writes only when something changed. */
 async function saveRuleBoard(graded: SnapStatLean[], state: RuleSwitchState, rowsForEvent: (key: string) => PropArchiveRecord[], archive: unknown): Promise<void> {
   const sideRate = makeSideRate(rowsForEvent);
   const r3 = (x: number): number => Math.round(x * 1000) / 1000;
@@ -27367,7 +27368,7 @@ async function saveRuleBoard(graded: SnapStatLean[], state: RuleSwitchState, row
   }
   const settled = chalSettledRows(archive);
   const cur = ruleBoardStore((await storageGet<Record<string, unknown>>([RULE_BOARD_KEY]))[RULE_BOARD_KEY]);
-  if (cur && cur.settled === settled && JSON.stringify(cur.list) === JSON.stringify(list)) return;
+  if (cur && cur.settled === settled && ruleBoardSame(cur.list, list)) return;
   const store: RuleBoardStore = { v: 1, at: Date.now(), settled, list };
   await storageSet({ [RULE_BOARD_KEY]: store });
 }
@@ -53200,6 +53201,20 @@ async function loadFighterRecords(): Promise<void> {
     const { legs, dates } = benchLegs(snaps, makeRowsByEvent(rows, frDedupeKey), frDedupeKey);
     _benchAlarms = benchAlarms(legs, dates);
   } catch { _benchAlarms = []; }
+  // Each flip rule's record for the morning-after card recap, on every load and settle.
+  // The switch check saves it too, but that runs from the Archive, after a settle and
+  // while the card's leans are built, so a load between cards could go without it.
+  if (!fnIsPhone()) {
+    try {
+      const rows = (Array.isArray(raw[STORAGE_PROP_ARCHIVE_KEY]) ? raw[STORAGE_PROP_ARCHIVE_KEY] : []) as PropArchiveRecord[];
+      const snaps = (Array.isArray(raw[STORAGE_AI_LEAN_SNAPSHOT_KEY]) ? raw[STORAGE_AI_LEAN_SNAPSHOT_KEY] : []) as Array<Record<string, any>>;
+      if (rows.length && snaps.length) {
+        const byEvent = makeRowsByEvent(rows, frDedupeKey);
+        const sw = (await storageGet<Record<string, unknown>>([RULE_SWITCH_KEY]))[RULE_SWITCH_KEY] as RuleSwitchState | undefined;
+        await saveRuleBoard(snapshotStatLeans(snaps, byEvent, frDedupeKey), sw && typeof sw === 'object' && sw.rules ? sw : { at: '', rules: {} }, byEvent, rows);
+      }
+    } catch (e) { debugLog(`rule board save failed: ${(e as Error).message}`); }
+  }
   const alarmSig = _benchAlarms.map(a => `${a.stat}:${a.cards.map(c => `${c.ek}${c.model.h}/${c.under.h}`).join(',')}`).join('|');
   const alarmChanged = alarmSig !== _benchAlarmSig;
   _benchAlarmSig = alarmSig;
