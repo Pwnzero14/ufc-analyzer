@@ -10160,8 +10160,10 @@ function sgpLegChips(x: SgpFight, L: SgpLegs): string {
 }
 function sgpFitText(x: SgpFight, L: SgpLegs): string {
   const h = sgpHistoryFit(L, x.a.db?.history, x.b.db?.history);
-  const one = (name: string, r: { fit: number; of: number } | null): string => (r ? `${sgpSur(name)}'s fights <b>${r.fit}/${r.of}</b>` : `${sgpSur(name)}: no UFC record`);
-  return `fit this slip: ${one(x.a.name, h.a)} · ${one(x.b.name, h.b)}`;
+  const one = (name: string, r: { fit: number; of: number } | null): string => (r
+    ? `<span class="sgp-fit-c" title="${r.fit} of ${sgpSur(name)}'s ${r.of} UFC fights fit this slip">${sgpSur(name)} <b>${r.fit}/${r.of}</b></span>`
+    : `<span class="sgp-fit-c">${sgpSur(name)}: no UFC record</span>`);
+  return `<span class="sgp-fit-k">their fights that fit this slip</span>${one(x.a.name, h.a)}${one(x.b.name, h.b)}`;
 }
 const sgpPct = (p: number): string => (p < 0.005 ? '<1%' : `${Math.round(p * 100)}%`);
 /** The edge chip for a typed DraftKings price. */
@@ -10260,7 +10262,7 @@ function sgpFightHtml(pr: { key: string; a: AnalyzerFighter; b: AnalyzerFighter 
   const x = open ? sgpFightOf(pr.a, pr.b) : null;
   const body = open ? (x ? sgpFightBodyHtml(x) : '<div class="sgp-none">Not enough to play this fight out (no record or no lines).</div>') : '';
   return `<details class="sgp-fight" data-sgp-key="${sgpAttr(pr.key)}"${open ? ' open' : ''}>
-      <summary><span class="sgp-fh">${prettyName(pr.a.name)} <i>vs</i> ${prettyName(pr.b.name)}</span>${sgpMlChip(pr.a.moneyline ?? null, pr.b.moneyline ?? null)}</summary>
+      <summary><span class="sgp-fh"><span class="sgp-fn">${prettyName(pr.a.name)}</span> <i>vs</i> <span class="sgp-fn">${prettyName(pr.b.name)}</span></span>${sgpMlChip(pr.a.moneyline ?? null, pr.b.moneyline ?? null)}</summary>
       <div class="sgp-body">${body}</div>
     </details>`;
 }
@@ -10808,7 +10810,7 @@ function sgpGradeRefresh(force = false): void {
         <span class="sgp-g-band-k">SAID ${Math.round(b.lo * 100)}–${pct(b.hi)}</span>
         <span class="sgp-g-band-v"><b>${pct(b.hit)}</b><em>landed</em></span>
         <span class="sgp-g-band-bar" title="Landed ${pct(b.hit)}; it said ${pct(b.said)} on average"><i style="width:${w(b.hit)}"></i><u style="left:${w(b.said)}"></u></span>
-        <span class="sgp-g-band-s">said ${pct(b.said)} · ${diff > 0 ? '+' : ''}${diff} pts · ${b.n} slip${b.n === 1 ? '' : 's'}</span>
+        <span class="sgp-g-band-s"><span class="sgp-g-said">said ${pct(b.said)}</span><i> · </i><span>${diff > 0 ? '+' : ''}${diff} pts</span><i> · </i><span>${b.n} slip${b.n === 1 ? '' : 's'}</span></span>
       </div>`;
     }).join('');
     const list = graded.slice().sort((p, q) => (p.out === q.out ? q.x.p - p.x.p : p.out === 'hit' ? -1 : q.out === 'hit' ? 1 : p.out === 'miss' ? -1 : 1)).map(g => {
