@@ -24068,6 +24068,18 @@ function ledgerJumpLabel(evKey: string): string {
   if (m) return `${m[1]} · ${cased(m[2])}`;
   return cased(s.replace(/^UFC\s+Fight\s+Night\s*:\s*/i, '').replace(/^UFC\s+on\s+\w+\s*:\s*/i, '').replace(/^Noche\s+UFC\s*:\s*/i, 'Noche · '));
 }
+// GLOW-UP 1035 — the card name in a ledger card's header was one uppercase line cut to
+// about fourteen letters (UFC FIGHT NIGHT: PROCH…). The prefix is now a small label
+// over the headliners, which get the room.
+function ledgerEvNameHtml(evKey: string): string {
+  const raw = String(evKey || '').trim();
+  const cased = (x: string): string => x.replace(/\b[a-z]/g, (c) => c.toUpperCase()).replace(/\bVs\./g, 'vs.');
+  const esc = (x: string): string => x.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
+  const i = raw.indexOf(':');
+  const pre = i > 0 ? raw.slice(0, i).trim() : '';
+  const main = i > 0 ? raw.slice(i + 1).trim() : raw;
+  return `<span class="plg-ev-name${pre ? ' has-pre' : ''}" title="${esc(cased(raw))}">${pre ? `<i class="plg-ev-k">${esc(pre)}</i>` : ''}<b class="plg-ev-m">${esc(cased(main || raw))}</b></span>`;
+}
 function ledgerSearchKey(s: string): string {
   return String(s || '')
     .normalize('NFD')
@@ -29775,7 +29787,7 @@ function matchupReadsHtml(
       : `Too close to call where they disagree (${w} to ${d - w}). Keep tracking.`;
   }
   const html = `<div class="rsb mrs">
-      <div class="rsb-intro"><span class="rsb-live"></span><span>The matchup reads from November, graded together after each card: the three lean rules from the saved leans, and the four tracked reads from their saved calls against the board's own lean on the same line.</span></div>
+      <div class="rsb-intro"><span class="rsb-live"></span><span>The matchup reads from November, graded together after each card: the ${MATCHUP_READ_RULES.length} lean rules from the saved leans, and the ${MATCHUP_READ_CHALLENGERS.length} tracked reads from their saved calls against the board's own lean on the same line.</span></div>
       <div class="mrs-sum"><span${allN ? '' : ' class="is-none"'}><b>${pct(allH, allN)}</b> <em>${allH}/${allN} legs hit, ${cardsSeen.size} card${cardsSeen.size === 1 ? '' : 's'}</em></span>${vsD ? `<span><b>${vsW}</b><em> to ${vsD - vsW} against the board where they disagreed</em></span>` : '<span class="is-none"><b>--</b><em> No settled leg yet where a read and the board disagreed</em></span>'}</div>
       <div class="mrs-grid">${rows.join('')}</div>${stripEmpty ? `<div class="mrs-wait-note"><i></i>${stripEmpty === rows.length ? 'No card strips yet.' : `${stripEmpty} card${stripEmpty === 1 ? '' : 's'} without a strip yet.`} Each fills in card by card once its calls settle.</div>` : ''}
       <div class="rsb-verdict">${verdict}${vsD < 12 ? `<span class="mrs-prog" title="Settled legs where a tracked read and the board disagreed, of the 12 needed"><i style="width:${Math.round(vsD / 12 * 100)}%"></i><b>${vsD} / 12</b></span>` : ''}</div>
@@ -30233,11 +30245,15 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
     const best = evDateIdx.get(String(evKey).trim().toLowerCase());
     return best === undefined ? null : best;
   };
+  // GLOW-UP 1035: NOV 14 (the year only when it isn't this one) instead of 2026-11-14, so
+  // the card name beside it gets the room; the chip's title keeps the full date.
   const fmtEvDate = (ms: number | null): string => {
     if (ms === null) return '';
     const d = new Date(ms);
-    return d.toISOString().slice(0, 10);
+    const md = d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' }).toUpperCase();
+    return d.getUTCFullYear() === new Date().getUTCFullYear() ? md : `${md} '${String(d.getUTCFullYear()).slice(2)}`;
   };
+  const isoEvDate = (ms: number | null): string => (ms === null ? '' : new Date(ms).toISOString().slice(0, 10));
   // Lead time is the point of CLV, not a curiosity: getting on early IS the
   // mechanism a good closing-line number measures. Rendered in whole days
   // because anything finer reads as precision the placedAt stamp does not have.
@@ -31418,7 +31434,7 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
       //      thing that makes "recent" checkable rather than asserted.
       const evMs = ledgerEvDate(e.evKey);
       const dateChip = evMs === null ? ''
-        : `<span class="plg-ev-date" title="Card date, taken from the archive rows for this event. Both ledgers sort by recency of PLACEMENT, which is a different thing — this is when the card actually was.">${fmtEvDate(evMs)}</span>`;
+        : `<span class="plg-ev-date" title="Card date, taken from the archive rows for this event. Both ledgers sort by recency of PLACEMENT, which is a different thing — this is when the card actually was. ${isoEvDate(evMs)}">${fmtEvDate(evMs)}</span>`;
       // L4 - CLV was computed for EVERY leg and only ever rendered per leg, so
       //      the question it exists to answer ("did I get good prices on this
       //      card") could only be answered by reading down the column.
@@ -31458,7 +31474,7 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
       return `<div class="plg-event${collapsed ? ' ev-collapsed' : ''}${evSettled === 0 ? ' all-pending' : ''}${evHasFlip ? ' ev-flip' : ''}${evSettledN < e.legs.length ? ' ev-openleg' : ''}" data-ledger="placed" data-evkey="${e.evKey.replace(/"/g, '&quot;')}">
         <button type="button" class="plg-ev-head" aria-expanded="${collapsed ? 'false' : 'true'}">
           <span class="plg-ev-caret" aria-hidden="true">▾</span>
-          <span class="plg-ev-name">${e.evKey}</span>
+          ${ledgerEvNameHtml(e.evKey)}
           <span class="plg-ev-legs" title="${e.legs.length} placed legs on this card">${e.legs.length}</span>
           ${dateChip}${settledChip}${clvChip}
           ${concChip}${strip}${evLegMoney}${evSummary}${pendChip}${hedgeChip}
@@ -31634,7 +31650,7 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
       // that finds them.
       const pEvMs = ledgerEvDate(e.evKey);
       const pDateChip = pEvMs === null ? ''
-        : `<span class="plg-ev-date" title="Card date, from the archive rows for this event. The ledger sorts by recency of PLACEMENT, which is a different thing.">${fmtEvDate(pEvMs)}</span>`;
+        : `<span class="plg-ev-date" title="Card date, from the archive rows for this event. The ledger sorts by recency of PLACEMENT, which is a different thing. ${isoEvDate(pEvMs)}">${fmtEvDate(pEvMs)}</span>`;
       // GLOW-UP 374 L1 — priced pending slips on the LIVE card, for the head's
       // expected-cash band. Filled inside the map below; read after it. Declared
       // here for the same reason pEvMs is.
@@ -32078,7 +32094,7 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
       return `<div class="plg-event${collapsed ? ' ev-collapsed' : ''}${evSettledSlips ? ' ev-recgraded' : ' ev-recplain'}${evLive.alive > 0 ? ' ev-alive' : ''}${slipOutcomes.includes('pending') ? ' ev-openslip' : ''}" data-ledger="parlay" data-evkey="${e.evKey.replace(/"/g, '&quot;')}">
         <button type="button" class="plg-ev-head" aria-expanded="${collapsed ? 'false' : 'true'}">
           <span class="plg-ev-caret" aria-hidden="true">▾</span>
-          <span class="plg-ev-name">${e.evKey}</span>
+          ${ledgerEvNameHtml(e.evKey)}
           <span class="plg-ev-legs" title="${e.list.length} slips placed on this card">${e.list.length}</span>
           ${pDateChip}
           ${ledgerOutcomeStrip(slipOutcomes)}${evMoney}${expectChip}${liveChip}${recChip}${nearChip}
@@ -38219,7 +38235,7 @@ async function renderCalibrationPanel(container: HTMLElement): Promise<void> {
     const maxAbsEdge = Math.max(1, ...biasEntries.filter(b => b.platform === plat).map(b => Math.abs(b.avgEdge)));
     const statBars = STAT_ORDER.map(st => {
       const entry = biasEntries.find(b => b.platform === plat && b.propType === st);
-      if (!entry || entry.total < 2) return `<div class="bias-stat-row"><span class="bias-stat-label">${STAT_SHORT[st]}</span><div class="bias-bar-track"><div class="bias-bar-empty">—</div></div></div>`;
+      if (!entry || entry.total < 2) return `<div class="bias-stat-row is-none"><span class="bias-stat-label">${STAT_SHORT[st]}</span><div class="bias-bar-track"><div class="bias-bar-empty">—</div></div><span class="bias-stat-none">not posted</span></div>`;
       const pct = Math.round(Math.abs(entry.avgEdge) / maxAbsEdge * 70);
       const isPos = entry.avgEdge >= 0;
       const barColor = isPos ? 'var(--green)' : 'var(--red)';
@@ -38242,9 +38258,9 @@ async function renderCalibrationPanel(container: HTMLElement): Promise<void> {
         <span class="bias-plat-softness" style="color:${edgeColor}">${softness}</span>
       </div>
       <div class="bias-plat-overview">
-        <span class="bias-plat-stat">Avg Edge: <b style="color:${edgeColor}">${overallEdge > 0 ? '+' : ''}${overallEdge}</b></span>
-        <span class="bias-plat-stat">Over Rate: <b style="color:${overallRate >= 55 ? 'var(--green)' : overallRate >= 45 ? 'var(--amber)' : 'var(--red)'}">${overallRate}%</b></span>
-        <span class="bias-plat-stat" style="color:var(--text-muted)">Props: <b>${o.total}</b></span>
+        <span class="bias-plat-stat"><i>AVG EDGE</i><b style="color:${edgeColor}">${overallEdge > 0 ? '+' : ''}${overallEdge}</b></span>
+        <span class="bias-plat-stat"><i>OVER RATE</i><b style="color:${overallRate >= 55 ? 'var(--green)' : overallRate >= 45 ? 'var(--amber)' : 'var(--red)'}">${overallRate}%</b></span>
+        <span class="bias-plat-stat"><i>PROPS</i><b>${o.total}</b></span>
       </div>
       ${statBars}
     </div>`;
@@ -38254,12 +38270,13 @@ async function renderCalibrationPanel(container: HTMLElement): Promise<void> {
   const edgeFinderHtml = bestPicks.length > 0
     ? `<div class="bias-edge-finder">
         <div style="font-size:10px;color:var(--text-muted);text-transform:uppercase;letter-spacing:0.08em;margin-bottom:8px">Edge Finder — Best Platform by Stat + Direction</div>
-        <div class="bias-edge-grid">${bestPicks.map(bp => {
+        <div class="bias-edge-grid" style="--bef-cols:${bestPicks.length <= 4 ? bestPicks.length : bestPicks.length <= 6 ? 3 : 4}">${bestPicks.map(bp => {
           const label = PLAT_LABEL_MAP[bp.platform] || bp.platform.toUpperCase();
           const color = PLAT_COLORS[bp.platform] || 'var(--text)';
           const dirColor = bp.direction === 'OVER' ? 'var(--green)' : 'var(--red)';
           const arrow = bp.direction === 'OVER' ? '▲' : '▼';
-          return `<div class="bias-edge-chip">
+          // GLOW-UP 1035: a pick that rests on fewer than 30 settled props says so.
+          return `<div class="bias-edge-chip${bp.total < 30 ? ' is-thin' : ''}"${bp.total < 30 ? ` title="Only ${bp.total} settled props behind this, so treat it as a hint."` : ''}>
             <span class="bias-edge-dir" style="color:${dirColor}">${arrow} ${bp.direction}</span>
             <span class="bias-edge-stat">${STAT_SHORT[bp.stat]}</span>
             <span class="bias-edge-arrow">→</span>
@@ -38280,7 +38297,7 @@ async function renderCalibrationPanel(container: HTMLElement): Promise<void> {
     const rows = activeStats.map(st => {
       const cells = activePlats.map(p => {
         const entry = biasEntries.find(b => b.platform === p && b.propType === st);
-        if (!entry || entry.total < 2) return `<td class="bias-heat-cell empty">—</td>`;
+        if (!entry || entry.total < 2) return `<td class="bias-heat-cell empty" title="${PLAT_LABEL_MAP[p] || p} has no settled ${STAT_SHORT[st]} props here.">not posted</td>`;
         const e = entry.avgEdge;
         const intensity = Math.min(1, Math.abs(e) / 4);
         const bg = e >= 0
@@ -38290,7 +38307,10 @@ async function renderCalibrationPanel(container: HTMLElement): Promise<void> {
         const hint = e >= 0
           ? `${PLAT_LABEL_MAP[p]} ${STAT_SHORT[st]} lines avg ${e} below actual (soft for OVER)`
           : `${PLAT_LABEL_MAP[p]} ${STAT_SHORT[st]} lines avg ${Math.abs(e)} above actual (soft for UNDER)`;
-        return `<td class="bias-heat-cell" style="background:${bg};color:${textColor}" title="${hint} · n=${entry.total}">${e > 0 ? '+' : ''}${e}<span class="bias-heat-n">${entry.total}</span></td>`;
+        // Under 30 settled props the colour is kept to a thin edge, so ten props can't
+        // out-shout seven hundred.
+        const thin = entry.total < 30;
+        return `<td class="bias-heat-cell${thin ? ' is-thin' : ''}" style="${thin ? `--thin:${e >= 0 ? 'var(--green)' : 'var(--red)'}` : `background:${bg};color:${textColor}`}" title="${hint} · n=${entry.total}${thin ? ' (thin sample)' : ''}">${e > 0 ? '+' : ''}${e}<span class="bias-heat-n">${entry.total}${thin ? ' · thin' : ''}</span></td>`;
       }).join('');
       return `<tr><td class="bias-heat-label">${STAT_SHORT[st]}</td>${cells}</tr>`;
     }).join('');
@@ -44456,12 +44476,15 @@ function buildFighterRow(f: AnalyzerFighter, oppEntry: AnalyzerFighter|null, fig
           for (const [pt, d] of Object.entries(stats)) {
             if (d.total < 2) continue;
             const pct = Math.round(d.hits / d.total * 100);
-            const col = pct >= 65 ? 'var(--green)' : pct >= 45 ? 'var(--amber)' : 'var(--red)';
+            // GLOW-UP 1035: under 5 settled props the tile goes neutral and shows the count
+            // (0/2) in place of a percentage, so two misses no longer read as a red 0%.
+            const thin = d.total < 5;
+            const col = thin ? 'var(--text3, #7d8aa8)' : pct >= 65 ? 'var(--green)' : pct >= 45 ? 'var(--amber)' : 'var(--red)';
             // 889: short, readable labels (Fantasy_PP was cut to "Fantasy_…" on
             // the phone) and label + value split so the number always shows.
             const AAB_LABEL: Record<string, string> = { FightTime: 'FT', Fantasy: 'FP', Fantasy_PP: 'FP PP', Control: 'CTRL', ctrl: 'ctrl', SS_R1: 'R1 SS', ss_body: 'BODY', 'ss body': 'BODY', ss_leg: 'LEG', 'ss leg': 'LEG' };
             const label = AAB_LABEL[pt] || pt.replace(/_/g, ' ').toUpperCase();
-            parts.push(`<span style="color:${col}" title="${pt}: ${d.hits}/${d.total}"><span class="aab-k">${label}</span> <span class="aab-v">${pct}%</span></span>`);
+            parts.push(`<span${thin ? ' class="aab-thin"' : ''} style="color:${col}" title="${pt}: ${d.hits}/${d.total}${thin ? ' (too few to judge)' : ''}"><span class="aab-k">${label}</span> <span class="aab-v">${thin ? `${d.hits}/${d.total}` : `${pct}%`}</span></span>`);
           }
           if (!parts.length) return '';
           const totalEvents = Math.max(...Object.values(stats).map(d => d.total));
@@ -52080,6 +52103,14 @@ async function generateReportCard(): Promise<void> {
   };
   const leanFighters = allFighters.filter(hasSide);
   const pushCount = allFighters.filter(f => getEffectiveLean(f).lean === 'push').length;
+  // GLOW-UP 1035 — before any book posts the card, every row was an empty pick box and
+  // the tiles said "still loading" and the header "lines ≤5d old" (the last card's).
+  const rcNoLines = !leanFighters.length && !pushCount
+    && !allFighters.some(f => (['fp', 'ss', 'td'] as LeanSource[]).some(k => getSourceActiveLine(f, k) != null));
+  if (rcNoLines) {
+    const li = vintageBits.findIndex(b => b.startsWith('lines ≤'));
+    if (li >= 0) vintageBits.splice(li, 1, 'no lines posted yet'); else vintageBits.splice(1, 0, 'no lines posted yet');
+  }
   // GLOW-UP 221 — a lean nobody will take is a READ, not something actionable.
   // Neil Magny's FP UNDER sat at the top of this card at 81% while Pick6 posts
   // him More-only (fp_under_available === false, +120 dog) — the placeability
@@ -52138,19 +52169,19 @@ async function generateReportCard(): Promise<void> {
       <div class="rc-hero-tile" title="Leans you can actually place. ${blockedCount ? `${blockedCount} more have a direction but no book will take that side — they are reads, not bets, and are marked ⛔ below.` : 'Every lean on this card is placeable.'}${pushCount ? ` ${pushCount} fighter${pushCount === 1 ? ' has' : 's have'} no side at all (NO EDGE) and are not counted here.` : ''}">
         <span class="rc-hero-label">ACTIONABLE</span>
         <span class="rc-hero-val">${placeableLeans.length}<em>leans</em></span>
-        <span class="rc-hero-sub">${!leanFighters.length && !pushCount ? 'still loading — reopen in a moment'
+        <span class="rc-hero-sub">${rcNoLines ? 'waiting on lines' : !leanFighters.length && !pushCount ? 'still loading — reopen in a moment'
           : blockedCount ? `${blockedCount} more unplaceable` : `of ${allFighters.length} fighters`}</span>
         ${leanFighters.length ? `<span class="rc-hero-meter"><i style="width:${Math.round((placeableLeans.length / leanFighters.length) * 100)}%"></i></span>` : ''}
       </div>
       <div class="rc-hero-tile" title="Direction split across the leans you can place: ${overCount} overs, ${underCount} unders.${blockedCount ? ` The ${blockedCount} unplaceable read${blockedCount === 1 ? ' is' : 's are'} excluded.` : ''} A heavily one-sided card is worth noticing before you build entries.">
         <span class="rc-hero-label">DIRECTION</span>
         <span class="rc-hero-val rc-split"><b class="rc-over">${overCount}</b><i>/</i><b class="rc-under">${underCount}</b></span>
-        <span class="rc-hero-bar"><i style="width:${overPct}%"></i></span>
+        <span class="rc-hero-bar${placeableLeans.length ? '' : ' is-empty'}"><i style="width:${overPct}%"></i></span>
       </div>
       <div class="rc-hero-tile" title="Mean model confidence across the ${placeableLeans.length} placeable lean${placeableLeans.length === 1 ? '' : 's'}.${blockedCount ? ` Unplaceable reads are excluded — including them rated the card on bets you cannot take.` : ''}">
         <span class="rc-hero-label">AVG CONF</span>
         <span class="rc-hero-val">${avgConf}<em>%</em></span>
-        <span class="rc-hero-sub">${!placeableLeans.length ? (leanFighters.length ? 'nothing placeable' : 'leans not computed yet') : avgConf >= 70 ? 'strong card' : avgConf >= 60 ? 'workable card' : 'thin card'}</span>
+        <span class="rc-hero-sub">${!placeableLeans.length ? (leanFighters.length ? 'nothing placeable' : rcNoLines ? 'waiting on lines' : 'leans not computed yet') : avgConf >= 70 ? 'strong card' : avgConf >= 60 ? 'workable card' : 'thin card'}</span>
         ${placeableLeans.length ? `<span class="rc-hero-meter ${confTier(avgConf)}"><i style="width:${confBarPct(avgConf)}%"></i></span>` : ''}
       </div>
       ${topPick ? `<div class="rc-hero-tile is-top" title="Highest-confidence lean on the card: ${prettyName(topPick.f.name)} ${topPick.el.lean.toUpperCase()} at ${topPick.el.conf}%.">
@@ -52196,6 +52227,7 @@ async function generateReportCard(): Promise<void> {
     </div>
     </div>
   `);
+  if (rcNoLines) sections.push(`<div class="rc-wait-plate"><i></i><b>NO LINES POSTED YET</b><span>Each row names the fighter's pick, the books that take it and why, once the books post this card's props. The AVG column is already here.</span></div>`);
 
   // R4 — the model's generic fallback rationale. It carries no fighter-specific
   // information, repeats verbatim on a third of the card, and was the string
@@ -52267,7 +52299,9 @@ async function generateReportCard(): Promise<void> {
       // surface, with the LINE as the typographic anchor and everything else
       // subordinate to it.
       const pickEl = el.lean === 'none'
-        ? '<span class="rc-pick is-none" title="No lean on this fighter, so there is no prop to name.">—</span>'
+        ? (rcNoLines
+          ? '<span class="rc-pick is-none is-wait" title="No book has posted a line for this fighter yet.">NO LINE YET</span>'
+          : '<span class="rc-pick is-none" title="No lean on this fighter, so there is no prop to name.">—</span>')
         : `<span class="rc-pick ${leanCls}">`
           + `<i class="rc-dir"${isPush ? ' title="The model scored this fighter and landed on neither side — not a play, and not a missing row."' : ''}>${leanLabel}</i>`
           + `<b class="rc-line">${lineStr}</b>`
@@ -52463,7 +52497,7 @@ async function generateReportCard(): Promise<void> {
   }
 
   const content = document.getElementById('reportContent');
-  if (content) content.innerHTML = sections.join('');
+  if (content) { content.innerHTML = sections.join(''); content.classList.toggle('rc-nolines', rcNoLines); }
   const sub = document.getElementById('reportModalSub');
   if (sub) sub.textContent = `${allFighters.length} fighters · ${placeableLeans.length} placeable lean${placeableLeans.length === 1 ? '' : 's'}${blockedCount ? ` · ${blockedCount} unplaceable` : ''}`;
   content?.querySelectorAll<HTMLElement>('[data-rc-sort]').forEach(b => b.addEventListener('click', () => {
