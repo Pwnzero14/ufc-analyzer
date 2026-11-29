@@ -61930,6 +61930,33 @@ html.is-phone-web:not(#_):not(#__) .fighter-record > .fr-sep { display: none; }
 html.is-phone-web:not(#_):not(#__) .fighter-record > .fr-style { display: block; }
 html.is-phone-web:not(#_):not(#__) .stat-card-fp .stat-card-big > .stat-card-meta > .tone-dot { margin-right: 0 !important; }
 html.is-phone-web:not(#_):not(#__) .stat-card-fp .stat-card-big > .stat-card-meta > .stat-trend-chip { margin-left: 0 !important; }
+/* ═══ GLOW-UP 1043 · round 14 of the UI loop (looks only) ═══════════════════
+   1. DK SGP Finder slips: the fit line is a small label over one chip per
+      fighter (Adesanya 10/19), so a count never splits across lines.
+   2. Phone SGP fight rows: each fighter's name stays whole; a long pair breaks
+      at "vs" instead of mid-name (Yaroslav / Amosov).
+   3. Phone report card tiles: said, points and slips each get a line, instead
+      of breaking mid-phrase at "+6 / pts".
+   4. Phone report card summary: the long settled/hit/units line drops the wide
+      display font for the mono meta font, so it reads as one compact note.
+   5. Phone HIT RATE · ARCHIVE chips sit two per row as designed (the hidden
+      icon's 2px margin pushed the second chip of row one onto its own row). */
+html:not(#_):not(#__) body .sgp-fit { display: flex; flex-wrap: wrap; align-items: center; gap: 5px 6px; line-height: 1.3; }
+html:not(#_):not(#__) body .sgp-fit > .sgp-fit-k { flex: 1 0 100%; font-size: 9px; letter-spacing: .14em; text-transform: uppercase; color: var(--text3); }
+html:not(#_):not(#__) body .sgp-fit > .sgp-fit-c {
+  white-space: nowrap; padding: 2px 7px; border-radius: 2px 7px;
+  border: 1px solid rgba(86,195,255,.18); background: rgba(86,195,255,.05); color: var(--text2);
+}
+.sgp-fh > .sgp-fn { white-space: nowrap; }
+.sgp-g-band-s > span { white-space: nowrap; }
+@media (max-width: 700px) {
+  html:not(#_):not(#__) body .sgp-g-band-s > span { display: block; }
+  html:not(#_):not(#__) body .sgp-g-band-s > i { display: none; }
+  html.is-phone-web:not(#_):not(#__) body .sgp-grade > summary.sgp-best-h > span {
+    font: 500 10.5px/1.5 'JetBrains Mono', monospace; letter-spacing: 0; text-transform: none; margin-top: 4px;
+  }
+}
+html.is-phone-web:not(#_):not(#__) #cardContainer > .fight-pair .fighter-main .archive-accuracy-badge > .lic { display: none !important; }
 </style>
 </head>
 <body>
