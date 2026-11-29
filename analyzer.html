@@ -61515,6 +61515,93 @@ html.is-phone-web .lineshop-table .ls-wait-plate { padding: 12px 14px; margin: 4
   html:not(#_):not(#__) body .sgp-g-strip { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 2px; }
   html:not(#_):not(#__) body .sgp-g-sq { width: auto; height: 12px; }
 }
+
+/* ════════════════════════════════════════════════════════════════════════
+   GLOW-UP 1035 · round 6 of the UI loop (looks only)
+   1 Report card before lines: a waiting plate, NO LINE YET rows, honest tiles
+   2 Matchup Reads: the lone ninth card spans the row, laid out wide
+   3 Board hit-rate tiles: under 5 props, neutral with the count (0/2), not a red 0%
+   4 My Bets ledger cards: the card's headliners in full under a small prefix
+   5 Platform Line Bias: even Edge Finder grid, thin samples kept quiet, "not posted" cells
+   ════════════════════════════════════════════════════════════════════════ */
+/* 1 */
+#reportModal .rc-wait-plate {
+  display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 5px 12px; margin: 10px 0 12px;
+  padding: 14px 18px; border: 1px dashed rgba(86,195,255,.35); background: rgba(86,195,255,.04);
+}
+#reportModal .rc-wait-plate > i { width: 8px; height: 8px; transform: rotate(45deg); background: #56c3ff; box-shadow: 0 0 10px rgba(86,195,255,.75); }
+#reportModal .rc-wait-plate > b { font: 700 12px/1.2 'Orbitron', 'Space Grotesk', sans-serif; letter-spacing: .16em; color: var(--text); }
+#reportModal .rc-wait-plate > span { grid-column: 2; font: 500 12px/1.5 'Space Grotesk', sans-serif; color: var(--text2); }
+#reportModal .rc-hero-bar.is-empty { background: rgba(125,145,190,.22) !important; }
+html:not(#_) body #reportModal .rc-pick.is-none.is-wait {
+  display: inline-flex !important; align-items: center; justify-content: center; width: auto !important; min-width: 0 !important;
+  justify-self: start; padding: 4px 10px !important; min-height: 0 !important; height: auto !important;
+  border: 1px dashed rgba(125,145,190,.4) !important; background: transparent !important; box-shadow: none !important;
+  font: 700 10px/1.2 'JetBrains Mono', monospace !important; letter-spacing: .12em; color: var(--text3, #7d8aa8) !important;
+}
+#reportContent.rc-nolines .rc-colhead > :nth-child(n+3):not(.rc-ch-r:nth-last-child(2)) { visibility: hidden; }
+#reportContent.rc-nolines .rc-fighter-row > :is(.rc-spread, .rc-conf, .rc-delta) { visibility: hidden; }
+@media (max-width: 720px) {
+  html.is-phone-web:not(#_):not(#__) #reportContent.rc-nolines .rc-fighter-row { flex-wrap: nowrap !important; align-items: center !important; min-height: 0 !important; padding-top: 8px !important; padding-bottom: 8px !important; }
+  html.is-phone-web:not(#_):not(#__) #reportContent.rc-nolines .rc-fighter-row > :is(.rc-books, .rc-spread, .rc-factors, .rc-conf, .rc-delta) { display: none !important; }
+  html.is-phone-web:not(#_):not(#__) #reportContent.rc-nolines .rc-fighter-row > .rc-pick { min-width: 0 !important; order: 2; }
+  html.is-phone-web:not(#_):not(#__) #reportContent.rc-nolines .rc-fighter-row > .rc-avg { display: inline-block !important; order: 3; width: auto !important; height: auto !important; overflow: visible !important; margin-left: 10px; min-width: 72px; text-align: right; font: 600 11px 'JetBrains Mono', monospace; color: var(--text2); white-space: nowrap; }
+  html.is-phone-web:not(#_):not(#__) #reportContent.rc-nolines .rc-fighter-row > .rc-avg b { display: inline !important; color: var(--text); }
+  #reportModal .rc-wait-plate { padding: 12px 14px; }
+}
+/* 2 */
+@media (min-width: 1300px) {
+  html:not(.is-phone-web):not(#_):not(#__) body .best-picks-section[data-section-id="matchup-reads"] .mrs-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  html:not(.is-phone-web):not(#_):not(#__) body .best-picks-section[data-section-id="matchup-reads"] .mrs-grid > .mrs-item:last-child:nth-child(4n+1) {
+    grid-column: 1 / -1; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 3fr); grid-template-rows: auto 1fr; column-gap: 16px; row-gap: 8px; align-items: start;
+  }
+  html:not(.is-phone-web):not(#_):not(#__) body .best-picks-section[data-section-id="matchup-reads"] .mrs-grid > .mrs-item:last-child:nth-child(4n+1) > .rsb-top { grid-column: 1; grid-row: 1; }
+  html:not(.is-phone-web):not(#_):not(#__) body .best-picks-section[data-section-id="matchup-reads"] .mrs-grid > .mrs-item:last-child:nth-child(4n+1) > .rsb-rows { grid-column: 2; grid-row: 1 / span 2; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  html:not(.is-phone-web):not(#_):not(#__) body .best-picks-section[data-section-id="matchup-reads"] .mrs-grid > .mrs-item:last-child:nth-child(4n+1) > .rsb-rows > .rsb-row { margin: 0; }
+  html:not(.is-phone-web):not(#_):not(#__) body .best-picks-section[data-section-id="matchup-reads"] .mrs-grid > .mrs-item:last-child:nth-child(4n+1) > .rsb-strip { grid-column: 1; grid-row: 2; align-self: end; }
+}
+/* 3 */
+.archive-accuracy-badge > .aab-thin { opacity: .9; }
+.archive-accuracy-badge > .aab-thin .aab-v { font-weight: 600; }
+@media (max-width: 700px) {
+  html.is-phone-web:not(#_):not(#__) #cardContainer > .fight-pair .fighter-main .archive-accuracy-badge > span.aab-thin {
+    background: transparent !important; box-shadow: inset 0 0 0 1px rgba(125,145,190,.3) !important;
+  }
+}
+/* 4 */
+.plg-ev-head .plg-ev-name.has-pre { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; grid-template-rows: auto auto; align-items: center; row-gap: 2px; line-height: 1.1; }
+.plg-ev-head .plg-ev-name.has-pre::before { grid-column: 1; grid-row: 1; align-self: center; margin-right: 6px !important; }
+.plg-ev-head .plg-ev-name.has-pre::after { grid-column: 3; grid-row: 1; align-self: center; font-size: 9px !important; line-height: 1; }
+.plg-ev-head .plg-ev-name.has-pre > .plg-ev-k { grid-column: 2; grid-row: 1; }
+.plg-ev-head .plg-ev-name.has-pre > .plg-ev-m { grid-column: 1 / -1; grid-row: 2; }
+.plg-ev-head > .plg-ev-name.has-pre { min-width: 0; }
+@media (min-width: 900px) {
+  html:not(#_):not(#__):not(#___) body #cardContainer .plg-ev-head > .plg-ev-date { min-width: 62px; }
+}
+.plg-ev-head .plg-ev-name .plg-ev-k {
+  display: block; font: 700 9px/1 'JetBrains Mono', monospace; font-style: normal; letter-spacing: .14em; text-transform: uppercase;
+  color: var(--text3, #7d8aa8); text-shadow: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.plg-ev-head .plg-ev-name .plg-ev-m {
+  display: block; font: 700 12.5px/1.15 'Space Grotesk', sans-serif; letter-spacing: 0; text-transform: none;
+  color: var(--text, #f4f7ff); overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+html.is-phone-web .plg-ev-head > .plg-ev-name .plg-ev-m { font-size: 12px; }
+/* 5 */
+html:not(#_) body .bias-edge-grid { display: grid; grid-template-columns: repeat(var(--bef-cols, 3), minmax(0, 1fr)); gap: 6px; }
+html:not(#_) body .bias-edge-chip { display: grid; grid-template-columns: auto auto auto auto minmax(0, 1fr) auto; align-items: center; gap: 6px; min-width: 0; margin: 0; }
+html:not(#_) body .bias-edge-chip .bias-edge-val { justify-self: end; white-space: nowrap; }
+html:not(#_) body .bias-edge-chip.is-thin { border-style: dashed !important; opacity: .72; }
+html:not(#_) body .bias-edge-chip.is-thin .bias-edge-n::after { content: ' · thin'; }
+@media (max-width: 720px) {
+  html:not(#_) body .bias-edge-grid { grid-template-columns: minmax(0, 1fr); }
+}
+.bias-plat-stat > i { font-style: normal; font-size: 9px; letter-spacing: .12em; color: var(--text3, #7d8aa8); }
+html.is-phone-web .bias-plat-stat > i::after { content: ' '; }
+.bias-stat-row.is-none .bias-bar-track { opacity: .35; }
+.bias-stat-row .bias-stat-none { font: 600 9px 'JetBrains Mono', monospace; letter-spacing: .08em; text-transform: uppercase; color: var(--text3, #7d8aa8); white-space: nowrap; }
+html:not(#_) body .bias-heat-cell.empty { font: 600 9px 'JetBrains Mono', monospace; letter-spacing: .1em; text-transform: uppercase; opacity: .55; }
+html:not(#_) body .bias-heat-cell.is-thin { background: transparent !important; color: var(--text2) !important; box-shadow: inset 0 -2px 0 color-mix(in srgb, var(--thin) 70%, transparent) !important; }
 </style>
 </head>
 <body>
