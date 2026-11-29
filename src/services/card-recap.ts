@@ -29,15 +29,13 @@ import type { BdLean, BdLeanStore, BdStat } from './breakdowns.js';
 import { fnNormName } from './fight-night.js';
 import { chalReadyStore, chalReadyLine, chalSettledRows } from './challenger-ready.js';
 import type { ChalReadyEntry } from './challenger-ready.js';
-import { ruleBoardStore, ruleBoardLine, ruleFlags, RULE_STATUS_LABEL } from './rule-board.js';
+import { ruleBoardStore, ruleBoardLine, ruleFlags, ruleMadeKeys, RULE_FLIP_STATS, RULE_STATUS_LABEL } from './rule-board.js';
 import type { RuleBoardEntry } from './rule-board.js';
 
 export const RECAP_KEY = 'card_recap_v1';
 export const RECAP_DIR = 'ufc_project_v2/breakdowns/recap';
 
 const GRADED_STATS = new Set<string>(['fp', 'ss', 'ss_r1', 'td', 'ft', 'ctrl', 'kd']);
-/** The stats the flip rules flip, as the Rule Scoreboard reads them. */
-const FLIP_STATS = new Set<string>(['fp', 'ss', 'td', 'ss_r1']);
 type Res = 'hit' | 'miss' | 'void' | undefined;
 
 export interface RecapCard { event: string; key: string; date: string; ts: number; roster: string[] }
@@ -203,7 +201,7 @@ export function buildRecap(inp: RecapInput): Recap | null {
     const who = fnNormName(p?.fighter);
     if (!who) continue;
     for (const [stat, l] of Object.entries(p.leans || {})) {
-      if (!FLIP_STATS.has(stat) || read.has(`${who}|${stat}`)) continue;
+      if (!RULE_FLIP_STATS.has(stat) || read.has(`${who}|${stat}`)) continue;
       read.add(`${who}|${stat}`);
       if (!l || (l.lean !== 'over' && l.lean !== 'under') || !Number.isFinite(Number(l.line))) continue;
       const rule = typeof l.rule === 'string' && l.rule ? l.rule : null;
@@ -216,8 +214,9 @@ export function buildRecap(inp: RecapInput): Recap | null {
   const pickKey = (r: RecapRow): string => `${fnNormName(r.fighter || '')}|${r.stat}|${r.dir}`;
   const shownOnBoard = new Set(boardRows.map(pickKey));
   const flipped: RecapFlip[] = grade(flipRows).map((r, i) => ({ ...r, ...flipOf[i], board: !flipOf[i].shadow && shownOnBoard.has(pickKey(r)) }));
-  // A board pick a rule made: the board showed the side the rule flipped that lean to.
-  const madeBy = new Map(flipped.filter(f => f.board).map(f => [pickKey(f), f.rule]));
+  // A board pick a rule made: the board showed the side the rule flipped that lean to (the
+  // same test the Rule Scoreboard's ON THE BOARD row counts with).
+  const madeBy = ruleMadeKeys(cardSnaps);
   const board = boardRows.map(r => (madeBy.has(pickKey(r)) ? { ...r, rule: madeBy.get(pickKey(r)) } : r));
 
   // Scout reads and breakdown leans: already locked and graded by the background.

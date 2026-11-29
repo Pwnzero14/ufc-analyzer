@@ -16,6 +16,12 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: '#626', date: '2026-11-29', title: 'Rule Scoreboard: each rule’s picks on the board',
+    text: 'A flip rule’s record on the Rule Scoreboard counts every leg it flipped, but only some of those legs made the Best Picks board. Each flip rule’s card now has an ON THE BOARD row: the record of the board picks the rule made, on each card’s last board saved before the fights and graded at the board’s line, beside how the rest of the board did on those same cards. A rule whose flips have not reached the board yet shows a dash. The brain’s season table counts these picks the same way.',
+    where: 'Archive › Rule Scoreboard',
+    open: '.tab-btn[data-view="archive"]',
+  },
+  {
     id: '#623', date: '2026-11-28', title: 'Card grading: the board split into rule picks and the rest',
     text: 'The morning-after card recap gave the Best Picks board one record for the card. A line under it now splits that record into the picks a flip rule made, with each rule’s share, and the rest of the board, so a card where the rules’ picks pulled the board down shows it. The brain’s season table keeps the same split card by card.',
     where: 'Morning-after card recap and card note › Records on this card',
