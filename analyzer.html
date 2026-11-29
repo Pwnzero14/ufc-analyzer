@@ -61834,7 +61834,7 @@ html.is-phone-web:not(#_):not(#__) .nf-row:not(.nf-split) > .nf-names > i + b { 
 html.is-phone-web:not(#_):not(#__) .fight-pair .fighter-main > .fighter-info > div > .form-dots:has(+ .fr-age) { grid-row: 3; justify-self: start; gap: 2px !important; max-width: calc(100% - 38px); }
 html.is-phone-web:not(#_):not(#__) .fight-pair .fighter-main > .fighter-info > div > .form-dots + .fr-age { grid-row: 3; justify-self: end; align-self: center; }
 /* ════════════════════════════════════════════════════════════════════════
-   GLOW-UP 1041 · round 12 of the UI loop (looks only): the phone fight view
+   GLOW-UP 1041 · round 12 of the UI loop (looks only): the phone fight view (1044: only the top panels run full width)
    With DETAILS open the two cards stay side by side, then each fighter's
    panels run full width (his first, then the opponent's) instead of two
    165px columns that cut the predictor, ending table and history off.
@@ -61843,7 +61843,11 @@ html.is-phone-web:not(#_):not(#__) .fight-pair .fighter-main > .fighter-info > d
    likeliest endings use the width · 5 decision history chips wrap
    ════════════════════════════════════════════════════════════════════════ */
 @media (max-width: 700px) {
-  /* 1 the open fighter-row lets its two parts sit in the pair's own grid */
+  /* 1 (1044: head to head again) the open fighter-row lets its two parts sit in the pair's own grid.
+     The cards and the panels from STAT HEAD-TO-HEAD down stay side by side, each level with the
+     opponent's same panel (the 541b subgrid). Only the top panels run full width: the engine, the
+     dial and the Fantasy Line Predictor down to its Ending Report Card, his first, then the opponent's.
+     Detail rows: 1 signal bar · 2 his name plate, 3-5 his top panels · 6 opponent's plate, 7-9 · 10+ head to head */
   html.is-phone-web:not(#_):not(#__):not(#___) .fight-pair:has(> .fighter-row.expanded) > .fighter-row.expanded { display: contents !important; }
   html.is-phone-web:not(#_):not(#__):not(#___) .fight-pair:has(> .fighter-row.expanded) > .fighter-row.expanded::before, html.is-phone-web:not(#_):not(#__):not(#___) .fight-pair:has(> .fighter-row.expanded) > .fighter-row.expanded::after { content: none !important; display: none !important; }
   html.is-phone-web:not(#_):not(#__):not(#___) .fight-pair:has(> .fighter-row.expanded) > .fighter-row.expanded > .fighter-main {
@@ -61853,29 +61857,49 @@ html.is-phone-web:not(#_):not(#__) .fight-pair .fighter-main > .fighter-info > d
   html.is-phone-web:not(#_):not(#__):not(#___) .fight-pair:has(> .fighter-row.expanded) > .fighter-row.expanded:first-child > .fighter-main { grid-column: 1 !important; }
   html.is-phone-web:not(#_):not(#__):not(#___) .fight-pair:has(> .fighter-row.expanded) > .fighter-row.expanded:last-child > .fighter-main { grid-column: 2 !important; }
   html.is-phone-web:not(#_):not(#__):not(#___) .fight-pair:has(> .fighter-row.expanded) > .fighter-row.expanded > .fighter-detail {
-    grid-column: 1 / -1 !important; display: block !important; grid-template-rows: none !important;
-    margin: 10px 0 0 !important; padding: 0 10px 12px !important; min-width: 0;
-    background: linear-gradient(180deg, rgba(15,22,41,.92), rgba(9,13,26,.92)); border-radius: 16px;
-    border: 1px solid rgba(94,229,224,.22); box-shadow: inset 0 1px 0 rgba(255,255,255,.05), 0 10px 24px -14px #000;
+    grid-row: 7 / span 40 !important; display: grid !important; grid-template-rows: subgrid !important; grid-template-columns: minmax(0, 1fr) !important;
+    margin: 10px 0 0 !important; padding: 0 6px !important; min-width: 0; overflow: visible !important;
+    background: none !important; border: 0 !important; box-shadow: none !important;
   }
-  html.is-phone-web:not(#_):not(#__):not(#___) .fight-pair:has(> .fighter-row.expanded) > .fighter-row.expanded:first-child > .fighter-detail { grid-row: 7 !important; }
-  html.is-phone-web:not(#_):not(#__):not(#___) .fight-pair:has(> .fighter-row.expanded) > .fighter-row.expanded:last-child > .fighter-detail { grid-row: 8 !important; border-color: rgba(255,210,74,.24); }
+  html.is-phone-web:not(#_):not(#__):not(#___) .fight-pair:has(> .fighter-row.expanded) > .fighter-row.expanded:first-child > .fighter-detail { grid-column: 1 !important; }
+  html.is-phone-web:not(#_):not(#__):not(#___) .fight-pair:has(> .fighter-row.expanded) > .fighter-row.expanded:last-child > .fighter-detail { grid-column: 2 !important; }
   /* 1043 fix: with the Fight Hub open (.fp-open) it takes row 2, so everything starts a row lower
      (phone.css 2935 does the same for the rows); sharing row 2 stretched the sticky hub over the screen */
   html.is-phone-web:not(#_):not(#__):not(#___) .fight-pair.fp-open:has(> .fighter-row.expanded) > .fighter-row.expanded > .fighter-main { grid-row: 3 / span 5 !important; }
-  html.is-phone-web:not(#_):not(#__):not(#___) .fight-pair.fp-open:has(> .fighter-row.expanded) > .fighter-row.expanded:first-child > .fighter-detail { grid-row: 8 !important; }
-  html.is-phone-web:not(#_):not(#__):not(#___) .fight-pair.fp-open:has(> .fighter-row.expanded) > .fighter-row.expanded:last-child > .fighter-detail { grid-row: 9 !important; }
+  html.is-phone-web:not(#_):not(#__):not(#___) .fight-pair.fp-open:has(> .fighter-row.expanded) > .fighter-row.expanded > .fighter-detail { grid-row: 8 / span 40 !important; }
+  html.is-phone-web:not(#_):not(#__):not(#___) .fight-pair:has(> .fighter-row.expanded) > .fighter-row.expanded > .fighter-detail > .detail-grid { grid-row: 1 / span 40 !important; grid-column: 1 !important; display: grid !important; grid-template-rows: subgrid !important; grid-template-columns: minmax(0, 1fr) !important; }
+  html.is-phone-web:not(#_):not(#__):not(#___) .fight-pair:has(> .fighter-row.expanded) > .fighter-row.expanded > .fighter-detail > .detail-grid > .detail-signal-bar { grid-row: 1 !important; }
+  html.is-phone-web:not(#_):not(#__):not(#___) .fight-pair:has(> .fighter-row.expanded) > .fighter-row.expanded:first-child > .fighter-detail > .detail-grid > .pe-panel:not(.sd-panel):not(.fpx-panel) { grid-row: 3 !important; }
+  html.is-phone-web:not(#_):not(#__):not(#___) .fight-pair:has(> .fighter-row.expanded) > .fighter-row.expanded:first-child > .fighter-detail > .detail-grid > .sd-panel { grid-row: 4 !important; }
+  html.is-phone-web:not(#_):not(#__):not(#___) .fight-pair:has(> .fighter-row.expanded) > .fighter-row.expanded:first-child > .fighter-detail > .detail-grid > .fpx-panel { grid-row: 5 !important; }
+  html.is-phone-web:not(#_):not(#__):not(#___) .fight-pair:has(> .fighter-row.expanded) > .fighter-row.expanded:last-child > .fighter-detail > .detail-grid > .pe-panel:not(.sd-panel):not(.fpx-panel) { grid-row: 7 !important; }
+  html.is-phone-web:not(#_):not(#__):not(#___) .fight-pair:has(> .fighter-row.expanded) > .fighter-row.expanded:last-child > .fighter-detail > .detail-grid > .sd-panel { grid-row: 8 !important; }
+  html.is-phone-web:not(#_):not(#__):not(#___) .fight-pair:has(> .fighter-row.expanded) > .fighter-row.expanded:last-child > .fighter-detail > .detail-grid > .fpx-panel { grid-row: 9 !important; }
+  /* empty cells hold the other fighter's full-width rows, so the head-to-head panels both start on row 10 */
+  html.is-phone-web:not(#_):not(#__):not(#___) .fight-pair:has(> .fighter-row.expanded) > .fighter-row.expanded > .fighter-detail > .detail-grid::before, html.is-phone-web:not(#_):not(#__):not(#___) .fight-pair:has(> .fighter-row.expanded) > .fighter-row.expanded > .fighter-detail > .detail-grid::after { content: '' !important; display: block !important; grid-column: 1 !important; min-height: 0; margin: 0 !important; }
+  html.is-phone-web:not(#_):not(#__):not(#___) .fight-pair:has(> .fighter-row.expanded) > .fighter-row.expanded:first-child > .fighter-detail > .detail-grid::before { grid-row: 2 !important; }
+  html.is-phone-web:not(#_):not(#__):not(#___) .fight-pair:has(> .fighter-row.expanded) > .fighter-row.expanded:first-child > .fighter-detail > .detail-grid::after { grid-row: 6 / 10 !important; }
+  html.is-phone-web:not(#_):not(#__):not(#___) .fight-pair:has(> .fighter-row.expanded) > .fighter-row.expanded:last-child > .fighter-detail > .detail-grid::before { grid-row: 2 / 6 !important; }
+  html.is-phone-web:not(#_):not(#__):not(#___) .fight-pair:has(> .fighter-row.expanded) > .fighter-row.expanded:last-child > .fighter-detail > .detail-grid::after { grid-row: 6 !important; }
+  /* the full-width rows reach across both columns, edge to edge with the cards */
   html.is-phone-web:not(#_):not(#__):not(#___) .fight-pair:has(> .fighter-row.expanded) > .fighter-row.expanded > .fighter-detail::before {
-    content: attr(data-who); display: flex; align-items: center; gap: 8px; margin: 0 -10px 10px; padding: 11px 14px 10px;
+    content: attr(data-who); display: flex; align-items: center; grid-column: 1; align-self: start; box-sizing: border-box;
+    margin: 0 0 8px; padding: 10px 14px; border-radius: 12px;
     font: 800 13px/1.1 'Orbitron', 'Space Grotesk', sans-serif; letter-spacing: .08em; text-transform: uppercase; color: #5ee5e0;
-    border-bottom: 1px solid rgba(94,229,224,.18); background: linear-gradient(90deg, rgba(94,229,224,.12), transparent 70%);
-    border-radius: 16px 16px 0 0;
+    border: 1px solid rgba(94,229,224,.24); background: linear-gradient(90deg, rgba(94,229,224,.14), rgba(9,13,26,.9) 70%);
   }
-  html.is-phone-web:not(#_):not(#__):not(#___) .fight-pair:has(> .fighter-row.expanded) > .fighter-row.expanded:last-child > .fighter-detail::before { color: #ffd24a; border-bottom-color: rgba(255,210,74,.2); background: linear-gradient(90deg, rgba(255,210,74,.12), transparent 70%); }
-  html.is-phone-web:not(#_):not(#__):not(#___) .fight-pair:has(> .fighter-row.expanded) > .fighter-row.expanded > .fighter-detail > .detail-grid { grid-row: auto !important; grid-template-rows: none !important; display: grid !important; grid-template-columns: minmax(0, 1fr) !important; }
-  html.is-phone-web:not(#_):not(#__):not(#___) .fight-pair:has(> .fighter-row.expanded) > .fighter-row.expanded > .fighter-detail > .detail-grid > * { margin-bottom: 10px !important; }
-  /* 2 the dial was stretched across both columns (857); full width it fits as is */
-  html.is-phone-web:not(#_):not(#__):not(#___) .fight-pair:has(> .fighter-row.expanded) > .fighter-row.expanded:first-child > .fighter-detail > .detail-grid > .sd-panel { width: auto !important; max-width: 100% !important; z-index: auto; }
+  html.is-phone-web:not(#_):not(#__):not(#___) .fight-pair:has(> .fighter-row.expanded) > .fighter-row.expanded:first-child > .fighter-detail::before { grid-row: 2; }
+  html.is-phone-web:not(#_):not(#__):not(#___) .fight-pair:has(> .fighter-row.expanded) > .fighter-row.expanded:last-child > .fighter-detail::before { grid-row: 6; color: #ffd24a; border-color: rgba(255,210,74,.24); background: linear-gradient(90deg, rgba(255,210,74,.14), rgba(9,13,26,.9) 70%); }
+  html.is-phone-web:not(#_):not(#__):not(#___) .fight-pair:has(> .fighter-row.expanded) > .fighter-row.expanded:first-child > .fighter-detail::before, html.is-phone-web:not(#_):not(#__):not(#___) .fight-pair:has(> .fighter-row.expanded) > .fighter-row.expanded:first-child > .fighter-detail > .detail-grid > .pe-panel { width: calc(200% + 30px) !important; max-width: none !important; margin-left: -6px !important; position: relative; z-index: 2; }
+  html.is-phone-web:not(#_):not(#__):not(#___) .fight-pair:has(> .fighter-row.expanded) > .fighter-row.expanded:last-child > .fighter-detail::before, html.is-phone-web:not(#_):not(#__):not(#___) .fight-pair:has(> .fighter-row.expanded) > .fighter-row.expanded:last-child > .fighter-detail > .detail-grid > .pe-panel:not(.sd-panel) { width: calc(200% + 30px) !important; max-width: none !important; margin-left: calc(-100% - 24px) !important; position: relative; z-index: 2; }
+  /* each fighter's head-to-head column sits on its own card again, from STAT HEAD-TO-HEAD down */
+  html.is-phone-web:not(#_):not(#__):not(#___) .fight-pair:has(> .fighter-row.expanded) > .fighter-row.expanded > .fighter-detail::after {
+    content: ''; grid-column: 1; grid-row: 10 / -1; order: -1; margin: -2px -6px 0;
+    border-radius: 16px; background: linear-gradient(180deg, rgba(15,22,41,.92), rgba(9,13,26,.92));
+    border: 1px solid rgba(94,229,224,.22); box-shadow: inset 0 1px 0 rgba(255,255,255,.05), 0 10px 24px -14px #000;
+  }
+  html.is-phone-web:not(#_):not(#__):not(#___) .fight-pair:has(> .fighter-row.expanded) > .fighter-row.expanded:last-child > .fighter-detail::after { border-color: rgba(255,210,74,.24); }
+  html.is-phone-web:not(#_):not(#__):not(#___) .fight-pair:has(> .fighter-row.expanded) > .fighter-row.expanded > .fighter-detail > .detail-grid > :not(.pe-panel):not(.detail-signal-bar) { position: relative; z-index: 1; }
   /* 3 ending table: nine columns sized to fit; the needs column gets its own line, or goes when no line is posted */
   html.is-phone-web:not(#_):not(#__):not(#___) .fight-pair:has(> .fighter-row.expanded) > .fighter-row.expanded .fpx-table { overflow-x: visible; }
   html.is-phone-web:not(#_):not(#__):not(#___) .fight-pair:has(> .fighter-row.expanded) > .fighter-row.expanded .fpx-row { grid-template-columns: minmax(0, 1fr) 30px repeat(4, 22px) repeat(2, 32px); column-gap: 3px; padding: 5px 6px; font-size: 10px; }
