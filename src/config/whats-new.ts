@@ -15,6 +15,7 @@ export interface WhatsNewEntry {
 }
 
 export const WHATS_NEW: WhatsNewEntry[] = [
+  { id: '1029', date: '2026-11-29', title: 'Line Shop on the phone: each column fits, and the next one peeks in', text: 'With ALL stats picked, Line Shop puts FP, SS and TD side by side and you swipe between them, but nothing showed that SS and TD were there, and on phones narrower than 393px the take chip at the end of each row was cut off. Each column now fits the screen with the edge of the next one showing beside it, and with one stat picked the column fills the width.', where: 'Phone site › Data › Line shop, with ALL stats' },
   { id: '1028', date: '2026-11-29', title: 'Parlay Lab on the phone: the title and description get room', text: 'Once a slip had two legs, the LEGS · HIT · EV readout squeezed the description into a column ten lines tall and cut the title to PA, and smaller phones cut the title even with an empty slip. Now the title, the description and the readout each get a row, and the header keeps one height as you add legs. A slip past six legs now says the apps take 6 at most instead of asking for one more.', where: 'Phone site › Parlay Lab, the title block at the top' },
   {
     id: '#626', date: '2026-11-29', title: 'Rule Scoreboard: each rule’s picks on the board',

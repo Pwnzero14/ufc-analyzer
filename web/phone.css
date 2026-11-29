@@ -5261,3 +5261,21 @@ html.is-phone-web :is(.bp-edge-suspect, .bpv-flag) > .lic { margin-right: 5px; }
     min-height: 25px; justify-content: space-evenly; gap: 6px; margin: 2px 0 0 !important;
   }
 }
+
+/* ═══ GLOW-UP 1029 · Line Shop on the phone: each stat column fits, and the next one peeks in (looks only) ═══
+   With ALL stats picked, the table shows the sticky fighter column and then FP, SS
+   and TD side by side, 200px each, so the phone shows one stat at a time and you
+   swipe for the rest. At 393px FP filled the space exactly, so nothing showed that
+   SS and TD were there. At 375px the take chip at the end of each FP cell was cut
+   (18px short), at 360px by 33px, at 320px by 73px. The stat columns now size to
+   the screen: about 28px narrower than the space beside the names, down to 150px,
+   so a whole column shows with the edge of the next one beside it. The last
+   column (or the only one, with one stat picked) fills the space instead, so the
+   table never ends short of the screen. The take chip's 74px minimum, there to
+   line the chips up on the laptop, is 44px here, which lets FP fit at 360px.
+   The laptop is unchanged. */
+@media (max-width: 700px) {
+  html.is-phone-web:not(#_) #lineShopModal .lineshop-table td.ls-stat-td { min-width: clamp(150px, calc(100cqw - 187px), 200px); }
+  html.is-phone-web:not(#_) #lineShopModal .lineshop-table td.ls-stat-td:last-child { min-width: max(150px, calc(100cqw - 159px)); }
+  html.is-phone-web:not(#_) #lineShopModal .lineshop-table .ls-take-mini { min-width: 44px; }
+}
