@@ -10303,7 +10303,7 @@ function sgpFinderSectionHtml(): string {
       <div class="synergy-pairs-subtitle">DraftKings same-game parlays whose legs win the same way, priced by playing both fighters through the same fights. Open a fight to play it out; type DraftKings' price to see the edge. Each slip shows how many of both fighters' own UFC fights fit it. ${fights.length} fights.</div>
       <div class="sgp-dk" id="sgpDkStatus">${dkProbeStatusHtml()}</div>
       <div id="sgpBest">${sgpBestHtml()}</div>
-      <div id="sgpGrade">${_sgpGradeHtml}</div>
+      <div id="sgpGrade">${sgpGradeCached()}</div>
       ${fights.map(x => sgpFightHtml(x)).join('')}
     </div>`;
 }
@@ -10708,6 +10708,10 @@ document.addEventListener('toggle', ev => {
   const d = ev.target as HTMLDetailsElement | null;
   if (d && d.classList?.contains('sgp-g-fold')) _sgpGradeListOpen = d.open;
 }, true);
+// The report card's HTML is cached for two minutes; put the fold back the way it was left.
+function sgpGradeCached(): string {
+  return _sgpGradeHtml.replace(/<details class="sgp-g-fold"( open)?>/, `<details class="sgp-g-fold"${_sgpGradeListOpen ? ' open' : ''}>`);
+}
 function sgpGradeFold(outs: string[], list: string): string {
   if (!outs.length) return '';
   const order = (o: string): number => o === 'hit' ? 0 : o === 'miss' ? 1 : o === 'pending' ? 2 : 3;
@@ -10743,7 +10747,7 @@ function sgpLegsText(r: SgpBookRow): string {
 function sgpGradeRefresh(force = false): void {
   const el = document.getElementById('sgpGrade');
   if (!el || _sgpGradeBusy) return;
-  if (!force && _sgpGradeHtml && Date.now() - _sgpGradeAt < 2 * 60 * 1000) { el.innerHTML = _sgpGradeHtml; return; }
+  if (!force && _sgpGradeHtml && Date.now() - _sgpGradeAt < 2 * 60 * 1000) { el.innerHTML = sgpGradeCached(); return; }
   _sgpGradeBusy = true;
   const done = (html: string): void => { _sgpGradeHtml = html; _sgpGradeAt = Date.now(); _sgpGradeBusy = false; const cur = document.getElementById('sgpGrade'); if (cur) cur.innerHTML = html; };
   void storageGet<Record<string, unknown>>([SGP_BOOK_KEY]).then(async (r) => {
