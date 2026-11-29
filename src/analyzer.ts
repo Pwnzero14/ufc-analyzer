@@ -45266,7 +45266,11 @@ function jumpToFighterCard(name: string): void {
       return;
     }
     if (!row.classList.contains('expanded')) toggleRow(row);
-    const y = row.getBoundingClientRect().top + window.scrollY - 150;
+    // GLOW-UP 1041: an open fight on the phone lays its row out as display:contents
+    // (no box of its own, so its rect is all zeros): measure the fighter's card instead.
+    let box = row.getBoundingClientRect();
+    if (!box.height) box = (row.querySelector<HTMLElement>(':scope > .fighter-main') || row).getBoundingClientRect();
+    const y = box.top + window.scrollY - 150;
     window.scrollTo({ top: y, behavior: 'smooth' });
     row.classList.remove('jump-flash');
     void row.offsetWidth; // restart animation if re-triggered

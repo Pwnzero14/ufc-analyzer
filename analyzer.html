@@ -61889,6 +61889,8 @@ html.is-phone-web:not(#_):not(#__) .fight-pair .fighter-main > .fighter-info > d
   html.is-phone-web:not(#_):not(#__):not(#___) .fight-pair:has(> .fighter-row.expanded) > .fighter-row.expanded .fpx-likes > .fpx-like > em { flex: 1 1 100%; }
   /* 5 decision history: chips wrap inside the panel instead of running off its edge */
   html.is-phone-web:not(#_):not(#__):not(#___) .fight-pair:has(> .fighter-row.expanded) > .fighter-row.expanded .fighter-detail :is(.fpx-dh, .fpx-dh *) { max-width: 100%; min-width: 0; }
+  /* the jump flash (Best Picks › fighter) lands on the card, since the row has no box here */
+  html.is-phone-web:not(#_):not(#__):not(#___) .fight-pair:has(> .fighter-row.expanded) > .fighter-row.expanded.jump-flash > .fighter-main { animation: jumpFlash 1.6s ease-out; }
 }
 </style>
 </head>
