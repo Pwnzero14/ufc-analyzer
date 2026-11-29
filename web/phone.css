@@ -5238,3 +5238,26 @@ html.is-phone-web :is(.bp-edge-suspect, .bpv-flag) > .lic { margin-right: 5px; }
 @media (max-width: 700px) {
   html.is-phone-web:not(#_) #fightNightModal .ies > .fn-add { min-height: 44px; padding: 0 22px; font-size: 12px; }
 }
+
+/* ═══ GLOW-UP 1028 · Parlay Lab title block on the phone: a row each (looks only) ═══
+   879 sat the slip readout beside the description. Once the slip has two legs the
+   readout (LEGS · HIT · EV) is 281px wide, so the description was squeezed into a
+   40px column ten lines tall and the title was cut to "PA". On 360 and 320px
+   phones the title was cut even with an empty slip, beside the leg count chip.
+   Now the title has the top row, the description runs the full width under it in
+   two balanced lines, and the readout is a full-width strip on its lit rule at
+   the bottom. The chip said what the readout says, so it stays for screen readers
+   only (the idle readout is aria-hidden). The strip keeps one height in every
+   state, so the legs below don't move when the second leg goes in. */
+@media (max-width: 700px) {
+  html.is-phone-web:not(#_):not(#__) .parlay-lab .parlay-lab-header { grid-template-columns: minmax(0, 1fr); }
+  html.is-phone-web:not(#_):not(#__) .parlay-lab .parlay-lab-subtitle { text-wrap: balance; }
+  html.is-phone-web:not(#_):not(#__) .parlay-lab .parlay-selected-chip {
+    position: absolute !important; width: 1px !important; height: 1px !important; margin: -1px !important; padding: 0 !important;
+    border: 0 !important; overflow: hidden !important; clip-path: inset(50%) !important; box-shadow: none !important;
+  }
+  html.is-phone-web:not(#_):not(#__) .parlay-lab .plh-readout {
+    grid-column: 1; grid-row: 3; justify-self: stretch; align-self: stretch;
+    min-height: 25px; justify-content: space-evenly; gap: 6px; margin: 2px 0 0 !important;
+  }
+}

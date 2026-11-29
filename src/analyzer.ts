@@ -23379,9 +23379,13 @@ function renderParlayLab(container: HTMLElement): void {
   // (DK SGP Finder). Show one line in the pool and skip the empty slip.
   const plPrepEmpty = preLinesMode && !availableLegs.length && !offBoardLegs.length && !selectedLegs.length;
   const hdrA = selectedLegs.length >= 2 ? analyzeSlipLegs(selectedLegs) : null;
+  // GLOW-UP 1028 — two or more legs with no price means no app's payout table goes
+  // that far, so the readout says so instead of "add one more" (the phone hides the
+  // leg count chip and leaves the readout as the slip's only visible count).
+  const plMaxLegs = Math.max(...Object.values(PICKEM_PAYOUTS).map(p => Math.max(...Object.keys(p.byLegs).map(Number))));
   const hdrReadout = `<div class="plh-readout" aria-hidden="${hdrA ? 'false' : 'true'}">${hdrA && hdrA.best
     ? `<span><i>LEGS</i><b>${hdrA.n}</b></span><span><i>HIT</i><b>~${hdrA.combined}%</b></span><span class="${hdrA.best.ev >= 0 ? 'pos' : 'neg'}"><i>EV</i><b>${hdrA.best.ev >= 0 ? '+' : ''}${hdrA.best.ev}%</b></span>`
-    : `<span class="idle"><i>SLIP</i><b>${selectedLegs.length ? `${selectedLegs.length} leg · add one more` : 'standing by'}</b></span>`}</div>`;
+    : `<span class="idle"><i>SLIP</i><b>${selectedLegs.length >= 2 ? `${selectedLegs.length} legs · apps take ${plMaxLegs} at most` : selectedLegs.length ? `${selectedLegs.length} leg · add one more` : 'standing by'}</b></span>`}</div>`;
   container.innerHTML = `<div class="parlay-lab${noDeltaCls}" style="--plr-mk:${plMarketFloor}px">
     <div class="parlay-lab-header">
       <div>
