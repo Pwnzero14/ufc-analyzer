@@ -15,6 +15,7 @@ export interface WhatsNewEntry {
 }
 
 export const WHATS_NEW: WhatsNewEntry[] = [
+  { id: '1026', date: '2026-11-29', title: 'Card Week on the phone: each job\'s DONE tag beside its name', text: 'On the phone, each job in Card Week put its DONE, RUNNING or NEEDS YOU tag at the right, halfway down the job, so the note under the job\'s name ran right up to it (weights v33 · 7d sat 2px from DONE) and had only the space left of the tag, so most notes took two lines. The tag now sits on the same row as the job\'s name, and the note runs under both at the full width, so most notes fit on one line.', where: 'Phone site › ⋯ More › Card Week' },
   { id: '1025', date: '2026-11-29', title: 'Laptop board: the tags under each name clear the portrait', text: 'On a laptop, the row of tags under a fighter\'s name (CHAOS, GOES LONG, OFF FORECAST and the like) started right under the record line, so when the name block was short it sat over the bottom of the fighter\'s portrait. At some window sizes CHAOS was hidden behind it completely. That happened for a fighter with no form dots yet, like a debut, and for every fighter while the stats were still loading. The row now starts just under the portrait. A fighter whose name block is already taller keeps the tags where they were.', where: 'Laptop › Board › each fighter card' },
   {
     id: '#623', date: '2026-11-28', title: 'Card grading: the board split into rule picks and the rest',
