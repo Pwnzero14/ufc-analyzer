@@ -61210,6 +61210,71 @@ html:not(#_):not(#__) body .parlay-lab .sgp-fight .sgp-fm.sgp-fm-none {
   #cardContainer.cc-calib .calib-diag-solo .calib-diag-card .calib-diag-badge { border-right: 0 !important; padding-right: 0 !important; font-size: 28px !important; }
   #cardContainer.cc-calib .calib-diag-solo .calib-diag-card .calib-diag-action { padding: 9px 0 0; border-left: 0; border-top: 1px solid color-mix(in srgb, var(--diag-color) 28%, transparent); }
 }
+
+/* ════════════════════════════════════════════════════════════════════════════
+   GLOW-UP 1031 · Archive scoreboards: full-width row lists, readable tiles,
+   a waiting plate, the stability verdict as a tile, the stability table on phones
+   ════════════════════════════════════════════════════════════════════════════ */
+/* 1 · Apex Unders + FP Target: rows use the whole width, two columns on a laptop */
+#cardContainer .best-picks-section:is([data-section-id="apex-unders"], [data-section-id="fp-target-score"]) .ssc-head > .ssc-col { flex: 1 1 150px; }
+#cardContainer .best-picks-section:is([data-section-id="apex-unders"], [data-section-id="fp-target-score"]) .ssc-list {
+  max-width: none; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 480px), 1fr)); gap: 6px 10px;
+}
+#cardContainer .best-picks-section:is([data-section-id="apex-unders"], [data-section-id="fp-target-score"]) .ssc-row {
+  grid-template-columns: 28px minmax(0, .9fr) minmax(0, 1.5fr) auto; column-gap: 12px; min-width: 0;
+}
+#cardContainer .best-picks-section:is([data-section-id="apex-unders"], [data-section-id="fp-target-score"]) .ssc-row > :nth-child(4) { display: none; }
+#cardContainer .best-picks-section:is([data-section-id="apex-unders"], [data-section-id="fp-target-score"]) .ssc-row > :is(.pos, .neg) { justify-self: end; }
+
+/* 2 · Reason Scorecard: the four tiles sit two by two so every label reads in full */
+html:not(.is-phone-web):not(#_) body .best-picks-section[data-section-id="reason-score"] .promo-top > .vsb-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+#cardContainer .best-picks-section[data-section-id="reason-score"] .vsb-tile span { white-space: normal; text-wrap: balance; line-height: 1.35; }
+
+/* 3 · Fight Night Estimate Scorecard before any live read: one waiting plate */
+#cardContainer .fn-wait {
+  display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 12px 16px;
+  padding: 14px 16px; border: 1px dashed rgba(86,195,255,.3); background: linear-gradient(90deg, rgba(86,195,255,.06), rgba(6,10,24,.4) 60%);
+}
+#cardContainer .fn-wait-dot { width: 9px; height: 9px; border-radius: 50%; background: var(--blue, #56c3ff); box-shadow: 0 0 10px rgba(86,195,255,.8); animation: fnWaitPulse 2.4s ease-in-out infinite; }
+@keyframes fnWaitPulse { 50% { opacity: .35; } }
+@media (prefers-reduced-motion: reduce) { #cardContainer .fn-wait-dot { animation: none; } }
+#cardContainer .fn-wait-copy { display: grid; gap: 4px; min-width: 0; }
+#cardContainer .fn-wait-copy b { font: 700 11px/1.2 'Orbitron', 'Space Grotesk', sans-serif; letter-spacing: .18em; color: var(--blue, #56c3ff); }
+#cardContainer .fn-wait-copy span { font: 500 12px/1.5 'Space Grotesk', sans-serif; color: var(--text2); max-width: 70ch; }
+#cardContainer .fn-wait-will { display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; max-width: 380px; }
+#cardContainer .fn-wait-will i { font: 600 9.5px/1 'JetBrains Mono', monospace; font-style: normal; letter-spacing: .12em; color: var(--text3); padding: 5px 8px; border: 1px solid rgba(125,145,190,.22); background: rgba(4,8,20,.5); white-space: nowrap; }
+@media (max-width: 820px) {
+  #cardContainer .fn-wait { grid-template-columns: auto minmax(0, 1fr); }
+  #cardContainer .fn-wait-will { grid-column: 1 / -1; justify-content: flex-start; max-width: none; }
+}
+
+/* 4 · Lean Stability: the verdict is a fourth tile with its reason in view */
+#cardContainer .best-picks-section[data-section-id="lean-stability"] .vsb-tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)) minmax(0, 1.5fr); gap: 10px; }
+#cardContainer .best-picks-section[data-section-id="lean-stability"] .vsb-tile { min-width: 0; }
+#cardContainer .vsb-tile.stab-t-verdict b { font-size: 15px; letter-spacing: .08em; line-height: 1.2; margin-top: 6px; color: var(--text); }
+#cardContainer .vsb-tile.stab-t-verdict em { font-family: 'Space Grotesk', sans-serif; font-size: 11.5px; line-height: 1.45; color: var(--text2); }
+#cardContainer .vsb-tile.stab-t-verdict.stab-v-same, #cardContainer .vsb-tile.stab-t-verdict.stab-v-few { box-shadow: inset 0 2px 0 var(--blue, #56c3ff), inset 0 0 0 1px rgba(86,195,255,.28); background: linear-gradient(160deg, rgba(86,195,255,.1), transparent 55%), rgba(7,11,24,.88); }
+#cardContainer .vsb-tile.stab-t-verdict.stab-v-worse { box-shadow: inset 0 2px 0 var(--red), inset 0 0 0 1px rgba(255,91,120,.3); background: linear-gradient(160deg, rgba(255,91,120,.1), transparent 55%), rgba(7,11,24,.88); }
+#cardContainer .vsb-tile.stab-t-verdict.stab-v-better { box-shadow: inset 0 2px 0 var(--green), inset 0 0 0 1px rgba(0,232,122,.28); background: linear-gradient(160deg, rgba(0,232,122,.1), transparent 55%), rgba(7,11,24,.88); }
+@media (max-width: 820px) {
+  #cardContainer .best-picks-section[data-section-id="lean-stability"] .vsb-tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  #cardContainer .best-picks-section[data-section-id="lean-stability"] .vsb-tile { padding: 9px 10px; }
+  #cardContainer .vsb-tile.stab-t-verdict { grid-column: 1 / -1; }
+  html:not(#_) body #cardContainer .best-picks-section[data-section-id="lean-stability"] .vsb-tiles { display: grid !important; grid-template-columns: repeat(3, minmax(0, 1fr)) !important; gap: 8px !important; }
+  html:not(#_) body #cardContainer .best-picks-section[data-section-id="lean-stability"] .vsb-tile { flex: none !important; min-width: 0 !important; }
+  html:not(#_) body #cardContainer .best-picks-section[data-section-id="lean-stability"] .vsb-tile span { white-space: normal; line-height: 1.3; letter-spacing: .12em; }
+  html:not(#_) body #cardContainer .best-picks-section[data-section-id="lean-stability"] .vsb-tile.stab-t-verdict { grid-column: 1 / -1 !important; }
+}
+
+/* 5 · Lean Stability table on a phone: all four columns fit, no sideways scroll */
+@media (max-width: 720px) {
+  #cardContainer .stab-table { min-width: 0; }
+  #cardContainer .stab-row { grid-template-columns: 46px repeat(3, minmax(0, 1fr)); column-gap: 6px; padding-left: 8px; padding-right: 8px; }
+  #cardContainer .stab-row.head > span { font-size: 9px; letter-spacing: .08em; line-height: 1.25; white-space: normal; }
+  #cardContainer .stab-row > span:not(:first-child) { display: flex; flex-direction: column; align-items: flex-end; gap: 1px; }
+  #cardContainer .stab-row.head > span:not(:first-child) { display: block; }
+  #cardContainer .stab-row i { margin-left: 0; }
+}
 </style>
 </head>
 <body>
