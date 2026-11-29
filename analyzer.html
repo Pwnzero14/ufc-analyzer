@@ -61275,6 +61275,117 @@ html:not(.is-phone-web):not(#_) body .best-picks-section[data-section-id="reason
   #cardContainer .stab-row.head > span:not(:first-child) { display: block; }
   #cardContainer .stab-row i { margin-left: 0; }
 }
+
+/* ════════════════════════════════════════════════════════════════════════
+   GLOW-UP 1032 · round 3 of the UI loop (looks only)
+   1 Second Opinion + Matchup Reads: one waiting note, not a dashed box per card
+   2 Calibration curve: breakeven tag in a label gutter, per-stat cells under their bars
+   3 Fight cards before lines: "not posted" line, PTD chip, phone lean waiting strip
+   4 Tape index tables fit the laptop width
+   5 Recalibration per-stat rows as one aligned grid on the laptop
+   ════════════════════════════════════════════════════════════════════════ */
+/* 1 */
+.rsb.mrs .rsb-strip:empty { display: none !important; }
+.mrs-wait-note {
+  display: flex; align-items: center; gap: 9px; margin-top: 10px; padding: 8px 12px;
+  border: 1px dashed rgba(92, 109, 146, 0.45); border-radius: 4px;
+  font: 700 10px/1.45 'JetBrains Mono', ui-monospace, monospace; letter-spacing: 0.08em; text-transform: uppercase;
+  color: var(--rsb-faint, #7d8aa8);
+}
+.mrs-wait-note > i { flex: none; width: 6px; height: 6px; transform: rotate(45deg); background: #56c3ff; box-shadow: 0 0 8px rgba(86, 195, 255, 0.7); }
+html.is-phone-web:not(#_) body .best-picks-section[data-section-id="second-opinion"] .mrs-item .rsb-status { display: none !important; }
+html.is-phone-web:not(#_) body .best-picks-section[data-section-id="second-opinion"] .mrs-item .rsb-title { white-space: normal !important; overflow: visible !important; text-overflow: clip !important; }
+/* 2 */
+#cardContainer.cc-calib .calib-rng-hi { font-style: normal; }
+#cardContainer.cc-calib .calib-axis .calib-be::after { content: none !important; }
+html.is-phone-web:not(#_) body #cardContainer .calib-axis { display: none !important; }
+html.is-phone-web:not(#_) body #cardContainer .calib-col .calib-rng-hi { display: block; }
+html.is-phone-web:not(#_) body #cardContainer .calib-curve-row { align-items: flex-start !important; }
+html:not(.is-phone-web) #cardContainer.cc-calib .calib-curve-row > .calib-col > div:nth-child(1) { height: 14px; line-height: 14px; }
+html:not(.is-phone-web) #cardContainer.cc-calib .calib-curve-row > .calib-col > div:nth-child(3) { height: 20px; line-height: 20px; }
+html:not(.is-phone-web) #cardContainer.cc-calib .calib-curve-row > .calib-col > div:nth-child(4),
+html:not(.is-phone-web) #cardContainer.cc-calib .calib-curve-row > .calib-col > div:nth-child(5) { height: 14px; line-height: 14px; box-sizing: content-box; }
+html:not(.is-phone-web) #cardContainer.cc-calib .calib-axis { flex: 0 0 132px; display: flex; flex-direction: column; align-items: stretch; gap: 2px; }
+html:not(.is-phone-web) #cardContainer.cc-calib .calib-axis > div:not(.calib-col-plot) {
+  font: 700 10px/14px 'JetBrains Mono', monospace !important; letter-spacing: 0.18em !important; color: var(--text3) !important;
+  text-align: right; padding-right: 12px; margin-top: 0;
+}
+html:not(.is-phone-web) #cardContainer.cc-calib .calib-axis > div:nth-child(3) { line-height: 20px !important; margin-top: 6px; }
+html:not(.is-phone-web) #cardContainer.cc-calib .calib-axis .calib-be { left: 0; right: -5px; }
+html:not(.is-phone-web) #cardContainer.cc-calib .calib-axis-be {
+  position: absolute; right: 10px; transform: translateY(50%); z-index: 4;
+  display: flex; flex-direction: column; align-items: flex-end; gap: 3px; padding: 4px 8px;
+  background: #0c111d; border: 1px solid rgba(248, 198, 74, 0.5);
+  clip-path: polygon(0 0, calc(100% - 6px) 0, 100% 6px, 100% 100%, 0 100%);
+  box-shadow: 0 0 12px rgba(248, 198, 74, 0.18);
+}
+html:not(.is-phone-web) #cardContainer.cc-calib .calib-axis-be b { font: 700 9px/1 'Orbitron', sans-serif; letter-spacing: 0.16em; color: var(--gold); }
+html:not(.is-phone-web) #cardContainer.cc-calib .calib-axis-be em { font: 700 11px/1 'JetBrains Mono', monospace; font-style: normal; color: #fff; }
+html:not(.is-phone-web) #cardContainer.cc-calib .cps { max-width: none !important; padding-left: 0 !important; padding-right: 0 !important; }
+html:not(.is-phone-web) #cardContainer.cc-calib .cps > div:first-child { padding-left: 4px; }
+html:not(.is-phone-web) #cardContainer.cc-calib .cps-row { display: grid !important; grid-template-columns: 30px 102px minmax(0, 1fr); gap: 0 !important; align-items: center; }
+html:not(.is-phone-web) #cardContainer.cc-calib .cps-row > .cps-stat { grid-column: 1; grid-row: 1; padding-left: 4px; }
+html:not(.is-phone-web) #cardContainer.cc-calib .cps-row > .cps-rate { grid-column: 2; grid-row: 1; min-width: 0 !important; text-align: right; padding-right: 12px; }
+html:not(.is-phone-web) #cardContainer.cc-calib .cps-row > .cps-dots { grid-column: 3; grid-row: 1; margin-left: 3px; }
+/* 3 */
+.stat-row-val.is-noline { font: 600 10px/1.4 'JetBrains Mono', monospace !important; letter-spacing: 0.12em !important; text-transform: uppercase; color: var(--text3) !important; }
+html:not(#_):not(#__) body .stat-delta-block.is-noline {
+  background: transparent !important; border: 0 !important; box-shadow: none !important; clip-path: none !important;
+  padding: 0 !important; margin-top: 6px !important; justify-content: flex-start !important; min-height: 0 !important;
+}
+html:not(#_):not(#__) body .stat-delta-block.is-noline .stat-delta-val { display: none !important; }
+html.is-phone-web:not(#_):not(#__) body .stat-delta-block.is-noline { grid-column: 1 / -1 !important; grid-row: auto !important; }
+html:not(#_):not(#__) body .stat-delta-block.is-noline .stat-delta-td {
+  display: inline-flex; padding: 3px 7px; border: 1px solid rgba(125, 145, 190, 0.28); border-radius: 0;
+  clip-path: polygon(0 0, calc(100% - 5px) 0, 100% 5px, 100% 100%, 0 100%);
+  background: rgba(20, 28, 48, 0.6); color: var(--text2) !important; opacity: 1 !important;
+}
+html.is-phone-web:not(#_):not(#__) body .lean-cell > .lean-badge.lean-none[title="Waiting on lines"] {
+  font-size: 0 !important; min-height: 0 !important; height: auto !important; padding: 8px 12px !important;
+  display: flex !important; align-items: center; justify-content: center;
+  background: transparent !important; border: 1px dashed rgba(125, 145, 190, 0.32) !important; box-shadow: none !important;
+}
+html.is-phone-web:not(#_):not(#__) body .lean-cell > .lean-badge.lean-none[title="Waiting on lines"]::before {
+  content: "NO LEAN YET"; font: 700 10px/1.2 'JetBrains Mono', monospace; letter-spacing: 0.14em; color: var(--text3);
+}
+/* 4 */
+@media (min-width: 1100px) {
+  html:not(.is-phone-web) .tix-opp:not(.tix-n) { min-width: 170px; }
+  html:not(.is-phone-web) .tix-opp:not(.tix-n) small { max-width: 196px; }
+  html:not(.is-phone-web) .tix-res { min-width: 0; }
+  html:not(.is-phone-web) .tix-res small { max-width: 132px; }
+  html:not(.is-phone-web) .tix-table tbody td { padding-left: 7px; padding-right: 7px; }
+  html:not(.is-phone-web) .tix-table tbody td.tix-opp:first-child { padding-left: 14px !important; }
+  html:not(.is-phone-web) .tix-n { font-size: 14px; }
+}
+/* 5 */
+html.is-phone-web:not(#_):not(#__):not(#___) #cardContainer .calib-recal-after.prs-row > .prs-gap, html.is-phone-web:not(#_):not(#__):not(#___) #cardContainer .calib-recal-after.prs-row.prs-head { display: none !important; }
+html:not(.is-phone-web) #cardContainer .calib-recal-table ~ .calib-recal-after.prs-row {
+  display: grid !important; grid-template-columns: 56px; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr);
+  gap: 6px; align-items: stretch; margin-top: 6px !important; padding: 6px 10px !important;
+}
+html:not(.is-phone-web) #cardContainer .calib-recal-table ~ .calib-recal-after.prs-head {
+  background: transparent !important; border-color: transparent !important; padding-top: 2px !important; padding-bottom: 0 !important; margin-top: 12px !important;
+}
+html:not(.is-phone-web) #cardContainer .calib-recal-after.prs-head > span {
+  font: 600 10px/1.2 'JetBrains Mono', monospace; letter-spacing: 0.06em; color: var(--text3); text-align: center;
+}
+html:not(.is-phone-web) #cardContainer .calib-recal-after.prs-head > .prs-k { text-align: left; letter-spacing: 0.16em; }
+html:not(.is-phone-web) #cardContainer .calib-recal-after.prs-row > .prs-k { align-self: center; margin: 0 !important; font: 700 11px/1 'Orbitron', sans-serif !important; letter-spacing: 0.08em; }
+html:not(.is-phone-web) #cardContainer .calib-recal-after .prs-colon,
+html:not(.is-phone-web) #cardContainer .calib-recal-after.prs-row:not(.prs-head) .prs-r { display: none; }
+html:not(.is-phone-web) #cardContainer .calib-recal-table ~ .calib-recal-after.prs-row > .prs-chip {
+  display: flex !important; align-items: baseline; justify-content: center; gap: 5px; padding: 5px 4px !important;
+  border-radius: 0 !important; border: 1px solid rgba(125, 145, 190, 0.1) !important; border-bottom: 2px solid var(--prs-c) !important;
+  background: linear-gradient(180deg, rgba(20, 28, 52, 0.7), color-mix(in srgb, var(--prs-c) 10%, transparent)) !important;
+  transform: none !important;
+}
+html:not(.is-phone-web) #cardContainer .calib-recal-after .prs-chip .prs-v { font: 700 13px/1 'Space Grotesk', sans-serif !important; font-variant-numeric: tabular-nums; }
+html:not(.is-phone-web) #cardContainer .calib-recal-after .prs-chip .prs-d { font: 600 10px/1 'JetBrains Mono', monospace; opacity: 0.85; }
+html:not(.is-phone-web) #cardContainer .calib-recal-after .prs-gap {
+  display: flex; align-items: center; justify-content: center; color: var(--text3); opacity: 0.5;
+  border: 1px dashed rgba(125, 145, 190, 0.18);
+}
 </style>
 </head>
 <body>
