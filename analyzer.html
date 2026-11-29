@@ -61795,6 +61795,44 @@ html.is-phone-web:not(#_):not(#__) .spine-scan .sc-pair:first-child { border-lef
 html.is-phone-web:not(#_):not(#__) .spine-scan .sc-pair > i { grid-column: 1 / -1; grid-row: 1; justify-self: center; font-size: 9px; letter-spacing: .14em; }
 html.is-phone-web:not(#_):not(#__) .spine-scan .sc-pair > .sc-a { grid-column: 1; grid-row: 2; justify-self: end; padding-right: 5px; border-right: 1px solid rgba(135, 150, 184, .28); line-height: 1; }
 html.is-phone-web:not(#_):not(#__) .spine-scan .sc-pair > .sc-b { grid-column: 2; grid-row: 2; justify-self: start; padding-left: 5px; line-height: 1; }
+/* ════════════════════════════════════════════════════════════════════════
+   GLOW-UP 1040 · round 11 of the UI loop (looks only)
+   1 Dossier chart rows get headroom · 2 Dossier empty panels share a row · 3 Dossier tape as a stat strip
+   4 phone Name Fixes in two lines · 5 phone age chip on the form row
+   ════════════════════════════════════════════════════════════════════════ */
+/* 1 */
+html:not(.is-phone-web):not(#_) #dossierBody .ds-trend { padding: 20px 0 8px; }
+html:not(.is-phone-web):not(#_) #dossierBody .ds-trend:first-of-type { padding-top: 14px; }
+html:not(.is-phone-web):not(#_) #dossierBody .ds-trend > .ds-th { align-self: center; }
+/* 2 */
+@media (min-width: 900px) {
+  html:not(.is-phone-web):not(#_) #dossierBody { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  html:not(.is-phone-web):not(#_) #dossierBody > * { grid-column: 1 / -1; }
+  html:not(.is-phone-web):not(#_) #dossierBody > .ds-sec:has(> .tape-none):has(+ .ds-sec > .tape-none),
+  html:not(.is-phone-web):not(#_) #dossierBody > .ds-sec:has(> .tape-none) + .ds-sec:has(> .tape-none) { grid-column: auto; display: flex; flex-direction: column; }
+  html:not(.is-phone-web):not(#_) #dossierBody > .ds-sec:has(> .tape-none) + .ds-sec:has(> .tape-none) > .tape-none,
+  html:not(.is-phone-web):not(#_) #dossierBody > .ds-sec:has(> .tape-none):has(+ .ds-sec > .tape-none) > .tape-none { flex: 1 1 auto; }
+}
+/* 3 */
+@media (min-width: 900px) {
+  html:not(.is-phone-web):not(#_) #dossierBody > .ds-sec > .tape-side { max-width: none; padding: 10px 12px 4px; }
+  html:not(.is-phone-web):not(#_) #dossierBody > .ds-sec > .tape-side > .tape-sum { grid-auto-flow: column; grid-template-rows: none; grid-template-columns: 70px; grid-auto-columns: minmax(0, 1fr); gap: 0; margin-top: 4px; }
+  html:not(.is-phone-web):not(#_) #dossierBody > .ds-sec > .tape-side .tape-sr { grid-template-columns: none; grid-template-rows: 28px auto auto; gap: 7px; align-items: center; justify-items: center; text-align: center; padding: 8px 6px 10px; border-left: 1px solid rgba(86,195,255,.10); }
+  html:not(.is-phone-web):not(#_) #dossierBody > .ds-sec > .tape-side .tape-sr.tape-sh { justify-items: start; border-left: 0; padding-left: 0; }
+  html:not(.is-phone-web):not(#_) #dossierBody > .ds-sec > .tape-side .tape-sr > span { font-size: 10px; letter-spacing: .06em; text-transform: uppercase; line-height: 1.3; align-self: end; }
+  html:not(.is-phone-web):not(#_) #dossierBody > .ds-sec > .tape-side .tape-sr:not(.tape-sh) > b { font-size: 16px; font-weight: 700; text-align: center; }
+  html:not(.is-phone-web):not(#_) #dossierBody > .ds-sec > .tape-side .tape-sr:not(.tape-sh) > i { font-size: 13px; text-align: center; min-height: 1em; }
+  html:not(.is-phone-web):not(#_) #dossierBody > .ds-sec > .tape-side .tape-sr:not(.tape-sh) > i:empty::before { content: "·"; color: var(--text3); }
+  html:not(.is-phone-web):not(#_) #dossierBody > .ds-sec > .tape-side .tape-sr.tape-sh > :is(b, i) { text-align: left; }
+}
+/* 4 */
+html.is-phone-web:not(#_):not(#__) .nf-row:not(.nf-split) > .nf-names { display: grid; grid-template-columns: 16px minmax(0, 1fr); gap: 3px 4px; align-items: baseline; flex: 1 1 0; }
+html.is-phone-web:not(#_):not(#__) .nf-row:not(.nf-split) > .nf-names > b:first-child { grid-column: 1 / -1; color: var(--text2); font-weight: 500; }
+html.is-phone-web:not(#_):not(#__) .nf-row:not(.nf-split) > .nf-names > i { grid-column: 1; }
+html.is-phone-web:not(#_):not(#__) .nf-row:not(.nf-split) > .nf-names > i + b { grid-column: 2; }
+/* 5 */
+html.is-phone-web:not(#_):not(#__) .fight-pair .fighter-main > .fighter-info > div > .form-dots:has(+ .fr-age) { grid-row: 3; justify-self: start; gap: 2px !important; max-width: calc(100% - 38px); }
+html.is-phone-web:not(#_):not(#__) .fight-pair .fighter-main > .fighter-info > div > .form-dots + .fr-age { grid-row: 3; justify-self: end; align-self: center; }
 </style>
 </head>
 <body>
