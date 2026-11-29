@@ -61860,6 +61860,11 @@ html.is-phone-web:not(#_):not(#__) .fight-pair .fighter-main > .fighter-info > d
   }
   html.is-phone-web:not(#_):not(#__):not(#___) .fight-pair:has(> .fighter-row.expanded) > .fighter-row.expanded:first-child > .fighter-detail { grid-row: 7 !important; }
   html.is-phone-web:not(#_):not(#__):not(#___) .fight-pair:has(> .fighter-row.expanded) > .fighter-row.expanded:last-child > .fighter-detail { grid-row: 8 !important; border-color: rgba(255,210,74,.24); }
+  /* 1043 fix: with the Fight Hub open (.fp-open) it takes row 2, so everything starts a row lower
+     (phone.css 2935 does the same for the rows); sharing row 2 stretched the sticky hub over the screen */
+  html.is-phone-web:not(#_):not(#__):not(#___) .fight-pair.fp-open:has(> .fighter-row.expanded) > .fighter-row.expanded > .fighter-main { grid-row: 3 / span 5 !important; }
+  html.is-phone-web:not(#_):not(#__):not(#___) .fight-pair.fp-open:has(> .fighter-row.expanded) > .fighter-row.expanded:first-child > .fighter-detail { grid-row: 8 !important; }
+  html.is-phone-web:not(#_):not(#__):not(#___) .fight-pair.fp-open:has(> .fighter-row.expanded) > .fighter-row.expanded:last-child > .fighter-detail { grid-row: 9 !important; }
   html.is-phone-web:not(#_):not(#__):not(#___) .fight-pair:has(> .fighter-row.expanded) > .fighter-row.expanded > .fighter-detail::before {
     content: attr(data-who); display: flex; align-items: center; gap: 8px; margin: 0 -10px 10px; padding: 11px 14px 10px;
     font: 800 13px/1.1 'Orbitron', 'Space Grotesk', sans-serif; letter-spacing: .08em; text-transform: uppercase; color: #5ee5e0;
