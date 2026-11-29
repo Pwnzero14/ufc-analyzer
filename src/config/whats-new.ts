@@ -15,6 +15,7 @@ export interface WhatsNewEntry {
 }
 
 export const WHATS_NEW: WhatsNewEntry[] = [
+  { id: '1028', date: '2026-11-29', title: 'Parlay Lab on the phone: the title and description get room', text: 'Once a slip had two legs, the LEGS · HIT · EV readout squeezed the description into a column ten lines tall and cut the title to PA, and smaller phones cut the title even with an empty slip. Now the title, the description and the readout each get a row, and the header keeps one height as you add legs. A slip past six legs now says the apps take 6 at most instead of asking for one more.', where: 'Phone site › Parlay Lab, the title block at the top' },
   {
     id: '#626', date: '2026-11-29', title: 'Rule Scoreboard: each rule’s picks on the board',
     text: 'A flip rule’s record on the Rule Scoreboard counts every leg it flipped, but only some of those legs made the Best Picks board. Each flip rule’s card now has an ON THE BOARD row: the record of the board picks the rule made, on each card’s last board saved before the fights and graded at the board’s line, beside how the rest of the board did on those same cards. A rule whose flips have not reached the board yet shows a dash. The brain’s season table counts these picks the same way.',
