@@ -12,6 +12,7 @@
 // Pure: no storage, no DOM.
 
 import { chalStatLabel } from './challenger-base.js';
+import { fnNormName } from './fight-night.js';
 import { RULE_SWITCH_MIN_LEGS, RULE_SWITCH_ON_AT } from './rule-switch.js';
 
 export const RULE_BOARD_KEY = 'rule_board_v1';
@@ -198,4 +199,94 @@ export function ruleChip(e: RuleBoardEntry): RuleChip {
   if (warn) tip.push(`Needs a look: ${flags.join(', ')}.`);
   tip.push('Display only: the pick keeps its side.');
   return { text, tip: tip.join(' '), tone: e.status, warn };
+}
+
+// ── A RULE'S PICKS ON THE BOARD ─────────────────────────────────────────────
+// The Rule Scoreboard grades every lean a rule flipped, but his bets come from the Best
+// Picks board, so each rule's card also says how the board picks it made did, beside the
+// rest of the board on the same cards (Archive › Rule Scoreboard › ON THE BOARD). A board
+// pick is a rule's when that fighter and stat's newest pre-card read carries the rule and
+// sits on the side the board showed, the same test the morning-after recap marks its
+// board rows with, so the counts match the brain's season table. Display only.
+
+/** The stats the flip rules flip, as the Rule Scoreboard reads them. */
+export const RULE_FLIP_STATS: ReadonlySet<string> = new Set(['fp', 'ss', 'td', 'ss_r1']);
+
+type SnapLean = { lean?: unknown; line?: unknown; rule?: unknown } | null | undefined;
+type LeanSnap = { capturedAt?: unknown; picks?: Array<{ fighter?: unknown; leans?: Record<string, SnapLean> } | null> };
+
+/** Which flip rule made each pick it could have made on one card, keyed
+ *  `fighter|stat|side`: one read per fighter and stat, from the newest snapshot that has
+ *  it (the card's pre-card lean snapshots), and only while that read carries the rule. */
+export function ruleMadeKeys(cardSnaps: readonly unknown[]): Map<string, string> {
+  const snaps = (cardSnaps.filter(s => s && typeof s === 'object') as LeanSnap[])
+    .slice().sort((a, b) => String(b.capturedAt || '').localeCompare(String(a.capturedAt || '')));
+  const out = new Map<string, string>();
+  const read = new Set<string>();
+  for (const s of snaps) for (const p of s.picks || []) {
+    const who = fnNormName(String(p?.fighter ?? ''));
+    if (!who) continue;
+    for (const [stat, l] of Object.entries(p?.leans || {})) {
+      if (!RULE_FLIP_STATS.has(stat) || read.has(`${who}|${stat}`)) continue;
+      read.add(`${who}|${stat}`);
+      if (!l || (l.lean !== 'over' && l.lean !== 'under') || !Number.isFinite(Number(l.line))) continue;
+      if (typeof l.rule === 'string' && l.rule) out.set(`${who}|${stat}|${l.lean}`, l.rule);
+    }
+  }
+  return out;
+}
+
+export interface RuleBoardPicks {
+  /** The board picks it made, graded. */
+  h: number; n: number;
+  /** The cards they were on. */
+  cards: number;
+  /** Every other graded board pick on those cards, none of them a rule's. */
+  rest: { h: number; n: number };
+}
+/** Grades one pick on its card: true hit, false miss, null not settled (or a push). */
+export type RuleLegGrade = (ek: string, fighter: string, stat: string, platform: string, side: string, line: number) => boolean | null;
+
+/** Each flip rule's picks on the Best Picks board over every card: on each card's last
+ *  saved board (the newest `date`; pass the saves from before each card), the picks a rule
+ *  made (ruleMadeKeys on that card's lean snapshots), graded at the board's line, and the
+ *  board's other picks on the cards where it made one. */
+export function ruleBoardPicks(boardSnaps: unknown, leanSnaps: unknown, keyOf: (event: string) => string, grade: RuleLegGrade): Map<string, RuleBoardPicks> {
+  const list = (x: unknown): Array<Record<string, any>> => (Array.isArray(x) ? x.filter(s => s && typeof s === 'object') : []);
+  const boards = new Map<string, Record<string, any>>();
+  for (const s of list(boardSnaps)) {
+    const ek = keyOf(String(s.event || ''));
+    if (!ek || !Array.isArray(s.picks)) continue;
+    const cur = boards.get(ek);
+    if (!cur || String(s.date || '').localeCompare(String(cur.date || '')) > 0) boards.set(ek, s);
+  }
+  const leans = new Map<string, unknown[]>();
+  for (const s of list(leanSnaps)) {
+    const ek = keyOf(String(s.event || ''));
+    if (ek) (leans.get(ek) ?? leans.set(ek, []).get(ek)!).push(s);
+  }
+  const out = new Map<string, RuleBoardPicks>();
+  for (const [ek, b] of boards) {
+    const made = ruleMadeKeys(leans.get(ek) ?? []);
+    if (!made.size) continue;
+    const graded: Array<{ rule: string | null; hit: boolean }> = [];
+    for (const p of b.picks as Array<Record<string, any> | null>) {
+      if (!p || (p.lean !== 'over' && p.lean !== 'under')) continue;
+      const stat = String(p.source || 'fp');
+      const line = p.line == null || p.line === '' ? NaN : Number(p.line);
+      const hit = grade(ek, String(p.fighter || ''), stat, String(p.platform || '').toLowerCase(), p.lean, line);
+      if (hit == null) continue;
+      graded.push({ rule: made.get(`${fnNormName(String(p.fighter || ''))}|${stat}|${p.lean}`) ?? null, hit });
+    }
+    const rest = graded.filter(g => !g.rule);
+    const restH = rest.filter(g => g.hit).length;
+    for (const id of new Set(graded.map(g => g.rule).filter((r): r is string => !!r))) {
+      const mine = graded.filter(g => g.rule === id);
+      const e = out.get(id) ?? { h: 0, n: 0, cards: 0, rest: { h: 0, n: 0 } };
+      e.h += mine.filter(g => g.hit).length; e.n += mine.length; e.cards++;
+      e.rest.h += restH; e.rest.n += rest.length;
+      out.set(id, e);
+    }
+  }
+  return out;
 }

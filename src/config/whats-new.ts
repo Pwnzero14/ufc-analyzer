@@ -15,6 +15,12 @@ export interface WhatsNewEntry {
 }
 
 export const WHATS_NEW: WhatsNewEntry[] = [
+  {
+    id: '#626', date: '2026-11-29', title: 'Rule Scoreboard: each rule’s picks on the board',
+    text: 'A flip rule’s record on the Rule Scoreboard counts every leg it flipped, but only some of those legs made the Best Picks board. Each flip rule’s card now has an ON THE BOARD row: the record of the board picks the rule made, on each card’s last board saved before the fights and graded at the board’s line, beside how the rest of the board did on those same cards. A rule whose flips have not reached the board yet shows a dash. The brain’s season table counts these picks the same way.',
+    where: 'Archive › Rule Scoreboard',
+    open: '.tab-btn[data-view="archive"]',
+  },
   { id: '1027', date: '2026-11-29', title: 'Fight night with no bets: an ADD BET button right there', text: 'When the card has no bets yet, Fight night said to add one with + Add bet, but that button lives in ⋯ More on the laptop and in Data on the phone. The note now ends with an ADD BET button that opens Add bet on top of Fight night, and a bet you save there shows up in Fight night straight away.', where: 'Fight night (laptop ⋯ More, the phone\'s Live tab), before the card has any bets' },
   { id: '1026', date: '2026-11-29', title: 'Card Week on the phone: each job\'s DONE tag beside its name', text: 'On the phone, each job in Card Week put its DONE, RUNNING or NEEDS YOU tag at the right, halfway down the job, so the note under the job\'s name ran right up to it (weights v33 · 7d sat 2px from DONE) and had only the space left of the tag, so most notes took two lines. The tag now sits on the same row as the job\'s name, and the note runs under both at the full width, so most notes fit on one line.', where: 'Phone site › ⋯ More › Card Week' },
   { id: '1025', date: '2026-11-29', title: 'Laptop board: the tags under each name clear the portrait', text: 'On a laptop, the row of tags under a fighter\'s name (CHAOS, GOES LONG, OFF FORECAST and the like) started right under the record line, so when the name block was short it sat over the bottom of the fighter\'s portrait. At some window sizes CHAOS was hidden behind it completely. That happened for a fighter with no form dots yet, like a debut, and for every fighter while the stats were still loading. The row now starts just under the portrait. A fighter whose name block is already taller keeps the tags where they were.', where: 'Laptop › Board › each fighter card' },

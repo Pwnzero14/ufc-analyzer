@@ -124,6 +124,7 @@ import type { RuleSwitchRow } from './services/rule-switch.js';
 import { RULE_BOARD_KEY, RULE_MIN_LEGS, RULE_STATUS_LABEL, ruleStatus, ruleCardRecs, ruleBoardStore, ruleBoardSame } from './services/rule-board.js';
 import type { RuleBoardEntry, RuleBoardStore } from './services/rule-board.js';
 import { ruleChip } from './services/rule-board.js'; // the live record on a flipped pick
+import { ruleBoardPicks } from './services/rule-board.js'; // a rule's picks on the board
 import type { VmLeg, VmModelLeg, VmCell, VmVerdict } from './services/vs-model.js';
 import type { WeighIns, WeighFighter } from './services/weigh-ins.js';
 import { lineBreakdownHtml } from './services/line-breakdown.js';
@@ -27612,6 +27613,7 @@ function ruleScoreboardHtml(
   rowsForEvent: (key: string) => PropArchiveRecord[],
   keyOf: (event: string) => string,
   switchState: RuleSwitchState | null = null,
+  boardSnaps: unknown = [],
 ): { html: string; summary: string } {
   const { gradeLeg, cardDate } = makeLegGrader(rowsForEvent);
   // The same-side base the Challengers use, each card, stat and side graded once.
@@ -27619,6 +27621,8 @@ function ruleScoreboardHtml(
 
   // One read per fighter and stat per card: the newest snapshot that has it.
   const graded = snapshotStatLeans(snapshots, rowsForEvent, keyOf);
+  // Each rule's picks on the board (each card's last pre-card save), and the rest of it.
+  const onBoard = ruleBoardPicks(boardSnaps, snapshots, keyOf, gradeLeg);
 
   // Placed parlay legs, for v63. A voided slip never ran.
   const parlayLegs: Array<RuleLeg & { version: number | null }> = [];
@@ -27682,6 +27686,15 @@ function ruleScoreboardHtml(
     const baseRow = base && r.stat
       ? sameSideRowHtml(base, L.n, 'flipped legs', `How simply taking the ${side} did on the same stat and cards: every posted ${STAT_LABEL[r.stat] || r.stat.toUpperCase()} line on each card it flipped legs on, graded at that line, with each of its ${base.legs} flipped legs counting its own card. Better means its flips picked better legs than taking the ${side} on every line; level means it rides a side that did as well across the board.`)
       : '';
+    // The picks it made that the board showed, beside the board's other picks on those cards.
+    const ob = flipRule ? onBoard.get(r.id) : undefined;
+    const boardRow = flipRule && (L.n || ob)
+      ? `<div class="rsb-row rsb-board" title="The Best Picks picks this rule made: on each card's last board saved before the card, a pick whose lean the rule flipped to the side the board showed, graded at the board's line. The rest of the board is every other graded pick on those cards that no rule made. The brain's season table counts them the same way.">
+          <span class="rsb-k">ON THE BOARD</span>
+          <span class="rsb-v">${ob ? `<b class="is-live">${pct(ob.h, ob.n)}%</b> <em>${ob.h}/${ob.n} · ${ob.cards} card${ob.cards === 1 ? '' : 's'}</em>` : '—'}</span>
+          <span class="rsb-note">${ob ? (ob.rest.n ? `the rest of the board hit ${pct(ob.rest.h, ob.rest.n)}% (${ob.rest.h}/${ob.rest.n}) on those cards` : 'no other pick on those cards has settled') : 'none of its flipped legs has been on the board yet'}</span>
+        </div>`
+      : '';
     const offDate = sw?.changedAt ? shortDate(sw.changedAt.slice(0, 10)) : '';
     const verdict = status === 'off'
       ? `Switched itself off${offDate ? ` ${offDate}` : ''}: the ${side} hit ${sw!.h} of ${sw!.n} on its last ${sw!.cards} cards, no better than the side it replaced. Leans keep their own side; it is still graded and switches back on at ${RULE_SWITCH_ON_AT}%+.`
@@ -27742,6 +27755,7 @@ function ruleScoreboardHtml(
           <div class="rsb-row"><span class="rsb-k">PROMISED</span><span class="rsb-v"><b class="is-gold">${r.promise}%</b></span><span class="rsb-note">${r.promiseNote}</span></div>
           ${statRow}
           ${baseRow}
+          ${boardRow}
           ${flipRule ? (() => {
             const w = ruleWindow(live);
             // v99: short of 20 legs, the window is every card the rule has fired on, so
@@ -32449,7 +32463,8 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
     const placed = raw && typeof raw === 'object' && !Array.isArray(raw) ? (raw as Record<string, PlacedParlay[]>) : {};
     // 834: one bad rule entry (v93-v95 had no replay numbers) threw here and left
     // My Bets and the Archive on loading skeletons; a section failing now drops only itself.
-    try { return ruleScoreboardHtml(aiSnapshots, placed, rowsForEvent, eventDedupeKey, switchState); }
+    const boardSnaps = preCardSnaps(result[STORAGE_BEST_PICKS_SNAPSHOT_KEY], eventDedupeKey, snapCardDays);
+    try { return ruleScoreboardHtml(aiSnapshots, placed, rowsForEvent, eventDedupeKey, switchState, boardSnaps); }
     catch (e) { console.warn('[rule scoreboard]', e); return { html: '', summary: '' }; }
   })();
   // GLOW-UP 552e — ideas tested live, next to the shipped rules.
