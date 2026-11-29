@@ -61752,6 +61752,49 @@ html.is-phone-web:not(#_):not(#__) body .apl > .apl-tile > .apl-v { font-size: 1
 html.is-phone-web:not(#_):not(#__) body .apl > .apl-tile > :is(.apl-spark, .apl-fill) { grid-column: 1; grid-row: 4; width: 100%; height: 18px; margin-top: 4px; }
 html.is-phone-web:not(#_):not(#__) body .apl > .apl-tile > .apl-fill { height: 5px; margin-top: 8px; align-self: end; }
 html.is-phone-web:not(#_):not(#__) body .apl > .apl-tile > .apl-s { gap: 4px; }
+/* ════════════════════════════════════════════════════════════════════════
+   GLOW-UP 1039 · round 10 of the UI loop (looks only)
+   1 opponent bar fills its row · 2 empty lean tile says NO LEAN YET
+   3 SGP slip price on one line · 4 phone tape chip on one line · 5 phone matchup strip in three cells
+   ════════════════════════════════════════════════════════════════════════ */
+/* 1 */
+@media (min-width: 900px) {
+  html:not(.is-phone-web):not(#_):not(#__) body :is(.fight-pair, .lean-triage > .lean-view-row) .fi-wide > .opp-profile-strip .opp-cell { flex: 1 1 auto; max-width: none; }
+  html:not(.is-phone-web):not(#_):not(#__) body :is(.fight-pair, .lean-triage > .lean-view-row) .fi-wide > .opp-profile-strip > .opp-profile-vs.opp-cell { flex: 0 0 auto; }
+}
+/* 2 */
+html:not(.is-phone-web):not(#_):not(#__) body .lean-cell > .lean-badge.lean-none[title="Waiting on lines"] {
+  font-size: 0 !important; min-height: 0 !important; height: auto !important; padding: 7px 12px !important; min-width: 120px;
+  display: flex !important; align-items: center; justify-content: center; box-sizing: border-box;
+  background: transparent !important; border: 1px dashed rgba(125, 145, 190, 0.32) !important; box-shadow: none !important; border-radius: 0 !important;
+}
+html:not(.is-phone-web):not(#_):not(#__) body .lean-cell > .lean-badge.lean-none[title="Waiting on lines"]::before {
+  content: "NO LEAN YET"; font: 700 10px/1.2 'JetBrains Mono', monospace; letter-spacing: 0.14em; color: var(--text3); white-space: nowrap;
+}
+/* 3 */
+html:not(#_):not(#__) body .parlay-lab .sgp-idea .sgp-nums > :is(.sgp-price, .sgp-ev) { align-self: center; }
+html:not(#_):not(#__) body .parlay-lab .sgp-idea .sgp-nums > .sgp-price { flex: 0 0 auto; }
+html:not(#_):not(#__) body .parlay-lab .sgp-idea .sgp-nums > .sgp-ev.none { white-space: nowrap; }
+html:not(#_):not(#__) body .parlay-lab .sgp-idea .sgp-nums > .sgp-dkt { flex: 1 0 100%; margin-top: -2px; }
+html.is-phone-web:not(#_):not(#__):not(#___) body .parlay-lab .sgp-idea .sgp-nums { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 8px 14px; align-items: center; }
+html.is-phone-web:not(#_):not(#__):not(#___) body .parlay-lab .sgp-idea .sgp-nums > .sgp-title { grid-column: 1 / -1; }
+html.is-phone-web:not(#_):not(#__):not(#___) body .parlay-lab .sgp-idea .sgp-nums > :is(.sgp-p, .sgp-price) { grid-column: 1; }
+html.is-phone-web:not(#_):not(#__):not(#___) body .parlay-lab .sgp-idea .sgp-nums > :is(.sgp-fair, .sgp-ev) { grid-column: 2; justify-self: start; }
+html.is-phone-web:not(#_):not(#__):not(#___) body .parlay-lab .sgp-idea .sgp-nums > .sgp-dkt { grid-column: 1 / -1; margin-top: 0; }
+/* 4 */
+html.is-phone-web:not(#_):not(#__):not(#___) .fight-pair .fighter-info .bd-chips > .tape-chip { white-space: nowrap !important; padding: 3px 5px !important; letter-spacing: 0 !important; overflow: hidden; text-overflow: clip; }
+html.is-phone-web:not(#_):not(#__):not(#___) .fight-pair .fighter-info .bd-chips > .tape-chip .tape-film { margin-left: 4px; }
+html.is-phone-web:not(#_):not(#__):not(#___) .fight-pair .fighter-info .bd-chips > .tape-chip > .lic:first-child { display: none; }
+/* 5 */
+html.is-phone-web:not(#_):not(#__) .spine-scan .sc-pairs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0; align-self: stretch; }
+html.is-phone-web:not(#_):not(#__) .spine-scan .sc-pair {
+  display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 0; row-gap: 4px; align-items: center; align-content: center; padding: 0 4px;
+  border-left: 1px solid rgba(135, 150, 184, .18);
+}
+html.is-phone-web:not(#_):not(#__) .spine-scan .sc-pair:first-child { border-left: 0; }
+html.is-phone-web:not(#_):not(#__) .spine-scan .sc-pair > i { grid-column: 1 / -1; grid-row: 1; justify-self: center; font-size: 9px; letter-spacing: .14em; }
+html.is-phone-web:not(#_):not(#__) .spine-scan .sc-pair > .sc-a { grid-column: 1; grid-row: 2; justify-self: end; padding-right: 5px; border-right: 1px solid rgba(135, 150, 184, .28); line-height: 1; }
+html.is-phone-web:not(#_):not(#__) .spine-scan .sc-pair > .sc-b { grid-column: 2; grid-row: 2; justify-self: start; padding-left: 5px; line-height: 1; }
 </style>
 </head>
 <body>
