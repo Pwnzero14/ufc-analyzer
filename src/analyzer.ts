@@ -10797,14 +10797,27 @@ function sgpGradeRefresh(force = false): void {
     const summary = rep.n
       ? `hit ${rep.hits} of ${rep.n} (${pct(rep.hits / rep.n)}) where it said ${pct(rep.said)}${rep.priced.n ? `; at DK's prices ${rep.priced.units >= 0 ? '+' : ''}${rep.priced.units} units on ${rep.priced.n} slips` : ''}`
       : 'nothing settled yet';
-    const bands = rep.bands.map(b => `<tr><td>${pct(b.lo)}–${pct(b.hi)}</td><td>${b.n}</td><td>${pct(b.said)}</td><td><b>${pct(b.hit)}</b></td></tr>`).join('');
+    // GLOW-UP 1034 — each chance band is a tile (landed big, what it said under it, a bar with a
+    // tick where it said) instead of a four-column table that used a quarter of the width.
+    const bandTop = Math.max(0.5, ...rep.bands.map(b => Math.max(b.hit, b.said, b.hi)));
+    const bands = rep.bands.map(b => {
+      const diff = Math.round((b.hit - b.said) * 100);
+      const cls = diff >= 3 ? 'is-up' : diff <= -3 ? 'is-down' : 'is-even';
+      const w = (v: number): string => `${Math.max(0, Math.min(100, (v / bandTop) * 100)).toFixed(1)}%`;
+      return `<div class="sgp-g-band ${cls}" role="listitem">
+        <span class="sgp-g-band-k">SAID ${Math.round(b.lo * 100)}–${pct(b.hi)}</span>
+        <span class="sgp-g-band-v"><b>${pct(b.hit)}</b><em>landed</em></span>
+        <span class="sgp-g-band-bar" title="Landed ${pct(b.hit)}; it said ${pct(b.said)} on average"><i style="width:${w(b.hit)}"></i><u style="left:${w(b.said)}"></u></span>
+        <span class="sgp-g-band-s">said ${pct(b.said)} · ${diff > 0 ? '+' : ''}${diff} pts · ${b.n} slip${b.n === 1 ? '' : 's'}</span>
+      </div>`;
+    }).join('');
     const list = graded.slice().sort((p, q) => (p.out === q.out ? q.x.p - p.x.p : p.out === 'hit' ? -1 : q.out === 'hit' ? 1 : p.out === 'miss' ? -1 : 1)).map(g => {
       const mark = g.out === 'hit' ? '<b class="sgp-g-hit">✓</b>' : g.out === 'miss' ? '<b class="sgp-g-miss">✗</b>' : g.out === 'void' ? '<b>void</b>' : '<b class="sgp-g-pend">…</b>';
       return `<div class="sgp-g-row">${mark}<span class="sgp-g-legs">${sgpAttr(sgpLegsText(g.x))}${g.x.mine ? ' <i>your slip</i>' : ''}</span><span class="sgp-g-num">${pct(g.x.p)} · ${g.x.am != null ? `DK ${fmtAmerican(g.x.am)}` : 'no DK price'}</span></div>`;
     }).join('');
     done(`<details class="sgp-grade"${rep.n ? ' open' : ''}><summary class="sgp-best-h">SGP FINDER REPORT CARD <span>${head} · ${summary}</span></summary>
       ${note ? `<div class="sgp-best-note">${note} Showing the card before it.</div>` : ''}
-      ${rep.n ? `<div class="tw sgp-g-tw"><table class="sgp-g-t"><thead><tr><th>Said</th><th>Slips</th><th>Avg said</th><th>Landed</th></tr></thead><tbody>${bands}</tbody></table></div>
+      ${rep.n ? `<div class="sgp-g-bands" role="list" aria-label="Called vs landed by chance band">${bands}</div>
       <div class="sgp-best-note">Brier ${rep.brier!.toFixed(3)} (calling every slip at the night's own hit rate scores ${rep.brierFlat!.toFixed(3)}; lower is better).${rep.priced.n ? ` One unit on each of the ${rep.priced.n} DK-priced slips: ${rep.priced.hits} won, ${rep.priced.units >= 0 ? '+' : ''}${rep.priced.units} units (${rep.priced.roi! >= 0 ? '+' : ''}${Math.round(rep.priced.roi! * 100)}% ROI).` : ''} One card is a small sample.</div>` : ''}
       ${sgpGradeFold(graded.map(g => g.out), list)}
     </details>`);
@@ -42205,6 +42218,9 @@ function generateLineShopModal(): void {
     : lsSmallGaps
       ? `No books are 2.5 or more apart — <button class="ls-reset-inline" data-ls-big>show ${lsSmallGaps} fighter${lsSmallGaps === 1 ? '' : 's'} with smaller gaps</button>`
       : 'No shoppable disagreement right now';
+  // GLOW-UP 1034 — before any book posts this card's props the table had nothing to compare, but
+  // it still drew three empty column heads and a thin "no disagreement" line. Now it says why.
+  const lsNoLines = !rows.some(r => STAT_DEFS.some(d => r.stats[d.key].cells.some(c => c.val != null)));
 
   // L3 — cells are controls, not readouts. The panel's entire purpose is naming a
   // book to use, so clicking that book queues exactly it into My Slate via the
@@ -42413,7 +42429,7 @@ function generateLineShopModal(): void {
         return `<button class="ls-bias-chip${lsBiasBook && lsBiasBook === bookKey ? ' on' : ''}"${bookKey ? ` data-ls-bias="${bookKey}"` : ''} title="${plat} ${st}: lines land ${b.avgEdge > 0 ? '+' : ''}${b.avgEdge} from the result on average across ${b.total} settled props — ${plat} ${soft}.${bookKey ? ' Click to show only fighters where this book has the best line.' : ''}"><span class="ls-bias-plat">${plat}</span> <span class="ls-bias-stat">${st}</span> <span class="ls-bias-val ${b.avgEdge > 0 ? 'pos' : 'neg'}">${b.avgEdge > 0 ? '+' : ''}${b.avgEdge}</span></button>`;
       }).join('')}
     </div>` : ''}
-    <table class="lineshop-table">
+    <table class="lineshop-table${lsNoLines ? ' is-nolines' : ''}">
       <thead><tr>
         <th style="text-align:left">FIGHTER + LEAN</th>
         ${(lsStatFilter === 'all' ? STAT_DEFS : STAT_DEFS.filter(d => d.key === lsStatFilter))
@@ -42428,7 +42444,9 @@ function generateLineShopModal(): void {
             </th>`;
           }).join('')}
       </tr></thead>
-      <tbody>${rowsHtml || `<tr><td colspan="${(lsStatFilter === 'all' ? 3 : 1) + 1}" class="ls-empty-row"><span class="ls-empty-msg">${lsEmptyNote}</span></td></tr>`}</tbody>
+      <tbody>${rowsHtml || `<tr><td colspan="${(lsStatFilter === 'all' ? 3 : 1) + 1}" class="ls-empty-row">${lsNoLines
+        ? `<div class="ls-wait-plate"><i></i><b>NO LINES POSTED YET</b><span>Line Shop puts every book's FP, SS and TD line for each fighter side by side and names the best one to take. It fills in once the books post props for this card.</span></div>`
+        : `<span class="ls-empty-msg">${lsEmptyNote}</span>`}</td></tr>`}</tbody>
       ${flatRows.length ? `<tbody class="ls-flat-body">
         <tr><td colspan="${(lsStatFilter === 'all' ? 3 : 1) + 1}" class="ls-fold-row"><button class="ls-fold" data-ls-fold>${lsShowFlat ? '▾' : '▸'} ${flatRows.length} fighter${flatRows.length === 1 ? '' : 's'} with no book disagreement</button></td></tr>
         ${flatHtml}
