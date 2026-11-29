@@ -56403,7 +56403,8 @@ function paintFightNight(): void {
   if (msg) { msg.textContent = foot.text; msg.classList.toggle('fn-msg-warn', foot.warn); }
   if (grade) grade.hidden = !(phase === 'pre' || phase === 'on') || !bets;
   if (!bets) {
-    body.innerHTML = `<div class="fn-empty ies"><b>NO BETS ON THIS CARD YET</b><span>Nothing on ${esc(short(st.event))} so far. Bets you place, or add with ＋ Add bet, show up here in fight order.</span></div>`;
+    // 1027: the note's way in is a real button (it named ＋ Add bet as text).
+    body.innerHTML = `<div class="fn-empty ies"><b>NO BETS ON THIS CARD YET</b><span>Nothing on ${esc(short(st.event))} so far. Bets you place, or add below, show up here in fight order.</span><button type="button" class="fn-add" data-fn-add><svg class="lic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>ADD BET</button></div>`;
     return;
   }
   const m = st.money;
@@ -56539,6 +56540,8 @@ function bindFightNight(): void {
     }
   }, true);
   fnBody?.addEventListener('click', (e) => {
+    // 1027: ADD BET on the no-bets note opens Add bet over this window.
+    if ((e.target as HTMLElement).closest('[data-fn-add]')) { void openAddBet(); return; }
     const btn = (e.target as HTMLElement).closest<HTMLElement>('[data-hedge]');
     if (!btn) return;
     const id = btn.dataset.hedge || '';
@@ -57178,6 +57181,8 @@ async function saveAddBet(): Promise<void> {
     showToast(`✓ Saved to ${where}${document.documentElement.classList.contains('is-phone-web') ? ' · your laptop saves it on its next sync' : ''}`);
     void refresh();
     if (isArchiveView()) { const c = document.getElementById('cardContainer'); if (c) void renderArchivePanel(c); }
+    // 1027: added from Fight night (its ADD BET), the bet shows up there at once.
+    if (!document.getElementById('fightNightModal')?.classList.contains('is-hidden')) void refreshFightNight();
   } catch (err) {
     _ab.msg = `Could not save: ${err instanceof Error ? err.message : String(err)}`;
   } finally {

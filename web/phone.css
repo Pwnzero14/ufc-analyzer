@@ -5222,3 +5222,19 @@ html.is-phone-web :is(.bp-edge-suspect, .bpv-flag) > .lic { margin-right: 5px; }
   html.is-phone-web:not(#_) #dossierModal #dossierTitle > .ds-sep { display: none; }
   html.is-phone-web:not(#_) #dossierModal #dossierName { display: block; margin-top: 6px; font: 700 19px/1.15 'Orbitron', 'Space Grotesk', sans-serif; letter-spacing: .04em; }
 }
+
+/* GLOW-UP 1026 — Card Week on the phone: each job's status tag sits on its name's row. A job is three columns (the hexagon, the name with its note under it, then the DONE / RUNNING / NEEDS YOU tag at the right, centred down the row) with no gap before the tag, so the note's first line ran right up to it: "weights v33 · 7d" 2px from DONE at 393px, "PrizePicks, DK ·" 4px, "Adesanya vs. Magomedov ·" 2px, and 2px at 360px too. The note also had only the width left of the tag (about 160px), so most took two lines. The tag now sits beside the job's name, 10px clear of it, and the note runs under both at the full width. The hexagon stays centred on the job and the joining line is untouched. The laptop is unchanged. */
+@media (max-width: 700px) {
+  html.is-phone-web:not(#_) #cardWeekModal .cw-step { grid-template-rows: auto auto; row-gap: 3px; align-items: start; }
+  html.is-phone-web:not(#_) #cardWeekModal .cw-step > .cw-num { grid-row: 1 / span 2; align-self: center; }
+  html.is-phone-web:not(#_) #cardWeekModal .cw-step > .cw-txt { display: contents; }
+  html.is-phone-web:not(#_) #cardWeekModal .cw-txt > :is(b, span) { position: relative; z-index: 1; min-width: 0; padding-left: 12px; }
+  html.is-phone-web:not(#_) #cardWeekModal .cw-txt > b { grid-column: 2; grid-row: 1; align-self: center; }
+  html.is-phone-web:not(#_) #cardWeekModal .cw-txt > span { grid-column: 2 / -1; grid-row: 2; margin-top: 0; }
+  html.is-phone-web:not(#_) #cardWeekModal .cw-step > .cw-tag { grid-column: 3; grid-row: 1; align-self: center; margin-left: 10px; }
+}
+
+/* GLOW-UP 1027 — the ADD BET button on Fight night's no-bets note (analyzer.html has the look): a full 44px tap on the phone, a size up like the plate's note. */
+@media (max-width: 700px) {
+  html.is-phone-web:not(#_) #fightNightModal .ies > .fn-add { min-height: 44px; padding: 0 22px; font-size: 12px; }
+}
