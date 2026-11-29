@@ -11431,7 +11431,7 @@ function buildFantasyPredictorHtml(f: AnalyzerFighter, opp: AnalyzerFighter | nu
     <div class="pe-head"><b>${LINE_ICON.calc} FANTASY LINE PREDICTOR</b><em>from his prop lines</em><span class="pe-src" title="Where each pace comes from. A line is his whole-fight count across every ending; it is spread over the fight-length markets (~${f1(res.expMin)} min) and split between wins and losses.">SS ${res.pace.src.ss} · TD ${res.pace.src.td} · CTRL ${res.pace.src.ctrl} · win ${pct(res.pWin)}${res.rmov ? ' · DK rounds' : res.mov ? ' · DK method' : ''}${fm.len ? (fm.len.how === 'distance' ? ' · length: DK distance' : ` · length: FT line ${f1(fm.len.ft ?? 0)}`) : ''}</span></div>
     <div class="fpx-cards">${card('UNDERDOG · PICK6 · BETR', 'ud', udPost)}${card('PRIZEPICKS', 'pp', ppPost)}</div>
     <div class="fpx-likes">${likely(true)}${likely(false)}</div>
-    <div class="fpx-table"><div class="fpx-row head"><span>ending</span><span>chance</span><span>SS</span><span>TD</span><span>CTRL m</span><span>KD</span><span>UD·P6</span><span>PP</span><span title="Chance the ending clears the ${udLine != null ? `${udPost[0].book} ${udLine}` : ppLine != null ? `PP ${ppLine}` : 'posted'} FP line once the fight's swings are in, then what its average needs">% over · needs ${udLine != null ? `${udPost[0].book} ${udLine}` : ppLine != null ? `PP ${ppLine}` : ''}</span></div>${res.scenarios.map(row).join('')}</div>
+    <div class="fpx-table${udLine == null && ppLine == null ? ' fpx-noline' : ''}"><div class="fpx-row head"><span>ending</span><span>chance</span><span>SS</span><span>TD</span><span>CTRL m</span><span>KD</span><span>UD·P6</span><span>PP</span><span title="Chance the ending clears the ${udLine != null ? `${udPost[0].book} ${udLine}` : ppLine != null ? `PP ${ppLine}` : 'posted'} FP line once the fight's swings are in, then what its average needs">% over · needs ${udLine != null ? `${udPost[0].book} ${udLine}` : ppLine != null ? `PP ${ppLine}` : ''}</span></div>${res.scenarios.map(row).join('')}</div>
     ${fpxDecHistHtml(f, opp, fm, [udPost[0], ppPost[0]].filter(Boolean))}
     ${fpxReportCardHtml()}
     <div class="fpx-build">
@@ -44511,7 +44511,7 @@ function buildFighterRow(f: AnalyzerFighter, oppEntry: AnalyzerFighter|null, fig
       </div>
       <div class="row-expand-slot"><span class="expand-arrow">▼</span></div>
     </div>
-    <div class="fighter-detail"></div>`;
+    <div class="fighter-detail" data-who="${tpEsc(prettyName(f.name))}"></div>`;
 
   // Lazy: defer building the detail panel HTML until the row is expanded.
   // GLOW-UP 166 (level-up 5): verdict synthesis — the fighter's own hit rate
@@ -45266,7 +45266,11 @@ function jumpToFighterCard(name: string): void {
       return;
     }
     if (!row.classList.contains('expanded')) toggleRow(row);
-    const y = row.getBoundingClientRect().top + window.scrollY - 150;
+    // GLOW-UP 1041: an open fight on the phone lays its row out as display:contents
+    // (no box of its own, so its rect is all zeros): measure the fighter's card instead.
+    let box = row.getBoundingClientRect();
+    if (!box.height) box = (row.querySelector<HTMLElement>(':scope > .fighter-main') || row).getBoundingClientRect();
+    const y = box.top + window.scrollY - 150;
     window.scrollTo({ top: y, behavior: 'smooth' });
     row.classList.remove('jump-flash');
     void row.offsetWidth; // restart animation if re-triggered
