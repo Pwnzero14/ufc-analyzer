@@ -29710,11 +29710,12 @@ function matchupReadsHtml(
   const pct = (h: number, n: number): string => (n ? `${Math.round(h / n * 100)}%` : '--');
   const short = (d: string): string => { const t = Date.parse(`${d}T12:00:00Z`); return Number.isFinite(t) ? new Date(t).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' }).toUpperCase() : '\u2014'; };
   type L = { ek: string; date: string; hit: boolean; vs: boolean | null };
+  let stripEmpty = 0;
   const strip = (legs: L[]): string => {
     const by = new Map<string, { date: string; legs: L[] }>();
     for (const l of legs) (by.get(l.ek) || by.set(l.ek, { date: l.date, legs: [] }).get(l.ek)!).legs.push(l);
     const cards = [...by.values()].sort((a, b) => a.date.localeCompare(b.date)).slice(-5);
-    if (!cards.length) return '<span class="rsb-card-empty">Graded card by card once its calls settle</span>';
+    if (!cards.length) { stripEmpty++; return ''; } // 1032: one shared note under the grid, not a dashed box per card
     return cards.map(c => { const h = c.legs.filter(l => l.hit).length, p = h / c.legs.length * 100;
       return `<span class="rsb-card-chip ${p >= 60 ? 'is-on' : p > 45 ? 'is-mid' : 'is-low'}" title="${short(c.date)}: ${h} of ${c.legs.length} hit"><b>${short(c.date)}</b><span class="rsb-dots">${c.legs.slice(0, 14).map(l => `<i class="${l.hit ? 'is-hit' : 'is-miss'}"></i>`).join('')}</span><em>${h}/${c.legs.length}</em></span>`; }).join('');
   };
@@ -29763,7 +29764,7 @@ function matchupReadsHtml(
   const html = `<div class="rsb mrs">
       <div class="rsb-intro"><span class="rsb-live"></span><span>The matchup reads from November, graded together after each card: the three lean rules from the saved leans, and the four tracked reads from their saved calls against the board's own lean on the same line.</span></div>
       <div class="mrs-sum"><span${allN ? '' : ' class="is-none"'}><b>${pct(allH, allN)}</b> <em>${allH}/${allN} legs hit, ${cardsSeen.size} card${cardsSeen.size === 1 ? '' : 's'}</em></span>${vsD ? `<span><b>${vsW}</b><em> to ${vsD - vsW} against the board where they disagreed</em></span>` : '<span class="is-none"><b>--</b><em> No settled leg yet where a read and the board disagreed</em></span>'}</div>
-      <div class="mrs-grid">${rows.join('')}</div>
+      <div class="mrs-grid">${rows.join('')}</div>${stripEmpty ? `<div class="mrs-wait-note"><i></i>${stripEmpty === rows.length ? 'No card strips yet.' : `${stripEmpty} card${stripEmpty === 1 ? '' : 's'} without a strip yet.`} Each fills in card by card once its calls settle.</div>` : ''}
       <div class="rsb-verdict">${verdict}${vsD < 12 ? `<span class="mrs-prog" title="Settled legs where a tracked read and the board disagreed, of the 12 needed"><i style="width:${Math.round(vsD / 12 * 100)}%"></i><b>${vsD} / 12</b></span>` : ''}</div>
     </div>`;
   const summary = allN ? `${allH}/${allN} hit · vs board ${vsW}-${vsD - vsW}` : 'grades after the next card';
@@ -29822,11 +29823,12 @@ function secondOpinionHtml(
     }
   }
   const short = (d: string): string => { const t = Date.parse(`${d}T12:00:00Z`); return Number.isFinite(t) ? new Date(t).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' }).toUpperCase() : '\u2014'; };
+  let stripEmpty = 0;
   const strip = (legs: L[], what = 'removed sides'): string => {
     const by = new Map<string, { date: string; legs: L[] }>();
     for (const l of legs) (by.get(l.ek) || by.set(l.ek, { date: l.date, legs: [] }).get(l.ek)!).legs.push(l);
     const cards = [...by.values()].sort((a, b) => a.date.localeCompare(b.date)).slice(-5);
-    if (!cards.length) return '<span class="rsb-card-empty">Graded card by card from the next settled card</span>';
+    if (!cards.length) { stripEmpty++; return ''; } // 1032: one shared note under the grid, not a dashed box per card
     return cards.map(c => { const h = c.legs.filter(l => l.hit).length, q = h / c.legs.length * 100;
       return `<span class="rsb-card-chip ${q >= 60 ? 'is-on' : q > 45 ? 'is-mid' : 'is-low'}" title="${short(c.date)}: ${h} of ${c.legs.length} ${what} hit"><b>${short(c.date)}</b><span class="rsb-dots">${c.legs.slice(0, 14).map(l => `<i class="${l.hit ? 'is-hit' : 'is-miss'}"></i>`).join('')}</span></span>`; }).join('');
   };
@@ -29852,7 +29854,7 @@ function secondOpinionHtml(
   const html = `<div class="rsb mrs">
       <div class="rsb-intro"><span class="rsb-live"></span><span>The round-by-round models check the round 1 strikes, control and takedown leans and remove the ones they disagree with. Each card here grades both: the leans they kept, and the side they took away (as if the hand lean had stood). Saved from pass 835 on. The full-fight strike model (v97) never removes a lean: it adds SS unders where the hand lean says nothing, graded here from pass 869 on.</span></div>
       <div class="mrs-sum"><span${kN ? '' : ' class="is-none"'}><b>${pct(kH, kN)}</b> <em>${kH}/${kN} kept leans hit</em></span><span${cN ? '' : ' class="is-none"'}><b>${pct(cH, cN)}</b><em> ${cH}/${cN} removed sides would have hit</em></span><span${aN ? '' : ' class="is-none"'}><b>${pct(aH, aN)}</b><em> ${aH}/${aN} added SS unders hit</em></span></div>
-      <div class="mrs-grid">${rows.join('')}</div>
+      <div class="mrs-grid">${rows.join('')}</div>${stripEmpty ? `<div class="mrs-wait-note"><i></i>${stripEmpty === rows.length ? 'No card strips yet.' : `${stripEmpty} card${stripEmpty === 1 ? '' : 's'} without a strip yet.`} Each fills in card by card from the next settled card.</div>` : ''}
     </div>`;
   const summary = kN || cN || aN ? `kept ${pct(kH, kN)} · removed ${pct(cH, cN)}${aN ? ` · added ${pct(aH, aN)}` : ''}` : 'grades after the next card';
   return { html, summary: `<span style="font-size:10px;color:var(--text-muted)">${summary}</span>` };
@@ -37671,14 +37673,27 @@ async function renderCalibrationPanel(container: HTMLElement): Promise<void> {
         <div class="calib-act" style="--act-c:${actualColor};position:relative;width:50%;height:${actualH}px;background:${actualColor};opacity:${lowN ? 0.45 : 0.85};border-radius:4px 4px 2px 2px;box-shadow:0 0 10px ${actualColor};z-index:1" title="Actual: ${actualRate}% (${b.hits}/${b.total})"></div>
       </div>
       <div style="font-size:10px;font-weight:700;color:var(--text)">${actualRate}%</div>
-      <div style="font-size:10px;color:var(--text-muted)">${b.rangeLabel}</div>
+      <div style="font-size:10px;color:var(--text-muted)">${b.rangeLabel.replace(/^(\d+)–(\d+%)$/, '$1<i class="calib-rng-hi">–$2</i>')}</div>
       <div style="font-size:10px;color:var(--text-muted);opacity:0.6">n=${b.total}</div>
     </div>`;
   }).filter(Boolean).join('');
+  // GLOW-UP 1032: a label gutter on the laptop: the breakeven tag sits on its line here
+  // instead of over the first bar, and the rows under the bars get their names.
+  const beBottom = Math.round((pickemGoalpost(_pickemProfile).pct / 100) * maxBarH);
+  const curveAxisHtml = `<div class="calib-col calib-axis" aria-hidden="true">
+      <div class="calib-col-diff">GAP</div>
+      <div class="calib-col-plot" style="position:relative;width:100%;height:${maxBarH}px">
+        <i class="calib-be" style="bottom:${beBottom}px"></i>
+        <span class="calib-axis-be" style="bottom:${beBottom}px"><b>BREAKEVEN</b><em>${pickemGoalpost(_pickemProfile).pct}%</em></span>
+      </div>
+      <div>HIT</div>
+      <div>RANGE</div>
+      <div>PICKS</div>
+    </div>`;
 
   const curveHtml = activeBuckets.length >= 2
     ? `<div class="calib-legend" style="font-size:10px;color:var(--text-muted);margin-bottom:8px">Dashed = predicted confidence · Solid = actual hit rate · Green = well-calibrated · <span class="calib-be-key">┄ ${pickemGoalpost(_pickemProfile).pct}% breakeven</span></div>
-       <div class="bp-flex-end" style="display:flex;gap:3px;align-items:flex-end;padding:6px 0 0 0">${curveBarHtml}</div>`
+       <div class="bp-flex-end calib-curve-row" style="display:flex;gap:3px;align-items:flex-end;padding:6px 0 0 0">${curveAxisHtml}${curveBarHtml}</div>`
     : `<div class="archive-empty-state"><div class="archive-empty-icon">📊</div><div class="archive-empty-text">Need picks across at least 2 confidence ranges for a meaningful curve.</div></div>`;
 
   // Per-stat mini row
@@ -37690,7 +37705,8 @@ async function renderCalibrationPanel(container: HTMLElement): Promise<void> {
     const totalHits = active.reduce((s, b) => s + b.hits, 0);
     const totalN = active.reduce((s, b) => s + b.total, 0);
     const overallRate = totalN > 0 ? Math.round((totalHits / totalN) * 100) : 0;
-    const dots = buckets.map(b => {
+    // 1032: only the buckets the curve draws, so each cell sits under its bar.
+    const dots = buckets.filter((_, i) => calibBuckets[i].total > 0).map(b => {
       if (b.total === 0) return `<div style="width:8px;height:8px;border-radius:50%;background:var(--surface2);border:1px solid rgba(125,145,190,0.15)" title="${b.rangeLabel}: no data"></div>`;
       const actual = Math.round((b.hits / b.total) * 100);
       const ddiff = Math.abs(actual - b.midpoint);
@@ -38071,12 +38087,19 @@ async function renderCalibrationPanel(container: HTMLElement): Promise<void> {
   });
 
   // Per-stat recalibration summary
-  const perStatRecalHtml = CALIB_STAT_TYPES.map(pt => {
+  // GLOW-UP 1032: every row gets the same bucket columns (a gap cell where a stat has
+  // too few picks), so the laptop lines them up as one grid under a range header.
+  // The phone hides the gap cells and the header and keeps its tile grid (895).
+  const prsShown = CALIB_STAT_TYPES.filter(pt => calibByType[pt].filter(b => b.total >= 3).length >= 2);
+  const prsCols = calibBuckets.map((_, i) => i).filter(i => prsShown.some(pt => calibByType[pt][i].total >= 3));
+  const prsHead = prsShown.length ? `<div class="calib-recal-after prs-row prs-head" aria-hidden="true"><span class="prs-k">STAT</span>${prsCols.map(i => `<span class="prs-hcell">${calibBuckets[i].rangeLabel}</span>`).join('')}</div>` : '';
+  const perStatRecalHtml = prsHead + CALIB_STAT_TYPES.map(pt => {
     const buckets = calibByType[pt];
     const eligible = buckets.filter(b => b.total >= 3);
     if (eligible.length < 2) return '';
     const label = pt === 'FightTime' ? 'FT' : pt === 'Fantasy' ? 'FP' : pt;
-    const rows = eligible.map(b => {
+    const rows = prsCols.map(i => buckets[i]).map(b => {
+      if (b.total < 3) return `<span class="prs-gap" title="${b.rangeLabel}: fewer than 3 picks">·</span>`;
       const applied = shrunkRecalRate(b.hits, b.total, b.midpoint);
       const rawRate = Math.round((b.hits / b.total) * 100);
       const delta = applied - b.midpoint;
@@ -44277,10 +44300,10 @@ function buildFighterRow(f: AnalyzerFighter, oppEntry: AnalyzerFighter|null, fig
           ${ssProv}
           <div class="stat-row" title="Current active platform SS betting line">
             <span class="stat-row-label">line</span>
-            <span class="stat-row-val">${primarySSLine!=null?primarySSLine.toFixed(1):'...'}</span>
+            <span class="stat-row-val${primarySSLine!=null?'':' is-noline'}">${primarySSLine!=null?primarySSLine.toFixed(1):'not posted'}</span>
           </div>
           ${ssDeltaV != null && primarySSLine != null && primarySSLine > 0 ? `<div class="fc-gauge fc-edge ${ssDeltaV >= 0 ? 'pos' : 'neg'}" style="--e:${Math.min(50, Math.round((Math.abs(ssDeltaV) / primarySSLine) * 100))}" aria-hidden="true"><i></i></div>` : ''}
-          <div class="stat-delta-block ${ssDeltaCls}" title="${plSS!=null?`Predicted SS line (${plSS.toFixed(1)}) minus the book's SS line.`:'Average SS minus the SS line. Positive favours over, negative favours under.'}">
+          <div class="stat-delta-block ${ssDeltaCls}${ssDeltaV == null ? ' is-noline' : ''}" title="${plSS!=null?`Predicted SS line (${plSS.toFixed(1)}) minus the book's SS line.`:'Average SS minus the SS line. Positive favours over, negative favours under.'}">
             <span class="stat-delta-val">${ssDeltaTxt}</span>
             ${(plTD!=null||!hasNoHistory)&&tdShown!=null?`<span class="stat-delta-td" title="${plTD!=null?`Predicted TD line ${plTD} (Prop Line Predictor, same as Predictions)`:`Average takedowns per fight ${tdShown}`}">${plTD!=null?'P':'A'}TD ${tdShown}</span>`:''}
           </div>
