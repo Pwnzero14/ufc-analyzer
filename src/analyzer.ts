@@ -27789,7 +27789,7 @@ function ruleScoreboardHtml(
           const dots = c.legs.slice(0, 14).map(l => `<i class="${l.hit ? 'is-hit' : 'is-miss'}"></i>`).join('') + (c.legs.length > 14 ? `<s>+${c.legs.length - 14}</s>` : '');
           return `<span class="rsb-card-chip ${cr.p >= r.keepAt ? 'is-on' : cr.p > r.floor ? 'is-mid' : 'is-low'}" title="${shortDate(c.date)}: ${cr.h} of ${cr.n} hit"><b>${shortDate(c.date)}</b><span class="rsb-dots">${dots}</span><em>${cr.h}/${cr.n}</em></span>`;
         }).join('')
-      : `<span class="rsb-card-empty">Card by card, once v${r.version} legs settle</span>`;
+      : ''; // 1033: the verdict line under the card already says when it fills in
 
     return `<div class="rsb-card st-${status}" id="rsb-r-${r.id}">
         <div class="rsb-top"><span class="rsb-ver">v${r.version}</span><span class="rsb-title">${r.title}</span><span class="rsb-status">${statusLabel}</span></div>
@@ -29978,7 +29978,7 @@ function challengersHtml(
       const dots = pending.slice(0, 14).map(c => `<i class="is-pend" title="${ctEsc(callLabel(c))}"></i>`).join('') + (pending.length > 14 ? `<s>+${pending.length - 14}</s>` : '');
       chips.push(`<span class="rsb-card-chip is-pend" title="${pending.length} calls logged for the ${pendCard} card, waiting for results"><b>${pendCard}</b><span class="rsb-dots">${dots}</span><em>LOGGED</em></span>`);
     }
-    const strip = chips.length ? chips.join('') : '<span class="rsb-card-empty">Card by card, once its calls settle</span>';
+    const strip = chips.length ? chips.join('') : ''; // 1033: the verdict line already says it logs its first calls
 
     // 724: a trailing "(not …)" style caveat (716) reads as its own SKIPS pill.
     const skipM = /\s*\((not [^()]+)\)\s*$/.exec(spec.what);
@@ -54206,7 +54206,7 @@ function minerSectionHtml(): string {
     // Each part stays on one line, so a narrow column breaks the line between parts.
     return `<em class="mine-wf${call === 'ahead' ? ' ok' : call === 'behind' ? ' lag' : ''}" title="${tip}"><span>walk-forward ${rec(w.wf)} ·</span> <span>side alone ${Math.round(mineRate(w.side) * 100)}% ·</span> <span><b>${tail}</b> ·</span> <span>${w.cards} card${w.cards === 1 ? '' : 's'}</span></em>`;
   };
-  const row = (x: MinedRule, adopted: boolean): string => `<div class="mine-row${adopted ? ' in' : ''}"><span class="mine-t" data-rc="">${tpEsc(x.text)}${walkLine(x)}</span><span>${rec(x.train)}</span><span>${rec(x.test)}<em class="mine-tk" style="--b:${Math.round(mineRate(x.baseTest) * 100)}"></em></span><span class="mine-b">${Math.round(mineRate(x.baseTest) * 100)}%</span>${edge(x)}<span class="promo-a">${adopted && !phone ? `<button type="button" class="promo-btn out" data-miner-drop="${x.id}" title="Stop logging it. It won't be adopted again.">DROP</button>` : adopted ? '' : minedWalkCall(m.walk?.[x.id]) === 'behind' ? '<em class="mine-w lag" title="Not adopted: walk-forward it is no better than the side alone (the line under the rule). A later run adopts it if it gets ahead and a slot is free.">not ahead</em>' : '<em class="mine-w">waiting for a free slot</em>'}</span></div>`;
+  const row = (x: MinedRule, adopted: boolean): string => `<div class="mine-row${adopted ? ' in' : ''}"><span class="mine-t" data-rc="">${tpEsc(x.text)}${walkLine(x)}</span><span>${rec(x.train)}</span><span>${rec(x.test)}<em class="mine-tk" style="--b:${Math.round(mineRate(x.baseTest) * 100)}"></em></span><span class="mine-b">${Math.round(mineRate(x.baseTest) * 100)}%</span>${edge(x)}<span class="promo-a">${adopted && !phone ? `<button type="button" class="promo-btn out" data-miner-drop="${x.id}" title="Stop logging it. It won't be adopted again.">DROP</button>` : adopted ? '' : minedWalkCall(m.walk?.[x.id]) === 'behind' ? '<em class="mine-w lag" title="Not adopted: walk-forward it is no better than the side alone (the line under the rule). A later run adopts it if it gets ahead and a slot is free.">not ahead</em>' : '<em class="mine-w" title="Held up, but all 6 Challenger slots are taken. A later run adopts it when a slot frees up.">queued</em>'}</span></div>`;
   const head = '<div class="mine-row head"><span>rule</span><span>older cards</span><span>held out</span><span>side alone</span><span class="mine-edge">edge</span><span></span></div>';
   const ad = m.adopted.length ? `<div class="mine-h">ADOPTED AS CHALLENGERS</div><div class="promo-list">${head}${m.adopted.map(x => row(x, true)).join('')}</div>` : '<p class="tape-none">Nothing has held up on the held-out cards yet.</p>';
   const waiting = r.kept.filter(k => !m.adopted.some(a => a.id === k.id) && !m.dropped.includes(k.id));
