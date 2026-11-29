@@ -10247,12 +10247,20 @@ function sgpFightBodyHtml(x: SgpFight): string {
       ${ideas.length ? ideas.map(i => sgpIdeaHtml(x, i.key, i.title, i.legs, i.p)).join('') : '<div class="sgp-none">No shape here whose legs win together often enough (6%+).</div>'}
       ${sgpCheckHtml(x)}`;
 }
+// GLOW-UP 1030: the fight row's moneyline chip sits at the row's right edge and keeps one
+// line; before the books post it says so quietly instead of a boxed "— / —" that wrapped
+// under the names on the phone.
+function sgpMlChip(a: number | null, b: number | null): string {
+  const fa = fmtAmerican(a), fb = fmtAmerican(b);
+  if (!fa && !fb) return '<span class="sgp-fm sgp-fm-none">No ML yet</span>';
+  return `<span class="sgp-fm"><i>ML</i>${fa || '—'}<em>/</em>${fb || '—'}</span>`;
+}
 function sgpFightHtml(pr: { key: string; a: AnalyzerFighter; b: AnalyzerFighter }): string {
   const open = _sgpOpen.has(pr.key);
   const x = open ? sgpFightOf(pr.a, pr.b) : null;
   const body = open ? (x ? sgpFightBodyHtml(x) : '<div class="sgp-none">Not enough to play this fight out (no record or no lines).</div>') : '';
   return `<details class="sgp-fight" data-sgp-key="${sgpAttr(pr.key)}"${open ? ' open' : ''}>
-      <summary><span class="sgp-fh">${prettyName(pr.a.name)} <i>vs</i> ${prettyName(pr.b.name)}</span><span class="sgp-fm">${fmtAmerican(pr.a.moneyline ?? null) || '—'} / ${fmtAmerican(pr.b.moneyline ?? null) || '—'}</span></summary>
+      <summary><span class="sgp-fh">${prettyName(pr.a.name)} <i>vs</i> ${prettyName(pr.b.name)}</span>${sgpMlChip(pr.a.moneyline ?? null, pr.b.moneyline ?? null)}</summary>
       <div class="sgp-body">${body}</div>
     </details>`;
 }
@@ -10295,7 +10303,7 @@ function sgpFinderSectionHtml(): string {
       <div class="synergy-pairs-subtitle">DraftKings same-game parlays whose legs win the same way, priced by playing both fighters through the same fights. Open a fight to play it out; type DraftKings' price to see the edge. Each slip shows how many of both fighters' own UFC fights fit it. ${fights.length} fights.</div>
       <div class="sgp-dk" id="sgpDkStatus">${dkProbeStatusHtml()}</div>
       <div id="sgpBest">${sgpBestHtml()}</div>
-      <div id="sgpGrade">${_sgpGradeHtml}</div>
+      <div id="sgpGrade">${sgpGradeCached()}</div>
       ${fights.map(x => sgpFightHtml(x)).join('')}
     </div>`;
 }
@@ -10692,6 +10700,30 @@ function sgpBookSave(rows: SgpBookRow[]): void {
     });
   } catch { /* no storage */ }
 }
+// GLOW-UP 1030: the report card's slip-by-slip list folds behind one bar (a square per
+// slip, hits first, and the ✓/✗ counts), so 44 rows no longer push the fights a screen
+// down. Opening it is remembered while the page stays open.
+let _sgpGradeListOpen = false;
+document.addEventListener('toggle', ev => {
+  const d = ev.target as HTMLDetailsElement | null;
+  if (d && d.classList?.contains('sgp-g-fold')) _sgpGradeListOpen = d.open;
+}, true);
+// The report card's HTML is cached for two minutes; put the fold back the way it was left.
+function sgpGradeCached(): string {
+  return _sgpGradeHtml.replace(/<details class="sgp-g-fold"( open)?>/, `<details class="sgp-g-fold"${_sgpGradeListOpen ? ' open' : ''}>`);
+}
+function sgpGradeFold(outs: string[], list: string): string {
+  if (!outs.length) return '';
+  const order = (o: string): number => o === 'hit' ? 0 : o === 'miss' ? 1 : o === 'pending' ? 2 : 3;
+  const sq = outs.slice().sort((a, b) => order(a) - order(b)).map(o => `<i class="sgp-g-sq ${o === 'hit' ? 'is-hit' : o === 'miss' ? 'is-miss' : 'is-pend'}"></i>`).join('');
+  const hits = outs.filter(o => o === 'hit').length, misses = outs.filter(o => o === 'miss').length, rest = outs.length - hits - misses;
+  return `<details class="sgp-g-fold"${_sgpGradeListOpen ? ' open' : ''}><summary>
+      <span class="sgp-g-fold-h">EVERY SLIP <em>${outs.length}</em></span>
+      <span class="sgp-g-strip" aria-hidden="true">${sq}</span>
+      <span class="sgp-g-fold-n"><b class="sgp-g-hit">${hits} ✓</b><b class="sgp-g-miss">${misses} ✗</b>${rest ? `<b class="sgp-g-pend">${rest} open</b>` : ''}</span>
+      <span class="sgp-g-fold-go"><span class="sgp-g-fold-show">SHOW</span><span class="sgp-g-fold-hide">HIDE</span></span>
+    </summary><div class="sgp-g-list">${list}</div></details>`;
+}
 // ── PASS 803 · SGP FINDER REPORT CARD ──────────────────────────────────────
 // Settles the SGP book (802) against the archive: each saved slip hit, missed,
 // void (no contest) or still pending, then called vs landed by chance band, the
@@ -10715,7 +10747,7 @@ function sgpLegsText(r: SgpBookRow): string {
 function sgpGradeRefresh(force = false): void {
   const el = document.getElementById('sgpGrade');
   if (!el || _sgpGradeBusy) return;
-  if (!force && _sgpGradeHtml && Date.now() - _sgpGradeAt < 2 * 60 * 1000) { el.innerHTML = _sgpGradeHtml; return; }
+  if (!force && _sgpGradeHtml && Date.now() - _sgpGradeAt < 2 * 60 * 1000) { el.innerHTML = sgpGradeCached(); return; }
   _sgpGradeBusy = true;
   const done = (html: string): void => { _sgpGradeHtml = html; _sgpGradeAt = Date.now(); _sgpGradeBusy = false; const cur = document.getElementById('sgpGrade'); if (cur) cur.innerHTML = html; };
   void storageGet<Record<string, unknown>>([SGP_BOOK_KEY]).then(async (r) => {
@@ -10774,7 +10806,7 @@ function sgpGradeRefresh(force = false): void {
       ${note ? `<div class="sgp-best-note">${note} Showing the card before it.</div>` : ''}
       ${rep.n ? `<div class="tw sgp-g-tw"><table class="sgp-g-t"><thead><tr><th>Said</th><th>Slips</th><th>Avg said</th><th>Landed</th></tr></thead><tbody>${bands}</tbody></table></div>
       <div class="sgp-best-note">Brier ${rep.brier!.toFixed(3)} (calling every slip at the night's own hit rate scores ${rep.brierFlat!.toFixed(3)}; lower is better).${rep.priced.n ? ` One unit on each of the ${rep.priced.n} DK-priced slips: ${rep.priced.hits} won, ${rep.priced.units >= 0 ? '+' : ''}${rep.priced.units} units (${rep.priced.roi! >= 0 ? '+' : ''}${Math.round(rep.priced.roi! * 100)}% ROI).` : ''} One card is a small sample.</div>` : ''}
-      <div class="sgp-g-list">${list}</div>
+      ${sgpGradeFold(graded.map(g => g.out), list)}
     </details>`);
   }).catch(() => { _sgpGradeBusy = false; });
 }
@@ -21234,10 +21266,18 @@ function prepResearchOpeners(event: PredictionEvent | null, fighter: string, opp
 }
 
 function prepOpenersRow(lines: PrepOpeners | null, fighter: string): string {
-  if (!lines) return '';
-  const items = PREP_MARKETS.flatMap(([key, label]) => lines[key] == null ? []
-    : [key === 'ctrl' ? `<span>CTRL ${ctrlOpenerBadge(lines.ctrlInfo, fighter)}</span>` : `<span>${label} <b>${lines[key]}</b></span>`]);
-  return items.length ? `<div class="prep-opening-row"><span>Est. openers</span>${items.join('')}</div>` : '';
+  // GLOW-UP 1030: one strip, a tile per market (label over number), with the "waiting on
+  // lines" note as its head. It was a run of inline text that broke mid-pair ("R1 SS" on one
+  // line, "17.5" on the next) and squeezed "Waiting on lines" into a two-line column.
+  const head = '<div class="prep-openers-h"><span class="prep-openers-dot" aria-hidden="true"></span>Waiting on lines<i>est. openers</i></div>';
+  if (!lines) return `<div class="prep-openers prep-openers-empty">${head.replace('<i>est. openers</i>', '')}</div>`;
+  const items = PREP_MARKETS.flatMap(([key, label]) => {
+    if (lines[key] == null) return [];
+    if (key === 'ctrl') { const badge = ctrlOpenerBadge(lines.ctrlInfo, fighter); return badge ? [`<span class="prep-opener-tile prep-opener-ctrl"><i>CTRL</i>${badge}</span>`] : []; }
+    return [`<span class="prep-opener-tile"><i>${label}</i><b>${lines[key]}</b></span>`];
+  });
+  if (!items.length) return `<div class="prep-openers prep-openers-empty">${head.replace('<i>est. openers</i>', '')}</div>`;
+  return `<div class="prep-openers">${head}<div class="prep-opening-row">${items.join('')}</div></div>`;
 }
 
 function ctrlMarketHtml(f: AnalyzerFighter, opponent: string): string {
@@ -37794,7 +37834,7 @@ async function renderCalibrationPanel(container: HTMLElement): Promise<void> {
 
   const sevColor = (s: string) => s === 'green' ? 'var(--green)' : s === 'amber' ? 'var(--amber)' : 'var(--red)';
   const diagHtml = diagCards.length > 0
-    ? `<div class="calib-diag-grid">${diagCards.map(d => `
+    ? `<div class="calib-diag-grid${diagCards.length === 1 ? ' calib-diag-solo' : ''}">${diagCards.map(d => `
         <div class="calib-diag-card" style="--diag-color:${sevColor(d.severity)}">
           <div class="calib-diag-badge" style="background:${sevColor(d.severity)}22;color:${sevColor(d.severity)}">${d.badge}</div>
           <div class="calib-diag-title">${d.title}</div>
@@ -37815,9 +37855,9 @@ async function renderCalibrationPanel(container: HTMLElement): Promise<void> {
   if (eventCalibArr.length >= 2) {
     // 755: a wide plot (it used to be a 400-wide drawing centred in a 1380px panel)
     const svgW = 1100;
-    const svgH = 150;
-    const padL = 26;
-    const padR = 26;
+    const svgH = 176; // 1030: room for the card names under the line
+    const padL = 52;
+    const padR = 44;
     const plotW = svgW - padL - padR;
 
     // 756: the running score is the SAME score the top of the page shows (how far each
@@ -37839,12 +37879,20 @@ async function renderCalibrationPanel(container: HTMLElement): Promise<void> {
       if (plotted.has(e) && sc != null) scoreAt.set(e, sc);
     }
     const trendPoints: Array<{ x: number; y: number; label: string; rate: number; n: number; brierScore: number }> = [];
+    // GLOW-UP 1030: the wide chart zooms to the scores' own range, like the phone one (894).
+    // On the 0-100 scale an 77-86 run drew as a flat line pinned to the top edge.
+    const wideScores = eventCalibArr.map(e => scoreAt.get(e) ?? calibScore ?? 0);
+    let wLo = Math.max(0, Math.floor((Math.min(...wideScores) - 3) / 5) * 5);
+    const wHi = Math.min(100, Math.max(Math.ceil((Math.max(...wideScores) + 3) / 5) * 5, wLo + 10));
+    wLo = Math.min(wLo, wHi - 10);
+    const wTop = 22, wBot = 30;
+    const wideY = (v: number): number => wTop + (1 - (v - wLo) / (wHi - wLo)) * (svgH - wTop - wBot);
     for (let i = 0; i < eventCalibArr.length; i++) {
       const e = eventCalibArr[i];
       const hitRate = Math.round((e.hits / e.total) * 100);
       const calScore = scoreAt.get(e) ?? calibScore ?? 0;
       const x = padL + (i / Math.max(1, eventCalibArr.length - 1)) * plotW;
-      const y = svgH - 6 - (calScore / 100) * (svgH - 16);
+      const y = wideY(calScore);
       trendPoints.push({ x, y, label: e.event.replace(/UFC\s*(Fight Night|on ESPN):?\s*/i, '').trim(), rate: hitRate, n: e.total, brierScore: calScore });
     }
 
@@ -37863,7 +37911,7 @@ async function renderCalibrationPanel(container: HTMLElement): Promise<void> {
     const pathD = smoothPath(trendPoints);
     const lastPt = trendPoints[trendPoints.length - 1];
     const firstPt = trendPoints[0];
-    const areaD = `${pathD} L${lastPt.x.toFixed(1)},${svgH} L${firstPt.x.toFixed(1)},${svgH} Z`;
+    const areaD = `${pathD} L${lastPt.x.toFixed(1)},${svgH - wBot} L${firstPt.x.toFixed(1)},${svgH - wBot} Z`;
 
     // Trend direction
     const first3 = trendPoints.slice(0, Math.min(3, trendPoints.length));
@@ -37876,11 +37924,22 @@ async function renderCalibrationPanel(container: HTMLElement): Promise<void> {
     const trendColor = trendDelta > 3 ? 'var(--green)' : trendDelta < -3 ? 'var(--red)' : 'var(--text-muted)';
     const trendColorHex = trendDelta > 3 ? '#20df8f' : trendDelta < -3 ? '#ff3a60' : '#7d91be';
 
-    // Reference lines at 25, 50, 75
-    const refLines = [25, 50, 75].map(val => {
-      const ry = svgH - 6 - (val / 100) * (svgH - 16); // 755: the same scale the points use (it was a few px off)
-      return `<line x1="${padL}" y1="${ry.toFixed(1)}" x2="${svgW - padR}" y2="${ry.toFixed(1)}" stroke="rgba(125,145,190,0.10)" stroke-dasharray="3,4"/>
-        <text x="${padL + 2}" y="${ry - 3}" fill="rgba(125,145,190,0.25)" font-size="7" font-family="'JetBrains Mono',monospace">${val}</text>`;
+    // Reference lines at the zoomed range's top, middle and floor (1030), labelled so they read
+    const wMid = Math.round((wLo + wHi) / 2);
+    const refLines = [wHi, wMid, wLo].map(val => {
+      const ry = wideY(val);
+      return `<line x1="${padL}" y1="${ry.toFixed(1)}" x2="${svgW - padR}" y2="${ry.toFixed(1)}" stroke="rgba(125,145,190,${val === wLo ? 0.22 : 0.12})" stroke-dasharray="${val === wLo ? '0' : '3,4'}"/>
+        <text x="${padL - 6}" y="${(ry + 3).toFixed(1)}" fill="rgba(160,175,210,0.62)" font-size="9" text-anchor="end" font-family="'JetBrains Mono',monospace">${val}</text>`;
+    }).join('');
+    // Each card's headliner under its point, so the line says which card moved it (1030)
+    const nameEvery = trendPoints.length > 16 ? 2 : 1;
+    const cardNames = trendPoints.map((p, i) => {
+      const last = i === trendPoints.length - 1;
+      if (!last && (trendPoints.length - 1 - i) % nameEvery) return '';
+      const head = (p.label.replace(/^[^:]*:\s*/, '').split(/\s+vs\.?\s+/i)[0] || p.label).trim();
+      const nm = head.length > 12 ? head.slice(0, 11) + '…' : head;
+      const anchor = 'middle';
+      return `<text x="${p.x.toFixed(1)}" y="${svgH - 9}" fill="${last ? 'rgba(232,238,250,0.9)' : 'rgba(160,175,210,0.58)'}" font-size="9" font-weight="${last ? 700 : 500}" text-anchor="${anchor}" font-family="'Space Grotesk',sans-serif" class="calib-trend-card-name">${nm}</text>`;
     }).join('');
 
     // Dots with score labels
@@ -37965,6 +38024,7 @@ async function renderCalibrationPanel(container: HTMLElement): Promise<void> {
             </filter>
           </defs>
           ${refLines}
+          ${cardNames}
           <path d="${areaD}" fill="url(#calibTrendGrad)"/>
           <path d="${pathD}" fill="none" stroke="url(#calibTrendStroke)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" filter="url(#calibLineGlow)"/>
           ${dotsHtml}
@@ -44297,7 +44357,7 @@ function buildFighterRow(f: AnalyzerFighter, oppEntry: AnalyzerFighter|null, fig
         ${lineCell('dk', 'td', f.line_dk_td)}
         ${lineCell('dk', 'ft', f.line_dk_ft)}
         ${lineCell('dk', 'ctrl', f.line_dk_ctrl)}
-        ${hasAnyVisibleSourceLine(f) ? '' : (preLinesMode ? '<div class="line-value-empty">Waiting on lines</div>' + prepOpenersRow(ownEst, f.name) : '<div class="line-value-empty">No visible source lines</div>')}
+        ${hasAnyVisibleSourceLine(f) ? '' : (preLinesMode ? prepOpenersRow(ownEst, f.name) : '<div class="line-value-empty">No visible source lines</div>')}
         <!-- Removed spikeEvent and odds badge UI -->
       </div>
       <div class="stats-mini" data-smini="${f.name.replace(/"/g, '&quot;')}">${statsMiniInner()}
