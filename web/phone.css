@@ -5233,3 +5233,8 @@ html.is-phone-web :is(.bp-edge-suspect, .bpv-flag) > .lic { margin-right: 5px; }
   html.is-phone-web:not(#_) #cardWeekModal .cw-txt > span { grid-column: 2 / -1; grid-row: 2; margin-top: 0; }
   html.is-phone-web:not(#_) #cardWeekModal .cw-step > .cw-tag { grid-column: 3; grid-row: 1; align-self: center; margin-left: 10px; }
 }
+
+/* GLOW-UP 1027 — the ADD BET button on Fight night's no-bets note (analyzer.html has the look): a full 44px tap on the phone, a size up like the plate's note. */
+@media (max-width: 700px) {
+  html.is-phone-web:not(#_) #fightNightModal .ies > .fn-add { min-height: 44px; padding: 0 22px; font-size: 12px; }
+}
