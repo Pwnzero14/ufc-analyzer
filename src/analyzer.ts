@@ -52189,7 +52189,7 @@ async function generateReportCard(): Promise<void> {
       <div class="rc-hero-tile" title="Direction split across the leans you can place: ${overCount} overs, ${underCount} unders.${blockedCount ? ` The ${blockedCount} unplaceable read${blockedCount === 1 ? ' is' : 's are'} excluded.` : ''} A heavily one-sided card is worth noticing before you build entries.">
         <span class="rc-hero-label">DIRECTION</span>
         <span class="rc-hero-val rc-split"><b class="rc-over">${overCount}</b><i>/</i><b class="rc-under">${underCount}</b></span>
-        <span class="rc-hero-bar${placeableLeans.length ? '' : ' is-empty'}"><i style="width:${overPct}%"></i></span>
+        ${rcNoLines ? '<span class="rc-hero-sub">waiting on lines</span>' : `<span class="rc-hero-bar${placeableLeans.length ? '' : ' is-empty'}"><i style="width:${overPct}%"></i></span>`}
       </div>
       <div class="rc-hero-tile" title="Mean model confidence across the ${placeableLeans.length} placeable lean${placeableLeans.length === 1 ? '' : 's'}.${blockedCount ? ` Unplaceable reads are excluded — including them rated the card on bets you cannot take.` : ''}">
         <span class="rc-hero-label">AVG CONF</span>
