@@ -38153,7 +38153,7 @@ async function renderCalibrationPanel(container: HTMLElement): Promise<void> {
       </div>
       <table class="calib-recal-table">
         <thead><tr>
-          <th>Range</th><th style="text-align:center" class="crs-h"><span class="crs-h-t">Predicted</span><span class="crs-scale" aria-hidden="true"><i>40</i><i>said ○ · applied ●</i><i>100</i></span></th><th style="text-align:center">Recalibrated</th>
+          <th>Range</th><th style="text-align:center" class="crs-h"><span class="crs-h-t"><span class="crs-l">Predicted</span><span class="crs-s">Said</span></span><span class="crs-scale" aria-hidden="true"><i>40</i><i>said ○ · applied ●</i><i>100</i></span></th><th style="text-align:center"><span class="crs-l">Recalibrated</span><span class="crs-s">Recal</span></th>
           <th style="text-align:center">Delta</th><th style="text-align:center">Grade</th><th style="text-align:center">N</th>
         </tr></thead>
         <tbody>${recalRows.join('')}</tbody>
@@ -55996,9 +55996,21 @@ function openWhatsNew(all: boolean): void {
   const esc = (x: string): string => x.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
   const sub = document.getElementById('whatsNewSub');
   if (sub) sub.textContent = all ? `Every update · ${WHATS_NEW.length}` : `This update · ${rows.length} new`;
+  // GLOW-UP 1038 — a note written as "1) … 2) … 3) …" reads as a numbered list, one change a line.
+  const wnText = (t: string): string => {
+    if (!/^1\) /.test(t)) return `<span>${esc(t)}</span>`;
+    const parts = t.split(/(?:^|\s)(\d)\)\s/);
+    if (parts[0] !== '' || parts.length < 5) return `<span>${esc(t)}</span>`;
+    const items: string[] = [];
+    for (let i = 1; i < parts.length; i += 2) {
+      if (Number(parts[i]) !== (i + 1) / 2) return `<span>${esc(t)}</span>`;
+      items.push(`<span class="wn-it"><em>${parts[i]}</em><span>${esc(parts[i + 1].trim())}</span></span>`);
+    }
+    return `<span class="wn-items">${items.join('')}</span>`;
+  };
   list.innerHTML = rows.map(e => `<div class="wn-row${isNew.has(e) ? ' is-new' : ''}">
       <u class="wn-pass" title="${esc(e.id)}">${esc(whatsNewBadge(e.id))}</u>
-      <div class="wn-txt"><b>${esc(e.title)}</b><span>${esc(e.text)}</span>${e.where ? `<i>${esc(e.where)}</i>` : ''}</div>
+      <div class="wn-txt"><b>${esc(e.title)}</b>${wnText(e.text)}${e.where ? `<i>${esc(e.where)}</i>` : ''}</div>
       ${e.open ? `<button type="button" class="cw-archive wn-open" data-open="${esc(e.open)}">OPEN</button>` : '<span></span>'}
     </div>`).join('');
   const more = document.getElementById('whatsNewAllBtn');

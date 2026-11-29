@@ -61709,6 +61709,49 @@ html.is-phone-web:not(#_):not(#__):not(#___)[data-phone-view="archive"] #cardCon
 html.is-phone-web:not(#_):not(#__):not(#___)[data-phone-view="archive"] #cardContainer .best-picks-section > .best-picks-header > .a464-tag { grid-column: 2; grid-row: 1; align-self: center; justify-self: end; }
 html.is-phone-web:not(#_):not(#__):not(#___)[data-phone-view="archive"] #cardContainer .best-picks-section > .best-picks-header > .section-chevron { grid-column: 3; grid-row: 1; align-self: center; }
 html.is-phone-web:not(#_):not(#__):not(#___)[data-phone-view="archive"] #cardContainer .best-picks-section > .best-picks-header > .best-picks-count { grid-column: 1 / -1; grid-row: 2; justify-self: stretch; max-width: none; }
+
+/* ════════════════════════════════════════════════════════════════════════
+   GLOW-UP 1038 · round 9 of the UI loop (looks only)
+   1 phone Recalibration table fits · 2 What's New as numbered lists
+   3 phone Add bet fields · 4 phone Breakdowns tiles line up · 5 phone Pulse in two columns
+   ════════════════════════════════════════════════════════════════════════ */
+/* 1 */
+.calib-recal-table .crs-s { display: none; }
+html.is-phone-web .calib-recal-table .crs-l { display: none; }
+html.is-phone-web .calib-recal-table .crs-s { display: inline; }
+html.is-phone-web:not(#_):not(#__)[data-phone-view="calibration"] .calib-recal-table { table-layout: auto; }
+html.is-phone-web:not(#_):not(#__)[data-phone-view="calibration"] .calib-recal-table th { font-size: 9px !important; letter-spacing: .04em !important; padding: 8px 2px !important; }
+html.is-phone-web:not(#_):not(#__)[data-phone-view="calibration"] .calib-recal-table td { padding: 8px 2px !important; }
+html.is-phone-web:not(#_):not(#__)[data-phone-view="calibration"] .calib-recal-table :is(th, td):first-child { padding-left: 8px !important; }
+html.is-phone-web:not(#_):not(#__)[data-phone-view="calibration"] .calib-recal-table :is(th, td):last-child { padding-right: 8px !important; }
+/* 2 */
+.wn-row { align-items: start; }
+.wn-row > .wn-pass, .wn-row > .wn-open { margin-top: 1px; }
+.wn-txt .wn-items { display: grid; gap: 5px; margin-top: 7px; }
+.wn-txt .wn-it { display: grid; grid-template-columns: 18px minmax(0, 1fr); gap: 8px; align-items: start; margin: 0; }
+.wn-txt .wn-it > em { display: grid; place-items: center; width: 18px; height: 18px; margin-top: 0; border-radius: 4px; font: 700 10px/1 'JetBrains Mono', monospace; font-style: normal; color: var(--gold); background: rgba(248,198,74,.08); box-shadow: inset 0 0 0 1px rgba(248,198,74,.35); }
+.wn-txt .wn-it > span { margin: 0; }
+html.is-phone-web:not(#_):not(#__) #whatsNewModal .wn-txt .wn-it > span { font-size: 13.5px; line-height: 1.45; }
+html.is-phone-web:not(#_):not(#__) #whatsNewModal .wn-txt .wn-items { gap: 7px; margin-top: 8px; }
+/* 3 */
+html.is-phone-web:not(#_):not(#__) #addBetModal .ab-top > .ab-field { flex: 1 1 100% !important; width: 100% !important; max-width: none !important; }
+html.is-phone-web:not(#_):not(#__) #addBetModal .ab-top > .ab-field > select { width: 100% !important; }
+html.is-phone-web:not(#_):not(#__) #addBetModal .ab-money { display: grid !important; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px 10px; align-items: end; }
+html.is-phone-web:not(#_):not(#__) #addBetModal .ab-money > .ab-field { width: auto !important; min-width: 0; }
+html.is-phone-web:not(#_):not(#__) #addBetModal .ab-money > .ab-field > span { white-space: nowrap; }
+html.is-phone-web:not(#_):not(#__) #addBetModal .ab-money > .ab-field > span em { font-size: 9px; letter-spacing: .02em; }
+html.is-phone-web:not(#_):not(#__) #addBetModal .ab-money > .ab-free { grid-column: 1 / -1; justify-self: end; }
+/* 4 */
+html.is-phone-web:not(#_):not(#__) body .bd-leans .bd-rt { align-content: space-between; }
+html.is-phone-web:not(#_):not(#__) body .bd-leans .bd-rt-l { min-height: 0; }
+/* 5 */
+html.is-phone-web:not(#_):not(#__) body .apl { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+html.is-phone-web:not(#_):not(#__) body .apl > .apl-title { grid-column: 1 / -1; }
+html.is-phone-web:not(#_):not(#__) body .apl > .apl-tile { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto auto auto; align-content: start; padding: 8px 10px 9px; min-width: 0; }
+html.is-phone-web:not(#_):not(#__) body .apl > .apl-tile > .apl-v { font-size: 19px; overflow: hidden; text-overflow: ellipsis; }
+html.is-phone-web:not(#_):not(#__) body .apl > .apl-tile > :is(.apl-spark, .apl-fill) { grid-column: 1; grid-row: 4; width: 100%; height: 18px; margin-top: 4px; }
+html.is-phone-web:not(#_):not(#__) body .apl > .apl-tile > .apl-fill { height: 5px; margin-top: 8px; align-self: end; }
+html.is-phone-web:not(#_):not(#__) body .apl > .apl-tile > .apl-s { gap: 4px; }
 </style>
 </head>
 <body>
