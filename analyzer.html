@@ -61892,6 +61892,39 @@ html.is-phone-web:not(#_):not(#__) .fight-pair .fighter-main > .fighter-info > d
   /* the jump flash (Best Picks › fighter) lands on the card, since the row has no box here */
   html.is-phone-web:not(#_):not(#__):not(#___) .fight-pair:has(> .fighter-row.expanded) > .fighter-row.expanded.jump-flash > .fighter-main { animation: jumpFlash 1.6s ease-out; }
 }
+/* ═══ GLOW-UP 1042 · round 13 of the UI loop (looks only) ═══════════════════
+   1. Laptop Slate Check drawer: one line for the header, blocker count and
+      NEXT step, with the books on their own row under it (it wrapped into a
+      ragged three-line block with "1 blocker" split in two).
+   2. Phone status chips (PASS REVIEW · SLATE · LINE WATCH): they wrap into
+      rows that fill the width instead of a sideways rail that cut LINE WATCH.
+   3. Phone ⚙ next to search: it sat flush on the screen edge; it now keeps the
+      same 12px gutter as the row above.
+   4. Phone fighter record: record on one line, style and the opponent-strength
+      dot together on the next (the dot used to drop to a line of its own).
+   5. Phone PRED FP tile: the dot and L3 chip fit beside a 3-digit number, so
+      both fighters' tiles keep the same height and the tiles under them line up. */
+@media (min-width: 701px) {
+  html:not(.is-phone-web) #statusDrawer #qaPanel.qa-compact { flex-wrap: wrap; row-gap: 8px; column-gap: 16px; }
+  html:not(.is-phone-web) #statusDrawer #qaPanel.qa-compact > .qa-panel-header { flex: 0 0 auto; flex-wrap: nowrap; gap: 10px; }
+  html:not(.is-phone-web) #statusDrawer #qaPanel.qa-compact > .qa-panel-header > .qa-verdict { margin-left: 0 !important; }
+  html:not(.is-phone-web) #statusDrawer #qaPanel.qa-compact > .qa-summary { flex: 0 0 auto; white-space: nowrap; }
+  html:not(.is-phone-web) #statusDrawer #qaPanel.qa-compact > .qa-next { flex: 1 1 auto; min-width: 0; }
+  html:not(.is-phone-web) #statusDrawer #qaPanel.qa-compact > .qa-next > .qa-next-text { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  html:not(.is-phone-web) #statusDrawer #qaPanel.qa-compact > .qa-issue-chips { flex: 0 0 auto; }
+  html:not(.is-phone-web) #statusDrawer #qaPanel.qa-compact > .qa-cov-strip { order: 9; flex: 1 0 100%; flex-wrap: nowrap; }
+}
+.fighter-record > .fr-style { white-space: nowrap; }
+html.is-phone-web:not(#_):not(#__):not(#___) #statusStrip {
+  flex-wrap: wrap !important; overflow: visible !important; row-gap: 6px !important;
+  -webkit-mask-image: none !important; mask-image: none !important;
+}
+html.is-phone-web:not(#_):not(#__):not(#___) #statusStrip > .ss-chip { flex: 1 1 auto !important; min-width: 0; }
+html.is-phone-web:not(#_):not(#__):not(#___) .filter-bar.filter-bar-bottom.gear-only > .density-control { right: 12px; }
+html.is-phone-web:not(#_):not(#__) .fighter-record > .fr-sep { display: none; }
+html.is-phone-web:not(#_):not(#__) .fighter-record > .fr-style { display: block; }
+html.is-phone-web:not(#_):not(#__) .stat-card-fp .stat-card-big > .stat-card-meta > .tone-dot { margin-right: 0 !important; }
+html.is-phone-web:not(#_):not(#__) .stat-card-fp .stat-card-big > .stat-card-meta > .stat-trend-chip { margin-left: 0 !important; }
 </style>
 </head>
 <body>
