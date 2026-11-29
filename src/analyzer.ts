@@ -38105,9 +38105,15 @@ async function renderCalibrationPanel(container: HTMLElement): Promise<void> {
     const newGrade = getConfidenceGrade(applied);
     const deltaColor = delta > 0 ? 'var(--green)' : delta < -5 ? 'var(--red)' : 'var(--amber)';
     const gradeChanged = origGrade !== newGrade;
+    // GLOW-UP 1036 — the shift as a bar on a 40–100% scale: a hollow tick where the model
+    // said, a dot where the engine puts it, joined by a line in the delta's colour, with
+    // the 53.5% breakeven marked. Reads at a glance which buckets the engine pulls down.
+    const crsX = (v: number): string => `${Math.max(0, Math.min(100, ((v - 40) / 60) * 100)).toFixed(1)}%`;
+    const crsLo = Math.min(b.midpoint, applied), crsHi = Math.max(b.midpoint, applied);
+    const shiftBar = `<span class="crs-track" title="Model said ${b.midpoint}% · engine applies ${applied}% · raw ${rawRate}%"><b class="crs-be" style="left:${crsX(53.5)}"></b><i class="crs-line" style="left:${crsX(crsLo)};width:calc(${crsX(crsHi)} - ${crsX(crsLo)});--c:${deltaColor}"></i><i class="crs-pred" style="left:${crsX(b.midpoint)}"></i><i class="crs-app" style="left:${crsX(applied)};--c:${deltaColor}"></i></span>`;
     return `<tr>
       <td>${b.rangeLabel}</td>
-      <td style="text-align:center">${b.midpoint}%</td>
+      <td style="text-align:center" class="crs-cell">${shiftBar}<span class="crs-num">${b.midpoint}%</span></td>
       <td style="text-align:center"><span class="calib-recal-arrow">→</span><span class="calib-recal-adjusted" style="color:${deltaColor}">${applied}%</span><br><span style="font-size:10px;color:var(--text-muted)" title="Raw empirical hit rate before shrinkage toward the confidence prior">raw ${rawRate}%</span></td>
       <td style="text-align:center"><span class="calib-recal-delta" style="color:${deltaColor}">${delta > 0 ? '+' : ''}${delta}</span></td>
       <td style="text-align:center">${origGrade}${gradeChanged ? ` <span class="calib-recal-arrow">→</span> <span style="color:${deltaColor};font-weight:700">${newGrade}</span>` : ''}</td>
@@ -38146,7 +38152,7 @@ async function renderCalibrationPanel(container: HTMLElement): Promise<void> {
       </div>
       <table class="calib-recal-table">
         <thead><tr>
-          <th>Range</th><th style="text-align:center">Predicted</th><th style="text-align:center">Recalibrated</th>
+          <th>Range</th><th style="text-align:center" class="crs-h"><span class="crs-h-t">Predicted</span><span class="crs-scale" aria-hidden="true"><i>40</i><i>said ○ · applied ●</i><i>100</i></span></th><th style="text-align:center">Recalibrated</th>
           <th style="text-align:center">Delta</th><th style="text-align:center">Grade</th><th style="text-align:center">N</th>
         </tr></thead>
         <tbody>${recalRows.join('')}</tbody>

@@ -61602,6 +61602,51 @@ html.is-phone-web .bias-plat-stat > i::after { content: ' '; }
 .bias-stat-row .bias-stat-none { font: 600 9px 'JetBrains Mono', monospace; letter-spacing: .08em; text-transform: uppercase; color: var(--text3, #7d8aa8); white-space: nowrap; }
 html:not(#_) body .bias-heat-cell.empty { font: 600 9px 'JetBrains Mono', monospace; letter-spacing: .1em; text-transform: uppercase; opacity: .55; }
 html:not(#_) body .bias-heat-cell.is-thin { background: transparent !important; color: var(--text2) !important; box-shadow: inset 0 -2px 0 color-mix(in srgb, var(--thin) 70%, transparent) !important; }
+
+/* ════════════════════════════════════════════════════════════════════════
+   GLOW-UP 1036 · round 7 of the UI loop (looks only)
+   1 Recalibration shift bars · 2 wide Breakdowns · 3 phone Calibration hero
+   4 phone Model Versions header · 5 phone Rule tester steps
+   ════════════════════════════════════════════════════════════════════════ */
+/* 1 */
+.calib-recal-table td.crs-cell { white-space: nowrap; }
+.crs-track { position: relative; display: inline-block; width: 180px; height: 12px; margin-right: 8px; vertical-align: middle; border-radius: 6px; background: rgba(120,145,195,.09); box-shadow: inset 0 0 0 1px rgba(140,180,255,.14); }
+.crs-be { position: absolute; top: -3px; bottom: -3px; width: 0; border-left: 1px dashed rgba(248,198,74,.75); }
+.crs-line { position: absolute; top: 5px; height: 2px; border-radius: 1px; background: var(--c); opacity: .85; }
+.crs-pred, .crs-app { position: absolute; top: 2px; width: 8px; height: 8px; margin-left: -4px; border-radius: 50%; }
+.crs-pred { background: rgba(6,10,22,.9); box-shadow: inset 0 0 0 1.5px #c9d4ee; }
+.crs-app { background: var(--c); box-shadow: 0 0 7px var(--c); }
+.crs-num { display: inline-block; width: 32px; text-align: right; vertical-align: middle; font-variant-numeric: tabular-nums; }
+.crs-h-t { display: block; }
+.crs-scale { display: inline-flex; justify-content: space-between; width: 180px; margin: 4px 40px 0 0; font: 500 8.5px 'JetBrains Mono', monospace; letter-spacing: .06em; text-transform: none; color: var(--text3, #7d8aa8); }
+html.is-phone-web .crs-track, html.is-phone-web .crs-scale { display: none !important; }
+html.is-phone-web .crs-num { width: auto; }
+/* 2 */
+@media (min-width: 1200px) {
+  html:not(#_) body #breakdownsModal .bd-modal-box { max-width: 1120px; width: min(1120px, calc(100vw - 64px)); }
+  html:not(#_) body #breakdownsModal div:has(> section.bd-leans) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; align-items: stretch; }
+  html:not(#_) body #breakdownsModal div:has(> section.bd-leans) > :not(section.bd-leans) { grid-column: 1 / -1; margin-bottom: 0; }
+  html:not(#_) body #breakdownsModal div:has(> section.bd-leans) > section.bd-leans { margin: 0; align-content: start; }
+  html:not(#_) body #breakdownsModal div:has(> section.bd-leans) > section.bd-leans:only-of-type { grid-column: 1 / -1; }
+  html:not(#_):not(#__) body #breakdownsModal div:has(> section.bd-leans ~ section.bd-leans) .bd-leans .bd-rtiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+/* 3 */
+html.is-phone-web #cardContainer.cc-calib .cx-dial i { font-size: 8px; letter-spacing: .08em; margin-top: 4px; }
+html.is-phone-web #cardContainer.cc-calib .cx-tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+html.is-phone-web #cardContainer.cc-calib .cx-tile { align-content: space-between; padding: 10px 11px 11px; }
+html.is-phone-web #cardContainer.cc-calib .cx-tile span { font-size: 9px; letter-spacing: .14em; line-height: 1.3; }
+/* 4 */
+@media (max-width: 640px) {
+  html:not(#_) body .vl-row { grid-template-columns: 62px 42px 88px minmax(0, 1fr); column-gap: 8px; }
+  html:not(#_) body .vl-row.head { font-size: 9px; letter-spacing: .06em; }
+  html:not(#_) body .vl-row.head > span { white-space: nowrap; }
+}
+/* 5 */
+@media (max-width: 600px) {
+  html:not(#_) body .rt-step-l { white-space: normal; overflow: visible; text-overflow: clip; line-height: 1.35; overflow-wrap: anywhere; }
+  html:not(#_) body .rt-step { align-items: start; row-gap: 6px; }
+  html:not(#_) body .rt-step > .rt-step-i, html:not(#_) body .rt-step > .rt-step-n, html:not(#_) body .rt-step > .rt-step-p { line-height: 1.35; }
+}
 </style>
 </head>
 <body>
