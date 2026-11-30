@@ -62090,10 +62090,11 @@ html.is-phone-web:not(#_):not(#__) .fight-pair .fighter-main .stat-card.stat-car
    5. Phone Dossier: the numbers over the Last 10 Fights bars are a size
       smaller, so neighbours like 25.0 25.0 no longer run into each other. */
 @media (max-width: 700px) {
-  html.is-phone-web:not(#_):not(#__):not(#___) #cmdPalette .cmd-item:has(> .bp-avatar) { display: grid !important; grid-template-columns: 34px minmax(0, 1fr); grid-template-rows: auto auto; column-gap: 9px; row-gap: 2px; align-items: center; }
+  html.is-phone-web:not(#_):not(#__):not(#___) #cmdPalette .cmd-item:has(> .bp-avatar) { display: grid !important; grid-template-columns: 34px minmax(0, 1fr) auto; grid-template-rows: auto auto; column-gap: 9px; row-gap: 2px; align-items: center; }
   html.is-phone-web:not(#_):not(#__):not(#___) #cmdPalette .cmd-item:has(> .bp-avatar) > .bp-avatar { grid-row: 1 / span 2; }
-  html.is-phone-web:not(#_):not(#__):not(#___) #cmdPalette .cmd-item:has(> .bp-avatar) > .cmd-item-name { grid-column: 2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; align-self: end; }
-  html.is-phone-web:not(#_):not(#__):not(#___) #cmdPalette .cmd-item:has(> .bp-avatar) > .cmd-item-meta { grid-column: 2; margin: 0 !important; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; align-self: start; }
+  html.is-phone-web:not(#_):not(#__):not(#___) #cmdPalette .cmd-item:has(> .bp-avatar) > .cmd-item-name { grid-column: 2; grid-row: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; align-self: end; }
+  html.is-phone-web:not(#_):not(#__):not(#___) #cmdPalette .cmd-item:has(> .bp-avatar) > .cmd-item-meta { grid-column: 2 / -1; grid-row: 2; margin: 0 !important; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; align-self: start; }
+  html.is-phone-web:not(#_):not(#__):not(#___) #cmdPalette .cmd-item:has(> .bp-avatar) > .cmd-item-lean { grid-column: 3; grid-row: 1; justify-self: end; align-self: end; margin: 0 !important; }
   html.is-phone-web:not(#_):not(#__):not(#___) #cmdPalette .cmd-palette-input::placeholder { font-size: 13.5px; }
   html.is-phone-web:not(#_):not(#__):not(#___) #brainModal .fmap-key { display: grid !important; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: start; column-gap: 8px; }
   html.is-phone-web:not(#_):not(#__):not(#___) #brainModal .fmap-key > .fmap-kb { grid-column: 3; grid-row: 1; text-align: right; }
