@@ -55273,7 +55273,7 @@ function dsMeter(v: number | null, tone: string): string {
   return `<span class="ds-meter ds-${tone}">${Array.from({ length: 10 }, (_, i) => `<i${i < lit ? ' class="on"' : ''}></i>`).join('')}</span>`;
 }
 function dsTile(label: string, value: string, sub: string, meter: string, tip: string): string {
-  return `<div class="ds-tile" title="${tpEsc(tip)}"><span class="ds-tl">${label}</span><b class="ds-tv">${value}</b>${meter}<small>${sub}</small></div>`;
+  return `<div class="ds-tile${value === '—' ? ' ds-empty' : ''}" title="${tpEsc(tip)}"><span class="ds-tl">${label}</span><b class="ds-tv">${value}</b>${meter}<small>${sub}</small></div>`;
 }
 /** His last fights (oldest left) for one stat as bars against tonight's line: green above, red below. */
 function dsTrendRow(label: string, vals: Array<{ v: number; opp: string; date: string }>, line: number | null, unit: string): string {
@@ -55282,7 +55282,7 @@ function dsTrendRow(label: string, vals: Array<{ v: number; opp: string; date: s
   const bars = vals.map((x) => {
     const cls = line == null ? 'ds-n' : x.v > line ? 'ds-o' : x.v < line ? 'ds-u' : 'ds-p';
     const h = Math.max(4, Math.round((x.v / max) * 100));
-    return `<span class="ds-bar ${cls}" style="height:${h}%" title="${tpEsc(`${x.date ? `${x.date} · ` : ''}vs ${prettyName(x.opp)}: ${tpN(x.v, unit ? 1 : 0)}${unit}`)}"><em>${tpN(x.v, unit ? 1 : 0)}</em></span>`;
+    return `<span class="ds-bar ${cls}${x.v === 0 ? ' ds-zero' : ''}" style="height:${h}%" title="${tpEsc(`${x.date ? `${x.date} · ` : ''}vs ${prettyName(x.opp)}: ${tpN(x.v, unit ? 1 : 0)}${unit}`)}"><em>${tpN(x.v, unit ? 1 : 0)}</em></span>`;
   }).join('');
   const lineMark = line != null ? `<span class="ds-line" style="bottom:${Math.round((line / max) * 100)}%" title="Tonight's line ${line}"><small>${line}</small></span>` : '';
   const over = line == null ? '' : `<small class="ds-rec">${vals.filter(x => x.v > line).length}/${vals.length} above ${line}</small>`;
