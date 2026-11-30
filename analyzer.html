@@ -62021,6 +62021,35 @@ html.is-phone-web:not(#_):not(#__) #phoneAlerts .pa-what li > b { font: 700 10.5
   html.is-phone-web:not(#_):not(#__):not(#___) #reportModal .rc-hero > .rc-hero-tile > .rc-hero-bar { width: 100%; margin: 2px 0 0 !important; }
 }
 html.is-phone-web:not(#_):not(#__) .fight-pair .fighter-main .stat-card.stat-card-fp { min-height: 77px; }
+/* ═══ GLOW-UP 1046 · round 16 of the UI loop (looks only) ═══════════════════
+   1. Phone Data & Tools: Breakdowns and Phone alerts use the same tile as
+      Report card, Line shop and Add bet (icon over the name), two across.
+   2. Phone Line Shop before lines: ON THE TABLE and WIDE SPREADS share the
+      width instead of leaving an empty third slot (the top-gain tile only
+      comes with lines).
+   3. Phone Line Shop: the spread filter gets an ONLY label in the label column
+      and the same square-cornered shape as the SORT and STAT buttons.
+   4. Phone Fight Night: the sync note and REFRESH share one row at the bottom
+      (when GRADE NOW is hidden) instead of REFRESH alone on a second row.
+   5. Laptop Fight Night with no bets: the empty card fills the panel instead
+      of floating in a gridded box inside the modal. */
+@media (max-width: 700px) {
+  html.is-phone-web:not(#_):not(#__) #phoneDataSheet .pds-tools button:nth-child(n+4) {
+    grid-template-columns: none; justify-items: center; align-content: center; align-items: initial; gap: 3px; padding: 4px 2px; text-align: center;
+  }
+  html.is-phone-web:not(#_):not(#__) #lineShopModal .ls-hero:not(:has(> .is-top)) { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
+  html.is-phone-web:not(#_):not(#__) #lineShopModal .ls-ctl-group:not(:has(.ls-ctl-label)) { padding-left: 0; column-gap: 0 !important; }
+  html.is-phone-web:not(#_):not(#__) #lineShopModal .ls-ctl-group:not(:has(.ls-ctl-label))::before {
+    content: 'ONLY'; flex: 0 0 34px; margin-right: 8px; font: 400 10px/1 'JetBrains Mono', monospace; letter-spacing: 1.8px; color: rgb(244, 247, 255);
+  }
+  html.is-phone-web:not(#_):not(#__) #lineShopModal .ls-ctl-group:not(:has(.ls-ctl-label)) > button { border-radius: 10px !important; padding: 0 16px !important; }
+  html.is-phone-web:not(#_):not(#__):not(#___) #fightNightModal .cw-foot:has(> #fightNightGrade[hidden]) { flex-wrap: nowrap !important; }
+  html.is-phone-web:not(#_):not(#__):not(#___) #fightNightModal .cw-foot:has(> #fightNightGrade[hidden]) .cw-msg:not(:empty) { flex: 1 1 0 !important; min-width: 0; }
+}
+@media (min-width: 701px) {
+  html:not(.is-phone-web):not(#_):not(#__) #fightNightBody:has(> .fn-empty:only-child) { background-image: none; padding: 0; overflow: visible; }
+  html:not(.is-phone-web):not(#_):not(#__):not(#___) body #fightNightBody > .fn-empty.ies:only-child { max-width: none; margin: 0; }
+}
 </style>
 </head>
 <body>
