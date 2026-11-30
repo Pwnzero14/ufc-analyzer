@@ -62238,6 +62238,40 @@ html:not(.is-phone-web):not(#_):not(#__) body #cardContainer .fighter-main .arch
 @media (min-width: 721px) {
   html:not(.is-phone-web):not(#_):not(#__):not(#___) body .parlay-lab .sgp-dk { max-width: 132ch; box-sizing: border-box; }
 }
+
+/* ════════════════════════════════════════════════════════════════════════
+   GLOW-UP 1054 · round 23 of the UI loop (looks only)
+   ════════════════════════════════════════════════════════════════════════ */
+/* 1 · Phone ⋯ More: Save card capture is laptop-only (it saves the pages the
+   laptop read), so the phone hides it like Backup, Tidy and Restore, and the
+   BACKUPS heading, which had nothing else under it, goes with it. */
+html.is-phone-web #cardCaptureBtn { display: none !important; }
+html.is-phone-web body .header-overflow-panel .overflow-sep:has(+ #backupStorageBtn) { display: none !important; }
+/* 2 · Recalibration grade: one chip per row. A moved grade reads A → C inside
+   one chip (the phone used to show "A C" with the arrow hidden). */
+.calib-recal-table .crg {
+  display: inline-flex; align-items: center; justify-content: center; gap: 5px; min-width: 26px; padding: 2px 7px;
+  font: 700 11px/1.3 'JetBrains Mono', monospace; letter-spacing: .02em;
+  border: 1px solid rgba(125,145,190,.2); border-radius: 2px 6px; background: rgba(125,145,190,.06);
+}
+.calib-recal-table .crg > b { font-weight: 800; color: var(--text); }
+.calib-recal-table .crg > s { text-decoration: none; color: var(--text3); font-weight: 600; }
+.calib-recal-table .crg > i { font-style: normal; font-size: 10px; color: var(--text3); }
+.calib-recal-table .crg.crg-moved { border-color: color-mix(in srgb, var(--c) 45%, transparent); background: color-mix(in srgb, var(--c) 10%, transparent); }
+.calib-recal-table .crg.crg-moved > b { color: var(--c); }
+/* 3 · Laptop fighter cards: the archive hit-rate chips get a faint outline, so
+   the grey ones (fewer than 5 settled) read as chips instead of a lone bracket. */
+html:not(.is-phone-web):not(#_):not(#__):not(#___) body #cardContainer .fighter-main .archive-accuracy-badge > span {
+  box-shadow: inset 2px 0 currentColor, inset 0 0 0 1px color-mix(in srgb, currentColor 28%, transparent);
+}
+html:not(.is-phone-web):not(#_):not(#__):not(#___) body #cardContainer .fighter-main .archive-accuracy-badge > span.aab-thin { background: rgba(125,145,190,.07); }
+/* 4 · Card week Autopilot: the "Ran by itself" line uses the panel's body font,
+   like the sentence above it, instead of blue code type. */
+#cardWeekModal .cw-auto-last { font: 500 11.5px/1.45 'Space Grotesk', sans-serif; letter-spacing: 0; color: var(--text2); }
+/* 5 · Breakdowns: both record panels put their divider between the chips and
+   the sentence under them (Scout reads had it under the sentence instead). */
+html:not(#_):not(#__):not(#___) body .bd-leans.sc-leans .bd-rby { border-bottom: 1px solid var(--border); padding-bottom: 8px; }
+html:not(#_):not(#__):not(#___) body .bd-leans.sc-leans .bd-rec { border-bottom: 0; padding-bottom: 0; }
 </style>
 </head>
 <body>

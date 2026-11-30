@@ -38119,7 +38119,7 @@ async function renderCalibrationPanel(container: HTMLElement): Promise<void> {
       <td style="text-align:center" class="crs-cell">${shiftBar}<span class="crs-num">${b.midpoint}%</span></td>
       <td style="text-align:center"><span class="calib-recal-arrow">→</span><span class="calib-recal-adjusted" style="color:${deltaColor}">${applied}%</span><br><span style="font-size:10px;color:var(--text-muted)" title="Raw empirical hit rate before shrinkage toward the confidence prior">raw ${rawRate}%</span></td>
       <td style="text-align:center"><span class="calib-recal-delta" style="color:${deltaColor}">${delta > 0 ? '+' : ''}${delta}</span></td>
-      <td style="text-align:center">${origGrade}${gradeChanged ? ` <span class="calib-recal-arrow">→</span> <span style="color:${deltaColor};font-weight:700">${newGrade}</span>` : ''}</td>
+      <td style="text-align:center"><span class="crg${gradeChanged ? ' crg-moved' : ''}" style="--c:${deltaColor}" title="${gradeChanged ? `Grade ${origGrade} as rated, ${newGrade} after recalibration` : `Grade ${origGrade}, unchanged`}">${gradeChanged ? `<s>${origGrade}</s><i aria-hidden="true">→</i><b>${newGrade}</b>` : `<b>${origGrade}</b>`}</span></td>
       <td style="text-align:center;color:var(--text-muted)">${b.total}</td>
     </tr>`;
   });
