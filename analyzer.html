@@ -62104,6 +62104,43 @@ html.is-phone-web:not(#_):not(#__) .fight-pair .fighter-main .stat-card.stat-car
 @media (min-width: 701px) {
   html:not(.is-phone-web):not(#_):not(#__) .cmd-palette-results { max-height: min(560px, 62vh); }
 }
+/* ── GLOW-UP 1049 · looks only ──────────────────────────────────────────────
+   1) Phone Add bet: the bet type, OVER/UNDER and line boxes are one height
+      (34px, like the fighter box) and the WHY chips share each row.
+   2) Laptop Name Fixes: saved fixes line up in two columns, the book's
+      spelling dim on the left, the card name bright on the right.
+   3) Betr Screenshot Reader in the app's look: grey CLOSE, gold SAVE TO BETR,
+      no grey shimmer box over the title, a gold section label, and an empty table that says what to do.
+   4) Phone Breakdowns / Scout reads: the per-stat records sit in an even grid,
+      three across, name left and record right.
+   5) Backups: the empty note is a proper empty card (LAPTOP ONLY on the phone).      */
+@media (max-width: 700px) {
+  html.is-phone-web:not(#_):not(#__):not(#___) #addBetModal .ab-leg > .ab-stat,
+  html.is-phone-web:not(#_):not(#__):not(#___) #addBetModal .ab-leg > .ab-dir,
+  html.is-phone-web:not(#_):not(#__):not(#___) #addBetModal .ab-leg > .ab-line { height: 34px; min-height: 34px; align-self: center; box-sizing: border-box; }
+  html.is-phone-web:not(#_):not(#__):not(#___) #addBetModal .ab-leg > .ab-who { height: 34px; box-sizing: border-box; }
+  html.is-phone-web:not(#_):not(#__):not(#___) #addBetModal .ab-why > .why-chip { flex: 1 1 auto; text-align: center; }
+  html.is-phone-web:not(#_):not(#__):not(#___) body .bd-leans .bd-rby { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 5px; }
+  html.is-phone-web:not(#_):not(#__):not(#___) body .bd-leans .bd-rby > .bd-rb { display: flex; justify-content: space-between; align-items: baseline; gap: 6px; min-width: 0; white-space: nowrap; }
+  html.is-phone-web:not(#_):not(#__):not(#___) #manualModal #betrExtracted { padding: 14px 0 18px; }
+}
+html:not(.is-phone-web) #nameFixModal .nf-row:not(.nf-split) > .nf-names { display: grid; grid-template-columns: minmax(0, 1fr) 16px minmax(0, 1fr); gap: 0 10px; align-items: baseline; }
+html:not(.is-phone-web) #nameFixModal .nf-row:not(.nf-split) > .nf-names > b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+html:not(.is-phone-web) #nameFixModal .nf-row:not(.nf-split) > .nf-names > b:first-child { color: var(--text2); font-weight: 500; }
+html:not(.is-phone-web) #nameFixModal .nf-row:not(.nf-split) > .nf-names > i { text-align: center; }
+html:not(#_):not(#__) #manualModal .modal-close-btn.modal-close-btn { background: transparent !important; border: 1px solid rgb(50, 64, 95) !important; color: rgb(132, 148, 184) !important; border-radius: 0 6px !important; font-family: 'JetBrains Mono', monospace; font-weight: 400; box-shadow: none !important; }
+html:not(#_):not(#__) #manualModal .modal-close-btn.modal-close-btn:hover { border-color: rgba(248,198,74,.5) !important; color: var(--gold) !important; background: rgba(248,198,74,.06) !important; }
+html:not(.is-phone-web):not(#_):not(#__) #manualModal .modal-close-btn.modal-close-btn { padding: 5px 12px !important; font-size: 10.5px !important; }
+html:not(#_):not(#__) #manualModal .betr-save-btn.betr-save-btn { background: linear-gradient(rgb(248, 198, 74), rgb(203, 147, 34)) !important; color: rgb(26, 18, 0) !important; border: 0 !important; border-radius: 6px !important; font: 700 11px/1.2 'JetBrains Mono', monospace !important; letter-spacing: .06em !important; padding: 9px 16px !important; box-shadow: 0 0 14px rgba(248, 198, 74, .28) !important; text-shadow: none !important; }
+html:not(#_):not(#__) #manualModal .betr-save-btn.betr-save-btn::before { display: none; }
+html:not(#_):not(#__) #manualModal .betr-save-btn.betr-save-btn:hover { filter: brightness(1.08); transform: none; }
+html:not(#_):not(#__) #manualModal .betr-review-title.betr-review-title { display: flex; align-items: center; gap: 10px; font: 700 10px/1.3 'JetBrains Mono', monospace !important; letter-spacing: .14em !important; color: var(--gold) !important; }
+html:not(#_):not(#__) #manualModal .betr-review-title.betr-review-title::after { content: ''; flex: 1; min-width: 20px; height: 1px; background: linear-gradient(90deg, color-mix(in srgb, var(--gold) 45%, transparent), transparent); }
+html:not(#_):not(#__) #manualModal .modal-title.modal-title::after { display: none; animation: none; }
+@media (max-width: 700px) { html.is-phone-web:not(#_):not(#__):not(#___) #manualModal .betr-review-title.betr-review-title { font-size: 9.5px !important; letter-spacing: .07em !important; } }
+html:not(#_):not(#__) #manualModal #betrExtractedRows:empty::before { content: 'No lines yet. Press + Add Row to type one in.'; display: block; padding: 18px 12px; text-align: center; font: 400 12px/1.4 Sora, sans-serif; color: var(--text2); border: 1px dashed rgba(140, 180, 255, .22); border-radius: 8px; background: rgba(4, 7, 16, .45); }
+html:not(#_):not(#__) #backupTidyModal .bt-list > .fn-empty:only-child { width: 100%; box-sizing: border-box; padding: 22px 16px 20px; text-align: center; font: 400 12px/1.45 Sora, sans-serif; color: var(--text2); border: 1px dashed rgba(140, 180, 255, .22); border-radius: 10px; background: linear-gradient(rgba(28, 38, 62, .45), rgba(14, 20, 36, .45)); }
+html.is-phone-web:not(#_):not(#__) #backupTidyModal .bt-list > .fn-empty:only-child::before { content: 'LAPTOP ONLY'; display: block; margin-bottom: 6px; font: 700 10px/1.2 'JetBrains Mono', monospace; letter-spacing: .14em; color: var(--gold); }
 </style>
 </head>
 <body>
