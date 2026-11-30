@@ -62174,6 +62174,30 @@ html:not(#_):not(#__) #whatsNewModal .wn-txt > i.wn-where > span { display: inli
   html:not(.is-phone-web) #ruleTestModal .rt-block:not(.rt-block-conds) > :nth-child(3) { grid-column: 3; grid-row: 1; }
   html:not(.is-phone-web) #ruleTestModal .rt-block:not(.rt-block-conds) > .rt-conf { width: auto; }
 }
+/* ── GLOW-UP 1052 · looks only ──────────────────────────────────────────────
+   1) Laptop board, before lines: the EST. OPENERS tiles share the strip's
+      width instead of bunching at the left.
+   2) Phone Picks, no lines yet: the "laptop fetches lines" note is in the
+      card's body font, not a second typeface.
+   3) Laptop Calibration: the PER-STAT bars start and end under the curve's
+      bucket columns, so each bar sits under its own range.
+   4) Line Bias heatmap (laptop + phone): five equal platform columns, and on
+      the laptop its caption lines up with EDGE FINDER above it.
+   5) Phone Recalibration: a range with too few picks keeps its slot as a
+      faint dashed tile, so each range sits in the same spot for every stat. */
+@media (min-width: 721px) {
+  html:not(.is-phone-web):not(#_):not(#__) body .prep-openers .prep-opening-row { grid-template-columns: repeat(auto-fit, minmax(62px, 1fr)); gap: 6px; }
+  html:not(.is-phone-web):not(#_):not(#__) body .prep-openers .prep-opener-tile { padding: 5px 9px 6px; }
+}
+@media (max-width: 700px) {
+  html.is-phone-web:not(#_):not(#__) .bp-prelines .bpp-note { font: 400 12px/1.45 Sora, sans-serif; color: var(--text3); max-width: 30ch; text-align: center; }
+  html.is-phone-web:not(#_):not(#__):not(#___):not(#____) body #cardContainer .calib-recal-after.prs-row > .prs-gap { display: flex !important; align-items: center; justify-content: center; min-height: 44px; margin: 0 !important; padding: 0 !important; align-self: stretch; font: 400 0/1 sans-serif; color: transparent; border: 1px dashed rgba(125, 145, 190, .16); border-radius: 3px 8px 3px 8px; background: rgba(6, 10, 22, .35); }
+}
+html:not(.is-phone-web):not(#_) #cardContainer.cc-calib .cps .cps-row { grid-template-columns: 30px 112px minmax(0, 1fr) !important; column-gap: 0 !important; padding-right: 14px !important; }
+html:not(#_):not(#__) table.bias-heatmap { table-layout: fixed; }
+html:not(.is-phone-web):not(#_):not(#__) table.bias-heatmap th:first-child { width: 100px; }
+html.is-phone-web:not(#_):not(#__) table.bias-heatmap th:first-child { width: 30px; }
+html:not(.is-phone-web):not(#_):not(#__) div:has(+ table.bias-heatmap) { padding-left: 14px; }
 </style>
 </head>
 <body>
