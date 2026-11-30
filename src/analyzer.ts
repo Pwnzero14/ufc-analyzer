@@ -48016,8 +48016,12 @@ function buildPreLinesBanner(): HTMLElement {
     matchups.className = 'prelines-matchups';
     matchups.setAttribute('aria-label', 'Upcoming matchups');
     for (const { f1, f2 } of upcomingCardPairs) {
+      // GLOW-UP 1050: each name in its own cell with the vs between them, so the bouts read like a fight card
       const matchup = document.createElement('li');
-      matchup.textContent = `${prettyName(f1)} vs ${prettyName(f2)}`;
+      const n1 = document.createElement('b'); n1.textContent = prettyName(f1);
+      const vs = document.createElement('i'); vs.textContent = 'vs';
+      const n2 = document.createElement('b'); n2.textContent = prettyName(f2);
+      matchup.append(n1, vs, n2);
       matchups.appendChild(matchup);
     }
     el.appendChild(matchups);
@@ -56016,7 +56020,7 @@ function openWhatsNew(all: boolean): void {
   };
   list.innerHTML = rows.map(e => `<div class="wn-row${isNew.has(e) ? ' is-new' : ''}">
       <u class="wn-pass" title="${esc(e.id)}">${esc(whatsNewBadge(e.id))}</u>
-      <div class="wn-txt"><b>${esc(e.title)}</b>${wnText(e.text)}${e.where ? `<i>${esc(e.where)}</i>` : ''}</div>
+      <div class="wn-txt"><b>${esc(e.title)}</b>${wnText(e.text)}${e.where ? `<i class="wn-where">${e.where.split(' · ').map(w => `<span>${esc(w)}</span>`).join('')}</i>` : ''}</div>
       ${e.open ? `<button type="button" class="cw-archive wn-open" data-open="${esc(e.open)}">OPEN</button>` : '<span></span>'}
     </div>`).join('');
   const more = document.getElementById('whatsNewAllBtn');

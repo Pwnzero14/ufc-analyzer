@@ -62141,6 +62141,39 @@ html:not(#_):not(#__) #manualModal .modal-title.modal-title::after { display: no
 html:not(#_):not(#__) #manualModal #betrExtractedRows:empty::before { content: 'No lines yet. Press + Add Row to type one in.'; display: block; padding: 18px 12px; text-align: center; font: 400 12px/1.4 Sora, sans-serif; color: var(--text2); border: 1px dashed rgba(140, 180, 255, .22); border-radius: 8px; background: rgba(4, 7, 16, .45); }
 html:not(#_):not(#__) #backupTidyModal .bt-list > .fn-empty:only-child { width: 100%; box-sizing: border-box; padding: 22px 16px 20px; text-align: center; font: 400 12px/1.45 Sora, sans-serif; color: var(--text2); border: 1px dashed rgba(140, 180, 255, .22); border-radius: 10px; background: linear-gradient(rgba(28, 38, 62, .45), rgba(14, 20, 36, .45)); }
 html.is-phone-web:not(#_):not(#__) #backupTidyModal .bt-list > .fn-empty:only-child::before { content: 'LAPTOP ONLY'; display: block; margin-bottom: 6px; font: 700 10px/1.2 'JetBrains Mono', monospace; letter-spacing: .14em; color: var(--gold); }
+/* ── GLOW-UP 1050 · looks only ──────────────────────────────────────────────
+   1) Phone board, prep mode: each bout reads like a fight card, numbered,
+      names either side of a small vs; main event orange, co-main teal.
+   2) What's New: each "where" place is its own small chip instead of one
+      run-on blue line.
+   3) Laptop Rule Tester: OVER/UNDER sits beside the bet switch, MIN CONF
+      beside MODEL and the card range beside the books, one line each.
+   4) Phone Report Card: PRE-EVENT REPORT CARD fits on one line instead of
+      leaving CARD alone on a second.
+   5) Phone board: the search hint fits whole ("…or configs").             */
+@media (max-width: 700px) {
+  html.is-phone-web:not(#_):not(#__):not(#___) .prelines-matchups { counter-reset: g1050-bout; }
+  html.is-phone-web:not(#_):not(#__):not(#___) .prelines-matchups > li { counter-increment: g1050-bout; display: grid; grid-template-columns: 18px minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 0 6px; padding: 8px 8px 8px 7px; font: 600 12.5px/1.3 'Space Grotesk', sans-serif; letter-spacing: .01em; }
+  html.is-phone-web:not(#_):not(#__):not(#___) .prelines-matchups > li::before { content: counter(g1050-bout, decimal-leading-zero); font: 700 10px/1 'JetBrains Mono', monospace; color: #f2c775; opacity: .85; }
+  html.is-phone-web:not(#_):not(#__):not(#___) .prelines-matchups > li > b { font-weight: 600; min-width: 0; overflow-wrap: anywhere; }
+  html.is-phone-web:not(#_):not(#__):not(#___) .prelines-matchups > li > b:first-of-type { text-align: right; }
+  html.is-phone-web:not(#_):not(#__):not(#___) .prelines-matchups > li > i { font: 700 9px/1 'JetBrains Mono', monospace; font-style: normal; letter-spacing: .06em; text-transform: uppercase; color: #8fb3cc; padding: 3px 4px; border: 1px solid #42617d; border-radius: 4px; background: rgba(4, 10, 20, .45); }
+  html.is-phone-web:not(#_):not(#__):not(#___) .prelines-matchups > li:nth-child(1) { border-inline-start-color: #ff8a3d; }
+  html.is-phone-web:not(#_):not(#__):not(#___) .prelines-matchups > li:nth-child(1)::before { color: #ff8a3d; }
+  html.is-phone-web:not(#_):not(#__):not(#___) .prelines-matchups > li:nth-child(2) { border-inline-start-color: #2dd4d0; }
+  html.is-phone-web:not(#_):not(#__):not(#___) .prelines-matchups > li:nth-child(2)::before { color: #2dd4d0; }
+  html.is-phone-web:not(#_):not(#__):not(#___) #fighterSearch::placeholder { font-size: 13.5px; }
+  html.is-phone-web:not(#_):not(#__):not(#___) #reportModal .modal-head .modal-title { font-size: 16px !important; letter-spacing: .06em !important; white-space: nowrap; }
+}
+html:not(#_):not(#__) #whatsNewModal .wn-txt > i.wn-where { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 8px; }
+html:not(#_):not(#__) #whatsNewModal .wn-txt > i.wn-where > span { display: inline-block; margin: 0; padding: 2px 7px; font: 500 10px/1.45 'JetBrains Mono', monospace; letter-spacing: .03em; color: var(--blue); background: rgba(86, 195, 255, .06); border: 1px solid rgba(86, 195, 255, .24); border-radius: 4px; }
+@media (min-width: 900px) {
+  html:not(.is-phone-web) #ruleTestModal .rt-block:not(.rt-block-conds) { grid-template-columns: 64px max-content max-content minmax(0, 1fr); column-gap: 14px; }
+  html:not(.is-phone-web) #ruleTestModal .rt-block:not(.rt-block-conds) > .rt-cap { grid-row: 1; padding-top: 0; align-self: center; }
+  html:not(.is-phone-web) #ruleTestModal .rt-block:not(.rt-block-conds) > :nth-child(2) { grid-column: 2; grid-row: 1; }
+  html:not(.is-phone-web) #ruleTestModal .rt-block:not(.rt-block-conds) > :nth-child(3) { grid-column: 3; grid-row: 1; }
+  html:not(.is-phone-web) #ruleTestModal .rt-block:not(.rt-block-conds) > .rt-conf { width: auto; }
+}
 </style>
 </head>
 <body>
