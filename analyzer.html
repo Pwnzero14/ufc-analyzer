@@ -62272,6 +62272,39 @@ html:not(.is-phone-web):not(#_):not(#__):not(#___) body #cardContainer .fighter-
    the sentence under them (Scout reads had it under the sentence instead). */
 html:not(#_):not(#__):not(#___) body .bd-leans.sc-leans .bd-rby { border-bottom: 1px solid var(--border); padding-bottom: 8px; }
 html:not(#_):not(#__):not(#___) body .bd-leans.sc-leans .bd-rec { border-bottom: 0; padding-bottom: 0; }
+
+/* ════════════════════════════════════════════════════════════════════════
+   GLOW-UP 1055 · round 24 of the UI loop (looks only)
+   ════════════════════════════════════════════════════════════════════════ */
+/* 1 · Laptop Brain: every row label sits in one column of the same width, so
+   the sentences start at the same point (TAKEDOWN TRIES, BUILDS LATE, HARD
+   TARGET each used to set their own width). */
+@media (min-width: 561px) {
+  html:not(#_):not(#__) #brainModal .brain-dl { grid-template-columns: 132px minmax(0, 1fr); }
+}
+/* 2 · Phone Brain fight map key: each part puts its name on the first line and
+   its share on the second, so "Open 83%" no longer sits on one line between two
+   that wrapped. */
+@media (max-width: 700px) {
+  html.is-phone-web:not(#_):not(#__):not(#___):not(#____) #brainModal .fmap-key > * { line-height: 1.35; }
+  html.is-phone-web:not(#_):not(#__):not(#___):not(#____) #brainModal .fmap-key > * > b { display: block; font-size: 12px; }
+}
+/* 3 · Laptop status drawer (PASS REVIEW, SLATE): a soft dark edge under the
+   open drawer, so the board line beneath no longer peeks out cut in half. */
+html:not(.is-phone-web):not(#_):not(#__) #statusDrawer { box-shadow: 0 16px 0 0 rgb(6, 9, 19), 0 30px 20px rgba(4, 7, 16, .85); }
+/* 4 · Name Fixes: the how-it-works sentence uses the body font, like the other
+   panel notes, instead of small code type. */
+#nameFixModal .modal-head .modal-sub, #nameFixModal .modal-sub { font: 400 12.5px/1.5 'Space Grotesk', sans-serif; letter-spacing: 0; text-transform: none; color: var(--text2); max-width: 62ch; }
+/* 5 · Empty-state plates (Fight Night, Lean Over, Lean Under, Best Picks): the
+   two cut corners draw their edge, so the frame no longer breaks open at the
+   bottom right. */
+html:not(#_):not(#__):not(#___) body .ies {
+  background:
+    linear-gradient(135deg, transparent 50%, rgba(248,198,74,.7) 50%, rgba(248,198,74,.7) calc(50% + 1.5px), transparent calc(50% + 1.5px)) top left / 12px 12px no-repeat,
+    linear-gradient(135deg, transparent calc(50% - 1.2px), rgba(140,180,255,.3) calc(50% - 1.2px), rgba(140,180,255,.3) 50%, transparent 50%) bottom right / 12px 12px no-repeat,
+    repeating-linear-gradient(0deg, rgba(160,200,255,.025) 0 1px, transparent 1px 4px),
+    linear-gradient(180deg, rgba(248,198,74,.07), rgba(10,15,32,.9) 60%);
+}
 </style>
 </head>
 <body>
