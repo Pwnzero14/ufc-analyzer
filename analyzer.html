@@ -62326,6 +62326,26 @@ html:not(.is-phone-web):not(#_):not(#__) body:has(#cardContainer > .prelines-ban
   html.is-phone-web:not(#_):not(#__) #cardContainer .detail-section-head .dsh-vs { display: none !important; }
 }
 html:not(#_):not(#__) #cardContainer .dg .dg-stat:has(> s[data-dg-board-side]) { font-size: 0 !important; }
+
+/* ═══ GLOW-UP 1057 · five looks (looks only) ═══════════════════════════════
+   1 Recalibration table: a dim "→" sat in front of every recalibrated %, left
+     over from before 1036 drew the shift as a bar in the column beside it.
+   2 Rule Tester: an empty condition slot (02, 03) showed OVER lit as if it were
+     picked. Until a condition is chosen both sides sit unlit.
+   3 Phone Calibration: PICKS GRADED wrapped to two lines beside one-line CARDS
+     and HIT RATE. One line now, same as its neighbours.
+   4 Calibration trend (TS): the card names under the points cut at 12 letters
+     ("Cortes Acos…") though there is room; 14 now.
+   5 Phone Breakdowns: four record-tile labels (EVERY SOURCE AGREED, MODEL THE
+     OTHER WAY, BACKED THE MODEL, WENT AGAINST IT) wrapped to two lines beside
+     one-line neighbours. Slightly tighter, every label is one line. */
+html:not(#_):not(#__) .calib-recal-table .calib-recal-arrow { display: none !important; }
+html:not(#_):not(#__) #ruleTestModal .rt-slot:not(.set) .rt-seg-op .rt-opt.on { background: transparent !important; color: var(--text3) !important; box-shadow: none !important; border-color: transparent !important; text-shadow: none !important; }
+@media (max-width: 700px) {
+  html.is-phone-web:not(#_):not(#__) .cx-tiles .cx-tile { padding-left: 10px !important; padding-right: 9px !important; }
+  html.is-phone-web:not(#_):not(#__) .cx-tiles .cx-tile > span { white-space: nowrap !important; letter-spacing: .02em !important; }
+  html.is-phone-web:not(#_):not(#__) .bd-rt .bd-rt-l { font-size: 9px !important; letter-spacing: .04em !important; white-space: nowrap !important; overflow: hidden; text-overflow: ellipsis; }
+}
 </style>
 </head>
 <body>

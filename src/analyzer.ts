@@ -37985,7 +37985,7 @@ async function renderCalibrationPanel(container: HTMLElement): Promise<void> {
       const last = i === trendPoints.length - 1;
       if (!last && (trendPoints.length - 1 - i) % nameEvery) return '';
       const head = (p.label.replace(/^[^:]*:\s*/, '').split(/\s+vs\.?\s+/i)[0] || p.label).trim();
-      const nm = head.length > 12 ? head.slice(0, 11) + '…' : head;
+      const nm = head.length > 14 ? head.slice(0, 13) + '…' : head; // GLOW-UP 1057: 14 fits under a point ("Cortes Acosta" was cut)
       const anchor = 'middle';
       return `<text x="${p.x.toFixed(1)}" y="${svgH - 9}" fill="${last ? 'rgba(232,238,250,0.9)' : 'rgba(160,175,210,0.58)'}" font-size="9" font-weight="${last ? 700 : 500}" text-anchor="${anchor}" font-family="'Space Grotesk',sans-serif" class="calib-trend-card-name">${nm}</text>`;
     }).join('');
