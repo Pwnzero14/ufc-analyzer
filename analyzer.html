@@ -62198,6 +62198,46 @@ html:not(#_):not(#__) table.bias-heatmap { table-layout: fixed; }
 html:not(.is-phone-web):not(#_):not(#__) table.bias-heatmap th:first-child { width: 100px; }
 html.is-phone-web:not(#_):not(#__) table.bias-heatmap th:first-child { width: 30px; }
 html:not(.is-phone-web):not(#_):not(#__) div:has(+ table.bias-heatmap) { padding-left: 14px; }
+
+/* ════════════════════════════════════════════════════════════════════════
+   GLOW-UP 1053 · round 22 of the UI loop (looks only)
+   ════════════════════════════════════════════════════════════════════════ */
+/* 1 · Phone SGP Finder: every fight row reads the same way, the first name on
+   one line and "vs" with the second name under it, so rows stop jumping
+   between one and two lines. */
+@media (max-width: 700px) {
+  html.is-phone-web:not(#_):not(#__):not(#___) body .parlay-lab .sgp-fight > summary .sgp-fh {
+    display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: baseline; column-gap: 6px; row-gap: 2px; line-height: 1.25;
+  }
+  html.is-phone-web:not(#_):not(#__):not(#___) body .parlay-lab .sgp-fight > summary .sgp-fh > .sgp-fn:first-child { grid-column: 1 / -1; }
+  html.is-phone-web:not(#_):not(#__):not(#___) body .parlay-lab .sgp-fight > summary .sgp-fh > i { margin: 0; font-size: 10px; }
+  html.is-phone-web:not(#_):not(#__):not(#___) body .parlay-lab .sgp-fight > summary .sgp-fh > .sgp-fn + i + .sgp-fn { overflow: hidden; text-overflow: ellipsis; }
+}
+/* 2 · Laptop SGP report card: the EVERY SLIP bar stretches across the row, so
+   the hit and miss counts no longer sit far off past a gap. */
+@media (min-width: 721px) {
+  html:not(.is-phone-web):not(#_):not(#__):not(#___) body .sgp-g-strip { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(3px, 1fr); gap: 3px; }
+  html:not(.is-phone-web):not(#_):not(#__):not(#___) body .sgp-g-sq { width: auto; height: 12px; }
+}
+/* 3 · Laptop Data menu: Archive gets its icon (in the markup), lined up with Calibration. */
+.data-tabs-popover .tab-btn > .lic { width: 14px; height: 14px; flex: 0 0 14px; }
+/* 4 · Laptop fighter cards: the archive hit rates are small chips, not a run-on
+   line whose " · " was left hanging at the end of a row when it wrapped. */
+html:not(.is-phone-web):not(#_):not(#__) body #cardContainer .fighter-main .archive-accuracy-badge {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 3px; font-size: 0; line-height: 0; padding: 3px 4px;
+}
+html:not(.is-phone-web):not(#_):not(#__) body #cardContainer .fighter-main .archive-accuracy-badge > .lic { width: 11px; height: 11px; margin: 0 2px 0 1px; flex: 0 0 11px; }
+html:not(.is-phone-web):not(#_):not(#__) body #cardContainer .fighter-main .archive-accuracy-badge > span {
+  display: inline-flex; align-items: baseline; gap: 4px; padding: 3px 6px; border-radius: 2px 6px;
+  font: 700 10px/1 'JetBrains Mono', monospace; letter-spacing: .02em; white-space: nowrap;
+  background: color-mix(in srgb, currentColor 9%, transparent); box-shadow: inset 2px 0 currentColor;
+}
+html:not(.is-phone-web):not(#_):not(#__) body #cardContainer .fighter-main .archive-accuracy-badge > span > .aab-k { opacity: .82; }
+/* 5 · Laptop SGP Finder: the DK prices note wraps at the same width as the
+   sentence above it, instead of one line running the full width of the screen. */
+@media (min-width: 721px) {
+  html:not(.is-phone-web):not(#_):not(#__):not(#___) body .parlay-lab .sgp-dk { max-width: 132ch; box-sizing: border-box; }
+}
 </style>
 </head>
 <body>
@@ -62447,7 +62487,7 @@ html:not(.is-phone-web):not(#_):not(#__) div:has(+ table.bias-heatmap) { padding
       </button>
       <div class="data-tabs-popover" id="dataTabsPopover" role="menu" hidden>
         <button class="tab-btn" data-view="calibration"><svg class="lic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 17l6-6 4 4 8-8"/><path d="M15 7h6v6"/></svg> Calibration</button>
-        <button class="tab-btn" data-view="archive">Archive</button>
+        <button class="tab-btn" data-view="archive"><svg class="lic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h18v4H3z"/><path d="M5 8v12h14V8"/><path d="M10 12h4"/></svg> Archive</button>
       </div>
     </div>
   </div>
