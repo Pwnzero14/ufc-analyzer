@@ -1207,16 +1207,17 @@ html.is-phone-web #emptyState { display: none !important; }
     box-shadow: 0 1px 6px rgba(0,0,0,.35), inset 0 1px 0 rgba(255,255,255,.06);
   }
 
-  /* SHOW / side / placed chips: one line that swipes sideways */
+  /* SHOW / side / placed chips. 1051: they wrap onto a second line instead of one
+     row that swipes sideways, because on the iPhone that row would not scroll and
+     every chip after KO was out of reach. */
   html.is-phone-web[data-phone-view="parlaylab"] .plq-controls {
-    display: flex !important; flex-wrap: nowrap !important; align-items: center; gap: 6px !important;
+    display: flex !important; flex-wrap: wrap !important; align-items: center; gap: 6px !important;
     margin: 8px 0 0 !important; padding: 0 12px !important; max-width: none !important;
     border: 0 !important; border-radius: 0 !important; background: none !important;
-    overflow-x: auto; overflow-y: hidden; scrollbar-width: none; -webkit-overflow-scrolling: touch;
+    overflow: visible;
   }
   html.is-phone-web[data-phone-view="parlaylab"] .plq-controls::-webkit-scrollbar { display: none; }
-  /* the filter groups dissolve into that one row; a chip that is ON moves to the
-     front, because the row re-renders scrolled back to its start after a tap */
+  /* the filter groups dissolve into that one block; a chip that is ON moves to the front */
   html.is-phone-web[data-phone-view="parlaylab"] .plq-controls > .plq-group:not(:first-child) { display: contents !important; }
   html.is-phone-web[data-phone-view="parlaylab"] .plq-controls .plq-label { order: -2; }
   html.is-phone-web[data-phone-view="parlaylab"] .plq-controls .plq-chip { flex: 0 0 auto; }
