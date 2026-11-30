@@ -62305,6 +62305,27 @@ html:not(#_):not(#__):not(#___) body .ies {
     repeating-linear-gradient(0deg, rgba(160,200,255,.025) 0 1px, transparent 1px 4px),
     linear-gradient(180deg, rgba(248,198,74,.07), rgba(10,15,32,.9) 60%);
 }
+
+/* ═══ GLOW-UP 1056 · five looks (looks only) ═══════════════════════════════
+   1 laptop board: PROFILE sat 1.5px lower than DOSSIER beside it (3px/1px
+     padding vs 0) — same box, centred the same way now.
+   2 laptop board, prep mode: the FIGHTER / LINES / AVG / LEAN column header
+     floated over pair cards that have none of those columns, and its
+     over-only/under-only legend explains line marks that aren't posted yet.
+     Hidden while the PREP MODE banner is up; back the moment lines post.
+   3 phone fighter page: the visually-hidden " · " in KD/CTRL ALLOWED titles
+     still painted a 1px dot on its own row above the name.
+   4 phone fighter page: STAT HEAD-TO-HEAD repeated both names and wrapped to
+     three lines in a half-width column that already sits under that fighter.
+   5 Archive digest: the " · " between 2/5 WITH and 0/2 AGAINST dangled on its
+     own line once the two stacked. */
+html:not(.is-phone-web):not(#_):not(#__) #cardContainer .bd-chips > .brain-chip { padding-top: 0 !important; padding-bottom: 0 !important; line-height: 10px !important; }
+html:not(.is-phone-web):not(#_):not(#__) body:has(#cardContainer > .prelines-banner) .fighter-header-row { display: none !important; }
+@media (max-width: 700px) {
+  html.is-phone-web:not(#_):not(#__) #cardContainer .fighter-detail .stat-pair .detail-panel .detail-panel-title > .phh-separator { display: none !important; }
+  html.is-phone-web:not(#_):not(#__) #cardContainer .detail-section-head .dsh-vs { display: none !important; }
+}
+html:not(#_):not(#__) #cardContainer .dg .dg-stat:has(> s[data-dg-board-side]) { font-size: 0 !important; }
 </style>
 </head>
 <body>
