@@ -44741,7 +44741,7 @@ function buildFighterRow(f: AnalyzerFighter, oppEntry: AnalyzerFighter|null, fig
         ${(() => { try { return buildProbEngineHtml(f, oppEntry); } catch { return ''; } })()}
         ${(() => { try { return buildScenarioDialHtml(f, oppEntry); } catch { return ''; } })()}
         ${(() => { try { return buildFantasyPredictorHtml(f, oppEntry); } catch { return ''; } })()}
-        <div class="detail-section-head"><div class="dsh-t">${LINE_ICON.bars} Stat Head-to-Head — ${prettyName(f.name)} vs ${prettyName(oppName || 'Opponent')}</div></div>
+        <div class="detail-section-head"><div class="dsh-t">${LINE_ICON.bars} Stat Head-to-Head<span class="dsh-vs"> — ${prettyName(f.name)} vs ${prettyName(oppName || 'Opponent')}</span></div></div>
         <div class="stat-pair" data-stat="fp">
         <div class="detail-panel"><div class="detail-panel-title">FP History vs Line ${ownEst?.fp != null && activeLine == null ? prepOpenerBadge(ownEst.fp) : `(${platformLabel})`}${trendChip(fpTrend,`${_twLabel} avg: ${fpTrend.recentAvg} · Career: ${fpTrend.careerAvg}`)}</div>${historyHTML}${synthFor(researchFp, h => getFightFantasyValueForPlatform(h, historyPlatform))}${activeLine?`<div class="panel-meta"><div class="panel-meta-line"></div>${buildPanelMetaChips([{ tag: platformKeyShort(getSourceActivePlatformKey(f, 'fp')), raw: activeLine }])}</div>`:''}</div>
         <div class="detail-panel"><div class="detail-panel-title">⚔️ Opp FP Scored vs ${f.name}${oppCompareFpLine != null ? ` · ${oppName} line ${oppCompareFpLine}` : prepOpenerBadge(oppEst?.fp)}</div>${oppFights.length?oppFPHistory:'<div class="history-empty">Clear cache &amp; reload to fetch</div>'}</div>
