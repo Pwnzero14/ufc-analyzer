@@ -62077,6 +62077,33 @@ html.is-phone-web:not(#_):not(#__) .fight-pair .fighter-main .stat-card.stat-car
 @media (min-width: 900px) {
   html:not(.is-phone-web):not(#_):not(#__) .whatsnew-modal-box { max-width: 760px; }
 }
+/* ═══ GLOW-UP 1048 · round 18 of the UI loop (looks only) ═══════════════════
+   1. Phone search: a fighter's name stays on one line, with his record and
+      opponent under it, instead of the name wrapping beside a long note.
+   2. Phone search: the box's hint fits (Fighter, screen, section or action…)
+      instead of being cut at "actior". The typed text stays 16px.
+   3. Phone Brain sheet: the fight map key sits under its own part of the bar,
+      him on the left, Open in the middle, the opponent on the right, instead
+      of the opponent's share dropping to a second line on the left.
+   4. Laptop search: the list shows about 13 results before it scrolls instead
+      of 8 in a short box.
+   5. Phone Dossier: the numbers over the Last 10 Fights bars are a size
+      smaller, so neighbours like 25.0 25.0 no longer run into each other. */
+@media (max-width: 700px) {
+  html.is-phone-web:not(#_):not(#__):not(#___) #cmdPalette .cmd-item:has(> .bp-avatar) { display: grid !important; grid-template-columns: 34px minmax(0, 1fr) auto; grid-template-rows: auto auto; column-gap: 9px; row-gap: 2px; align-items: center; }
+  html.is-phone-web:not(#_):not(#__):not(#___) #cmdPalette .cmd-item:has(> .bp-avatar) > .bp-avatar { grid-row: 1 / span 2; }
+  html.is-phone-web:not(#_):not(#__):not(#___) #cmdPalette .cmd-item:has(> .bp-avatar) > .cmd-item-name { grid-column: 2; grid-row: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; align-self: end; }
+  html.is-phone-web:not(#_):not(#__):not(#___) #cmdPalette .cmd-item:has(> .bp-avatar) > .cmd-item-meta { grid-column: 2 / -1; grid-row: 2; margin: 0 !important; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; align-self: start; }
+  html.is-phone-web:not(#_):not(#__):not(#___) #cmdPalette .cmd-item:has(> .bp-avatar) > .cmd-item-lean { grid-column: 3; grid-row: 1; justify-self: end; align-self: end; margin: 0 !important; }
+  html.is-phone-web:not(#_):not(#__):not(#___) #cmdPalette .cmd-palette-input::placeholder { font-size: 13.5px; }
+  html.is-phone-web:not(#_):not(#__):not(#___) #brainModal .fmap-key { display: grid !important; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: start; column-gap: 8px; }
+  html.is-phone-web:not(#_):not(#__):not(#___) #brainModal .fmap-key > .fmap-kb { grid-column: 3; grid-row: 1; text-align: right; }
+  html.is-phone-web:not(#_):not(#__):not(#___) #brainModal .fmap-key > :not(.fmap-ka):not(.fmap-kb) { grid-column: 2; grid-row: 1; text-align: center; white-space: nowrap; }
+  html.is-phone-web:not(#_):not(#__):not(#___) #dossierModal .ds-bar em { font-size: 9px; letter-spacing: -.03em; top: -12px; }
+}
+@media (min-width: 701px) {
+  html:not(.is-phone-web):not(#_):not(#__) .cmd-palette-results { max-height: min(560px, 62vh); }
+}
 </style>
 </head>
 <body>
