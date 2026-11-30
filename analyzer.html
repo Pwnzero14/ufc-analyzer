@@ -62346,6 +62346,33 @@ html:not(#_):not(#__) #ruleTestModal .rt-slot:not(.set) .rt-seg-op .rt-opt.on { 
   html.is-phone-web:not(#_):not(#__) .cx-tiles .cx-tile > span { white-space: nowrap !important; letter-spacing: .02em !important; }
   html.is-phone-web:not(#_):not(#__) .bd-rt .bd-rt-l { font-size: 9px !important; letter-spacing: .04em !important; white-space: nowrap !important; overflow: hidden; text-overflow: ellipsis; }
 }
+
+/* ═══ GLOW-UP 1058 · five looks (looks only) ═══════════════════════════════
+   1 Dossier tiles: a tile with nothing to show (ARC, SCHEDULE, MODEL ON HIM,
+     YOUR BETS before data) drew its "—" in the same glowing gold as a real
+     reading, so empty tiles shouted as loud as KO RISK. The dash goes quiet.
+   2 Phone Dossier fight map key: the opponent's share wrapped onto a second
+     line under the other two. Same three-column key 1055 gave the Brain panel.
+   3 Jump to palette (laptop): fighter rows were 50px with a 34px hex and the
+     name 8px further in than the 42px action rows above them. Same height,
+     same indent now.
+   4 Pass Review panel: its title read "Pass Review" in mixed case beside
+     LINE WATCH, LINE MOVERS and MY POSITIONS. Caps like its siblings.
+   5 Dossier bars with no prop line yet: a fight with 0 drew a gold 4%-stub that
+     read as a small number. Zero stubs sit in quiet grey. */
+html:not(#_):not(#__) .ds-tile.ds-empty .ds-tv { color: var(--text3) !important; text-shadow: none !important; font-weight: 500 !important; }
+@media (max-width: 700px) {
+  html.is-phone-web:not(#_):not(#__):not(#___) .ds-modal-box .fmap-key { display: grid !important; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: start; column-gap: 8px; }
+  html.is-phone-web:not(#_):not(#__):not(#___) .ds-modal-box .fmap-key > .fmap-kb { grid-column: 3; grid-row: 1; text-align: right; }
+  html.is-phone-web:not(#_):not(#__):not(#___) .ds-modal-box .fmap-key > :not(.fmap-ka):not(.fmap-kb) { grid-column: 2; grid-row: 1; text-align: center; white-space: nowrap; }
+  html.is-phone-web:not(#_):not(#__):not(#___) .ds-modal-box .fmap-key > * { line-height: 1.35; }
+  html.is-phone-web:not(#_):not(#__):not(#___) .ds-modal-box .fmap-key > * > b { display: block; font-size: 12px; }
+}
+html:not(.is-phone-web):not(#_):not(#__) .cmd-item > .bp-avatar-sm { width: 26px !important; height: 26px !important; min-width: 26px !important; flex: 0 0 26px !important; font-size: 8px !important; }
+html:not(.is-phone-web):not(#_):not(#__) .cmd-item:has(> .bp-avatar-sm) { min-height: 0 !important; padding-top: 8px !important; padding-bottom: 8px !important; }
+html:not(#_):not(#__) #passReview .movement-summary-title { text-transform: uppercase; }
+html:not(#_):not(#__) .ds-bar.ds-n.ds-zero { background: rgba(125,145,190,.3) !important; box-shadow: none !important; }
+html:not(#_):not(#__) .ds-bar.ds-n.ds-zero em { color: var(--text3) !important; }
 </style>
 </head>
 <body>
