@@ -62050,6 +62050,33 @@ html.is-phone-web:not(#_):not(#__) .fight-pair .fighter-main .stat-card.stat-car
   html:not(.is-phone-web):not(#_):not(#__) #fightNightBody:has(> .fn-empty:only-child) { background-image: none; padding: 0; overflow: visible; }
   html:not(.is-phone-web):not(#_):not(#__):not(#___) body #fightNightBody > .fn-empty.ies:only-child { max-width: none; margin: 0; }
 }
+/* ═══ GLOW-UP 1047 · round 17 of the UI loop (looks only) ═══════════════════
+   1. Phone Card Week: the status line and ALL DONE (or RUN) share the bottom
+      row instead of the button sitting alone under the note.
+   2. Phone Rule Tester: the BET, OVER/UNDER, MODEL and LINES switches run the
+      full width of the card with equal buttons, instead of stopping short.
+   3. Phone Rule Tester: each condition's OVER/UNDER and value split the row,
+      and MIN CONF's box fills its row.
+   4. Phone Rule Tester: RUN TEST gets the full width, SAVE and COPY FOR THE
+      BRAIN share the row under it, instead of COPY alone on a second row.
+   5. Laptop What's New is wider (760px), so each numbered change reads on one
+      or two lines instead of two or three. */
+@media (max-width: 700px) {
+  html.is-phone-web:not(#_):not(#__):not(#___) #cardWeekModal .cw-foot:has(> #cardWeekArchiveBtn[hidden]) { flex-wrap: nowrap !important; }
+  html.is-phone-web:not(#_):not(#__):not(#___) #cardWeekModal .cw-foot:has(> #cardWeekArchiveBtn[hidden]) > .cw-msg:not(:empty) { flex: 1 1 0 !important; min-width: 0; }
+  html.is-phone-web:not(#_):not(#__):not(#___) #cardWeekModal .cw-foot:has(> #cardWeekArchiveBtn[hidden]) > .cw-run { flex: 0 0 auto; }
+  html.is-phone-web:not(#_):not(#__):not(#___) #ruleTestModal .rt-block > .rt-seg { width: 100% !important; max-width: none !important; box-sizing: border-box; }
+  html.is-phone-web:not(#_):not(#__):not(#___) #ruleTestModal .rt-seg > .rt-opt { flex: 1 1 auto !important; white-space: nowrap; min-width: 0; padding-left: 4px !important; padding-right: 4px !important; text-align: center; justify-content: center; }
+  html.is-phone-web:not(#_):not(#__):not(#___) #ruleTestModal .rt-slot > .rt-seg-op { flex: 1 1 0 !important; min-width: 0; }
+  html.is-phone-web:not(#_):not(#__):not(#___) #ruleTestModal .rt-slot > input { flex: 1 1 0 !important; width: auto !important; min-width: 0; box-sizing: border-box; }
+  html.is-phone-web:not(#_):not(#__):not(#___) #ruleTestModal .rt-conf > input { flex: 1 1 0 !important; width: auto !important; min-width: 0; }
+  html.is-phone-web:not(#_):not(#__):not(#___) #ruleTestModal .rt-actions { display: grid !important; grid-template-columns: minmax(0, 1fr) auto; gap: 8px !important; }
+  html.is-phone-web:not(#_):not(#__):not(#___) #ruleTestModal .rt-actions > .rt-run { grid-column: 1 / -1; width: 100%; justify-content: center; }
+  html.is-phone-web:not(#_):not(#__):not(#___) #ruleTestModal .rt-actions > .rt-copy { width: 100%; margin: 0 !important; justify-content: center; white-space: nowrap; padding-left: 8px !important; padding-right: 8px !important; }
+}
+@media (min-width: 900px) {
+  html:not(.is-phone-web):not(#_):not(#__) .whatsnew-modal-box { max-width: 760px; }
+}
 </style>
 </head>
 <body>
