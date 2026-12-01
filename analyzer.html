@@ -62501,6 +62501,41 @@ html.is-phone-web:not(#_):not(#__) .lean-view-row .fighter-info > div > .form-do
 html.is-phone-web:not(#_):not(#__) .lean-view-row .fighter-info > div > .form-dots + .fr-age { grid-row: 3; grid-column: 2; justify-self: end; align-self: center; margin: 0 48px 0 0; }
 /* only a one-book leg: with two books (an under stack can carry UD and PP) each move chip stays beside its own book */
 html.is-phone-web:not(#_):not(#__) .ssk-leg:not(:has(> i ~ i)) > .ssk-mv { order: 9; margin-left: 14px; }
+
+/* ════════════════════════════════════════════════════════════════════════
+   GLOW-UP 1065 · round 33 of the UI loop (looks only)
+   1 Phone Parlay Lab: the pinned Ranked Legs head is opaque, so legs no
+     longer show through it as they scroll under (a sticky bar has to be).
+   2 Laptop Report Card: the FIGHTER / PICK / BOOKS … column heads line up
+     with the rows (the head kept the old 19px inset and 11px gap while the
+     rows went to 12px and 6px, so WHY sat 17px left of its chips).
+   3 Laptop Report Card: three WHY chips fit their column, so the last one
+     (· OPPONENT) is no longer cut at the edge.
+   4 Phone Report Card: no flat-spread stub or stray dash under a row, so a
+     fighter with no lean is one line and the WHY chips start at the left.
+   5 Report Card: a fighter with no lean shows a quiet dashed slot instead of
+     a filled pill with a bright white edge.
+   ════════════════════════════════════════════════════════════════════════ */
+/* 1 */
+html.is-phone-web:not(#_):not(#__)[data-phone-view="parlaylab"] .parlay-pool-head-sticky {
+  background: #0d1221 !important; -webkit-backdrop-filter: none; backdrop-filter: none;
+}
+/* 2 */
+html:not(.is-phone-web):not(#_):not(#__) #reportModal .rc-colhead:not(.is-flat) { padding-left: 12px !important; padding-right: 8px !important; column-gap: 6px !important; }
+/* 3 */
+html:not(.is-phone-web):not(#_):not(#__) #reportModal .rc-factors { gap: 4px !important; }
+html:not(.is-phone-web):not(#_):not(#__) #reportModal .rc-fchip { padding-left: 6px !important; padding-right: 6px !important; letter-spacing: .04em; }
+/* 4 */
+html.is-phone-web:not(#_):not(#__) #reportModal .rc-fighter-row > .rc-spread.is-flat,
+html.is-phone-web:not(#_):not(#__) #reportModal .rc-fighter-row.is-noplay > :is(.rc-books, .rc-factors, .rc-delta):not(:has(*)),
+html.is-phone-web:not(#_):not(#__) #reportModal .rc-fighter-row.is-noplay > .rc-conf.is-none { display: none !important; }
+html.is-phone-web:not(#_):not(#__) #reportModal .rc-fighter-row > .rc-spread.is-flat + .rc-factors { flex: 1 1 100% !important; max-width: 100% !important; }
+/* 5 */
+html:not(#_):not(#__) body #reportModal .rc-pick.is-none:not(.is-wait) {
+  background: transparent !important; border: 1px dashed rgba(125,145,190,.32) !important; box-shadow: none !important;
+  color: var(--text4, #5d6987) !important;
+  display: flex !important; align-items: center; justify-content: center;
+}
 </style>
 </head>
 <body>
