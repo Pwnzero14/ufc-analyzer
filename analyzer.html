@@ -62391,6 +62391,19 @@ html:not(#_):not(#__) #addBetModal .ab-leg:not(.is-outcome):not(.is-most):has(> 
 html:not(.is-phone-web):not(#_):not(#__) .ls-hero-tile { padding-right: 18px !important; }
 html:not(#_):not(#__) #breakdownsModal .bd-leans > .bd-lh > span:first-child { text-transform: uppercase; }
 html:not(#_):not(#__) #reportModal .rc-avg b { display: inline-block; min-width: 5ch; text-align: right; }
+
+/* ── GLOW-UP 1060 · round 29 of the UI weak-spot loop (looks only) ──
+   1 Phone Live (Fight Night): once the board had scrolled, the compact title bar slid over the screen's FIGHT NIGHT title and its Close.
+   2 Report Card: the meta line broke inside a piece ("T-" / "4d 17h"); each piece now stays whole.
+   3 Fighter card: "W.Avg: 47.6" was the only mixed-case label beside NO LEAN YET and the stat chips; it is in capitals.
+   4 What's New: a long place chip broke with one word left on its second line; its lines are balanced.
+   5 Phone Line Bias Edge Finder: the n= count was a 35% hover hint the phone can't hover, and its varying width pushed the edge values out of line. */
+html.is-phone-web:not(#_):not(#__):has(#fightNightModal:not(.is-hidden)) #phoneNavBar { opacity: 0 !important; transform: translateY(-100%) !important; pointer-events: none !important; }
+html:not(#_):not(#__) .rc-event-meta .rc-vb { white-space: nowrap; }
+html:not(#_):not(#__) .weighted-avg-label { text-transform: uppercase; }
+html:not(#_):not(#__) .wn-where > span { text-wrap: balance; }
+html.is-phone-web:not(#_):not(#__) .bias-edge-chip .bias-edge-n { opacity: .75; min-width: 7ch; text-align: right; white-space: nowrap; line-height: 1.2; }
+html.is-phone-web:not(#_):not(#__) .bias-edge-chip.is-thin .bias-edge-n::after { display: block; content: 'thin'; }
 </style>
 </head>
 <body>

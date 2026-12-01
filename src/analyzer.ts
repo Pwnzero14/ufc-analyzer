@@ -52180,7 +52180,7 @@ async function generateReportCard(): Promise<void> {
     <div class="rc-sticky-top">
     <div class="rc-event-header">
       <div class="rc-event-name">${eventTitle}</div>
-      <div class="rc-event-meta" title="When this card was generated, how old the stalest book behind it is, how long until the first bell, and the model that scored it.">${vintageBits.join(' · ')}</div>
+      <div class="rc-event-meta" title="When this card was generated, how old the stalest book behind it is, how long until the first bell, and the model that scored it.">${vintageBits.map(b => `<span class="rc-vb">${b}</span>`).join(' · ')}</div>
     </div>
     <div class="rc-hero">
       <div class="rc-hero-tile" title="Leans you can actually place. ${blockedCount ? `${blockedCount} more have a direction but no book will take that side — they are reads, not bets, and are marked ⛔ below.` : 'Every lean on this card is placeable.'}${pushCount ? ` ${pushCount} fighter${pushCount === 1 ? ' has' : 's have'} no side at all (NO EDGE) and are not counted here.` : ''}">
