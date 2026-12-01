@@ -62499,7 +62499,8 @@ html:not(.is-phone-web):not(#_):not(#__) #lineShopModal .lineshop-table td.ls-em
 html.is-phone-web:not(#_):not(#__) #lineShopModal .lineshop-table td.ls-empty-row > .ls-empty-msg { padding: 14px 12px; border: 1px dashed rgba(86,195,255,.35); background: rgba(86,195,255,.04); color: var(--text2); font-size: 11.5px; }
 html.is-phone-web:not(#_):not(#__) .lean-view-row .fighter-info > div > .form-dots:has(+ .fr-age) { grid-row: 3; grid-column: 2; }
 html.is-phone-web:not(#_):not(#__) .lean-view-row .fighter-info > div > .form-dots + .fr-age { grid-row: 3; grid-column: 2; justify-self: end; align-self: center; margin: 0 48px 0 0; }
-html.is-phone-web:not(#_):not(#__) .ssk-leg > .ssk-mv { order: 9; margin-left: 14px; }
+/* only a one-book leg: with two books (an under stack can carry UD and PP) each move chip stays beside its own book */
+html.is-phone-web:not(#_):not(#__) .ssk-leg:not(:has(> i ~ i)) > .ssk-mv { order: 9; margin-left: 14px; }
 </style>
 </head>
 <body>
