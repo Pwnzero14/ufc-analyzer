@@ -55173,7 +55173,7 @@ function fightMapHtml(name: string, fm: { opp: string; m: FightMap }): string {
     + `<div class="fmap" role="img" aria-label="${tpEsc(`${me} in control ${a}%, open ${o}%, ${opp} in control ${b}%`)}"><i class="fmap-a" style="flex:${Math.max(a, 1)}"></i><i class="fmap-o" style="flex:${Math.max(o, 1)}"></i><i class="fmap-b" style="flex:${Math.max(b, 1)}"></i></div>`
     + `<div class="fmap-key"><span class="fmap-ka">${tpEsc(me)} in control <b>${a}%</b></span><span>Open <b>${o}%</b></span><span class="fmap-kb">${tpEsc(opp)} in control <b>${b}%</b></span></div>`
     + `<dl class="brain-dl brain-ident"><dt>Takedown tries</dt><dd>${tpEsc(me)} about ${m.tda.toFixed(1)} per 15 minutes, ${tpEsc(opp)} about ${m.oppTda.toFixed(1)}.</dd><dt>Round 1 strikes</dt><dd>${tpEsc(r1)}.</dd></dl>`
-    + `<p class="fmap-note">From each fighter's last ${m.n === m.oppN ? m.n : `${m.n} and ${m.oppN}`} UFC fights. On past fights the control share missed by 14 points on average, and the side given 10+ points more control had more 77% of the time. A read, not a pick.</p></section>`;
+    + `<p class="fmap-note">From each fighter's last ${m.n === m.oppN ? m.n : `${m.n} and ${m.oppN}`} UFC fights. On past fights the control share missed by 14 points on average, and the side given 10+ points more control ended up with more 77% of the time. A read, not a pick.</p></section>`;
 }
 /** 832: the matchup verdict (830) beside the lean, so a disagreement with the SS lean shows on the board. Opens the 📓 panel. */
 function verdictChipHtml(f: AnalyzerFighter): string {

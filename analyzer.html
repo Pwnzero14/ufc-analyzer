@@ -62404,6 +62404,22 @@ html:not(#_):not(#__) .weighted-avg-label { text-transform: uppercase; }
 html:not(#_):not(#__) .wn-where > span { text-wrap: balance; }
 html.is-phone-web:not(#_):not(#__) .bias-edge-chip .bias-edge-n { opacity: .75; min-width: 7ch; text-align: right; white-space: nowrap; line-height: 1.2; }
 html.is-phone-web:not(#_):not(#__) .bias-edge-chip.is-thin .bias-edge-n::after { display: block; content: 'thin'; }
+
+/* ── GLOW-UP 1061 · round 30 of the UI weak-spot loop (looks only) ──
+   1 Brain panel: reads like "close to even." and "lands 5.0 a minute…" started in lowercase; each read starts with a capital.
+   2 Laptop board with lines: the FIGHTER / LINES / AVG / LEAN header ran its labels from the window edge, 28px left of every panel under it; they now start on the panels' edge.
+   3 Line Bias platform cards: SOFT and NEUTRAL sat in a tinted pill, TIGHT and SLIGHTLY TIGHT were bare text; every verdict gets the pill in its own colour.
+   4 Phone header: the amber "backup is old" dot hung off MORE's top-left corner onto the sync pill; it sits inside MORE's top-right corner like on the laptop.
+   5 Phone board before lines: a long name (Mahammadali Osmanli) wrapped and made its bout row taller than the rest; the row gives the names a little more room. */
+html:not(#_):not(#__) .brain-dl dd::first-letter { text-transform: uppercase; }
+html:not(.is-phone-web):not(#_):not(#__) body > .fighter-header-row { padding-left: 42px; padding-right: 42px; }
+@media (min-width: 1100px) { html:not(.is-phone-web):not(#_):not(#__) body.has-fight-rail > .fighter-header-row { padding-right: 58px; } }
+html:not(#_):not(#__) .bias-plat-card .bias-plat-softness[style*="var(--red)"] { background: rgba(255, 58, 96, 0.10); border-radius: 3px; padding: 2px 8px; }
+html.is-phone-web:not(#_):not(#__) #headerOverflowBtn.backup-stale::after { top: 4px !important; right: 6px !important; left: auto !important; bottom: auto !important; width: 7px !important; height: 7px !important; }
+@media (max-width: 700px) {
+  html.is-phone-web:not(#_):not(#__):not(#___) .prelines-matchups > li { gap: 0 4px; padding-left: 6px; padding-right: 5px; font-size: 12px; letter-spacing: 0; }
+  html.is-phone-web:not(#_):not(#__):not(#___) .prelines-matchups > li > i { padding: 3px 3px; }
+}
 </style>
 </head>
 <body>
