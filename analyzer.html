@@ -62420,6 +62420,48 @@ html.is-phone-web:not(#_):not(#__) #headerOverflowBtn.backup-stale::after { top:
   html.is-phone-web:not(#_):not(#__):not(#___) .prelines-matchups > li { gap: 0 4px; padding-left: 6px; padding-right: 5px; font-size: 12px; letter-spacing: 0; }
   html.is-phone-web:not(#_):not(#__):not(#___) .prelines-matchups > li > i { padding: 3px 3px; }
 }
+
+/* ════════════════════════════════════════════════════════════════════════
+   GLOW-UP 1062 · phone Fight Board tabs (looks only)
+   On the phone the FP / SS / TD / CTRL / FT / KD / TRENDS / MODELS tabs left
+   the fight in pieces: the phone's research-row rules (541d) out-ranked the
+   tab rules, so every stat's history stayed up on the FP tab, and the 1044
+   row map only lined the two head-to-head columns up when the top panels
+   (engine, dial, predictor) were showing. On a stat tab those panels hide,
+   so each side's rows slid up by a different amount: an empty left column,
+   FP HISTORY dropped to the bottom, the right column's panels ran over the
+   card below. Now each tab hides what it isn't about on the phone too, the
+   empty top-panel rows stay held so both columns start on the same row, and
+   the full-width name plates go with the panels they name.
+   ════════════════════════════════════════════════════════════════════════ */
+html.is-phone-web:not(#_):not(#__):not(#___) .fight-pair[data-ftab="fp"] .detail-grid > :is(.pe-panel, .ct-wrap, .dsh-trend, .dsh-models, .panel-pair, .line-timeline-panel, .style-matchup-panel),
+html.is-phone-web:not(#_):not(#__):not(#___) .fight-pair[data-ftab="fp"] .detail-grid > .stat-pair:not([data-stat="fp"]),
+html.is-phone-web:not(#_):not(#__):not(#___) .fight-pair[data-ftab="fp"] .detail-leans-section > :is(.fvl-panel, .lean-panel:not([data-fk="fp"])),
+html.is-phone-web:not(#_):not(#__):not(#___) .fight-pair[data-ftab="ss"] .detail-grid > :is(.pe-panel, .ct-wrap, .dsh-trend, .dsh-models, .panel-pair, .line-timeline-panel, .style-matchup-panel),
+html.is-phone-web:not(#_):not(#__):not(#___) .fight-pair[data-ftab="ss"] .detail-grid > .stat-pair:not([data-stat="ss"]):not([data-stat="r1"]):not([data-stat="body"]):not([data-stat="leg"]),
+html.is-phone-web:not(#_):not(#__):not(#___) .fight-pair[data-ftab="ss"] .detail-leans-section > :is(.fvl-panel, .lean-panel:not([data-fk="ss"])),
+html.is-phone-web:not(#_):not(#__):not(#___) .fight-pair[data-ftab="td"] .detail-grid > :is(.pe-panel, .ct-wrap, .dsh-trend, .dsh-models, .panel-pair, .line-timeline-panel, .style-matchup-panel),
+html.is-phone-web:not(#_):not(#__):not(#___) .fight-pair[data-ftab="td"] .detail-grid > .stat-pair:not([data-stat="td"]),
+html.is-phone-web:not(#_):not(#__):not(#___) .fight-pair[data-ftab="td"] .detail-leans-section > :is(.fvl-panel, .lean-panel:not([data-fk="td"])),
+html.is-phone-web:not(#_):not(#__):not(#___) .fight-pair[data-ftab="ctrl"] .detail-grid > :is(.pe-panel, .ct-wrap, .dsh-trend, .dsh-models, .panel-pair, .line-timeline-panel, .style-matchup-panel),
+html.is-phone-web:not(#_):not(#__):not(#___) .fight-pair[data-ftab="ctrl"] .detail-grid > .stat-pair:not([data-stat="ctrl"]),
+html.is-phone-web:not(#_):not(#__):not(#___) .fight-pair[data-ftab="ctrl"] .detail-leans-section > :is(.fvl-panel, .lean-panel:not([data-fk="ctrl"])),
+html.is-phone-web:not(#_):not(#__):not(#___) .fight-pair[data-ftab="ft"] .detail-grid > :is(.pe-panel, .ct-wrap, .dsh-trend, .dsh-models, .panel-pair, .line-timeline-panel, .style-matchup-panel),
+html.is-phone-web:not(#_):not(#__):not(#___) .fight-pair[data-ftab="ft"] .detail-grid > .stat-pair:not([data-stat="ft"]),
+html.is-phone-web:not(#_):not(#__):not(#___) .fight-pair[data-ftab="ft"] .detail-leans-section > :is(.fvl-panel, .lean-panel:not([data-fk="ft"])),
+html.is-phone-web:not(#_):not(#__):not(#___) .fight-pair[data-ftab="kd"] .detail-grid > :is(.pe-panel, .ct-wrap, .dsh-trend, .dsh-models, .panel-pair, .line-timeline-panel, .style-matchup-panel),
+html.is-phone-web:not(#_):not(#__):not(#___) .fight-pair[data-ftab="kd"] .detail-grid > .stat-pair:not([data-stat="kd"]),
+html.is-phone-web:not(#_):not(#__):not(#___) .fight-pair[data-ftab="kd"] .detail-leans-section > :is(.fvl-panel, .lean-panel:not([data-fk="kd"])),
+html.is-phone-web:not(#_):not(#__):not(#___) .fight-pair[data-ftab="leans"] .detail-grid > :is(.stat-pair, .detail-section-head, .ct-wrap, .panel-pair, .line-timeline-panel, .style-matchup-panel),
+html.is-phone-web:not(#_):not(#__):not(#___) .fight-pair[data-ftab="trends"] .detail-grid > :not(.dsh-trend):not(.ct-wrap),
+html.is-phone-web:not(#_):not(#__):not(#___) .fight-pair[data-ftab="models"] .detail-grid > :not(.dsh-models):not(.panel-pair):not(.line-timeline-panel):not(.style-matchup-panel) { display: none !important; }
+@media (max-width: 700px) {
+  /* rows 2-9 belong to the full-width top panels; hold all of them on both sides (the panels are placed on
+     their own rows over the holder), so the head-to-head starts on row 10 whether or not they show */
+  html.is-phone-web:not(#_):not(#__):not(#___) .fight-pair:has(> .fighter-row.expanded) > .fighter-row.expanded:is(:first-child, :last-child) > .fighter-detail > .detail-grid::before { grid-row: 2 / 10 !important; }
+  /* a stat tab hides the top panels, so their name plates go too */
+  html.is-phone-web:not(#_):not(#__):not(#___) .fight-pair:is([data-ftab="fp"], [data-ftab="ss"], [data-ftab="td"], [data-ftab="ctrl"], [data-ftab="ft"], [data-ftab="kd"], [data-ftab="trends"], [data-ftab="models"]):has(> .fighter-row.expanded) > .fighter-row.expanded > .fighter-detail::before { content: none !important; display: none !important; }
+}
 </style>
 </head>
 <body>
