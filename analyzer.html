@@ -62462,6 +62462,25 @@ html.is-phone-web:not(#_):not(#__):not(#___) .fight-pair[data-ftab="models"] .de
   /* a stat tab hides the top panels, so their name plates go too */
   html.is-phone-web:not(#_):not(#__):not(#___) .fight-pair:is([data-ftab="fp"], [data-ftab="ss"], [data-ftab="td"], [data-ftab="ctrl"], [data-ftab="ft"], [data-ftab="kd"], [data-ftab="trends"], [data-ftab="models"]):has(> .fighter-row.expanded) > .fighter-row.expanded > .fighter-detail::before { content: none !important; display: none !important; }
 }
+
+/* ════════════════════════════════════════════════════════════════════════
+   GLOW-UP 1063 · round 31 of the UI loop (looks only)
+   1 weight class reads "Light Heavyweight" (TS), so the phone fight card no longer breaks it as "LightHeavyweigh / t"
+   2 phone Card day: LAST CARD and its date stay whole ("✓ GRADED 11-25" broke after "11-")
+   3 phone My Slate: "⚠ 2 shared" in full instead of "2 share…" (TS splits the word "fights" off)
+   4 phone Stat Record: the nine records sit in an even three-across grid instead of ragged rows
+   5 phone Parlay Lab: the 🎙 breakdowns mark sits a gap after the name, like the placed dot
+   ════════════════════════════════════════════════════════════════════════ */
+html:not(#_):not(#__) .fight-spine-weight { text-wrap: balance; }
+html.is-phone-web:not(#_):not(#__) #cardDayPanel .cd-last > .cd-h, html.is-phone-web:not(#_):not(#__) #cardDayPanel .cd-last > b { white-space: nowrap; flex: 0 0 auto; }
+html.is-phone-web:not(#_):not(#__) .bp-slate-tray .bps-warn .bps-warn-w { display: none; }
+@media (max-width: 700px) {
+  html.is-phone-web:not(#_):not(#__) .sr-strip:not(.tc-strip) { display: grid !important; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; align-items: center; }
+  html.is-phone-web:not(#_):not(#__) .sr-strip:not(.tc-strip) > .sr-title { grid-column: 1 / 3; }
+  html.is-phone-web:not(#_):not(#__) .sr-strip:not(.tc-strip) > .sr-sub { grid-column: 3; justify-self: end; margin-right: 0; }
+  html.is-phone-web:not(#_):not(#__) .sr-strip:not(.tc-strip) > .sr-cell { justify-content: space-between; min-width: 0; padding-left: 6px; padding-right: 6px; }
+  html.is-phone-web:not(#_):not(#__) .plr-id > :is(.parlay-leg-bd, .parlay-leg-warn, .parlay-leg-syn, .parlay-leg-off) { margin-left: 6px; grid-row: 1; justify-self: start; }
+}
 </style>
 </head>
 <body>
