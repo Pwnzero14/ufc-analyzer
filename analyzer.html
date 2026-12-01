@@ -62566,6 +62566,36 @@ html.is-phone-web:not(#_):not(#__) .ssk-slip > .ssk-srec { justify-self: start; 
 /* 5 */
 html.is-phone-web:not(#_):not(#__) .sr-strip.tc-strip { padding-left: 12px !important; }
 html.is-phone-web:not(#_):not(#__) .sr-strip.tc-strip > .sr-title { margin-left: -12px; }
+
+/* ════════════════════════════════════════════════════════════════════════
+   GLOW-UP 1067 · round 35 of the UI loop (looks only)
+   1 Laptop fight cards: PRED FP stays on one line beside its 5R tag (the
+     5-round cards broke it as "PRED / FP").
+   2 Laptop ALLOWS row: the labels (FP · MAGOMEDOV WINS, SS A FIGHT) stay on
+     one line instead of wrapping into the row's top edge.
+   3 Laptop lean badge: the side and stat ("▲ OVER (FT)") read on one line,
+     with the confidence under them, instead of breaking as "▲ / OVER / (SS)".
+   4 Laptop breakdown chips: the split read (TD ⇅, SS ▼1/2) gets the same
+     outlined 24px chip as the chips beside it.
+   5 Phone Fight Night: a 5-round bout keeps both names whole
+     ("ADESANYA VS MAGOMEDOV" was cut to "MAGOME…").
+   ════════════════════════════════════════════════════════════════════════ */
+/* 1 */
+html:not(.is-phone-web):not(#_):not(#__) #cardContainer .stat-card-fp .stat-card-head { gap: 2px; }
+html:not(.is-phone-web):not(#_):not(#__) #cardContainer .stat-card-fp .stat-card-head > .stat-card-label { white-space: nowrap; letter-spacing: .03em; }
+html:not(.is-phone-web):not(#_):not(#__) #cardContainer .stat-card-fp .stat-card-head > .round-norm-tag { margin-left: 0; }
+/* 2 */
+html:not(.is-phone-web):not(#_):not(#__) #cardContainer .opp-chip-allows .opp-cell > .opp-k { letter-spacing: .03em; }
+/* 3 */
+html:not(.is-phone-web):not(#_):not(#__) #cardContainer .lean-badge { flex-wrap: wrap; white-space: nowrap; row-gap: 2px; }
+/* 4 */
+html:not(.is-phone-web):not(#_):not(#__) #cardContainer .fighter-row .bd-chips > .bd-sig {
+  display: inline-flex; align-items: center; min-height: 24px; box-sizing: border-box; padding: 3px 7px 1px;
+  border: 1px solid color-mix(in srgb, currentColor 40%, transparent); border-radius: 0 7px; background: transparent; letter-spacing: .5px;
+}
+/* 5 */
+html.is-phone-web:not(#_):not(#__) .fn-bout-head:has(.fn-tag) { column-gap: 6px; }
+html.is-phone-web:not(#_):not(#__) .fn-bout-head > .fn-tag { padding-left: 4px; padding-right: 4px; letter-spacing: .06em; }
 </style>
 </head>
 <body>
