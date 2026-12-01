@@ -62536,6 +62536,36 @@ html:not(#_):not(#__) body #reportModal .rc-pick.is-none:not(.is-wait) {
   color: var(--text4, #5d6987) !important;
   display: flex !important; align-items: center; justify-content: center;
 }
+
+/* ════════════════════════════════════════════════════════════════════════
+   GLOW-UP 1066 · round 34 of the UI loop (looks only)
+   1 100% AGREED: a 4-read pick's pips stay in one row (the 3-column grid
+     dropped the fourth under the other three).
+   2 Phone Trust Slips record: two whole pairs per line, so the line no longer
+     ends on a loose "·" with 4-PICK alone under it. The waiting message (no
+     graded card yet) and the one-line 100% AGREED record are left alone.
+   3 Phone Trust Check: "2 CARDS SINCE 11-12" stays on one line beside the
+     title instead of breaking the date onto a second line.
+   4 Phone Stack Slips: the past record gets its own line under the price, so
+     "live 0/2" no longer drops alone onto a second line.
+   5 Phone Trust Check: the three tiles sit 12px in from the left edge, like
+     the right, instead of the first tile running into the strip's edge. The
+     gold title tab stays flush left.
+   ════════════════════════════════════════════════════════════════════════ */
+/* 1 */
+html:not(#_):not(#__) .fa-strip .fa-n .stk-cells { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: 5px; }
+/* 2 */
+html.is-phone-web:not(#_):not(#__) .ts-strip:not(.fa-strip) .ts-rec:not(.is-wait) { display: flex !important; flex-wrap: wrap; gap: 2px 0; font-size: 0 !important; }
+html.is-phone-web:not(#_):not(#__) .ts-strip:not(.fa-strip) .ts-rec:not(.is-wait) > .ts-ri { flex: 0 0 50%; font-size: 10.5px; white-space: nowrap; }
+/* 3 */
+html.is-phone-web:not(#_):not(#__) .sr-strip.tc-strip > .sr-title { grid-row: 1; }
+html.is-phone-web:not(#_):not(#__) .sr-strip.tc-strip > .sr-sub { grid-row: 1 !important; grid-column: 2 / 4 !important; justify-self: end; white-space: nowrap; }
+/* 4 */
+html.is-phone-web:not(#_):not(#__) .ssk-slip { grid-template-areas: "book ev" "legs legs" "pay pay" "rec rec" "load load" !important; }
+html.is-phone-web:not(#_):not(#__) .ssk-slip > .ssk-srec { justify-self: start; text-align: left !important; }
+/* 5 */
+html.is-phone-web:not(#_):not(#__) .sr-strip.tc-strip { padding-left: 12px !important; }
+html.is-phone-web:not(#_):not(#__) .sr-strip.tc-strip > .sr-title { margin-left: -12px; }
 </style>
 </head>
 <body>
