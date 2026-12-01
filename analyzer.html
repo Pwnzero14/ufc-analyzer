@@ -62373,6 +62373,24 @@ html:not(.is-phone-web):not(#_):not(#__) .cmd-item:has(> .bp-avatar-sm) { min-he
 html:not(#_):not(#__) #passReview .movement-summary-title { text-transform: uppercase; }
 html:not(#_):not(#__) .ds-bar.ds-n.ds-zero { background: rgba(125,145,190,.3) !important; box-shadow: none !important; }
 html:not(#_):not(#__) .ds-bar.ds-n.ds-zero em { color: var(--text3) !important; }
+
+/* ── GLOW-UP 1059 · round 28 of the UI weak-spot loop (looks only) ──
+   1 Laptop Calibration / Archive: the section cards sat 28px in from the board edge; they now line up with it.
+   2 Add bet with one leg: the hidden delete button kept an empty 24px column, so the fields stopped short of the right edge.
+   3 Line Shop hero tiles: the top-right corner tick ran into long values; the tile keeps room for it.
+   4 Breakdowns: SCOUT READS · <source> heading set the source name in lowercase Orbitron; it is capitalised like its neighbour.
+   5 Report card: the avg values had no fixed width, so the "avg" labels zig-zagged between 2- and 3-digit numbers. */
+html:not(.is-phone-web):not(#_):not(#__) body.cc-subnav #cardContainer > .best-picks-section { margin-left: 0 !important; margin-right: 0 !important; }
+html:not(#_):not(#__) #addBetModal .ab-leg:not(.is-outcome):not(.is-most):has(> .ab-del[hidden]) > .ab-del { display: none !important; }
+@media (min-width: 561px) {
+  html:not(#_):not(#__) #addBetModal .ab-leg:not(.is-outcome):not(.is-most):has(> .ab-del[hidden]) { grid-template-columns: 34px minmax(120px, 1fr) 92px 96px 76px !important; }
+}
+@media (max-width: 560px) {
+  html:not(#_):not(#__) #addBetModal .ab-leg:not(.is-outcome):not(.is-most):has(> .ab-del[hidden]) { grid-template-columns: 30px 1fr 1fr 1fr !important; }
+}
+html:not(.is-phone-web):not(#_):not(#__) .ls-hero-tile { padding-right: 18px !important; }
+html:not(#_):not(#__) #breakdownsModal .bd-leans > .bd-lh > span:first-child { text-transform: uppercase; }
+html:not(#_):not(#__) #reportModal .rc-avg b { display: inline-block; min-width: 5ch; text-align: right; }
 </style>
 </head>
 <body>
