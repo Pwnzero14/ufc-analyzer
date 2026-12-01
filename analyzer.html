@@ -62481,6 +62481,25 @@ html.is-phone-web:not(#_):not(#__) .bp-slate-tray .bps-warn .bps-warn-w { displa
   html.is-phone-web:not(#_):not(#__) .sr-strip:not(.tc-strip) > .sr-cell { justify-content: space-between; min-width: 0; padding-left: 6px; padding-right: 6px; }
   html.is-phone-web:not(#_):not(#__) .plr-id > :is(.parlay-leg-bd, .parlay-leg-warn, .parlay-leg-syn, .parlay-leg-off) { margin-left: 6px; grid-row: 1; justify-self: start; }
 }
+
+/* ════════════════════════════════════════════════════════════════════════
+   GLOW-UP 1064 · round 32 of the UI loop (looks only)
+   1 laptop closed-fight spine: the MATCHUP rows fit their box (the right value, "33.0", ran past the edge and was cut)
+   2 phone Line Shop with nothing to shop: the squeezed, cut-off column header goes and the note sits on a plate like NO LINES POSTED YET
+   3 phone Lean Over / Lean Under: the age chip sits at the end of the form dots row instead of alone under the avatar
+   4 phone SS stacks: a leg with a moved line keeps "no lean · fin" on its first line and drops the move chip under the name
+   5 laptop Line Shop with nothing to shop: the same, the column header over no rows goes and the note sits on a plate
+   ════════════════════════════════════════════════════════════════════════ */
+html:not(.is-phone-web):not(#_):not(#__) .fight-pair:not(:has(.fighter-row.expanded)) > .fight-spine .spine-section { padding-left: 5px; padding-right: 5px; }
+html:not(.is-phone-web):not(#_):not(#__) .fight-pair:not(:has(.fighter-row.expanded)) > .fight-spine .spine-matchup-row { grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); column-gap: 3px; }
+html:not(.is-phone-web):not(#_):not(#__) .fight-pair:not(:has(.fighter-row.expanded)) > .fight-spine :is(.spine-val-a, .spine-val-b) { font-size: 10px; }
+html:not(.is-phone-web):not(#_):not(#__) .fight-pair:not(:has(.fighter-row.expanded)) > .fight-spine .spine-row-label { font-size: 9px; }
+html:not(#_):not(#__) #lineShopModal .lineshop-table:has(td.ls-empty-row .ls-empty-msg):not(:has(.ls-flat-body)) > thead { display: none; }
+html:not(.is-phone-web):not(#_):not(#__) #lineShopModal .lineshop-table td.ls-empty-row > .ls-empty-msg { display: block; max-width: 620px; margin: 6px auto; padding: 16px 20px; border: 1px dashed rgba(86,195,255,.35); background: rgba(86,195,255,.04); color: var(--text2); font-size: 12px; }
+html.is-phone-web:not(#_):not(#__) #lineShopModal .lineshop-table td.ls-empty-row > .ls-empty-msg { padding: 14px 12px; border: 1px dashed rgba(86,195,255,.35); background: rgba(86,195,255,.04); color: var(--text2); font-size: 11.5px; }
+html.is-phone-web:not(#_):not(#__) .lean-view-row .fighter-info > div > .form-dots:has(+ .fr-age) { grid-row: 3; grid-column: 2; }
+html.is-phone-web:not(#_):not(#__) .lean-view-row .fighter-info > div > .form-dots + .fr-age { grid-row: 3; grid-column: 2; justify-self: end; align-self: center; margin: 0 48px 0 0; }
+html.is-phone-web:not(#_):not(#__) .ssk-leg > .ssk-mv { order: 9; margin-left: 14px; }
 </style>
 </head>
 <body>
