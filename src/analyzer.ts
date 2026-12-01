@@ -19531,7 +19531,7 @@ function renderBestPicks(container: HTMLElement, renderSeq = 0): Promise<void> {
     }
     const sharedFightCount = [...slateFightCounts.values()].filter(c => c > 1).length;
     const sharedWarn = sharedFightCount > 0
-      ? `<span class="bps-warn" title="Legs marked with the warning sign below come from the same fight — one result swings multiple legs at once">${LINE_ICON.warn} ${sharedFightCount} shared fight${sharedFightCount === 1 ? '' : 's'}</span>`
+      ? `<span class="bps-warn" title="Legs marked with the warning sign below come from the same fight — one result swings multiple legs at once">${LINE_ICON.warn} ${sharedFightCount} shared<span class="bps-warn-w"> fight${sharedFightCount === 1 ? '' : 's'}</span></span>`
       : '';
     const presentBooks = BP_SLATE_BOOK_ORDER.filter(b => groups.has(b));
     const bookTallies = presentBooks.map(b => `<span class="bps-tally-book plat-${b}">${BP_SLATE_BOOK_ABBR[b]} ${groups.get(b)!.length}</span>`).join('');
@@ -39360,7 +39360,7 @@ function spineHasContent(fight: FightPair): boolean {
 
 function weightClassChip(weight: WeightClass | undefined): string {
   if (!weight) return '';
-  const label = String(weight).replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
+  const label = String(weight).replace(/_/g, ' ').replace(/([a-z])([A-Z])/g, '$1 $2').replace(/\b\w/g, c => c.toUpperCase()); // 1063: LightHeavyweight reads Light Heavyweight
   return `<span class="fight-spine-weight" title="Weight class">${label}</span>`;
 }
 
