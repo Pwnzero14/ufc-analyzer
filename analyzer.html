@@ -62639,6 +62639,28 @@ html:not(.is-phone-web):not(#_):not(#__) .parlay-suggest-section > .parlay-sugge
 html:not(.is-phone-web):not(#_):not(#__) .parlay-suggest-section > .parlay-suggest-card > .parlay-suggest-legs { align-self: start; }
 html.is-phone-web:not(#_):not(#__) .bpnm-head > .best-picks-title { white-space: nowrap; letter-spacing: 1.2px !important; }
 html:not(#_):not(#__) body .tc-strip .tc-cell { align-content: start; }
+
+/* ════════════════════════════════════════════════════════════════════════
+   GLOW-UP 1071 · round 38 of the UI loop (looks only)
+   1 Phone Calibration: CONFIDENCE CALIBRATION stays on one line over the
+     verdict instead of leaving CALIBRATION alone on a second line.
+   2 Laptop Best Picks: the name column gets a little of the chip column's
+     room, so a long name (Ian Machado Garry) stays on one line.
+   3 Breakdowns: each fight title keeps a fighter's name whole, breaking
+     after "vs" instead of in the middle of the second name.
+   4 Laptop Breakdown Leans: the fight column is wide enough for
+     "Adesanya vs Magomedov" instead of cutting it to "Adesanya vs Mag…".
+   5 Laptop Best Picks: the Best Unders header keeps its counts on one line
+     (6 +EV no longer drops under them).
+   ════════════════════════════════════════════════════════════════════════ */
+html.is-phone-web:not(#_):not(#__) .cx-kicker { white-space: nowrap; letter-spacing: .1em !important; }
+html:not(.is-phone-web):not(#_):not(#__) body:not(.bp-compact) .best-picks-grid .best-picks-section .best-pick-row:has(.bp-avatar) { grid-template-columns: 26px 34px minmax(0, 1.14fr) minmax(0, .86fr) auto; }
+html:not(#_):not(#__) .bd-fh > .bd-names { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: .4em; white-space: nowrap; }
+@media (min-width: 561px) { html:not(.is-phone-web):not(#_):not(#__) .bd-lrow { grid-template-columns: minmax(0, 1fr) 88px 34px 108px 60px; column-gap: 6px; } .bd-lrow > .bd-lm { white-space: normal; } }
+html:not(.is-phone-web):not(#_):not(#__) .best-picks-section > .best-picks-header .bph-stats { column-gap: 4px; }
+html:not(.is-phone-web):not(#_):not(#__) .best-picks-section > .best-picks-header .bph-stats > :is(.bps-tally, .bph-move, .bph-avgd) { letter-spacing: .06em !important; }
+html:not(.is-phone-web):not(#_):not(#__) .best-picks-section > .best-picks-header .bph-stats > .bps-tally { padding-left: 7px !important; padding-right: 7px !important; }
+html:not(.is-phone-web):not(#_):not(#__) .best-picks-section > .best-picks-header .bph-stats > .bph-ev-split { margin-left: 2px !important; }
 </style>
 </head>
 <body>
