@@ -62618,6 +62618,27 @@ html.is-phone-web:not(#_):not(#__) .synergy-pair-legs > .synergy-pair-leg > * { 
 html.is-phone-web:not(#_):not(#__) .synergy-pair-legs > .synergy-pair-leg > .parlay-leg-line { justify-self: stretch; }
 html:not(.is-phone-web):not(#_):not(#__) [data-section-id="cal-recal"] .best-picks-header span[style*="text-muted"] { background: transparent !important; border: 0 !important; padding: 0 !important; color: rgba(210,200,180,.55) !important; font-weight: 400 !important; }
 html:not(.is-phone-web):not(#_):not(#__) #cardContainer .opp-profile-strip > .opp-chip.opp-cell:not(.opp-chip-allows) { max-width: calc((100% - 150px) / 3); }
+
+/* ════════════════════════════════════════════════════════════════════════
+   GLOW-UP 1069 · round 37 of the UI loop (looks only)
+   1 AI Suggested Parlays: each leg's OVER/UNDER and stat line sit in
+     columns, instead of starting wherever the name ended (the name, side
+     and stat are now their own spans).
+   2 Phone breakdown chips: the split read (SS ▼1/2) gets the outlined chip
+     the chips beside it have (laptop had it since 1067).
+   3 Laptop AI Suggested Parlays: the cards in a row share their rows, so the
+     legs start at the same height when one title runs to two lines.
+   4 Phone Best Picks: CONSIDERED BUT CUT stays on one line.
+   5 Trust Check: the three tiles' numbers line up; a RETRAIN note no longer
+     lifts its tile's number above the others.
+   ════════════════════════════════════════════════════════════════════════ */
+html:not(#_):not(#__) .parlay-suggest-card > .parlay-suggest-legs { display: grid; grid-template-columns: max-content max-content minmax(0, 1fr); column-gap: 7px; row-gap: 3px; align-items: center; justify-items: start; }
+html:not(#_):not(#__) .parlay-suggest-card > .parlay-suggest-legs > br { display: none; }
+html.is-phone-web:not(#_):not(#__) .bd-chips > .bd-sig { display: inline-flex; align-items: center; min-height: 19px; box-sizing: border-box; border: 1px solid color-mix(in srgb, currentColor 40%, transparent); border-radius: 0 7px; background: transparent; }
+html:not(.is-phone-web):not(#_):not(#__) .parlay-suggest-section > .parlay-suggest-card { display: grid; grid-row: span 4; grid-template-rows: subgrid; row-gap: 8px; align-content: start; }
+html:not(.is-phone-web):not(#_):not(#__) .parlay-suggest-section > .parlay-suggest-card > .parlay-suggest-legs { align-self: start; }
+html.is-phone-web:not(#_):not(#__) .bpnm-head > .best-picks-title { white-space: nowrap; letter-spacing: 1.2px !important; }
+html:not(#_):not(#__) body .tc-strip .tc-cell { align-content: start; }
 </style>
 </head>
 <body>

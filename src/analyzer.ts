@@ -23135,7 +23135,7 @@ function renderParlayLab(container: HTMLElement): void {
   if (suggestions.length > 0) {
     const suggestCard = (s: { legs: ParlayLeg[]; health: ParlayHealth }, label: string, backedCard = false): string => {
       const legsText = s.legs.map(l =>
-        `${l.fighter} <span class="parlay-leg-dir ${l.direction}" style="display:inline">${l.direction.toUpperCase()}</span> ${l.stat.toUpperCase()} ${l.line}`
+        `<span class="psg-leg-n">${l.fighter}</span> <span class="parlay-leg-dir ${l.direction}" style="display:inline">${l.direction.toUpperCase()}</span> <span class="psg-leg-s">${l.stat.toUpperCase()} ${l.line}</span>`
       ).join('<br>');
       const alertCount = s.health.alerts.filter(a => a.type === 'synergy').length;
       const conflictCount = s.health.alerts.filter(a => a.type === 'conflict').length;
