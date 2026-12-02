@@ -25981,6 +25981,19 @@ async function generatePredictions(container: HTMLElement): Promise<void> {
   const stillFailed = cardNames.filter(n => _ufcstatsOutcome.get(n.trim().toLowerCase()) === 'failed');
   const stillPartial = cardNames.filter(n => _ufcstatsOutcome.get(n.trim().toLowerCase()) === 'partial');
 
+  // 1070: when UFCStats changed its pages (11-28) every fighter loaded as "not found",
+  // not "failed", so the run saved 28 NO HISTORY rows over the card's predictions
+  // without a word: every TD line sat on the 0.5 floor (TD has no league prior to
+  // fall back on), and SS/FP looked normal because they lean on the price. A real
+  // card has a few debuts, never half of it, so a run like that is a broken fetch:
+  // keep the saved predictions and say so instead of saving it.
+  const noHistory = cardNames.filter(n => !(statsByName.get(n)?.fightHistory?.length));
+  if (cardNames.length >= 6 && noHistory.length * 2 > cardNames.length) {
+    debugLog(`Generate: ${noHistory.length}/${cardNames.length} fighters came back with no UFCStats history; run not saved`);
+    showToast(`Predictions not saved: UFCStats returned no fight history for ${noHistory.length} of ${cardNames.length} fighters, which means its pages did not load, not that they all debut. The last saved predictions were kept. Check that ufcstats.com opens, then click Generate again.`);
+    return;
+  }
+
   setPredGenState('Reading BetOnline totals...');
   const bolRes = await Promise.race([bolFetch, new Promise<null>(r => setTimeout(() => r(null), 60000))]);
   debugLog(`Generate: BetOnline totals for ${bolRes?.matched ?? 0}/${upcomingCardPairs.length} bouts`);
