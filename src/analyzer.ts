@@ -26339,6 +26339,15 @@ function renderPredictionsHtml(
     const modelTip = modelStale
       ? `This board was built by MODEL v${boardV}. The predictor is now v${MODEL_VERSION}, so every number here predates ${MODEL_VERSION - boardV} model change${MODEL_VERSION - boardV === 1 ? '' : 's'} and is not what the current model would produce. Regenerate before reading it as a projection.`
       : `Built by MODEL v${boardV} — the current predictor. Numbers on this board are what the model produces today.`;
+    // 1071: a run built while UFCStats did not load (11-28: all 28 fighters NO
+    // HISTORY, every TD line on the 0.5 floor) looked like any other board for four
+    // days. 1070 stops new ones from saving; this flags one that is already saved,
+    // or a card where most rows still have no fight history behind them.
+    const noHistRows = latest.predictions.filter(p => [p.fantasy, p.ss, p.td].some(sp => (sp?.reasons || []).some(r => /^No history/i.test(r)))).length;
+    const histStale = latest.predictions.length >= 6 && noHistRows * 2 > latest.predictions.length;
+    const histChip = histStale
+      ? `<span class="pred-model is-stale pred-nohist" title="${`${noHistRows} of ${latest.predictions.length} fighters on this board were built with no UFCStats fight history. A real card has a few debuts, not most of it, so UFCStats most likely did not load when this ran: TD falls to the 0.5 floor for every row and SS/FP only read the price and league averages. Click ⚡ Generate Predictions (or ⚡ GENERATE ON LAPTOP on the phone) to rebuild it with the fighters' history.`.replace(/"/g, '&quot;')}">⌀ NO HISTORY ${noHistRows}/${latest.predictions.length} <b>· GENERATE AGAIN</b></span>`
+      : '';
     const modelChip = `<span class="pred-model${modelStale ? ' is-stale' : ''}" title="${(modelTip + (modelMixed ? ` Mixed board: rows span v${boardVersions.join(', v')} — a partial regenerate. Regenerate the whole card so every row is comparable.` : '')).replace(/"/g, '&quot;')}">`
       + `MODEL v${boardV}${modelStale ? ` <b>→ v${MODEL_VERSION}</b>` : ''}${modelMixed ? ' <i>mixed</i>' : ''}</span>`;
 
@@ -26827,7 +26836,7 @@ function renderPredictionsHtml(
     predBody = `<div class="pred-bar">
       <button id="predictorGenerateBtn" class="btn btn-sm pred-gen">⚡ Generate Predictions</button>
       <span class="pred-age">Generated ${agoLabel}${latest.settled ? ' · settled' : ''}</span>
-      ${modelChip}${boardChip}${errChip}
+      ${modelChip}${histChip}${boardChip}${errChip}
       <span class="pred-sortbar">
         <span class="pred-sortlab">SORT</span>
         ${sortBtn('card', 'CARD', 'Fight order, main event down — the order the night runs in')}
