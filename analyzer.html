@@ -47666,6 +47666,219 @@ html::before {
   #lineShopContent::before { display: none; }
 }
 
+/* ── GLOW-UP 530: the Line Shop window, ten lighter touches ────────────────
+   Layered on 479 without taking anything away: every colour, fill, chip and
+   gauge stays exactly as it was. Each level only adds light or motion.
+   Display only.
+   N1  the title glows a little brighter, with a live pip beside it.
+   N2  a light runs along the line under the header.
+   N3  the headline numbers are larger and glow in their tile's colour.
+   N4  each tile's edge is lit in its colour; the biggest-edge tile breathes.
+   N5  the active sort and stat choices are lit from below.
+   N6  rows fade in top to bottom when the window opens.
+   N7  the take chips' gain numbers glow, and a light sweeps across the
+       biggest edge on the card.
+   N8  the gauge's good end glows, and the best book's dot pings.
+   N9  the row gain beside each name and the lean chips glow softly.
+   N10 hovering a row runs a light across the fighter cell.
+   All motion stops under reduced motion. */
+
+/* N1 */
+#lineShopModal .modal-title {
+  display: flex; align-items: center; gap: 10px;
+  text-shadow: 0 0 16px rgba(248,198,74,0.5), 0 0 3px rgba(255,226,160,0.6) !important;
+}
+#lineShopModal .modal-title::after {
+  content: '';
+  width: 6px; height: 6px; border-radius: 50%;
+  background: #6ee7a8;
+  box-shadow: 0 0 8px rgba(38,208,124,0.9);
+  animation: g530-pip 2.4s ease-in-out infinite;
+}
+
+/* N2 */
+#lineShopModal .modal-head { position: relative; }
+#lineShopModal .modal-head::after {
+  content: '';
+  position: absolute; left: 0; right: 0; bottom: -5px; height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(255,236,190,0.8), transparent) -30% 0 / 16% 100% no-repeat;
+  animation: g530-run 8s linear infinite;
+  pointer-events: none;
+}
+
+/* N3 */
+#lineShopModal .ls-hero-val {
+  font-size: 21px !important;
+  text-shadow: 0 0 18px currentColor, 0 0 3px currentColor !important;
+}
+
+/* N4 */
+#lineShopModal .ls-hero-tile.is-primary {
+  box-shadow: inset 0 1px 0 rgba(180,210,255,0.16), 0 6px 18px -10px rgba(0,0,0,0.5), 0 0 16px -6px rgba(38,208,124,0.45) !important;
+}
+#lineShopModal .ls-hero-tile:not(.is-primary):not(.is-top) {
+  box-shadow: inset 0 1px 0 rgba(180,210,255,0.16), 0 6px 18px -10px rgba(0,0,0,0.5), 0 0 16px -6px rgba(140,190,255,0.35) !important;
+}
+#lineShopModal .ls-hero-tile.is-top {
+  box-shadow: inset 0 1px 0 rgba(180,210,255,0.16), 0 6px 18px -10px rgba(0,0,0,0.5), 0 0 16px -6px rgba(248,198,74,0.5) !important;
+  animation: g530-breathe 3.6s ease-in-out infinite;
+}
+
+/* N5 */
+#lineShopModal .ls-btn.on, #lineShopModal .ls-chip.on {
+  text-shadow: 0 0 8px rgba(248,198,74,0.6);
+  box-shadow: inset 0 -2px 0 rgba(248,198,74,0.7), 0 0 10px -3px rgba(248,198,74,0.55) !important;
+}
+
+/* N6 */
+#lineShopModal tr.ls-row { animation: g530-row-in 0.45s cubic-bezier(0.2,0.7,0.2,1) both; }
+#lineShopModal tr.ls-row:nth-child(2)  { animation-delay: 0.03s; }
+#lineShopModal tr.ls-row:nth-child(3)  { animation-delay: 0.06s; }
+#lineShopModal tr.ls-row:nth-child(4)  { animation-delay: 0.09s; }
+#lineShopModal tr.ls-row:nth-child(5)  { animation-delay: 0.12s; }
+#lineShopModal tr.ls-row:nth-child(6)  { animation-delay: 0.15s; }
+#lineShopModal tr.ls-row:nth-child(7)  { animation-delay: 0.18s; }
+#lineShopModal tr.ls-row:nth-child(8)  { animation-delay: 0.21s; }
+#lineShopModal tr.ls-row:nth-child(9)  { animation-delay: 0.24s; }
+#lineShopModal tr.ls-row:nth-child(10) { animation-delay: 0.27s; }
+#lineShopModal tr.ls-row:nth-child(n+11) { animation-delay: 0.30s; }
+
+/* N7 */
+#lineShopModal .ls-take-mini.is-take b { text-shadow: 0 0 9px currentColor; }
+#lineShopModal .ls-take-mini.is-jewel { position: relative; overflow: hidden; }
+#lineShopModal .ls-take-mini.is-jewel::after {
+  content: '';
+  position: absolute; top: 0; bottom: 0; left: 0; width: 40%;
+  background: linear-gradient(100deg, transparent, rgba(255,245,215,0.45), transparent);
+  transform: translateX(-130%);
+  animation: g530-sweep 4s ease-in-out 0.8s infinite;
+  pointer-events: none;
+}
+
+/* N8 */
+#lineShopModal .ls-track.good-lo .ls-track-rail { box-shadow: -4px 0 8px -3px rgba(38,208,124,0.6); }
+#lineShopModal .ls-track.good-hi .ls-track-rail { box-shadow: 4px 0 8px -3px rgba(38,208,124,0.6); }
+#lineShopModal .ls-dot.is-best::after {
+  content: '';
+  position: absolute; inset: -2px;
+  border-radius: 50%;
+  border: 1px solid rgba(110,231,168,0.9);
+  animation: g530-ping 2.8s ease-out infinite;
+  pointer-events: none;
+}
+
+/* N9 */
+#lineShopModal .ls-row-gain { text-shadow: 0 0 8px rgba(38,208,124,0.65); }
+#lineShopModal .ls-lean-chip { box-shadow: 0 0 8px -3px currentColor; }
+
+/* N10 */
+#lineShopModal tr.ls-row td.lineshop-fighter-name { position: relative; overflow: hidden; }
+#lineShopModal tr.ls-row td.lineshop-fighter-name::after {
+  content: '';
+  position: absolute; top: 0; bottom: 0; left: 0; width: 60%;
+  background: linear-gradient(90deg, transparent, rgba(170,215,255,0.14), transparent);
+  transform: translateX(-120%);
+  pointer-events: none;
+}
+#lineShopModal tr.ls-row:hover td.lineshop-fighter-name::after { animation: g530-row-scan 0.7s ease-out 1 forwards; }
+
+@keyframes g530-pip     { 0%, 100% { opacity: 1; } 50% { opacity: 0.35; } }
+@keyframes g530-run     { 0% { background-position: -30% 0; } 100% { background-position: 130% 0; } }
+@keyframes g530-breathe { 0%, 100% { filter: brightness(1); } 50% { filter: brightness(1.12); } }
+@keyframes g530-sweep   { 0% { transform: translateX(-130%); } 45%, 100% { transform: translateX(300%); } }
+@keyframes g530-ping    { 0% { transform: scale(1); opacity: 0.9; } 70%, 100% { transform: scale(2.6); opacity: 0; } }
+@keyframes g530-row-in  { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+@keyframes g530-row-scan { from { transform: translateX(-120%); } to { transform: translateX(260%); } }
+
+@media (prefers-reduced-motion: reduce) {
+  #lineShopModal .modal-title::after, #lineShopModal .modal-head::after,
+  #lineShopModal .ls-hero-tile.is-top, #lineShopModal tr.ls-row,
+  #lineShopModal .ls-take-mini.is-jewel::after, #lineShopModal .ls-dot.is-best::after,
+  #lineShopModal tr.ls-row:hover td.lineshop-fighter-name::after { animation: none !important; }
+  #lineShopModal .ls-take-mini.is-jewel::after, #lineShopModal .ls-dot.is-best::after { display: none; }
+}
+
+/* ── GLOW-UP 530 round 2: ten more touches, same colours ───────────────────
+   M1  the top-3 rank coins glow brighter, and their names carry a faint gold
+       glow.
+   M2  the spine on rows worth 8+ points breathes.
+   M3  the take price (green) glows a little stronger, the worst price (red)
+       gets a soft red glow.
+   M4  the FP, SS and TD header labels glow, and their number tags light.
+   M5  a slow light runs along each gauge toward the end the lean wants.
+   M6  the biggest-edge row's top edge is lit gold.
+   M7  the legend swatches glow like the chips they explain.
+   M8  the header row's bottom edge glows gold under the column names.
+   M9  hovering a take chip brightens it; hovering a row brightens its chips.
+   M10 the close button lights on hover.
+   All motion stops under reduced motion. */
+
+/* M1 */
+#lineShopModal .ls-rank { box-shadow: 0 0 14px rgba(248,198,74,0.45), inset 0 0 6px rgba(248,198,74,0.25) !important; text-shadow: 0 0 6px rgba(248,198,74,0.8); }
+#lineShopModal tr.ls-row:has(.ls-rank) .ls-name { text-shadow: 0 0 10px rgba(248,198,74,0.35); }
+
+/* M2 */
+#lineShopModal tr.ls-row.heat-3 td:first-child { animation: g530-spine 3s ease-in-out infinite; }
+
+/* M3 */
+#lineShopModal .ls-cell-val.ls-best { box-shadow: inset 0 1px 0 rgba(255,255,255,0.18), 0 0 13px rgba(38,208,124,0.42) !important; }
+#lineShopModal .ls-cell-val.ls-worst:not(.ls-blocked) { box-shadow: inset 0 1px 0 rgba(255,255,255,0.08), 0 0 10px rgba(255,58,96,0.24) !important; }
+
+/* M4 */
+#lineShopModal .ls-th-label { filter: brightness(1.15); text-shadow: 0 0 12px currentColor, 0 0 2px currentColor !important; }
+#lineShopModal .ls-th-label::before { box-shadow: 0 0 10px -1px currentColor, inset 0 0 8px -3px currentColor !important; }
+
+/* M5 */
+#lineShopModal .ls-track-rail::after {
+  content: '';
+  position: absolute; inset: 0;
+  background: linear-gradient(90deg, transparent, rgba(210,255,230,0.55), transparent) -30% 0 / 10% 100% no-repeat;
+  animation: g530-gauge-lo 3.4s linear infinite;
+  pointer-events: none;
+}
+#lineShopModal .ls-track.good-hi .ls-track-rail::after { animation-name: g530-gauge-hi; }
+
+/* M6 */
+#lineShopModal tr.ls-row:has(.ls-take-mini.is-jewel) td {
+  border-top-color: rgba(248,198,74,0.45) !important;
+  box-shadow: inset 0 1px 0 rgba(248,198,74,0.25);
+}
+#lineShopModal tr.ls-row:has(.ls-take-mini.is-jewel) td:first-child {
+  box-shadow: inset 10px 0 12px -9px rgba(248,198,74,0.8), inset 2px 0 0 rgba(248,198,74,0.9), inset 0 1px 0 rgba(248,198,74,0.25) !important;
+}
+
+/* M7 */
+#lineShopModal .ls-legend-swatch.ls-best  { box-shadow: 0 0 10px rgba(38,208,124,0.4) !important; }
+#lineShopModal .ls-legend-swatch.ls-worst { box-shadow: 0 0 8px rgba(255,58,96,0.25) !important; }
+
+/* M8 */
+#lineShopModal .lineshop-table thead th { box-shadow: 0 1px 0 rgba(248,198,74,0.35), 0 6px 10px -8px rgba(248,198,74,0.4); }
+
+/* M9 */
+#lineShopModal .ls-take-mini { transition: filter 0.15s ease; }
+#lineShopModal .ls-take-mini.is-take:hover { filter: brightness(1.2); }
+#lineShopModal tr.ls-row:hover .ls-cell-val { filter: brightness(1.12); }
+
+/* M10 */
+#lineShopClose { transition: box-shadow 0.15s ease, border-color 0.15s ease, color 0.15s ease; }
+#lineShopClose:hover {
+  border-color: rgba(248,198,74,0.7) !important;
+  color: #ffe6a8 !important;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,0.12), 0 0 12px rgba(248,198,74,0.4) !important;
+}
+
+@keyframes g530-spine {
+  0%, 100% { filter: brightness(1); }
+  50%      { filter: brightness(1.15); }
+}
+@keyframes g530-gauge-lo { 0% { background-position: 130% 0; } 100% { background-position: -30% 0; } }
+@keyframes g530-gauge-hi { 0% { background-position: -30% 0; } 100% { background-position: 130% 0; } }
+
+@media (prefers-reduced-motion: reduce) {
+  #lineShopModal tr.ls-row.heat-3 td:first-child, #lineShopModal .ls-track-rail::after { animation: none !important; }
+  #lineShopModal .ls-track-rail::after { display: none; }
+}
+
 /* ── GLOW-UP 469: the history panels as HUD cards ─────────────────────────
    The stat-by-stat History vs Line pairs in the expanded card, carried into
    the same HUD language as the lean panels above them (465). Display only.
