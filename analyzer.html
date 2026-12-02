@@ -62596,6 +62596,28 @@ html:not(.is-phone-web):not(#_):not(#__) #cardContainer .fighter-row .bd-chips >
 /* 5 */
 html.is-phone-web:not(#_):not(#__) .fn-bout-head:has(.fn-tag) { column-gap: 6px; }
 html.is-phone-web:not(#_):not(#__) .fn-bout-head > .fn-tag { padding-left: 4px; padding-right: 4px; letter-spacing: .06em; }
+
+/* ════════════════════════════════════════════════════════════════════════
+   GLOW-UP 1068 · round 36 of the UI loop (looks only)
+   1 Phone Lean Over / Lean Under: the age chip (37y) keeps clear of the +
+     button on cards that carry a correlation flag (it touched it).
+   2 Laptop Matchup Reads Scorecard: the cards in a row share their rows, so
+     the record plates and strips line up even when a title runs to 2 lines.
+   3 Phone Synergy Pairs: both legs of a pair use the same columns, so the
+     side, stat and line chips sit under each other.
+   4 Laptop Recalibration Engine: "9 buckets mapped" reads like the counts
+     in the other section headers instead of a faint teal box.
+   5 Laptop opponent strip: STYLE and AVG FIGHT keep their usual widths when
+     a fighter's opponent has no TD-def, instead of stretching across.
+   ════════════════════════════════════════════════════════════════════════ */
+html.is-phone-web:not(#_):not(#__) .lean-view-row .fighter-info > div > .form-dots + .fr-age { margin-right: 56px; }
+html:not(.is-phone-web):not(#_):not(#__) .mrs-grid > .mrs-item { display: grid; grid-row: span 3; grid-template-rows: subgrid; row-gap: 8px; align-content: start; }
+html:not(.is-phone-web):not(#_):not(#__) .mrs-grid > .mrs-item > .rsb-top { align-content: start; align-self: stretch; }
+html.is-phone-web:not(#_):not(#__) .synergy-pair-legs > .synergy-pair-leg { flex: 0 0 calc(100% - 28px); display: grid; grid-template-columns: minmax(0, 1fr) 50px 36px 60px; column-gap: 5px; align-items: center; }
+html.is-phone-web:not(#_):not(#__) .synergy-pair-legs > .synergy-pair-leg > * { justify-self: start; min-width: 0; }
+html.is-phone-web:not(#_):not(#__) .synergy-pair-legs > .synergy-pair-leg > .parlay-leg-line { justify-self: stretch; }
+html:not(.is-phone-web):not(#_):not(#__) [data-section-id="cal-recal"] .best-picks-header span[style*="text-muted"] { background: transparent !important; border: 0 !important; padding: 0 !important; color: rgba(210,200,180,.55) !important; font-weight: 400 !important; }
+html:not(.is-phone-web):not(#_):not(#__) #cardContainer .opp-profile-strip > .opp-chip.opp-cell:not(.opp-chip-allows) { max-width: calc((100% - 150px) / 3); }
 </style>
 </head>
 <body>
