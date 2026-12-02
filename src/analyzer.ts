@@ -25864,6 +25864,7 @@ function runPredictionsForPhone(): Promise<void> {
     if (!_predGenRun) { await put('running', 'Generating predictions on the laptop.'); startGeneratePredictions(container); }
     const run = _predGenRun as Promise<void> | null;
     if (run) await run;
+    if (_predGenRejected) { await put('failed', _predGenRejected); return; }
     const ev = currentPredictionEvent() ?? (await PropLinePredictorService.getPredictions().catch((): PredictionEvent[] => [])).slice(-1)[0];
     if (ev?.generatedAt && Date.now() - ev.generatedAt < 30 * 60_000) await put('done', `Done for ${ev.event}: ${ev.predictions.length} fighters.`);
     else await put('failed', 'The run ended without new predictions. Open the analyzer on the laptop to see why.');
@@ -25921,7 +25922,10 @@ function startGeneratePredictions(container: HTMLElement): void {
   paintPredGenButtons();
 }
 
+// 1070: why the last run was not saved (read by runPredictionsForPhone), else null.
+let _predGenRejected: string | null = null;
 async function generatePredictions(container: HTMLElement): Promise<void> {
+  _predGenRejected = null;
   // Always force-refresh to get the nearest upcoming event (not a stale cached card).
   // The background fetch walks several UFCStats pages and gives up on the first one
   // that fails, so a rate-limited moment reads as "no card". Retry before believing it.
@@ -25990,6 +25994,7 @@ async function generatePredictions(container: HTMLElement): Promise<void> {
   const noHistory = cardNames.filter(n => !(statsByName.get(n)?.fightHistory?.length));
   if (cardNames.length >= 6 && noHistory.length * 2 > cardNames.length) {
     debugLog(`Generate: ${noHistory.length}/${cardNames.length} fighters came back with no UFCStats history; run not saved`);
+    _predGenRejected = `UFCStats returned no fight history for ${noHistory.length} of ${cardNames.length} fighters, so the run was not saved and the last predictions were kept. Check that ufcstats.com opens on the laptop, then try again.`;
     showToast(`Predictions not saved: UFCStats returned no fight history for ${noHistory.length} of ${cardNames.length} fighters, which means its pages did not load, not that they all debut. The last saved predictions were kept. Check that ufcstats.com opens, then click Generate again.`);
     return;
   }
