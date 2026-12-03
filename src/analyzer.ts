@@ -16881,6 +16881,82 @@ function fullAgreeStripHtml(fighters: AnalyzerFighter[], data: { log: FaLog; rec
   return `<section class="lk-strip ts-strip fa-strip" aria-label="100% agreed"><div class="lk-head"><span class="lk-title">≡ 100% AGREED</span><span class="lk-ev">EVERY READ SIDES WITH THE LEAN · ${picks.length} PROP${picks.length === 1 ? '' : 'S'}</span>${recTxt}</div>${body}<details class="lk-foot lk-how"><summary>How this works</summary><div class="lk-how-body">The props where every one of the analyzer's other reads (the Challengers, the line predictor, the scout reads and the breakdowns) sides with the board's lean, with at least ${FA_MIN_SRCS} of them: the fight cards' ≡ chips that read 2/2, 3/3 or 4/4, gathered in one place. Most reads first, then TRUST. A prop with only one read, or with one read against, stays off, and so does a Pick6 FP under on a fighter who isn't the favourite (Pick6 has no Less there; FP overs on them are fine). Hover a row for who agrees; tap it to open the fight. Check the line in the book before you bet.</div></details></section>`;
 }
 
+// Read the rendered pick so the phone list never has its own line, price or ranking.
+function addPhoneBestPicksRows(container: HTMLElement): void {
+  const grid = container.querySelector('.best-picks-grid:has(> .over + .under)');
+  if (!grid) return;
+  const make = <K extends keyof HTMLElementTagNameMap>(tag: K, cls: string, text = ''): HTMLElementTagNameMap[K] => {
+    const node = document.createElement(tag);
+    node.className = cls;
+    node.textContent = text;
+    return node;
+  };
+  const read = (node: ParentNode, selector: string) => node.querySelector(selector)?.textContent?.trim() ?? '';
+  grid.classList.add('bp-phone-ranked');
+  grid.querySelectorAll<HTMLElement>(':scope > .best-picks-section > .best-pick-row').forEach((row, index) => {
+    const name = read(row, '.bp-name-txt');
+    row.id = `bp-phone-detail-${index}`;
+    const button = make('button', 'bp-phone-brief');
+    button.type = 'button';
+    button.hidden = true;
+    button.setAttribute('aria-expanded', 'false');
+    button.setAttribute('aria-controls', row.id);
+    const rank = make('span', 'bp-phone-rank', read(row, '.best-pick-rank'));
+    const avatar = make('span', 'bp-phone-avatar', read(row, '.bp-avatar-initials'));
+    avatar.setAttribute('aria-hidden', 'true');
+    const portrait = row.querySelector<HTMLImageElement>('.bp-avatar-img');
+    if (portrait) {
+      const showPortrait = () => {
+        if (!portrait.naturalWidth) return;
+        const img = make('img', '');
+        img.alt = '';
+        img.src = portrait.currentSrc || portrait.src;
+        avatar.replaceChildren(img);
+      };
+      portrait.addEventListener('load', showPortrait, { once: true });
+      showPortrait();
+    }
+    rank.append(avatar);
+    const identity = make('span', 'bp-phone-id');
+    identity.append(make('strong', 'bp-phone-name', name));
+    const tags = make('span', 'bp-phone-tags');
+    const book = read(row, '.bp-pick-book') || read(row, '.best-pick-platform');
+    if (book) tags.append(make('span', 'bp-phone-tag', book));
+    if (/CHECK LINE|HIGH LINE|WEAK OVER|THIN OVER/i.test(read(row, '.best-pick-meta'))) {
+      const check = make('span', 'bp-phone-tag bp-phone-flag', 'CHECK');
+      check.title = 'Check the pick details for warnings';
+      tags.append(check);
+    }
+    identity.append(tags);
+    const line = make('span', 'bp-phone-line', read(row, '.bp-pick-tag'));
+    line.append(make('b', '', read(row, '.bp-num')));
+    const foot = make('span', 'bp-phone-read');
+    row.querySelectorAll('.bp-hs-val').forEach((value, i) => {
+      const tone = value.classList.contains('pos') ? 'pos' : value.classList.contains('neg') ? 'neg' : '';
+      const cell = make('span', tone, i === 0 ? 'WIN ' : 'EV ');
+      cell.append(make('b', '', value.textContent?.trim()));
+      foot.append(cell);
+    });
+    const confidence = row.querySelector<HTMLElement>('.best-pick-conf i');
+    if (confidence) {
+      const bar = make('span', 'bp-phone-pips');
+      bar.title = confidence.parentElement?.title ?? '';
+      bar.setAttribute('aria-hidden', 'true');
+      bar.append(confidence.cloneNode());
+      foot.append(bar);
+    }
+    const caret = make('span', 'bp-phone-caret');
+    caret.setAttribute('aria-hidden', 'true');
+    foot.append(caret);
+    button.append(rank, identity, line, foot);
+    button.addEventListener('click', () => {
+      const open = row.classList.toggle('bp-phone-open');
+      button.setAttribute('aria-expanded', String(open));
+    });
+    row.before(button);
+  });
+}
+
 function renderBestPicks(container: HTMLElement, renderSeq = 0): Promise<void> {
   return (async () => {
   const mySeq = renderSeq;
@@ -19620,6 +19696,8 @@ function renderBestPicks(container: HTMLElement, renderSeq = 0): Promise<void> {
       })
       .catch(() => { /* cosmetic only */ });
   });
+
+  if (document.documentElement.classList.contains('is-phone-web')) addPhoneBestPicksRows(container);
 
   // Click a pick (or a lock) to jump to that fighter's card
   container.querySelectorAll<HTMLElement>('.lk-row[data-jump], .ts-leg[data-jump], .ts-swap[data-jump]').forEach(el => {
