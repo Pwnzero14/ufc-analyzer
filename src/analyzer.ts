@@ -123,7 +123,7 @@ import { ruleWindow, decideRuleSwitch, ruleSwitchToGo, RULE_SWITCH_CARDS, RULE_S
 import type { RuleSwitchRow } from './services/rule-switch.js';
 import { RULE_BOARD_KEY, RULE_MIN_LEGS, RULE_STATUS_LABEL, ruleStatus, ruleCardRecs, ruleBoardStore, ruleBoardSame } from './services/rule-board.js';
 import type { RuleBoardEntry, RuleBoardStore } from './services/rule-board.js';
-import { ruleChip } from './services/rule-board.js'; // the live record on a flipped pick
+import { parlayRuleChip, ruleChip, type RuleChip } from './services/rule-board.js'; // the live record on a flipped pick
 import { ruleBoardPicks } from './services/rule-board.js'; // a rule's picks on the board
 import type { VmLeg, VmModelLeg, VmCell, VmVerdict } from './services/vs-model.js';
 import type { WeighIns, WeighFighter } from './services/weigh-ins.js';
@@ -21931,6 +21931,18 @@ function renderParlayLab(container: HTMLElement): void {
     if (parlaySelectedLegs.has(key)) { selectedLegs.push(a.leg); selectedPairs.push(a); }
   }
 
+  const parlayRules = new Map<string, RuleChip>();
+  for (const { leg, fighter } of availableLegs) {
+    const lean = leanForStat(fighter, leg.stat);
+    const chip = parlayRuleChip(leg, lean?.lean, ruleLiveEntry(lean));
+    if (chip) parlayRules.set(parlayLegKeyOf(leg), chip);
+  }
+  const flaggedLegs = selectedLegs.filter(l => !l.offBoard && parlayRules.get(parlayLegKeyOf(l))?.warn).length;
+  const parlayRuleName = (nameHtml: string, leg: ParlayLeg): string => {
+    const chip = leg.offBoard ? undefined : parlayRules.get(parlayLegKeyOf(leg));
+    return chip ? `<span class="pl-rule-name">${nameHtml}<span class="pl-rule-note">${renderRuleLiveBadge(chip)}</span></span>` : nameHtml;
+  };
+
   // Compute health for current parlay
   const health = selectedLegs.length >= 2
     ? analyzeParlayHealth(selectedLegs, visibleFighters)
@@ -22458,7 +22470,7 @@ function renderParlayLab(container: HTMLElement): void {
     return `<div class="parlay-leg-row${sel ? ' selected' : ''}${conflict ? ' leg-conflict' : ''}${a.leg.offBoard ? ' off-board' : ''} ${confClass}"${offRowTitle} data-parlay-key="${key}" data-fighter="${a.leg.fighter}" data-stat="${a.leg.stat}" data-dir="${a.leg.direction}">
       <span class="parlay-leg-check">${sel ? '☑' : '☐'}</span>
       <span class="plr-id">
-        <span class="bp-avatar bp-avatar-sm"><span class="bp-avatar-flag bp-avatar-initials" aria-hidden="true">${tpEsc(fighterInitials(a.leg.fighter))}</span><img class="bp-avatar-img" data-name="${a.leg.fighter}" alt="" /></span><span class="parlay-leg-name" title="${prettyName(a.leg.fighter)}">${prettyName(a.leg.fighter)}</span>
+        <span class="bp-avatar bp-avatar-sm"><span class="bp-avatar-flag bp-avatar-initials" aria-hidden="true">${tpEsc(fighterInitials(a.leg.fighter))}</span><img class="bp-avatar-img" data-name="${a.leg.fighter}" alt="" /></span>${parlayRuleName(`<span class="parlay-leg-name" title="${prettyName(a.leg.fighter)}">${prettyName(a.leg.fighter)}</span>`, a.leg)}
         ${vsTag}${placedTag}${backedTag(a.leg)}${offTag}${warnTag}${synTag}
       </span>
       <span class="parlay-leg-dir ${a.leg.direction}">${a.leg.direction.toUpperCase()}</span>
@@ -22709,7 +22721,7 @@ function renderParlayLab(container: HTMLElement): void {
         const clip = parlayLegClip(l, lf);
         return `<div class="parlay-slip-leg${l.offBoard ? ' off-board' : ''}">
           <span class="parlay-slip-remove" data-parlay-remove="${key}" title="Remove leg">✕</span>
-          <span class="bp-avatar bp-avatar-sm"><span class="bp-avatar-flag bp-avatar-initials" aria-hidden="true">${tpEsc(fighterInitials(l.fighter))}</span><img class="bp-avatar-img" data-name="${l.fighter}" alt="" /></span><span class="parlay-leg-name" style="flex:1">${prettyName(l.fighter)}</span>${scratchRiskChipHtml(l.fighter, l.opponent)}${fpStyleSlipChipHtml(l, lf, pk)}${scratchSwapBtnHtml(l, pk, key)}${offTag}
+          <span class="bp-avatar bp-avatar-sm"><span class="bp-avatar-flag bp-avatar-initials" aria-hidden="true">${tpEsc(fighterInitials(l.fighter))}</span><img class="bp-avatar-img" data-name="${l.fighter}" alt="" /></span>${parlayRuleName(`<span class="parlay-leg-name" style="flex:1">${prettyName(l.fighter)}</span>`, l)}${scratchRiskChipHtml(l.fighter, l.opponent)}${fpStyleSlipChipHtml(l, lf, pk)}${scratchSwapBtnHtml(l, pk, key)}${offTag}
           <span class="parlay-leg-dir ${l.direction}">${l.direction.toUpperCase()}</span>
           <span class="parlay-leg-stat src-${l.stat}">${l.stat === 'ss_r1' ? 'R1 SS' : l.stat.toUpperCase()}</span>
           <span class="parlay-leg-line">${l.line}</span>
@@ -23471,6 +23483,7 @@ function renderParlayLab(container: HTMLElement): void {
       <div>
         ${plPrepEmpty ? '' : `<div class="parlay-builder">
           <div class="parlay-builder-title">YOUR PARLAY${selectedLegs.length ? ` <span class="parlay-count-pill">${selectedLegs.length}</span>` : ''}${copySlipBtn}${placeParlayBtn}</div>
+          ${flaggedLegs ? `<div class="pl-rule-summary"><b><span aria-hidden="true">&#9888;</span> ${flaggedLegs} ${flaggedLegs === 1 ? 'leg from a flagged rule' : 'legs from flagged rules'}</b><small>Record only. Slip price unchanged.</small></div>` : ''}
           <div class="parlay-slip">${slipRows}</div>
           ${exposurePreviewHtml()}
           ${slipSizeNoteHtml(selectedLegs.length)}
@@ -54112,12 +54125,16 @@ async function loadRuleLive(): Promise<boolean> {
 /** The rule's live record on a lean a flip rule made. Empty unless the lean still sits
  *  on the rule's side (a later pass can move it, as the snapshots read it) and the saved
  *  list has the rule. */
-function ruleLiveChip(l: { lean?: string; rule?: ModelRuleId } | null | undefined): string {
+function ruleLiveEntry(l: { lean?: string; rule?: ModelRuleId } | null | undefined): RuleBoardEntry | undefined {
   const id = l?.rule;
-  const e = id && MODEL_RULE_SIDE[id] === l!.lean ? _ruleLive.get(id) : undefined;
-  if (!e) return '';
-  const c = ruleChip(e);
+  return id && MODEL_RULE_SIDE[id] === l?.lean ? _ruleLive.get(id) : undefined;
+}
+function renderRuleLiveBadge(c: RuleChip): string {
   return ` <u class="rs-badge rl-badge rl-${c.tone}${c.warn ? ' rl-warn' : ''}" title="${tpEsc(c.tip)}">${tpEsc(c.text)}</u>`;
+}
+function ruleLiveChip(l: { lean?: string; rule?: ModelRuleId } | null | undefined): string {
+  const e = ruleLiveEntry(l);
+  return e ? renderRuleLiveBadge(ruleChip(e)) : '';
 }
 /** The same chip beside the reason the rule added (LeanReason.rule). */
 function ruleReasonChip(l: { lean?: string; rule?: ModelRuleId } | null | undefined, r: LeanReason): string {
@@ -58963,7 +58980,7 @@ function initAnalyzerCore(): void {
   if (typeof chrome !== 'undefined' && chrome.storage?.onChanged) chrome.storage.onChanged.addListener((changes: Record<string, unknown>, area: string) => { if (area === 'local' && PROMO_KEY in changes) void loadPromotions(); });
   // The flip rules' live records, for the chip on each pick a rule flipped: read at the start
   // and again whenever the laptop saves the list (the phone gets it with the sync).
-  const ruleLiveRender = (changed: boolean): void => { if (changed && allFighters.length && ['all', 'over', 'under', 'bestpicks'].includes(currentView)) renderFighters(); };
+  const ruleLiveRender = (changed: boolean): void => { if (changed && allFighters.length && ['all', 'over', 'under', 'bestpicks', 'parlaylab'].includes(currentView)) renderFighters(); };
   void loadRuleLive().then(ruleLiveRender);
   if (typeof chrome !== 'undefined' && chrome.storage?.onChanged) chrome.storage.onChanged.addListener((changes: Record<string, unknown>, area: string) => { if (area === 'local' && RULE_BOARD_KEY in changes) void loadRuleLive().then(ruleLiveRender); });
   void loadWeighIns(); // 643
