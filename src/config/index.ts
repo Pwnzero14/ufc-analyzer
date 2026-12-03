@@ -1080,7 +1080,10 @@ export const FP_LEAGUE_MEAN_PP = 50.8;
 //      UFCStats has the other (Waldo Cortes-Acosta, Kai Kara France) missed it, so those
 //      reads were silent for 14 of the 1,918 names in the prop archive. A name the key
 //      misses now matches on its letters alone. Numbers in services/odds-history-key.ts.
-export const MODEL_VERSION = 100;
+//  101 — weekly TRUST refit on Prochazka vs. Stirling (study loop 11-26, shipped 12-03 after
+//      v98-v100 landed on feature). Parity worst gap 0.00002; model gate THIN (3 legs changed
+//      sides, 2-1). Numbers in the TRUST model file only.
+export const MODEL_VERSION = 101;
 
 /** GLOW-UP 649: a promoted source's pull on a lean's confidence (points). */
 export const PROMO_AGREE_CONF = 3;

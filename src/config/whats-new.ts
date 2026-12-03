@@ -15,6 +15,11 @@ export interface WhatsNewEntry {
 }
 
 export const WHATS_NEW: WhatsNewEntry[] = [
+  {
+    id: 'trust-2026-11-26', date: '2026-12-03', title: 'TRUST retrained on Prochazka vs. Stirling (model v101)',
+    text: 'The learned confidence that orders the Locks was refit with UFC 334 and Prochazka vs. Stirling included. On the last 8 settled cards it went 89 of 139 (64%) against 88 of 139 before; only 3 legs changed sides (2 won, 1 lost), too few to judge.',
+    where: 'Best Picks › 🔒 Locks · 🎟 Trust Slips',
+  },
   { id: '1074', date: '2026-12-03', title: 'Auto-Fetch saves pre-fight snapshots on the laptop', text: 'The first useful refresh on fight day saves an early file. The final refresh before the prelims saves a separate file. Each includes the card, scheduled rounds, same-book strike pairs, DraftKings round-and-method prices and dated fighter history. Missing data stays blank. No file is saved once the card starts or if the start time is not known. No picks or phone sync changes.', where: 'Laptop > Downloads > UFC Snapshots' },
   { id: '1073', date: '2026-12-03', title: 'Parlay Lab: see a flip rule’s live record', text: 'Ranked legs a rule flipped now show its live record in Ranked Legs and Your Parlay. A slip also counts selected legs from flagged rules. Off-board legs and picks that no longer match the rule do not have a badge. Rankings, picks, and prices are unchanged.', where: 'Parlay Lab > Ranked Legs and Your Parlay' },
   { id: '1072', date: '2026-12-02', title: 'Five looks: the phone Calibration heading, Best Picks names and the Best Unders header, Breakdowns titles and lean names', text: '1) Phone Calibration: CONFIDENCE CALIBRATION stays on one line over the verdict instead of leaving CALIBRATION on its own. 2) Laptop Best Picks: a long name like Ian Machado Garry stays on one line instead of breaking in two. 3) Breakdowns: a fight title breaks after "vs" and keeps both names whole (MAIRON SANTOS vs / AKBAR ABDULLAEV), instead of splitting the second name across two lines. 4) Laptop Breakdown Leans: fight names show in full (Adesanya vs Magomedov, Chokheli vs Dulatov) instead of being cut off. 5) Laptop Best Picks: the Best Unders header keeps its counts on one line, so 6 +EV no longer drops under them.', where: 'Phone › Data › Calibration · Best Picks · Breakdowns' },
