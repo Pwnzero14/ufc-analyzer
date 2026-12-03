@@ -50,6 +50,7 @@ import { lineForecast, offForecastGap, FORECAST_FIT } from './services/line-fore
 import { buildPickemProfile, pickemLegPrice, pickemPriceNote, pickemGoalpost, isPickemBook, PICKEM_BOOKS, sameFightSameSidePairs, taxedTier, sameFightTaxFactor, twoPickPaid, slipPaidBySize, sameFightPairPayout, isTaxedPair, sameFightUncheckedPairs, isFtSsPair, ftSsSameFightLegs } from './services/pickem-ev.js';
 import type { PickemBook, PickemProfile, SlipLike } from './services/pickem-ev.js';
 import { buildSameFightRates, sameFightRate, sfPairType, sfLegType, sfUnderHoldsFullFight } from './services/same-fight-rates.js';
+import { createSharedArchiveRead } from './services/shared-archive-read.js';
 import { LINE_WATCH_KEY, LINE_WATCH_LINE_KEYS, isLineWatchState, describeLineWatchEvent, lwSameFighter, lwCardFrom, ctrlBookMove, fmtPrice, LW_BOOK_LABEL, LW_STAT_LABEL } from './services/line-watch.js';
 import type { LwState, LwEvent, LwBook, LwStat } from './services/line-watch.js';
 import type { SfRate, SfArchiveRow } from './services/same-fight-rates.js';
@@ -448,7 +449,7 @@ function normalizeArchiveResult(propType: string, result: number): number {
 }
 
 async function loadFighterArchiveStats(): Promise<void> {
-  const payload = await storageGet<Record<string, unknown>>([STORAGE_PROP_ARCHIVE_KEY]);
+  const payload = await readWithPropArchive();
   const rows = Array.isArray(payload[STORAGE_PROP_ARCHIVE_KEY])
     ? (payload[STORAGE_PROP_ARCHIVE_KEY] as PropArchiveRecord[])
     : [];
@@ -467,7 +468,7 @@ async function loadFighterArchiveStats(): Promise<void> {
 }
 
 async function loadFighterClvDrift(): Promise<void> {
-  const payload = await storageGet<Record<string, unknown>>([STORAGE_PROP_ARCHIVE_KEY]);
+  const payload = await readWithPropArchive();
   const rows = Array.isArray(payload[STORAGE_PROP_ARCHIVE_KEY])
     ? (payload[STORAGE_PROP_ARCHIVE_KEY] as PropArchiveRecord[])
     : [];
@@ -1173,7 +1174,7 @@ async function refreshSameFightRates(): Promise<boolean> {
   if (_sfRates && Date.now() - _sfRatesAt < 6 * 3600 * 1000) return false;
   _sfRatesAt = Date.now();
   try {
-    const payload = await storageGet<Record<string, unknown>>([STORAGE_PROP_ARCHIVE_KEY]);
+    const payload = await readWithPropArchive();
     const rows = Array.isArray(payload[STORAGE_PROP_ARCHIVE_KEY]) ? (payload[STORAGE_PROP_ARCHIVE_KEY] as SfArchiveRow[]) : [];
     _sfRates = buildSameFightRates(rows, (s) => (normalizeName(s) || s).toLowerCase());
     return true;
@@ -5488,10 +5489,7 @@ function makeConfidenceMemoryBucket(hits: number, total: number, edgeSum: number
 async function loadConfidenceMemoryEngine(force = false): Promise<ConfidenceMemoryProfile> {
   if (!force && _confidenceMemoryCache) return _confidenceMemoryCache;
 
-  const payload = await storageGet<Record<string, unknown>>([
-    STORAGE_PROP_ARCHIVE_KEY,
-    STORAGE_AI_LEAN_SNAPSHOT_KEY,
-  ]);
+  const payload = await readWithPropArchive([STORAGE_AI_LEAN_SNAPSHOT_KEY]);
   const archiveRows = Array.isArray(payload[STORAGE_PROP_ARCHIVE_KEY])
     ? (payload[STORAGE_PROP_ARCHIVE_KEY] as PropArchiveRecord[])
     : [];
@@ -11596,7 +11594,7 @@ async function loadStatTargetRecords(): Promise<void> {
   _stRecStale = false;
   try {
     const preds = await PropLinePredictorService.getPredictions().catch((): PredictionEvent[] => []);
-    const d = await storageGet<Record<string, unknown>>([STORAGE_PROP_ARCHIVE_KEY]);
+    const d = await readWithPropArchive();
     const rows = Array.isArray(d[STORAGE_PROP_ARCHIVE_KEY]) ? d[STORAGE_PROP_ARCHIVE_KEY] as PropArchiveRecord[] : [];
     const next: Record<TargetStat, TargetRecord> = { ss_r1: replayTargets(preds, rows, 'ss_r1'), td: replayTargets(preds, rows, 'td') };
     let live: SsStackLive | null = null;
@@ -14792,7 +14790,7 @@ async function nameJoinHits(): Promise<NameJoinHit[]> {
 
   const hits: NameJoinHit[] = [];
   try {
-    const payload = await storageGet<Record<string, any>>([STORAGE_PROP_ARCHIVE_KEY, 'upcoming_ufc_card']);
+    const payload = await readWithPropArchive(['upcoming_ufc_card']);
     const rows: any[] = Array.isArray(payload[STORAGE_PROP_ARCHIVE_KEY]) ? payload[STORAGE_PROP_ARCHIVE_KEY] : [];
     const card = payload['upcoming_ufc_card'] as { fighters?: Array<{ f1: string; f2: string }> } | undefined;
 
@@ -15693,7 +15691,7 @@ async function renderLearningDiagnosticsWidget(): Promise<void> {
 
   // Load data FIRST, then update DOM — avoids "0 resolved" flash on tab switches
   try {
-    const archivePayload = await storageGet<Record<string, unknown>>([STORAGE_PROP_ARCHIVE_KEY]);
+    const archivePayload = await readWithPropArchive();
     const allRowsRaw = archivePayload[STORAGE_PROP_ARCHIVE_KEY];
     const allRows = Array.isArray(allRowsRaw) ? (allRowsRaw as PropArchiveRecord[]) : [];
     if (!allRows.length) return;
@@ -16899,7 +16897,7 @@ function renderBestPicks(container: HTMLElement, renderSeq = 0): Promise<void> {
     return;
   }
 
-  const archivePayload = await storageGet<Record<string, unknown>>([STORAGE_PROP_ARCHIVE_KEY, STORAGE_BEST_PICKS_PLACED_KEY, STORAGE_BEST_PICKS_SNAPSHOT_KEY, STORAGE_PARLAY_PLACED_KEY]);
+  const archivePayload = await readWithPropArchive([STORAGE_BEST_PICKS_PLACED_KEY, STORAGE_BEST_PICKS_SNAPSHOT_KEY, STORAGE_PARLAY_PLACED_KEY]);
   if (mySeq !== bestPicksRenderSeq) return; // a newer render started while we awaited storage — bail
   // PASS 671 — the 🔒 LOCKS strip and its receipts (all fighters, whatever the filters).
   let lockData: { r: LockReceipts; live: LockLiveRes } | null = null;
@@ -23805,20 +23803,31 @@ function renderParlayLab(container: HTMLElement): void {
 }
 
 let _archiveAutoSettleFired = false;
-// GLOW-UP 573: the Archive keeps prop_archive_v1 (~9 MB, 52k rows) in memory
-// between opens instead of reading it from storage every time. Any write to the
-// key (a settle, a fetch, a fix) drops the copy, and the next open reads fresh.
-// The generation guards a read that was in flight when a write landed. Laptop
-// only: the phone's storage hands back its own objects already, and its
-// onChanged never fires, so a copy there could go stale.
-let _archiveRowsMemo: PropArchiveRecord[] | null = null;
-let _archiveRowsGen = 0;
+// Best Picks and the board share the Archive's cache for read-only consumers.
+// The phone shim already owns an in-memory copy and does not emit onChanged.
 const _archiveMemoOn = typeof chrome !== 'undefined' && !!chrome.storage?.onChanged
   && !document.documentElement.classList.contains('is-phone-web');
+const sharedPropArchive = createSharedArchiveRead<unknown>(() => new Promise((resolve, reject) => {
+  chrome.storage.local.get([STORAGE_PROP_ARCHIVE_KEY], raw => {
+    const error = chrome.runtime.lastError;
+    if (error) reject(new Error(error.message || 'Archive read failed'));
+    else resolve(raw?.[STORAGE_PROP_ARCHIVE_KEY]);
+  });
+}));
 if (_archiveMemoOn) {
   chrome.storage.onChanged.addListener((changes, area) => {
-    if (area === 'local' && STORAGE_PROP_ARCHIVE_KEY in changes) { _archiveRowsMemo = null; _archiveRowsGen++; }
+    if (area === 'local' && STORAGE_PROP_ARCHIVE_KEY in changes) sharedPropArchive.invalidate();
   });
+}
+async function readWithPropArchive(keys: string[] = []): Promise<Record<string, unknown>> {
+  if (!_archiveMemoOn) return storageGet<Record<string, unknown>>([STORAGE_PROP_ARCHIVE_KEY, ...keys]);
+  const archive = sharedPropArchive.get();
+  const [rows, other] = await Promise.all([
+    archive, keys.length ? storageGet<Record<string, unknown>>(keys) : Promise.resolve({}),
+  ]);
+  // Keep the companion keys from a new read if a settle advanced the archive mid-read.
+  if (archive !== sharedPropArchive.get()) return readWithPropArchive(keys);
+  return { ...other, [STORAGE_PROP_ARCHIVE_KEY]: rows };
 }
 let _archiveBiasSortKey: 'hitRate' | 'avgEdge' | 'total' = 'avgEdge';
 const _archiveCollapsedSections = new Set<string>();
@@ -29542,9 +29551,9 @@ async function loadStackRecord(): Promise<void> {
   if (_stackRec || _stackRecBusy) return;
   _stackRecBusy = true;
   try {
-    const raw = await storageGet<Record<string, unknown>>([SHADOW_LOG_KEY, ...(_archiveRowsMemo ? [] : [STORAGE_PROP_ARCHIVE_KEY])]);
+    const raw = await readWithPropArchive([SHADOW_LOG_KEY]);
     const calls = Array.isArray(raw[SHADOW_LOG_KEY]) ? raw[SHADOW_LOG_KEY] as ShadowCall[] : [];
-    const rows = (_archiveRowsMemo ?? (Array.isArray(raw[STORAGE_PROP_ARCHIVE_KEY]) ? raw[STORAGE_PROP_ARCHIVE_KEY] : [])) as PropArchiveRecord[];
+    const rows = (Array.isArray(raw[STORAGE_PROP_ARCHIVE_KEY]) ? raw[STORAGE_PROP_ARCHIVE_KEY] : []) as PropArchiveRecord[];
     const PT: Record<string, string> = { ss: 'SS', ss_r1: 'SS_R1', td: 'TD', fp: 'Fantasy', ft: 'FightTime' };
     const res = new Map<string, number>();
     for (const r of rows) {
@@ -30167,19 +30176,16 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
   // an Auto-Fetch — the view-scoped hydration bug, invisible to tsc and to the
   // second render. The later load stays (it also drives the auto-correct and
   // the market shift); a second read of storage is cheap.
-  const memoRows = _archiveMemoOn ? _archiveRowsMemo : null;
-  const memoGen = _archiveRowsGen;
   const [result, linesPayload, predsEarly, liveGrades] = await Promise.all([
-    storageGet<Record<string, unknown>>([...(memoRows ? [] : [STORAGE_PROP_ARCHIVE_KEY]), STORAGE_BEST_PICKS_PLACED_KEY, STORAGE_BEST_PICKS_SNAPSHOT_KEY, STORAGE_PARLAY_PLACED_KEY, SETTLE_STUCK_KEY, SHADOW_LOG_KEY, RULE_SWITCH_KEY, RECAP_KEY, BD_LEANS_KEY, SC_LEANS_KEY, FN_ESTIMATE_SCORE_KEY]),
+    readWithPropArchive([STORAGE_BEST_PICKS_PLACED_KEY, STORAGE_BEST_PICKS_SNAPSHOT_KEY, STORAGE_PARLAY_PLACED_KEY, SETTLE_STUCK_KEY, SHADOW_LOG_KEY, RULE_SWITCH_KEY, RECAP_KEY, BD_LEANS_KEY, SC_LEANS_KEY, FN_ESTIMATE_SCORE_KEY]),
     storageGet<Record<string, unknown>>(STORAGE_LINE_KEYS as unknown as string[]),
     PropLinePredictorService.getPredictions().catch((): PredictionEvent[] => []),
     phoneLiveGrades(),
   ]);
   _cachedPredictions = predsEarly;
   __lap('storage');
-  const allRowsRaw = memoRows ?? result[STORAGE_PROP_ARCHIVE_KEY];
+  const allRowsRaw = result[STORAGE_PROP_ARCHIVE_KEY];
   const allRows = Array.isArray(allRowsRaw) ? (allRowsRaw as PropArchiveRecord[]) : [];
-  if (_archiveMemoOn && !memoRows && memoGen === _archiveRowsGen) _archiveRowsMemo = allRows;
   _btRows = allRows; // 510 — the engine backtest replays these on demand
   const rowsForEvent = makeRowsByEvent(allRows, eventDedupeKey);
   // 676: every snapshot read below drops the saves made after their card started.
@@ -36946,7 +36952,7 @@ function getBiasAdjustedBest(stat: 'ss'|'td'|'ft', leanDir: 'over'|'under', avai
 
 async function initPlatformBiasCache(): Promise<void> {
   try {
-    const payload = await storageGet<Record<string, unknown>>([STORAGE_PROP_ARCHIVE_KEY]);
+    const payload = await readWithPropArchive();
     const allRows = Array.isArray(payload[STORAGE_PROP_ARCHIVE_KEY])
       ? (payload[STORAGE_PROP_ARCHIVE_KEY] as PropArchiveRecord[]) : [];
     if (!allRows.length) return;
@@ -47468,7 +47474,7 @@ async function initRecalibrationMap(): Promise<void> {
   if (_recalibrationMap && _recalibrationMap.size >= 2) return; // already populated
   try {
     const [archivePayload, aiSnapshotPayload] = await Promise.all([
-      storageGet<Record<string, unknown>>([STORAGE_PROP_ARCHIVE_KEY]),
+      readWithPropArchive(),
       storageGet<Record<string, unknown>>([STORAGE_AI_LEAN_SNAPSHOT_KEY]),
     ]);
     const allRows = Array.isArray(archivePayload[STORAGE_PROP_ARCHIVE_KEY])
@@ -53704,7 +53710,7 @@ function frDedupeKey(name: string): string {
 const frNorm = (n: string): string => normalizeName(n)?.toLowerCase() || n.toLowerCase().trim();
 async function loadFighterRecords(): Promise<void> {
   let raw: Record<string, unknown>;
-  try { raw = await storageGet<Record<string, unknown>>([STORAGE_AI_LEAN_SNAPSHOT_KEY, STORAGE_PROP_ARCHIVE_KEY]); } catch { return; }
+  try { raw = await readWithPropArchive([STORAGE_AI_LEAN_SNAPSHOT_KEY]); } catch { return; }
   // 676: records, brain weights and lean histories read the leans as they stood at the first bell.
   raw[STORAGE_AI_LEAN_SNAPSHOT_KEY] = preCardSnaps(raw[STORAGE_AI_LEAN_SNAPSHOT_KEY], frDedupeKey, archiveCardDays(raw[STORAGE_PROP_ARCHIVE_KEY], frDedupeKey));
   const map = buildFighterRecords(raw[STORAGE_AI_LEAN_SNAPSHOT_KEY], raw[STORAGE_PROP_ARCHIVE_KEY], frDedupeKey, frNorm);
@@ -55372,9 +55378,9 @@ async function paintDossier(name: string): Promise<void> {
   const ml = f ? Number(f.moneyline ?? resolveMoneylineFromMap(f.name)) : NaN;
   sub.textContent = [f?.db?.record, f?.db?.style, f?.opponent ? `vs ${prettyName(f.opponent)}${Number.isFinite(ml) && ml !== 0 ? ` (${fmtOdds(ml)})` : ''}` : ''].filter(Boolean).join(' · ');
   body.innerHTML = '<p class="tape-none">Loading…</p>';
-  const raw = await storageGet<Record<string, unknown>>([...(_archiveRowsMemo ? [] : [STORAGE_PROP_ARCHIVE_KEY]), STORAGE_BEST_PICKS_PLACED_KEY, STORAGE_PARLAY_PLACED_KEY]);
+  const raw = await readWithPropArchive([STORAGE_BEST_PICKS_PLACED_KEY, STORAGE_PARLAY_PLACED_KEY]);
   if ((document.getElementById('dossierName')?.textContent || '') !== who) return; // another fighter opened meanwhile
-  const rowsRaw = _archiveRowsMemo ?? raw[STORAGE_PROP_ARCHIVE_KEY];
+  const rowsRaw = raw[STORAGE_PROP_ARCHIVE_KEY];
   const rows = Array.isArray(rowsRaw) ? rowsRaw as PropArchiveRecord[] : [];
   const props = dossierProps(rows, name, tpSame);
   const bets = dossierBets(raw[STORAGE_BEST_PICKS_PLACED_KEY], raw[STORAGE_PARLAY_PLACED_KEY], rows, name, tpSame);
