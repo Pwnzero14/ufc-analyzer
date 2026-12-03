@@ -5489,10 +5489,7 @@ function makeConfidenceMemoryBucket(hits: number, total: number, edgeSum: number
 async function loadConfidenceMemoryEngine(force = false): Promise<ConfidenceMemoryProfile> {
   if (!force && _confidenceMemoryCache) return _confidenceMemoryCache;
 
-  const payload = await storageGet<Record<string, unknown>>([
-    STORAGE_PROP_ARCHIVE_KEY,
-    STORAGE_AI_LEAN_SNAPSHOT_KEY,
-  ]);
+  const payload = await readWithPropArchive([STORAGE_AI_LEAN_SNAPSHOT_KEY]);
   const archiveRows = Array.isArray(payload[STORAGE_PROP_ARCHIVE_KEY])
     ? (payload[STORAGE_PROP_ARCHIVE_KEY] as PropArchiveRecord[])
     : [];
@@ -11597,7 +11594,7 @@ async function loadStatTargetRecords(): Promise<void> {
   _stRecStale = false;
   try {
     const preds = await PropLinePredictorService.getPredictions().catch((): PredictionEvent[] => []);
-    const d = await storageGet<Record<string, unknown>>([STORAGE_PROP_ARCHIVE_KEY]);
+    const d = await readWithPropArchive();
     const rows = Array.isArray(d[STORAGE_PROP_ARCHIVE_KEY]) ? d[STORAGE_PROP_ARCHIVE_KEY] as PropArchiveRecord[] : [];
     const next: Record<TargetStat, TargetRecord> = { ss_r1: replayTargets(preds, rows, 'ss_r1'), td: replayTargets(preds, rows, 'td') };
     let live: SsStackLive | null = null;
@@ -14793,7 +14790,7 @@ async function nameJoinHits(): Promise<NameJoinHit[]> {
 
   const hits: NameJoinHit[] = [];
   try {
-    const payload = await storageGet<Record<string, any>>([STORAGE_PROP_ARCHIVE_KEY, 'upcoming_ufc_card']);
+    const payload = await readWithPropArchive(['upcoming_ufc_card']);
     const rows: any[] = Array.isArray(payload[STORAGE_PROP_ARCHIVE_KEY]) ? payload[STORAGE_PROP_ARCHIVE_KEY] : [];
     const card = payload['upcoming_ufc_card'] as { fighters?: Array<{ f1: string; f2: string }> } | undefined;
 
@@ -23824,9 +23821,12 @@ if (_archiveMemoOn) {
 }
 async function readWithPropArchive(keys: string[] = []): Promise<Record<string, unknown>> {
   if (!_archiveMemoOn) return storageGet<Record<string, unknown>>([STORAGE_PROP_ARCHIVE_KEY, ...keys]);
+  const archive = sharedPropArchive.get();
   const [rows, other] = await Promise.all([
-    sharedPropArchive.get(), keys.length ? storageGet<Record<string, unknown>>(keys) : Promise.resolve({}),
+    archive, keys.length ? storageGet<Record<string, unknown>>(keys) : Promise.resolve({}),
   ]);
+  // Keep the companion keys from a new read if a settle advanced the archive mid-read.
+  if (archive !== sharedPropArchive.get()) return readWithPropArchive(keys);
   return { ...other, [STORAGE_PROP_ARCHIVE_KEY]: rows };
 }
 let _archiveBiasSortKey: 'hitRate' | 'avgEdge' | 'total' = 'avgEdge';
@@ -36952,7 +36952,7 @@ function getBiasAdjustedBest(stat: 'ss'|'td'|'ft', leanDir: 'over'|'under', avai
 
 async function initPlatformBiasCache(): Promise<void> {
   try {
-    const payload = await storageGet<Record<string, unknown>>([STORAGE_PROP_ARCHIVE_KEY]);
+    const payload = await readWithPropArchive();
     const allRows = Array.isArray(payload[STORAGE_PROP_ARCHIVE_KEY])
       ? (payload[STORAGE_PROP_ARCHIVE_KEY] as PropArchiveRecord[]) : [];
     if (!allRows.length) return;
