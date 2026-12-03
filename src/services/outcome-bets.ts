@@ -48,6 +48,8 @@ export interface OutcomeKind {
   hand?: boolean;
   /** Takes a points line beside the round (a round point spread). */
   spread?: boolean;
+  /** The direction is over/under the selected point, not yes/no. */
+  overUnder?: boolean;
   /** 751: the pick list's prompt and what a missing pick is called ("total rounds"). */
   pickHint?: string;
 }
@@ -62,8 +64,11 @@ const ROUND_SETS: Array<[string, string]> = [
 // fighter wins AND the fight's length is under / over a Total Rounds point. X.5
 // rounds is X full rounds and half the next, so 0.5 is 2:30 of R1, 1.5 is 2:30 of
 // R2 (7:30 in), and so on; a decision counts as the full scheduled length.
-const WIN_ROUNDS_LINES = [0.5, 1.5, 2.5, 3.5, 4.5];
-const WIN_ROUNDS: Array<[string, string]> = WIN_ROUNDS_LINES.flatMap(n => [[`u${n}`, `Under ${n}`], [`o${n}`, `Over ${n}`]] as Array<[string, string]>);
+const TOTAL_ROUNDS_LINES = [0.5, 1.5, 2.5, 3.5, 4.5];
+const TOTAL_ROUNDS: Array<[string, string]> = TOTAL_ROUNDS_LINES.map(n => [String(n), String(n)]);
+export const totalRoundsPicks = (scheduledRounds?: number): ReadonlyArray<readonly [string, string]> =>
+  scheduledRounds === 3 ? TOTAL_ROUNDS.slice(0, 3) : TOTAL_ROUNDS;
+const WIN_ROUNDS: Array<[string, string]> = TOTAL_ROUNDS_LINES.flatMap(n => [[`u${n}`, `Under ${n}`], [`o${n}`, `Over ${n}`]] as Array<[string, string]>);
 /** A WIN + ROUNDS pick ("u0.5", "o2.5") as its side and Total Rounds point. */
 export function winRoundsPick(pick: string | null | undefined): { under: boolean; line: number; mins: number; mark: string } | null {
   const m = /^([uo])(\d+(?:\.5))$/i.exec(String(pick || '').trim());
@@ -99,6 +104,8 @@ export const OUTCOME_KINDS: OutcomeKind[] = [
   { key: 'kornd', label: 'KO + RND', says: p => `wins by KO/TKO in ${pickText(p)}`, picks: ROUND_SETS },
   { key: 'subrnd', label: 'SUB + RND', says: p => `wins by submission in ${pickText(p)}`, picks: ROUND_SETS },
   { key: 'wrnd', label: 'WIN + RNDS', says: winRoundsSays, picks: WIN_ROUNDS, pickHint: 'total rounds' },
+  { key: 'trnd', label: 'Total Rounds', says: p => p === '…' ? 'the total time both fighters spend in the fight' : `2:30 of Round ${Math.floor(Number(p)) + 1}`,
+    picks: TOTAL_ROUNDS, pickHint: 'total rounds', fight: true, overUnder: true },
   { key: 'g60', label: 'GONE IN 60', says: () => 'wins in the first 60 seconds' },
   // 754: the fight-level Gone in 60 Seconds ("Either Fighter to Win in the First 60 Seconds").
   { key: 'fg60', label: 'FIGHT GONE IN 60', says: () => 'either fighter wins in the first 60 seconds', fight: true },
@@ -120,6 +127,10 @@ export const OUTCOME_KINDS: OutcomeKind[] = [
   { key: 'hand', label: 'OTHER', says: () => 'type the bet as the book words it; you grade it ✓/✗ in the ledger', hand: true },
 ];
 export const outcomeKind = (stat: string): OutcomeKind | undefined => OUTCOME_KINDS.find(k => k.key === stat);
+export const outcomeSideLabel = (stat: string, dir: string): string => {
+  const under = String(dir).toUpperCase() === 'UNDER';
+  return outcomeKind(stat)?.overUnder ? (under ? 'UNDER' : 'OVER') : (under ? 'NO' : 'YES');
+};
 
 /** The leg's label on ledger rows: "KO + RND R1 or R2", "ML", "R3 SPREAD -1.5",
  *  or the typed wording. */
@@ -273,6 +284,23 @@ export function gradeOutcome(stat: string, pick: string | null | undefined, dir:
   const win = get('WIN');
   const mth = get('MTH');
   if (mth === MTH.NC) return { outcome: 'pending', actual: null };
+  if (stat === 'trnd') {
+    const point = Number(pick);
+    const time = get('FightTime');
+    if (mth == null || !TOTAL_ROUNDS_LINES.includes(point) || time == null || !Number.isFinite(time) || time <= 0) {
+      return { outcome: 'pending', actual: null };
+    }
+    // FightTime is archived as elapsed minutes, or seconds in legacy rows.
+    const minutes = time > 25 ? time / 60 : time;
+    if (minutes > 25) return { outcome: 'pending', actual: null };
+    const delta = minutes - point * 5;
+    if (Math.abs(delta) < 0.5 / 60) return {
+      outcome: 'pending', actual: null,
+      note: `ended exactly at 2:30 of R${Math.floor(point) + 1}; books differ, so grade it by hand`,
+    };
+    const hit = String(dir).toUpperCase() === 'UNDER' ? delta < 0 : delta > 0;
+    return { outcome: hit ? 'hit' : 'miss', actual: null };
+  }
   let yes: boolean | null = null;
   if (k.fight) {
     if (mth == null || win == null) return { outcome: 'pending', actual: null };

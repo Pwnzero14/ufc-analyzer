@@ -40,7 +40,7 @@ import { SOS_KEY, isSosStore, sosTier } from './services/tapology-sos.js';
 import type { SosStore, SosFighter } from './services/tapology-sos.js';
 import type { CardWeekStep, CardWeekCard, CardWeekState, CardWeekAutoStatus } from './services/card-week.js';
 import { buildFightNight, FIGHT_NIGHT_KEYS, fnNormName, fnAgo, fnPhase, sameFighter as fnSameFighter, fnGradeKey, fnLegGrades, fnFinalSsRanges } from './services/fight-night.js';
-import { OUTCOME_KINDS, outcomeKind, outcomeLabel, shownOutcomeLabel, gradeOutcome, nextHandGrade, winRoundsPick, fightRoundMethodPick, decimalOdds, mostProp, gradeMost, slipPayoutAfterVoids, sgpDecimal, type SgpGame } from './services/outcome-bets.js';
+import { OUTCOME_KINDS, outcomeKind, outcomeLabel, outcomeSideLabel, totalRoundsPicks, shownOutcomeLabel, gradeOutcome, nextHandGrade, winRoundsPick, fightRoundMethodPick, decimalOdds, mostProp, gradeMost, slipPayoutAfterVoids, sgpDecimal, type SgpGame } from './services/outcome-bets.js';
 import type { FightNightState, FnLeg, FnSlip, FnBout, FnRecap, FnPhase, FnOutcome, FnLegGrade } from './services/fight-night.js';
 import { BACKUP_TIDY_KEY, backupKindOf, planBackupTidy } from './services/backup-tidy.js';
 import type { BackupTidySetting, BackupFile, BackupCard, BackupTidyPlan } from './services/backup-tidy.js';
@@ -21288,8 +21288,9 @@ function currentPredictionEvent(): PredictionEvent | null {
 function outcomeBetHtml(stat: string, dir: string, statLabel: string, fighter: string): string {
   const label = shownOutcomeLabel(stat, String(statLabel || outcomeLabel(stat, null))).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
   const yes = String(dir).toUpperCase() === 'OVER';
-  const tip = `${prettyName(fighter)}: ${yes ? 'YES' : 'NO'} on ${label}${outcomeKind(stat)?.hand || stat === 'ptded' ? ' (graded by hand)' : ''}`.replace(/"/g, '&quot;');
-  return `<b class="bps-dir ${yes ? 'ov' : 'un'}">${yes ? 'YES' : 'NO'}</b><i class="bps-stat st-outcome" title="${tip}">${label}</i>`;
+  const side = outcomeSideLabel(stat, dir);
+  const tip = `${prettyName(fighter)}: ${side} on ${label}${outcomeKind(stat)?.hand || stat === 'ptded' ? ' (graded by hand)' : ''}`.replace(/"/g, '&quot;');
+  return `<b class="bps-dir ${yes ? 'ov' : 'un'}">${side}</b><i class="bps-stat st-outcome" title="${tip}">${label}</i>`;
 }
 function statCellHtml(stat: string, statLabel: string, fighter: string, book: string | null | undefined, heldLine: number | null | undefined, dir: string, live: boolean, actual?: number | null): string {
   // GLOW-UP 375 L6 — on a SETTLED leg the slot the projection would take
@@ -31920,7 +31921,7 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
         // Plain-text summary for the confirm dialog — the user should see exactly
         // which slip they are about to drop, not just "this parlay".
         const legSummary = (p.legs || [])
-          .map(l => outcomeKind(l.stat) ? `${prettyName(l.fighter)} ${l.dir === 'OVER' ? 'YES' : 'NO'} ${l.statLabel}` : `${prettyName(l.fighter)} ${l.dir} ${l.line ?? '—'} ${l.statLabel}`)
+          .map(l => outcomeKind(l.stat) ? `${prettyName(l.fighter)} ${outcomeSideLabel(l.stat, l.dir)} ${l.statLabel}` : `${prettyName(l.fighter)} ${l.dir} ${l.line ?? '—'} ${l.statLabel}`)
           .join('  +  ');
         const esc = (x: string): string => String(x).replace(/"/g, '&quot;');
         // GLOW-UP 360 — stake / TO WIN / realised P&L.
@@ -56294,7 +56295,7 @@ function fnLegHtml(l: FnLeg): string {
   const most = !!mostProp(l.stat);
   // 557b: a fight-result bet reads YES / NO and its label (ML, KO + RND R1 or R2).
   const yn = !!outcomeKind(l.stat);
-  const side = most ? `<b class="fn-side ov">${mostProp(l.stat)!.tie ? 'TIE' : 'MOST'}</b>` : yn ? `<b class="fn-side ${l.dir === 'UNDER' ? 'un' : 'ov'}">${l.dir === 'UNDER' ? 'NO' : 'YES'}</b>` : `<b class="fn-side ${l.dir === 'UNDER' ? 'un' : 'ov'}">${l.dir === 'UNDER' ? 'U' : 'O'}</b>`;
+  const side = most ? `<b class="fn-side ov">${mostProp(l.stat)!.tie ? 'TIE' : 'MOST'}</b>` : `<b class="fn-side ${l.dir === 'UNDER' ? 'un' : 'ov'}">${yn ? outcomeSideLabel(l.stat, l.dir) : l.dir === 'UNDER' ? 'U' : 'O'}</b>`;
   const what = most ? (mostProp(l.stat)!.base === 'ss' ? 'SS' : 'TD') : yn ? esc(l.label) : `${l.line ?? '—'} ${esc(l.label)}`;
   // 566: a fight still running reads from the rounds UFCStats has posted (services/live-pace.ts).
   const lv = l.outcome === 'pending' ? l.live : undefined;
@@ -56371,7 +56372,7 @@ function fnOtherSide(l: NonNullable<FnSlip['last']>): string {
   const who = surnameOf(l.fighter);
   if (l.stat === 'ml') return l.dir === 'OVER' ? `against ${who}` : `${who} ML`;
   if (mostProp(l.stat)) return mostProp(l.stat)!.tie ? `no tie on most ${mostProp(l.stat)!.base.toUpperCase()}` : `${who}'s opponent most ${mostProp(l.stat)!.base.toUpperCase()}`;
-  if (outcomeKind(l.stat)) return `${l.dir === 'OVER' ? 'NO' : 'YES'} on ${who} ${l.label}`;
+  if (outcomeKind(l.stat)) return `${outcomeSideLabel(l.stat, l.dir === 'OVER' ? 'UNDER' : 'OVER')} on ${who} ${l.label}`;
   return `${who} ${l.dir === 'OVER' ? 'Under' : 'Over'} ${l.line ?? ''} ${l.label}`;
 }
 
@@ -57081,7 +57082,8 @@ const ADD_BET_BOOKS: Array<[key: string, label: string]> = [
 // so over 0.5. DEC (557) is a book's "by decision" or FanDuel's "by Points";
 // a fight going the distance either way is GOES THE DISTANCE (557h).
 const ADD_BET_STATS: Array<[source: string, hint: string]> = [
-  ['ss', '54.5'], ['ss_r1', '18.5'], ['fp', '80.5'], ['td', '1.5'], ['ft', '14.5'], ['ctrl', '2.5'], ['kd', '0.5'], ['ko', '0.5'], ['sub', '0.5'], ['dec', '0.5'],
+  ['ss', '54.5'], ['ss_r1', '18.5'], ['fp', '80.5'], ['td', '1.5'], ['ft', '14.5'], ['trnd', '2.5'],
+  ['ctrl', '2.5'], ['kd', '0.5'], ['ko', '0.5'], ['sub', '0.5'], ['dec', '0.5'],
   // 692: head-to-head, no line: the fighter out-lands his opponent (FanDuel's
   // Most Significant Strikes, DK's Most Takedowns).
   ['ss_most', ''], ['td_most', ''],
@@ -57097,18 +57099,32 @@ const addBetStatLabel = (s: string): string => mostProp(s)?.label || outcomeKind
 // takes both), and OTHER takes the bet in the book's own words.
 const addBetStatOptions = (cur: string): string =>
   `<optgroup label="Props">${ADD_BET_STATS.map(([s]) => `<option value="${s}"${s === cur ? ' selected' : ''}>${addBetStatLabel(s)}</option>`).join('')}</optgroup>`
-  + `<optgroup label="Fight result">${OUTCOME_KINDS.map(k => `<option value="${k.key}"${k.key === cur ? ' selected' : ''}>${k.label}</option>`).join('')}</optgroup>`;
+  + `<optgroup label="Fight result">${OUTCOME_KINDS.filter(k => !k.overUnder).map(k => `<option value="${k.key}"${k.key === cur ? ' selected' : ''}>${k.label}</option>`).join('')}</optgroup>`;
+function addBetPickOptions(l: AddBetLeg, card: AddBetCard | undefined): ReadonlyArray<readonly [string, string]> | undefined {
+  const kind = outcomeKind(l.stat);
+  if (!kind?.overUnder) return kind?.picks;
+  const bout = addBetResolve(card, l.who);
+  const rounds = card?.fights.find(f => f.f1 === bout?.name || f.f2 === bout?.name)?.scheduledRounds;
+  return totalRoundsPicks(rounds);
+}
 /** The leg's pick field: a round-set list, typed wording for OTHER, or nothing. */
-function addBetPickHtml(l: AddBetLeg): string {
+function addBetPickHtml(l: AddBetLeg, card: AddBetCard | undefined): string {
   const k = outcomeKind(l.stat);
   if (!k) return '';
-  const inner = k.picks
-    ? `<select class="ab-pick"><option value="">${k.pickHint ? `${k.pickHint[0].toUpperCase()}${k.pickHint.slice(1)}…` : 'Round…'}</option>${k.picks.map(([v, t]) => `<option value="${v}"${v === l.pick ? ' selected' : ''}>${t}</option>`).join('')}</select>`
+  const picks = addBetPickOptions(l, card);
+  const inner = picks
+    ? `<select class="ab-pick"${k.overUnder ? ' aria-label="Total Rounds line"' : ''}><option value="">${k.overUnder ? 'Line…' : k.pickHint ? `${k.pickHint[0].toUpperCase()}${k.pickHint.slice(1)}…` : 'Round…'}</option>${picks.map(([v, t]) => `<option value="${v}"${v === l.pick ? ' selected' : ''}>${t}</option>`).join('')}</select>`
       // 863: the iPhone decimal pad has no minus or plus key, so a spread takes the
       // text keyboard and a ± button flips the sign.
       + (k.spread ? `<input class="ab-line" inputmode="text" autocomplete="off" placeholder="-1.5" value="${abEsc(l.line)}"><button type="button" class="ab-sign" title="Flip the sign (+ / -)">±</button>` : '')
     : k.hand ? `<input class="ab-pick ab-hand" placeholder="As the book words it" value="${abEsc(l.pick)}">` : '';
   return `<span class="ab-pickw${k.spread ? ' has-spread' : ''}">${inner}</span>`;
+}
+function refreshAddBetRoundChoices(row: HTMLElement, card: AddBetCard | undefined, l: AddBetLeg): void {
+  if (!outcomeKind(l.stat)?.overUnder) return;
+  if (l.pick && !addBetPickOptions(l, card)?.some(([value]) => value === l.pick)) l.pick = '';
+  const pick = row.querySelector('.ab-pickw');
+  if (pick) pick.outerHTML = addBetPickHtml(l, card);
 }
 // 557h: a bet on the fight itself (goes the distance, decision type) picks the
 // bout, not a fighter, so it can't read as that fighter needing to win. It
@@ -57280,6 +57296,7 @@ function paintAddBetCards(): void {
     const l = _ab.legs[Number(row.dataset['i'])];
     const bout = row.querySelector('.ab-bout');
     if (bout && l) bout.outerHTML = addBetWhoHtml(card, l);
+    if (l) refreshAddBetRoundChoices(row, card, l);
     if (note && l) note.innerHTML = addBetNote(card, l);
   });
 }
@@ -57301,6 +57318,9 @@ function addBetNote(card: AddBetCard | undefined, l: AddBetLeg): string {
   }
   const how = ADD_BET_METHOD_SAYS[l.stat];
   const kind = outcomeKind(l.stat);
+  if (kind?.overUnder) {
+    return `<span class="ab-vs">${l.pick ? `${l.dir === 'OVER' ? 'Fight lasts past' : 'Fight ends before'} ${abEsc(kind.says(l.pick))}` : 'Pick the fight and a half-round line.'}</span>`;
+  }
   const says = kind
     ? `<span class="ab-vs">${l.dir === 'OVER' ? 'YES: ' : 'NO: not '}${abEsc(kind.says(l.pick || (kind.picks ? '…' : '')))}</span>`
     : how ? `<span class="ab-vs">${l.dir === 'OVER' ? 'wins' : "doesn't win"} by ${how}</span>` : '';
@@ -57324,14 +57344,14 @@ function paintAddBet(): void {
     legsEl.innerHTML = _ab.legs.map((l, i) => {
       const hint = (ADD_BET_STATS.find(s => s[0] === l.stat) || ['', ''])[1];
       const ok = outcomeKind(l.stat);
-      const yn = !!ok;
+      const yn = !!ok && !ok.overUnder;
       const most = mostProp(l.stat);
-      return `<div class="ab-leg${yn ? ' is-outcome' : ''}${most ? ' is-most' : ''}${ok && !ok.picks && !ok.hand ? ' no-pick' : ''}" data-i="${i}">
+      return `<div class="ab-leg${ok ? ' is-outcome' : ''}${most ? ' is-most' : ''}${ok && !ok.picks && !ok.hand ? ' no-pick' : ''}" data-i="${i}">
         <span class="ab-n">${i + 1}</span>
         ${addBetWhoHtml(card, l)}
         <select class="ab-stat">${addBetStatOptions(l.stat)}</select>
         ${most ? `<span class="ab-dir is-most" title="${most.tie ? `${most.label}: no line, both fighters land the same number` : `${most.label}: no line, he just has to out-land his opponent`}">${most.tie ? '\u2713 TIE' : '\u2713 MOST'}</span>` : `<button type="button" class="ab-dir" data-dir="${l.dir}">${yn ? (l.dir === 'OVER' ? '✓ YES' : '✗ NO') : l.dir === 'OVER' ? '▲ OVER' : '▼ UNDER'}</button>`}
-        ${most ? '<span class="ab-noline">no line</span>' : yn ? addBetPickHtml(l) : `<input class="ab-line" inputmode="decimal" placeholder="${hint}" value="${abEsc(l.line)}">`}
+        ${most ? '<span class="ab-noline">no line</span>' : ok ? addBetPickHtml(l, card) : `<input class="ab-line" inputmode="decimal" placeholder="${hint}" value="${abEsc(l.line)}">`}
         <button type="button" class="ab-del" title="Remove this leg"${_ab.legs.length === 1 ? ' hidden' : ''}>✕</button>
         <div class="ab-note">${addBetNote(card, l)}</div>
         ${_ab.legs.length > 1 && !_ab.sgp ? `<label class="ab-oddsw">ODDS <input class="ab-odds" inputmode="text" placeholder="+120" value="${abEsc(l.odds)}"><span>optional · the leg's own price, so a slip with a voided leg pays out exactly</span></label>` : ''}
@@ -57378,7 +57398,7 @@ async function saveAddBet(): Promise<void> {
   for (let i = 0; i < _ab.legs.length; i++) {
     const l = _ab.legs[i];
     const kind = outcomeKind(l.stat);
-    if (!l.who.trim() || (kind?.fight && card.fights.length && !addBetResolve(card, l.who))) { _ab.msg = `Leg ${i + 1} needs ${kind?.fight ? 'the fight' : 'a fighter'}.`; paintAddBet(); return; }
+    if (!l.who.trim() || (kind?.fight && (kind.overUnder || card.fights.length) && !addBetResolve(card, l.who))) { _ab.msg = `Leg ${i + 1} needs ${kind?.fight ? 'the fight' : 'a fighter'}.`; paintAddBet(); return; }
     // 692: MOST SS / MOST TD grade against the opponent, so he has to be known.
     const most = mostProp(l.stat);
     if (most) {
@@ -57390,6 +57410,7 @@ async function saveAddBet(): Promise<void> {
     }
     if (kind) {
       const pick = l.pick.trim();
+      if (kind.overUnder && !addBetPickOptions(l, card)?.some(([value]) => value === pick)) { _ab.msg = `Leg ${i + 1} needs a Total Rounds line for this fight.`; paintAddBet(); return; }
       if (kind.picks && !pick) { _ab.msg = kind.pickHint ? `Leg ${i + 1} needs its ${kind.pickHint}${kind.key === 'wrnd' ? ', like Under 0.5' : ', like R1 KO/TKO/DQ'}.` : `Leg ${i + 1} needs its round${kind.picks.some(p => p[0].includes(',')) ? 's' : ''}.`; paintAddBet(); return; }
       if (kind.hand && !kind.picks && !pick) { _ab.msg = `Leg ${i + 1} needs the bet, as the book words it.`; paintAddBet(); return; }
       const spread = kind.spread ? Number(l.line.trim().replace(/[\u2212\u2013\u2014]/g, '-').replace(/\s+/g, '')) : NaN;
@@ -57447,7 +57468,7 @@ async function saveAddBet(): Promise<void> {
       if (evLegs[key]) { _ab.saving = false; _ab.msg = `That bet is already in My Placed Ledger.`; paintAddBet(); return; }
       evLegs[key] = {
         name: l.fighter, pretty: prettyName(l.fighter), dir: l.dir, source: l.stat, statLabel: l.statLabel, line: l.line, book: l.book, bookLabel: l.bookLabel,
-        clip: mostProp(l.stat) ? `${prettyName(l.fighter)} ${l.statLabel}` : l.pick != null ? `${prettyName(l.fighter)} ${l.dir === 'OVER' ? 'YES' : 'NO'} ${l.statLabel}` : `${prettyName(l.fighter)} ${l.dir} ${l.line} ${l.statLabel}`,
+        clip: mostProp(l.stat) ? `${prettyName(l.fighter)} ${l.statLabel}` : l.pick != null ? `${prettyName(l.fighter)} ${outcomeSideLabel(l.stat, l.dir)} ${l.statLabel}` : `${prettyName(l.fighter)} ${l.dir} ${l.line} ${l.statLabel}`,
         opponent: l.opponent, opponentRaw: l.opponent, key, placedAt: now,
         stake, payout, ...(l.pick != null ? { pick: l.pick } : {}),
         ...abWhyFields(card, now),
@@ -57559,6 +57580,7 @@ function bindAddBet(): void {
       if (line) line.placeholder = (ADD_BET_STATS.find(s => s[0] === _ab.legs[i].stat) || ['', ''])[1];
     }
     if (t.classList.contains('ab-pick') && !t.classList.contains('ab-hand')) _ab.legs[i].pick = (t as HTMLSelectElement).value;
+    if (t.classList.contains('ab-who')) refreshAddBetRoundChoices(row, _ab.cards[_ab.card], _ab.legs[i]);
     if (t.classList.contains('ab-who') || t.classList.contains('ab-stat') || t.classList.contains('ab-pick')) {
       const note = row.querySelector('.ab-note');
       if (note) note.innerHTML = addBetNote(_ab.cards[_ab.card], _ab.legs[i]);
@@ -58334,7 +58356,7 @@ async function readHeldLegs(): Promise<HeldLeg[]> {
     };
     const legText = (stat: string, statLabel: string | undefined, dir: string, line: number | null | undefined, book: string | undefined): string => {
       const what = outcomeKind(stat)
-        ? `${String(dir).toUpperCase() === 'OVER' ? 'YES' : 'NO'} ${shownOutcomeLabel(stat, String(statLabel || outcomeLabel(stat, null)))}`
+        ? `${outcomeSideLabel(stat, dir)} ${shownOutcomeLabel(stat, String(statLabel || outcomeLabel(stat, null)))}`
         : `${statLabel || stat.toUpperCase()} ${String(dir || '').toUpperCase()} ${line ?? ''}`.trim();
       return `${what}${book ? ` · ${book}` : ''}`;
     };
