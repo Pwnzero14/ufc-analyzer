@@ -48494,6 +48494,10 @@ interface RuntimeAnalyzerMessage {
   event?: string;
   udCount?: number;
   p6Count?: number;
+  stage?: 'early' | 'final';
+  bouts?: number;
+  sameBookSS?: number;
+  draftKings?: number;
 }
 
 function toWatchPlatform(value: string | undefined): WatchPlatform {
@@ -48554,6 +48558,9 @@ if (typeof chrome !== 'undefined' && chrome.runtime?.onMessage) {
     if (msg.type === 'LINES_UPDATED') {
       console.log('[UFC Analyzer] Lines updated:', msg.platform, msg.count);
       requestDataReload();
+    }
+    if (msg.type === 'PREFIGHT_SNAPSHOT_SAVED') {
+      showToast(`${msg.stage === 'final' ? 'Final' : 'Early'} snapshot saved: ${msg.bouts} bouts, ${msg.sameBookSS} SS pairs, ${msg.draftKings} DK markets`);
     }
     if (msg.type === 'LINE_WATCH') void loadLineWatch(); // 611
     if ((msg.type as string) === 'BREAKDOWNS') void loadBreakdowns(); // 615

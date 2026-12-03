@@ -36,10 +36,12 @@ import { LIVE_ROUNDS_KEY, eventBoutLinks, firstOfficialR2At, parseLiveRounds } f
 import { capturePage } from './services/card-night-capture.js';
 import { syncRoundTotalsArchive, watchRoundTotals } from './services/round-totals-archive.js';
 import { syncFightOddsArchive, watchFightOdds } from './services/fight-odds-archive.js';
+import { makePrefightSaver, PREFIGHT_RECEIPTS_KEY } from './services/prefight-snapshot.js';
+import type { DkFinishCapture, DkFinishRow } from './services/prefight-snapshot.js';
 import type { LiveBout, LiveRoundsState } from './services/live-pace.js';
 import { SCORECARDS_KEY, SCORECARDS_RETRY_MS, SCORECARDS_LIVE_RETRY_MS, SCORECARDS_CARD_NIGHT_MS, SCORECARDS_GIVE_UP_MS, spreadFights, readCardScorecards, scorecardPixels } from './services/scorecards.js';
 import type { ScorecardsState, SpreadRow } from './services/scorecards.js';
-import { FIGHT_STARTS_KEY, CARD_START_KEY, CARD_STARTED_KEY, startsFromUnderdog, startsFromPrizePicks, mergeFightStarts, cardFirstBell, forCard } from './services/card-start.js';
+import { FIGHT_STARTS_KEY, CARD_START_KEY, CARD_STARTED_KEY, FIRST_BELL_LEAD_MS, LAST_REFRESH_MARGIN_MS, startsFromUnderdog, startsFromPrizePicks, mergeFightStarts, cardFirstBell, forCard } from './services/card-start.js';
 import type { StartSeen, StartSource, CardStart, CardStarted } from './services/card-start.js';
 import { CARD_WEEK_KEY, CARD_WEEK_AUTOPILOT_KEY, CARD_WEEK_AUTO_KEY, pickCardWeekCards, cardWeekStepsLeft, cardWeekKey } from './services/card-week.js';
 import type { CardWeekState, CardWeekAutoStatus } from './services/card-week.js';
@@ -4834,26 +4836,27 @@ async function refreshDKMethodOfVictoryFromApi(reason: string): Promise<number> 
 const DK_ROUND_MOV_URL =
   'https://sportsbook-nash.draftkings.com/api/sportscontent/dkusoh/v1/leagues/9034/categories/558/subcategories/5735';
 
-async function refreshDKRoundMethodFromApi(reason: string): Promise<number> {
+async function refreshDKRoundMethodFromApi(reason: string): Promise<DkFinishCapture | null> {
   try {
     const res = await fetch(DK_ROUND_MOV_URL, { signal: AbortSignal.timeout(15000), headers: { accept: 'application/json' } });
-    if (!res.ok) { console.warn(`[UFC Odds] DK round and method HTTP ${res.status} (${reason})`); return 0; }
+    if (!res.ok) { console.warn(`[UFC Odds] DK round and method HTTP ${res.status} (${reason})`); return null; }
     const data: any = await res.json();
     const selections = Array.isArray(data?.selections) ? data.selections : [];
-    if (!selections.length) { console.warn(`[UFC Odds] DK round and method empty payload (${reason})`); return 0; }
+    if (!selections.length) { console.warn(`[UFC Odds] DK round and method empty payload (${reason})`); return null; }
+    const capturedAt = Date.now();
     const americanOf = (sel: any): number => {
       const raw = String(sel?.displayOdds?.american ?? '').trim();
       const neg = raw.charCodeAt(0) === 0x2212 || raw.charCodeAt(0) === 0x2d;
       const digits = raw.replace(/[^0-9]/g, '');
       return digits ? (neg ? -parseInt(digits, 10) : parseInt(digits, 10)) : NaN;
     };
-    type Row = { ko: Array<number | null>; sub: Array<number | null>; dist: number | null };
-    const byMarket: Record<string, { fighters: Record<string, Row>; dist: number | null }> = {};
+    type Row = DkFinishRow & { dist: number | null };
+    const byMarket: Record<string, DkFinishCapture['markets'][number]> = Object.create(null);
     for (const sel of selections) {
       const mk = String(sel?.marketId ?? '');
       const american = americanOf(sel);
       if (!mk || !Number.isFinite(american)) continue;
-      const g = (byMarket[mk] ??= { fighters: {}, dist: null });
+      const g = (byMarket[mk] ??= { fighters: Object.create(null), dist: null });
       const label = String(sel?.label ?? '');
       if (sel?.outcomeType === 'Tie' || /go the distance/i.test(label)) { g.dist = american; continue; }
       const m = label.match(/^(.*?)\s+to win by\s+(ko|tko|sub)[^]*?\bround\s+(\d)/i);
@@ -4861,7 +4864,7 @@ async function refreshDKRoundMethodFromApi(reason: string): Promise<number> {
       const who = normalizeOddsName(sel?.participants?.[0]?.name ?? m[1]);
       const round = parseInt(m[3], 10);
       if (!who || !(round >= 1 && round <= 5)) continue;
-      const row = (g.fighters[who] ??= { ko: [], sub: [], dist: null });
+      const row = (g.fighters[who] ??= { ko: [], sub: [] });
       (/^sub/i.test(m[2]) ? row.sub : row.ko)[round - 1] = american;
     }
     const out: Record<string, Row> = {};
@@ -4876,15 +4879,51 @@ async function refreshDKRoundMethodFromApi(reason: string): Promise<number> {
     if (n >= 2) {
       await chrome.storage.local.set({ fight_round_mov_dk_v1: out });
       console.log(`[UFC Odds] DK round and method: ${n} fighters (${reason})`);
-      return n;
+      // The export keeps both prices from the same DK market and can date an
+      // unchanged successful fetch. No new odds cache or sync payload is needed.
+      return { capturedAt, markets: Object.values(byMarket) };
     }
     console.warn(`[UFC Odds] DK round and method parsed ${n} fighters — structure changed? (${reason})`);
-    return 0;
+    return null;
   } catch (e) {
     console.warn(`[UFC Odds] DK round and method fetch failed (${reason}):`, e);
-    return 0;
+    return null;
   }
 }
+
+const savePrefightAfterRefresh = makePrefightSaver({
+  read: keys => chrome.storage.local.get(keys),
+  keys: () => chrome.storage.local.getKeys?.() ?? Promise.resolve([]),
+  priorDownload: async id => (await chrome.downloads.search({ id })).some(
+    item => item.state === 'in_progress' || (item.state === 'complete' && item.exists)),
+  download: async (filename, snapshot) => {
+    const url = 'data:application/json;charset=utf-8,' + encodeURIComponent(JSON.stringify(snapshot, null, 2));
+    const id = await chrome.downloads.download({ url, filename, conflictAction: 'overwrite', saveAs: false });
+    const [item] = await chrome.downloads.search({ id });
+    if (!item || item.state === 'interrupted') throw new Error('Chrome did not save the snapshot');
+    const { bouts, sameBookSS, draftKings } = snapshot.coverage;
+    const notify = () => notifyAnalyzerTabs({
+      type: 'PREFIGHT_SNAPSHOT_SAVED',
+      stage: snapshot.stage, bouts, sameBookSS, draftKings,
+    });
+    if (item.state === 'complete') notify();
+    else {
+      const done = (change: chrome.downloads.DownloadDelta) => {
+        if (change.id !== id || !change.state?.current || change.state.current === 'in_progress') return;
+        chrome.downloads.onChanged.removeListener(done);
+        if (change.state.current === 'complete') notify();
+      };
+      chrome.downloads.onChanged.addListener(done);
+      // The data URL can finish between search and registering the listener.
+      const [latest] = await chrome.downloads.search({ id });
+      if (latest && latest.state !== 'in_progress' && chrome.downloads.onChanged.hasListener(done)) {
+        done({ id, state: { current: latest.state } });
+      }
+    }
+    return id;
+  },
+  remember: receipts => chrome.storage.local.set({ [PREFIGHT_RECEIPTS_KEY]: receipts }),
+});
 
 // DK "Fight to Go the Distance" market (category 556 / subcategory 17644 — stable
 // market-type IDs, event-agnostic). Yes = decision (goes the distance), No = finish.
@@ -5157,6 +5196,7 @@ async function autoScrapeAllPlatforms(): Promise<any> {
   const results: Record<string, number> = {};
   const attempts: Record<string, { method: 'api' | 'tab' | 'skip'; url: string; count: number }[]> = {};
   let expectedUnderdogFighters = 20;
+  let snapshotCard: UpcomingCardCache | null = null;
 
   try {
     // Betr is now auto-fetched like the other books. It needs no browser tab (pure
@@ -5170,6 +5210,7 @@ async function autoScrapeAllPlatforms(): Promise<any> {
     try {
       const card = await fetchUpcomingUFCCard();
       if (card?.fighters?.length) {
+        snapshotCard = card;
         expectedUnderdogFighters = Math.max(12, card.fighters.length * 2);
       }
     } catch {
@@ -5757,11 +5798,14 @@ async function autoScrapeAllPlatforms(): Promise<any> {
     await refreshDKRoundStartFromApi('auto-scrape');
     await refreshDKDistanceFromApi('auto-scrape');
     await refreshDKMethodOfVictoryFromApi('auto-scrape');
-    await refreshDKRoundMethodFromApi('auto-scrape');
+    const dkRoundMethod = await refreshDKRoundMethodFromApi('auto-scrape');
+    const snapshot = snapshotCard && savePrefightAfterRefresh(snapshotCard, dkRoundMethod, autoScrapeStart)
+      .catch(e => console.warn('[UFC Snapshot] Local download failed:', e));
     await refreshDKTimeOfFinishFromApi('auto-scrape');
     // DK bet-handle fetch is manual-only (Auto-Fetch button) to avoid tab spam
     // GLOW-UP 611: every book is fresh now, so compare with the last fetch.
     await runLineWatch();
+    await snapshot;
   }
 
   return { status: 'done', results, attempts };
@@ -6338,7 +6382,6 @@ function schedulePostEventAlarm(card: UpcomingCardCache): void {
 // stops sooner once a fight on the card has graded. With no start time from any
 // book it stops at noon, the old midnight stop's safe side for US cards.
 const CARD_DAY_REFRESH_MIN = 30;
-const FIRST_BELL_LEAD_MS = 10 * 60 * 1000;
 const NO_BELL_STOP_MS = 12 * 60 * 60 * 1000;
 
 /** Fold one fetch's start times in and keep the upcoming card's first bell current. */
@@ -6392,7 +6435,7 @@ async function scheduleLineRefresh(card: UpcomingCardCache): Promise<void> {
   const existing = await new Promise<chrome.alarms.Alarm | undefined>((res) => chrome.alarms.get(LINE_REFRESH_ALARM, res));
   if (stopTs - now <= periodMin * 60 * 1000) {
     // The last fetch goes in just before the stop, not up to a whole period early.
-    const when = stopTs - 60 * 1000;
+    const when = stopTs - LAST_REFRESH_MARGIN_MS;
     if (when <= now + 30 * 1000) { chrome.alarms.clear(LINE_REFRESH_ALARM); return; }
     if (existing && existing.periodInMinutes == null && Math.abs(existing.scheduledTime - when) < 1000) return;
     chrome.alarms.create(LINE_REFRESH_ALARM, { when });
