@@ -6,7 +6,7 @@
 //   node dev/test-rule-chip.mjs
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { ruleChip } from '../dist/services/rule-board.js';
+import { parlayRuleChip, ruleChip } from '../dist/services/rule-board.js';
 
 const NB = ' ';
 const base = { id: 'v64-td', version: 64, title: 'Weak TD overs → under', stat: 'td', side: 'under', promise: 66, recent: [] };
@@ -54,6 +54,21 @@ c = ruleChip({ ...base, id: 'v62', version: 62, stat: 'fp', side: 'over', title:
 assert.equal(c.text, `⚠${NB}v62 live 10/24 ·${NB}SWITCHED OFF`);
 assert.equal(c.tone, 'off');
 assert.ok(c.tip.includes('Switched off since 11-07; it comes back on at 55%+.'));
+
+const ranked = Object.freeze({ stat: 'td', direction: 'under', line: 2.5, confidence: 61 });
+const failing = Object.freeze({ ...base, status: 'fail', h: 5, n: 11, cards: 4 });
+assert.deepEqual(parlayRuleChip(ranked, 'under', failing), ruleChip(failing));
+assert.equal(parlayRuleChip(ranked, 'under', failing)?.warn, true);
+assert.equal(parlayRuleChip(ranked, 'under', { ...failing, status: 'behind', base: { rate: .58, edge: -4, lines: 30, legs: 11 } })?.warn, true);
+assert.equal(parlayRuleChip(ranked, 'under', { ...failing, status: 'early', h: 2, n: 3 })?.warn, false);
+assert.equal(parlayRuleChip({ ...ranked, offBoard: true }, 'under', failing), null);
+assert.equal(parlayRuleChip({ ...ranked, direction: 'over' }, 'under', failing), null);
+assert.equal(parlayRuleChip(ranked, 'over', failing), null);
+assert.equal(parlayRuleChip(ranked, 'under', { ...failing, side: 'over' }), null);
+assert.equal(parlayRuleChip(ranked, 'under', { ...failing, stat: 'ss' }), null);
+assert.equal(parlayRuleChip(ranked, 'under', undefined), null);
+assert.equal(parlayRuleChip(ranked, undefined, failing), null);
+assert.deepEqual(ranked, { stat: 'td', direction: 'under', line: 2.5, confidence: 61 });
 assert.ok(c.tip.includes('Needs a look: switched off.'));
 
 // Every flip rule tags the reason it adds when it flips a lean (LeanReason.rule), so the

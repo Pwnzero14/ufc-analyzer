@@ -201,6 +201,16 @@ export function ruleChip(e: RuleBoardEntry): RuleChip {
   return { text, tip: tip.join(' '), tone: e.status, warn };
 }
 
+/** Display-only: a ranked leg must still match the source lean and saved rule. */
+export function parlayRuleChip(
+  leg: { stat: string; direction: 'over' | 'under'; offBoard?: boolean },
+  leanSide: string | null | undefined,
+  entry: RuleBoardEntry | null | undefined,
+): RuleChip | null {
+  return !leg.offBoard && leanSide === leg.direction && entry?.side === leg.direction && entry.stat === leg.stat
+    ? ruleChip(entry) : null;
+}
+
 // ── A RULE'S PICKS ON THE BOARD ─────────────────────────────────────────────
 // The Rule Scoreboard grades every lean a rule flipped, but his bets come from the Best
 // Picks board, so each rule's card also says how the board picks it made did, beside the

@@ -1270,11 +1270,13 @@ html.is-phone-web #emptyState { display: none !important; }
   }
   html.is-phone-web[data-phone-view="parlaylab"] .plr-id > .bp-avatar { grid-area: 1 / 1 / 3 / 2; width: 34px !important; height: 34px !important; }
   html.is-phone-web[data-phone-view="parlaylab"] .plr-id:not(:has(> .parlay-leg-vs)) > .bp-avatar { grid-row: 1 / 2; }
-  html.is-phone-web[data-phone-view="parlaylab"] .plr-id > .parlay-leg-name {
+  html.is-phone-web[data-phone-view="parlaylab"] .plr-id > .parlay-leg-name,
+  html.is-phone-web[data-phone-view="parlaylab"] .plr-id > .pl-rule-name > .parlay-leg-name {
     grid-area: 1 / 2 / 2 / 3; font-size: 14.5px !important; line-height: 1.2 !important; letter-spacing: .01em !important;
   }
   @media (max-width: 380px) {
-    html.is-phone-web[data-phone-view="parlaylab"] .plr-id > .parlay-leg-name { font-size: 14px !important; }
+    html.is-phone-web[data-phone-view="parlaylab"] .plr-id > .parlay-leg-name,
+    html.is-phone-web[data-phone-view="parlaylab"] .plr-id > .pl-rule-name > .parlay-leg-name { font-size: 14px !important; }
   }
   html.is-phone-web[data-phone-view="parlaylab"] .plr-id > .parlay-leg-placed { grid-area: 1 / 3 / 2 / 4; margin-left: 6px; font-size: 11px !important; }
   html.is-phone-web[data-phone-view="parlaylab"] .plr-id > .parlay-leg-vs {
@@ -1402,10 +1404,14 @@ html.is-phone-web #emptyState { display: none !important; }
   }
   html.is-phone-web[data-phone-view="parlaylab"] .parlay-slip-leg > .bp-avatar { flex: 0 0 auto; }
   /* the name fills the rest of line 1 (room left for ⧉), so the chips start line 2 */
-  html.is-phone-web[data-phone-view="parlaylab"] .parlay-slip-leg > .parlay-leg-name {
+  html.is-phone-web[data-phone-view="parlaylab"] .parlay-slip-leg > .parlay-leg-name,
+  html.is-phone-web[data-phone-view="parlaylab"] .parlay-slip-leg > .pl-rule-name > .parlay-leg-name {
     flex: 1 1 calc(100% - 46px) !important; max-width: calc(100% - 46px); min-width: 0; padding-right: 42px; box-sizing: border-box;
     font-size: 15px !important; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
   }
+  html.is-phone-web[data-phone-view="parlaylab"] .pl-rule-name { display: contents; }
+  html.is-phone-web[data-phone-view="parlaylab"] .plr-id .pl-rule-note { grid-area: 3 / 2 / 4 / 5; justify-self: start; margin-top: 2px; }
+  html.is-phone-web[data-phone-view="parlaylab"] .parlay-slip-leg .pl-rule-note { margin-top: 0; flex: 0 0 100%; order: 2; }
   html.is-phone-web[data-phone-view="parlaylab"] .parlay-slip-leg > .bp-you {
     white-space: nowrap; font-size: 10px !important; padding: 3px 7px !important; border-radius: 6px !important;
   }
