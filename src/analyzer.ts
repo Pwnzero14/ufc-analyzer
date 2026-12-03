@@ -15,6 +15,7 @@ import { WHATS_NEW, WHATS_NEW_FIRST_BASE } from './config/whats-new.js';
 import { whatsNewBadge, whatsNewKey, whatsNewUnseenFrom } from './services/whats-new-seen.js';
 import type { WhatsNewEntry } from './config/whats-new.js';
 import { CARD_WEEK_KEY, CARD_WEEK_AUTOPILOT_KEY, CARD_WEEK_AUTO_KEY, cardWeekKey, pickCardWeekCards, cardDateMs, cardEventName } from './services/card-week.js';
+import { CARD_TITLE_HISTORY_KEY, cardTitleLookup, revisedBoutResults, type CardTitle } from './services/card-title-history.js';
 import { CARD_DAY_LOOKBACK_MS, cardDayWindow, moveSince, lineNow, seriesBooks } from './services/card-day.js';
 import { SLIP_SIZE_KEY, SLIP_SIZE_BIG, slipSizeRecord, slipSizeBacksNote, slipSizeLine } from './services/slip-size.js';
 import type { SlipSizeRecord } from './services/slip-size.js';
@@ -30256,7 +30257,7 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
   // second render. The later load stays (it also drives the auto-correct and
   // the market shift); a second read of storage is cheap.
   const [result, linesPayload, predsEarly, liveGrades] = await Promise.all([
-    readWithPropArchive([STORAGE_BEST_PICKS_PLACED_KEY, STORAGE_BEST_PICKS_SNAPSHOT_KEY, STORAGE_PARLAY_PLACED_KEY, SETTLE_STUCK_KEY, SHADOW_LOG_KEY, RULE_SWITCH_KEY, RECAP_KEY, BD_LEANS_KEY, SC_LEANS_KEY, FN_ESTIMATE_SCORE_KEY]),
+    readWithPropArchive([STORAGE_BEST_PICKS_PLACED_KEY, STORAGE_BEST_PICKS_SNAPSHOT_KEY, STORAGE_PARLAY_PLACED_KEY, SETTLE_STUCK_KEY, SHADOW_LOG_KEY, RULE_SWITCH_KEY, RECAP_KEY, BD_LEANS_KEY, SC_LEANS_KEY, FN_ESTIMATE_SCORE_KEY, CARD_TITLE_HISTORY_KEY]),
     storageGet<Record<string, unknown>>(STORAGE_LINE_KEYS as unknown as string[]),
     PropLinePredictorService.getPredictions().catch((): PredictionEvent[] => []),
     phoneLiveGrades(),
@@ -30265,6 +30266,8 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
   __lap('storage');
   const allRowsRaw = result[STORAGE_PROP_ARCHIVE_KEY];
   const allRows = Array.isArray(allRowsRaw) ? (allRowsRaw as PropArchiveRecord[]) : [];
+  const revisedTitle = cardTitleLookup(result[CARD_TITLE_HISTORY_KEY]);
+  const archiveCardKey = (event: string, at: number) => eventDedupeKey(revisedTitle(event, at)?.title ?? event);
   _btRows = allRows; // 510 — the engine backtest replays these on demand
   const rowsForEvent = makeRowsByEvent(allRows, eventDedupeKey);
   // 676: every snapshot read below drops the saves made after their card started.
@@ -30359,11 +30362,17 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
         const k = String(r?.event ?? '').trim().toLowerCase();
         const cur = evDateIdx.get(k);
         if (cur === undefined || t < cur) evDateIdx.set(k, t);
+        const title = revisedTitle(String(r.event ?? ''), t);
+        if (title) evDateIdx.set(title.title.toLowerCase(), Date.parse(title.day));
       }
     }
     const best = evDateIdx.get(String(evKey).trim().toLowerCase());
     return best === undefined ? null : best;
   };
+  const revisedLedgerCard = (event: string, at?: number): CardTitle | undefined =>
+    revisedTitle(event, Number(at) || ledgerEvDate(event) || NaN);
+  const displayedLedgerKey = (event: string, at?: number): string =>
+    revisedLedgerCard(event, at)?.title.toLowerCase() ?? event;
   // GLOW-UP 1035: NOV 14 (the year only when it isn't this one) instead of 2026-11-14, so
   // the card name beside it gets the room; the chip's title keeps the full date.
   const fmtEvDate = (ms: number | null): string => {
@@ -30547,14 +30556,51 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
     return near[0]?.r ?? null;
   };
   type LegRes = { outcome: 'hit' | 'miss' | 'pending'; actual: number | null; note?: string; void?: boolean; fromLive?: boolean };
-  const resolveLeg = (evDk: string, fighterRaw: string, stat: string, book: string | null, line: number | null, dir: 'over' | 'under', pick?: string, manual?: 'hit' | 'miss', opponentRaw?: string | null, threeWay?: boolean): LegRes => {
-    const res = resolveLegHere(evDk, fighterRaw, stat, book, line, dir, pick, manual, opponentRaw, threeWay);
+  let revisedResults: ReturnType<typeof revisedBoutResults<PropArchiveRecord>> | undefined;
+  const revisedResultIndex = () => revisedResults ??= revisedBoutResults(
+    allRows, revisedTitle, n => normalizeName(n)?.toLowerCase() || n.toLowerCase(), nowTs,
+  );
+  const closeLineForPlaced = (r: PlacedLedgerRec, event: string): number | null => {
+    const types = propTypesFor(r.source, r.book);
+    const card = revisedLedgerCard(event, r.placedAt);
+    if (!card) return closeLineFor(eventDedupeKey(event), r.name, types);
+    const lookup = revisedResultIndex();
+    for (const type of types) {
+      const row = lookup(card, r.name, r.opponent ?? '', type);
+      if (row?.line != null && Number.isFinite(Number(row.line))) return Number(row.line);
+    }
+    return null;
+  };
+  const resolveLeg = (evDk: string, fighterRaw: string, stat: string, book: string | null, line: number | null, dir: 'over' | 'under', pick?: string, manual?: 'hit' | 'miss', opponentRaw?: string | null, threeWay?: boolean, card?: CardTitle): LegRes => {
+    const res = resolveLegHere(evDk, fighterRaw, stat, book, line, dir, pick, manual, opponentRaw, threeWay, card);
+    if (card) return res; // The live grade key doesn't distinguish opponents.
     if (res.outcome !== 'pending' || res.void || !liveGrades) return res;
     // 806: on the phone, Fight Night's newer grade for a leg this copy has pending.
     const g = liveGrades.get(fnGradeKey(fighterRaw, stat, dir, line, book, pick, threeWay));
     return g ? { outcome: g.outcome, actual: g.actual, ...(g.void ? { void: true } : {}), note: 'graded by Fight Night tonight; this copy catches up on the laptop\u2019s next sync', fromLive: true } : res;
   };
-  const resolveLegHere = (evDk: string, fighterRaw: string, stat: string, book: string | null, line: number | null, dir: 'over' | 'under', pick?: string, manual?: 'hit' | 'miss', opponentRaw?: string | null, threeWay?: boolean): LegRes => {
+  const resolveLegHere = (evDk: string, fighterRaw: string, stat: string, book: string | null, line: number | null, dir: 'over' | 'under', pick?: string, manual?: 'hit' | 'miss', opponentRaw?: string | null, threeWay?: boolean, card?: CardTitle): LegRes => {
+    if (card) {
+      const lookup = revisedResultIndex();
+      const read = (fighter: string, opp: string, types: string[]): number | null => {
+        for (const type of types) {
+          const r = lookup(card, fighter, opp, type);
+          if (r) return normalizeArchiveResult(type, Number(r.result));
+        }
+        return null;
+      };
+      const opp = opponentRaw ?? '';
+      if (outcomeKind(stat)) return gradeOutcome(stat, pick, dir, pt => read(fighterRaw, opp, [pt]), manual, line, { threeWay: !!threeWay });
+      const most = mostProp(stat);
+      if (most) {
+        const types = propTypesFor(most.base, book);
+        return gradeMost(read(fighterRaw, opp, types), read(opp, fighterRaw, types), dir, manual, !!most.tie);
+      }
+      const actual = read(fighterRaw, opp, propTypesFor(stat, book));
+      if (actual == null || line == null || !Number.isFinite(Number(line))) return { outcome: 'pending', actual: null };
+      const hit = dir === 'over' ? actual > Number(line) : actual < Number(line);
+      return { outcome: hit ? 'hit' : 'miss', actual };
+    }
     // "Most" props (DK's Most Takedowns, FanDuel's Most Significant Strikes,
     // 692): no line, whose count is higher, from the same settled rows as every
     // other SS / TD leg, one per fighter. A tie loses (DK lists Tie as its own
@@ -30690,8 +30736,8 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
     // makes the ledger survive archive pruning. This only makes the disagreement
     // VISIBLE instead of silent.
     type LedgerDrift = { storedActual: number | null; freshActual: number; freshOutcome: 'hit' | 'miss' } | null;
-    type LedgerLeg = { rec: PlacedLedgerRec; legKey: string; outcome: 'hit' | 'miss' | 'pending'; actual: number | null; drift: LedgerDrift };
-    const events: { evKey: string; newest: number; legs: LedgerLeg[] }[] = [];
+    type LedgerLeg = { rec: PlacedLedgerRec; legKey: string; storageEvent: string; outcome: 'hit' | 'miss' | 'pending'; actual: number | null; drift: LedgerDrift };
+    const groups = new Map<string, { evKey: string; newest: number; legs: LedgerLeg[] }>();
     // GLOW-UP 174: legs that just settled get their outcome queued for
     // write-back so history survives archive pruning; legs with a persisted
     // outcome skip the archive lookup entirely (storage wins over recompute).
@@ -30701,6 +30747,8 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
       if (!legEntries.length) continue;
       const evDk = eventDedupeKey(evKey);
       const legs: LedgerLeg[] = legEntries.map(([legKey, rec]) => {
+        const original = { rec, legKey, storageEvent: evKey };
+        const card = revisedLedgerCard(evKey, rec.placedAt);
         if (rec.outcome === 'hit' || rec.outcome === 'miss') {
           // ── GLOW-UP 356 · re-resolve a FROZEN leg, for comparison only ────────
           // The 2026-08-30 audit re-graded all 144: zero verdict disagreements,
@@ -30742,7 +30790,7 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
           // evidence alone - that is exactly the reasoning that produced it.
           // O(1) per leg against the existing index, so it costs nothing.
           const frozenDir = rec.dir === 'OVER' ? 'over' as const : 'under' as const;
-          const now = resolveLegHere(evDk, rec.name, rec.source, rec.book, rec.line, frozenDir, rec.pick, undefined, rec.opponent);
+          const now = resolveLegHere(evDk, rec.name, rec.source, rec.book, rec.line, frozenDir, rec.pick, undefined, rec.opponent, undefined, card);
           const stored = Number(rec.actual);
           const haveFresh = now.outcome !== 'pending' && now.actual != null;
           const moved = haveFresh
@@ -30755,11 +30803,10 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
           // Stat legs only: an outcome bet's grade can be set by hand, and a hand grade stands.
           if (moved && !outcomeKind(rec.source) && Number(rec.resolvedAt) > 0 && Date.now() - Number(rec.resolvedAt) < 48 * 3_600_000) {
             updates.push({ evKey, legKey, outcome: now.outcome as 'hit' | 'miss', actual: now.actual, refreeze: true });
-            return { rec, legKey, outcome: now.outcome as 'hit' | 'miss', actual: now.actual, drift: null };
+            return { ...original, outcome: now.outcome as 'hit' | 'miss', actual: now.actual, drift: null };
           }
           return {
-            rec,
-            legKey,
+            ...original,
             outcome: rec.outcome,
             // STORED wins the display again (361). The archive's value lives on
             // in drift.freshActual and is named in the tooltip.
@@ -30774,14 +30821,21 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
           };
         }
         const dir = rec.dir === 'OVER' ? 'over' as const : 'under' as const;
-        const res = resolveLeg(evDk, rec.name, rec.source, rec.book, rec.line, dir, rec.pick, undefined, rec.opponent);
+        const res = resolveLeg(evDk, rec.name, rec.source, rec.book, rec.line, dir, rec.pick, undefined, rec.opponent, undefined, card);
         // 806: a grade borrowed from Fight Night's live summary isn't saved; the laptop grades it.
         if (res.outcome !== 'pending' && !res.fromLive) updates.push({ evKey, legKey, outcome: res.outcome, actual: res.actual });
         // Freshly resolved this render — it cannot be stale, so never marked.
-        return { rec, legKey, outcome: res.outcome, actual: res.actual, drift: null, note: res.note };
+        return { ...original, outcome: res.outcome, actual: res.actual, drift: null, note: res.note };
       });
-      events.push({ evKey, newest: Math.max(0, ...legEntries.map(([, r]) => Number(r.placedAt) || 0)), legs });
+      for (const leg of legs) {
+        const key = displayedLedgerKey(evKey, leg.rec.placedAt);
+        const group = groups.get(key) ?? { evKey: key, newest: 0, legs: [] };
+        group.legs.push(leg);
+        group.newest = Math.max(group.newest, Number(leg.rec.placedAt) || 0);
+        groups.set(key, group);
+      }
     }
+    const events = [...groups.values()];
     events.sort((a, b) => b.newest - a.newest);
     const flat = events.flatMap(e => e.legs);
     const settled = flat.filter(l => l.outcome !== 'pending').length;
@@ -30838,7 +30892,7 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
         const line = Number.isFinite(Number(r.line)) ? Number(r.line) : null;
         const actual = l.actual != null && Number.isFinite(Number(l.actual)) ? Number(l.actual) : null;
         const margin = line != null && actual != null ? Math.round(((r.dir === 'OVER' ? 1 : -1) * (actual - line)) * 10) / 10 : null;
-        const closeLn = closeLineFor(evDk, r.name, propTypesFor(r.source, r.book));
+        const closeLn = closeLineForPlaced(r, l.storageEvent);
         let clv: number | null = null;
         if (closeLn != null && line != null) {
           const d = (r.dir === 'OVER' ? 1 : -1) * (closeLn - line);
@@ -31015,10 +31069,10 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
       // token BY TIMING introduced. BY BOOK is the one that matters: it says
       // which book's numbers you beat most, i.e. where your entries are softest.
       const legEvent = new Map<LedgerLeg, string>();
-      for (const ev of events) for (const l of ev.legs) legEvent.set(l, ev.evKey);
+      for (const ev of events) for (const l of ev.legs) legEvent.set(l, l.storageEvent);
       const clvOf = (l: LedgerLeg): number | null => {
         const evKey = legEvent.get(l); if (!evKey) return null;
-        const closeLn = closeLineFor(eventDedupeKey(evKey), l.rec.name, propTypesFor(l.rec.source, l.rec.book));
+        const closeLn = closeLineForPlaced(l.rec, evKey);
         const entryLn = Number(l.rec.line);
         if (closeLn == null || !Number.isFinite(entryLn)) return null;
         const d = (l.rec.dir === 'OVER' ? 1 : -1) * (closeLn - entryLn);
@@ -31111,7 +31165,7 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
           let t = timingMap.get(c.key);
           if (!t) { t = { ...c, hits: 0, settled: 0, clvBeat: 0, clvN: 0 }; timingMap.set(c.key, t); }
           t.settled++; if (l.outcome === 'hit') t.hits++;
-          const closeLn = closeLineFor(evDk, l.rec.name, propTypesFor(l.rec.source, l.rec.book));
+          const closeLn = closeLineForPlaced(l.rec, l.storageEvent);
           const entryLn = Number(l.rec.line);
           if (closeLn != null && Number.isFinite(entryLn)) {
             const d = (l.rec.dir === 'OVER' ? 1 : -1) * (closeLn - entryLn);
@@ -31314,7 +31368,7 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
       // PrizePicks FP is a different scoring rulebook, so it never pairs with
       // another book's FP: those are two different quantities, not two sides.
       type HedgeMark = { kind: 'middle' | 'hedge' | 'reverse'; over: number; under: number; partner: string };
-      const hedgeByLeg = new Map<string, HedgeMark>();
+      const hedgeByLeg = new Map<LedgerLeg, HedgeMark>();
       const hedgeList: string[] = [];
       {
         const bySide = new Map<string, { over: LedgerLeg[]; under: LedgerLeg[] }>();
@@ -31322,7 +31376,7 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
           const r = l.rec;
           if (!Number.isFinite(Number(r.line))) continue;
           const pp = String(r.source).toLowerCase() === 'fp' && String(r.book || '').toLowerCase() === 'prizepicks' ? '|pp' : '';
-          const k = `${String(r.name || '').toLowerCase()}|${String(r.source || '').toLowerCase()}${pp}`;
+          const k = `${String(r.name || '').toLowerCase()}|${String(r.opponent || '').toLowerCase()}|${String(r.source || '').toLowerCase()}${pp}`;
           const cur = bySide.get(k) || { over: [], under: [] };
           (r.dir === 'OVER' ? cur.over : cur.under).push(l);
           bySide.set(k, cur);
@@ -31332,8 +31386,8 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
           for (const o of s.over) for (const u of s.under) {
             const ov = Number(o.rec.line), un = Number(u.rec.line);
             const kind: HedgeMark['kind'] = ov < un ? 'middle' : ov > un ? 'reverse' : 'hedge';
-            hedgeByLeg.set(o.legKey, { kind, over: ov, under: un, partner: u.legKey });
-            hedgeByLeg.set(u.legKey, { kind, over: ov, under: un, partner: o.legKey });
+            hedgeByLeg.set(o, { kind, over: ov, under: un, partner: u.legKey });
+            hedgeByLeg.set(u, { kind, over: ov, under: un, partner: o.legKey });
             hedgeList.push(`${o.rec.pretty} ${String(o.rec.statLabel).toUpperCase()} O ${ov} / U ${un} (${kind})`);
             const t = pairTally[kind];
             t.pairs++;
@@ -31370,7 +31424,7 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
         const okP = outcomeKind(r.source);
         const status = (okP && (okP.hand || r.source === 'ptded' || l.outcome === 'pending')
           // 557b: graded by hand, like a slip's outcome leg.
-          ? `<button type="button" class="plg-status oc-grade ${l.outcome}" data-ocg="placed" data-ocg-ev="${String(e.evKey).replace(/"/g, '&quot;')}" data-ocg-key="${String(l.legKey).replace(/"/g, '&quot;')}" data-ocg-leg="0" data-ocg-cur="${l.outcome}" title="${'note' in l && l.note ? `${String(l.note).replace(/"/g, '&quot;')}. ` : ''}Grade by hand: tap for ✓ won, again for ✗ lost, again to clear.">${l.outcome === 'hit' ? '✓ HIT' : l.outcome === 'miss' ? '✗ MISS' : '○ GRADE'}</button>`
+          ? `<button type="button" class="plg-status oc-grade ${l.outcome}" data-ocg="placed" data-ocg-ev="${String(l.storageEvent).replace(/"/g, '&quot;')}" data-ocg-key="${String(l.legKey).replace(/"/g, '&quot;')}" data-ocg-leg="0" data-ocg-cur="${l.outcome}" title="${'note' in l && l.note ? `${String(l.note).replace(/"/g, '&quot;')}. ` : ''}Grade by hand: tap for ✓ won, again for ✗ lost, again to clear.">${l.outcome === 'hit' ? '✓ HIT' : l.outcome === 'miss' ? '✗ MISS' : '○ GRADE'}</button>`
           : (okP || mostProp(r.source)) && l.outcome !== 'pending'
           ? `<span class="plg-status ${l.outcome}" title="${okP ? 'Settled from the fight result' : `Settled from both fighters' ${mostProp(r.source)!.base === 'ss' ? 'significant strikes' : 'takedowns'}${l.actual != null ? ` (${prettyName(String(r.name))} ${l.actual})` : ''}. ${mostProp(r.source)!.tie ? 'Wins on equal counts.' : 'A tie loses.'}`}">${l.outcome === 'hit' ? '✓ HIT' : '✗ MISS'}</span>`
           : l.outcome === 'hit'
@@ -31437,7 +31491,7 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
         // an OVER wants the close ABOVE your entry, an UNDER wants it below. The
         // >20 bound is the existing sanity rule — a gap that large is a name or
         // platform mismatch, not real movement.
-        const closeLn = closeLineFor(eventDedupeKey(e.evKey), r.name, propTypesFor(r.source, r.book));
+        const closeLn = closeLineForPlaced(r, l.storageEvent);
         const entryLn = Number(r.line);
         let clvHtml = '';
         if (closeLn != null && Number.isFinite(entryLn)) {
@@ -31462,7 +31516,7 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
         // count is not already there (46px track; both would overflow it), the
         // class goes on the row either way so the bet token can carry the mark
         // and the tooltip. Never a new grid child.
-        const hm = hedgeByLeg.get(l.legKey);
+        const hm = hedgeByLeg.get(l);
         const hedgeTip = hm
           ? (hm.kind === 'middle'
               ? `MIDDLE: you hold OVER ${hm.over} and UNDER ${hm.under} on this prop. Both hit if the actual lands between ${hm.over} and ${hm.under}; outside that window exactly one does. A middle is a real position — the window is ${Math.round((hm.under - hm.over) * 100) / 100} wide.`
@@ -31504,7 +31558,7 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
         const escM = (x: string): string => String(x).replace(/"/g, '&quot;');
         // L6: is this leg riding inside a parlay? If so the blank is CORRECT and
         // should say so, rather than looking like a gap in the record.
-        const isRider = (parlayRiderKeys.get(String(e.evKey).trim().toLowerCase())
+        const isRider = (parlayRiderKeys.get(String(l.storageEvent).trim().toLowerCase())
           || new Set<string>()).has(String(r.name || '').toLowerCase() + '|' + String(r.dir || '').toLowerCase() + '|' + r.line + '|' + r.source);
         // INVERTED after seeing it live. Marking every rider tagged ~190 of 198
         // rows, because legs are what parlays are built FROM — so the tag fired
@@ -31517,12 +31571,12 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
         // correct blank and needs no announcement.
         const legMoney = lStake == null
           ? (isRider
-            ? `<button class="plc-money empty" data-plcm-ev="${escM(e.evKey)}" data-plcm-key="${escM(l.legKey)}" data-plcm-settled="${l.outcome === 'pending' ? '' : '1'}" title="No stake of its own — this leg rides inside a parlay on this card and the parlay holds the money. That is the normal case and why the same dollar is never counted twice between the two ledgers. Click only if you also backed this leg straight.">＄</button>`
-            : `<button class="plc-money empty${moneyTrackedEvents.has(String(e.evKey).trim().toLowerCase()) ? ' untracked' : ''}" data-plcm-ev="${escM(e.evKey)}" data-plcm-key="${escM(l.legKey)}" data-plcm-settled="${l.outcome === 'pending' ? '' : '1'}" title="UNTRACKED: no stake recorded, and this leg is in no parlay on this card — so unlike most blanks here, it is not money accounted for somewhere else. Either it was a straight bet you have not recorded, or you did not back it. Click to record what you risked.">＄</button>`)
-          : `<button class="plc-money" data-plcm-ev="${escM(e.evKey)}" data-plcm-key="${escM(l.legKey)}" data-plcm-settled="${l.outcome === 'pending' ? '' : '1'}" title="Straight bet: risked $${fmtMoney(lStake)}${lPayout != null ? `, TO WIN $${fmtMoney(lPayout)} total return` : ' — no TO WIN recorded'}.${lActual ? ` The book actually returned $${fmtMoney(lReturned!)}.` : lPL != null ? ' P&L below is PROJECTED from TO WIN and assumes all-or-nothing — record the actual return if it paid a partial.' : ''} Click to edit.">$${fmtMoney(lStake)}${lPL != null ? ` <i class="plp-pl ${lPL >= 0 ? 'pos' : 'neg'}${lActual ? '' : ' est'}">${lActual ? '' : '≈'}${lPL >= 0 ? '+' : '−'}$${fmtMoney(Math.abs(lPL))}</i>` : ''}</button>`;
+            ? `<button class="plc-money empty" data-plcm-ev="${escM(l.storageEvent)}" data-plcm-key="${escM(l.legKey)}" data-plcm-settled="${l.outcome === 'pending' ? '' : '1'}" title="No stake of its own — this leg rides inside a parlay on this card and the parlay holds the money. That is the normal case and why the same dollar is never counted twice between the two ledgers. Click only if you also backed this leg straight.">＄</button>`
+            : `<button class="plc-money empty${moneyTrackedEvents.has(String(l.storageEvent).trim().toLowerCase()) ? ' untracked' : ''}" data-plcm-ev="${escM(l.storageEvent)}" data-plcm-key="${escM(l.legKey)}" data-plcm-settled="${l.outcome === 'pending' ? '' : '1'}" title="UNTRACKED: no stake recorded, and this leg is in no parlay on this card — so unlike most blanks here, it is not money accounted for somewhere else. Either it was a straight bet you have not recorded, or you did not back it. Click to record what you risked.">＄</button>`)
+          : `<button class="plc-money" data-plcm-ev="${escM(l.storageEvent)}" data-plcm-key="${escM(l.legKey)}" data-plcm-settled="${l.outcome === 'pending' ? '' : '1'}" title="Straight bet: risked $${fmtMoney(lStake)}${lPayout != null ? `, TO WIN $${fmtMoney(lPayout)} total return` : ' — no TO WIN recorded'}.${lActual ? ` The book actually returned $${fmtMoney(lReturned!)}.` : lPL != null ? ' P&L below is PROJECTED from TO WIN and assumes all-or-nothing — record the actual return if it paid a partial.' : ''} Click to edit.">$${fmtMoney(lStake)}${lPL != null ? ` <i class="plp-pl ${lPL >= 0 ? 'pos' : 'neg'}${lActual ? '' : ' est'}">${lActual ? '' : '≈'}${lPL >= 0 ? '+' : '−'}$${fmtMoney(Math.abs(lPL))}</i>` : ''}</button>`;
         const searchKey = ledgerSearchKey(`${r.name} ${r.opponent || ''}`);
         return `<div class="plg-leg${nFight > 1 ? ' in-group' : ''}${isGroupHead ? ' group-head' : ''}${hm ? ` is-hedge hedge-${hm.kind}` : ''}" data-outcome="${l.outcome}" data-name="${searchKey}" data-book="${ledgerFacetKey(String(r.book || ''))}" data-stat="${ledgerFacetKey(String(r.source || ''))}" data-side="${ledgerFacetKey(String(r.dir || ''))}" data-timing="${timingCohort(e.evKey, Number(r.placedAt) || 0)?.key || ''}" style="--plg-i:${Math.min(rowI, 28)}">
-          <span class="plc-name" data-who="${ledgerSearchKey(r.name)}"><span class="plc-nm" title="${String(r.pretty).replace(/"/g, '&quot;')}">${r.pretty}</span>${legMoney}${whyBtnHtml('leg', e.evKey, l.legKey, r.why, r.whyLate, l.outcome !== 'pending', 'why-in-name')}<button type="button" class="plc-remove" data-plcr-ev="${escM(e.evKey)}" data-plcr-key="${escM(l.legKey)}" data-plcr-sum="${escM(`${r.pretty} ${r.dir || ''} ${r.line ?? ''} ${String(r.statLabel || '').toUpperCase()}${r.bookLabel ? ` (${r.bookLabel})` : ''}`.replace(/\s+/g, ' ').trim())}" title="Remove this leg from the ledger: a cashed-out bet, or one recorded by mistake. It leaves My Bets, your record and the money totals.">✕</button></span>
+          <span class="plc-name" data-who="${ledgerSearchKey(r.name)}"><span class="plc-nm" title="${String(r.pretty).replace(/"/g, '&quot;')}">${r.pretty}</span>${legMoney}${whyBtnHtml('leg', l.storageEvent, l.legKey, r.why, r.whyLate, l.outcome !== 'pending', 'why-in-name')}<button type="button" class="plc-remove" data-plcr-ev="${escM(l.storageEvent)}" data-plcr-key="${escM(l.legKey)}" data-plcr-sum="${escM(`${r.pretty} ${r.dir || ''} ${r.line ?? ''} ${String(r.statLabel || '').toUpperCase()}${r.bookLabel ? ` (${r.bookLabel})` : ''}`.replace(/\s+/g, ' ').trim())}" title="Remove this leg from the ledger: a cashed-out bet, or one recorded by mistake. It leaves My Bets, your record and the money totals.">✕</button></span>
           <span class="plc-bet"${hm ? ` title="${hedgeTip}"` : ''}>${outcomeKind(r.source) ? outcomeBetHtml(r.source, r.dir, r.statLabel, r.name) : mostProp(r.source) ? `<b class="bps-dir ov" title="${mostProp(r.source)!.label}: ${prettyName(String(r.name))} ${mostProp(r.source)!.says} ${prettyName(String(r.opponent || 'his opponent')).replace(/"/g, '&quot;')}. ${mostProp(r.source)!.tie ? 'Wins on equal counts.' : 'A tie loses.'}">${mostProp(r.source)!.tie ? 'TIE' : 'MOST'}</b>${statCellHtml(String(r.source), String(r.statLabel), String(r.name), r.book, null, 'OVER', false, l.outcome === 'pending' ? null : l.actual)}` : `<b class="bps-dir ${r.dir === 'OVER' ? 'ov' : 'un'}">${r.dir}</b><span class="bps-line">${r.line ?? '—'}</span>${statCellHtml(String(r.source), String(r.statLabel), String(r.name), r.book, r.line, String(r.dir), String(e.evKey).trim().toLowerCase() === bestPicksEventKey())}`}</span>
           <span class="bps-vs">${r.opponent ? `vs ${r.opponent}` : ''}</span>
           <span class="plc-book-cell">${r.bookLabel ? `<span class="plg-book ${bookTone(r.book)}">${r.bookLabel}</span>` : ''}</span>
@@ -31530,7 +31584,7 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
           <span class="plc-clv">${clvHtml}</span>
           <span class="plc-actual">${actualHtml}</span>
           <span class="plc-status">${status}</span>
-          <span class="plc-gap">${whyBtnHtml('leg', e.evKey, l.legKey, r.why, r.whyLate, l.outcome !== 'pending', 'why-in-gap')}</span>
+          <span class="plc-gap">${whyBtnHtml('leg', l.storageEvent, l.legKey, r.why, r.whyLate, l.outcome !== 'pending', 'why-in-gap')}</span>
         </div>`;
       }).join('');
       // One header per event rather than one for the whole ledger: the columns are
@@ -31705,9 +31759,17 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
     const sfGrades: SfGrade[] = [];
     const raw = result[STORAGE_PARLAY_PLACED_KEY];
     const all = raw && typeof raw === 'object' && !Array.isArray(raw) ? (raw as Record<string, PlacedParlay[]>) : {};
-    const evs = Object.entries(all)
-      .map(([evKey, list]) => ({ evKey, list: Array.isArray(list) ? list : [] }))
-      .filter(e => e.list.length);
+    const sourceEvents = new Map<PlacedParlay, string>();
+    const groups = new Map<string, { evKey: string; list: PlacedParlay[] }>();
+    for (const [source, list] of Object.entries(all)) for (const p of Array.isArray(list) ? list : []) {
+      if (!p) continue;
+      const key = displayedLedgerKey(source, p.placedAt);
+      const group = groups.get(key) ?? { evKey: key, list: [] };
+      group.list.push(p);
+      groups.set(key, group);
+      sourceEvents.set(p, source);
+    }
+    const evs = [...groups.values()];
     if (!evs.length) {
       return { html: '<div class="inline-empty-msg" style="font-size:10px">No placed parlays yet — build a slip in Parlay Lab and hit ● PLACE PARLAY</div>', count: 0, cashed: 0, settled: 0, near: 0, perEvent: [], money: { staked: 0, returned: 0, slips: 0, skipped: 0, projected: 0, byBook: new Map() }, moneyByEvent, slipsByEvent, sfGrades: [] };
     }
@@ -31724,7 +31786,6 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
     const perEvent: Array<{ label: string; at: number; num: number; den: number }> = [];   // L7, filled in the map
     const money: LedgerMoney = { staked: 0, returned: 0, slips: 0, skipped: 0, projected: 0, byBook: new Map() };
     const html = evs.map(e => {
-      const evDk = eventDedupeKey(e.evKey);
       let evStaked = 0, evNet = 0, evNetSlips = 0, evProjected = 0, evSkipped = 0;
       // ── GLOW-UP 305/306 · slips are not independent, and the ledger said nothing
       // Two facts live ACROSS slips, so no per-slip renderer could ever surface
@@ -31738,8 +31799,9 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
       //     One prop missing takes all three down, and nothing on screen said so.
       //
       // Both are computed once per event, before any card renders.
-      const legKeyOf = (l: { fighter?: string; dir?: string; line?: number | null; stat?: string }): string =>
-        `${String(l.fighter || '').toLowerCase()}|${l.dir}|${l.line}|${l.stat}`;
+      const isRevised = !!revisedLedgerCard(e.evKey, Math.max(0, ...e.list.map(p => p.placedAt || 0)));
+      const legKeyOf = (l: { fighter?: string; dir?: string; line?: number | null; stat?: string; opponent?: string | null }): string =>
+        `${String(l.fighter || '').toLowerCase()}|${l.dir}|${l.line}|${l.stat}${isRevised ? `|${String(l.opponent || '').toLowerCase()}` : ''}`;
       // A voided slip is not exposure. Leaving it in would report "⊃ HOLDS 1"
       // pointing at a wager that never ran, and inflate the ×n shared-leg counts
       // that exist to show concentration. Empty set = invisible to both.
@@ -31804,11 +31866,14 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
       // and filter the legs it was made of.
       const evRows: SlipRow[] = [];
       const cards = e.list.map((p, pi) => {
+        const storageEvent = sourceEvents.get(p) ?? e.evKey;
+        const evDk = eventDedupeKey(storageEvent);
+        const card = revisedLedgerCard(storageEvent, p.placedAt);
         count++;
         const cardI = Math.min(pi, 20);
         const legs = (p.legs || []).map(l => {
           const dir = l.dir === 'OVER' ? 'over' as const : 'under' as const;
-          const res = resolveLeg(evDk, l.fighter, l.stat, l.book, l.line, dir, l.pick, l.result, l.opponent, dkThreeWay(l));
+          const res = resolveLeg(evDk, l.fighter, l.stat, l.book, l.line, dir, l.pick, l.result, l.opponent, dkThreeWay(l), card);
           return { l, outcome: res.outcome, actual: res.actual, note: 'note' in res ? res.note : undefined, void: 'void' in res && !!res.void };
         });
         // 587: a leg the book voided (its round never started) drops out of the
@@ -31895,7 +31960,7 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
           // contest) or one graded by hand takes a tap: ○ → ✓ → ✗ → ○.
           // 692: a MOST leg that tied, or one already graded by hand, takes the same tap.
           const st = ((ok && (ok.hand || x.l.stat === 'ptded' || x.outcome === 'pending' || x.l.result)) || (mostProp(x.l.stat) && (x.note || x.l.result))
-            ? `<button type="button" class="plp-mini oc-grade ${x.outcome}" data-ocg="parlay" data-ocg-ev="${String(e.evKey).replace(/"/g, '&quot;')}" data-ocg-key="${String(p.id).replace(/"/g, '&quot;')}" data-ocg-leg="${li}" data-ocg-cur="${x.l.result || 'pending'}" title="${x.note ? `${x.note.replace(/"/g, '&quot;')}. ` : ''}Grade by hand: tap for ✓ won, again for ✗ lost, again to clear.">${mark}</button>`
+            ? `<button type="button" class="plp-mini oc-grade ${x.outcome}" data-ocg="parlay" data-ocg-ev="${String(storageEvent).replace(/"/g, '&quot;')}" data-ocg-key="${String(p.id).replace(/"/g, '&quot;')}" data-ocg-leg="${li}" data-ocg-cur="${x.l.result || 'pending'}" title="${x.note ? `${x.note.replace(/"/g, '&quot;')}. ` : ''}Grade by hand: tap for ✓ won, again for ✗ lost, again to clear.">${mark}</button>`
             : `<span class="plp-mini ${x.outcome}">${mark}</span>`)
             + (x.l.stat === 'rsprd' && !x.void ? judgesBtn(x.l.fighter, x.l.pick, x.l.line, x.note) : '');
           // GLOW-UP 306: this exact leg also carries other slips. Marked ON the leg
@@ -32059,7 +32124,7 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
         const purX = isPurple && pStake != null && pStake > 0 ? pReturned! / pStake : null;
         const purXTxt = purX != null ? `${purX.toFixed(purX >= 10 ? 1 : 2)}x` : '';
         const purpleTag = isPurple ? `<span class="plp-purple" title="Pick6 purple payout: Pick6 paid back $${fmtMoney(pReturned!)}${pStake != null ? ` on a $${fmtMoney(pStake)} stake` : ''}${pPayout != null ? `, above the slip's TO WIN of $${fmtMoney(pPayout)}` : ''}. The ledger, Bankroll and the recap count the $${fmtMoney(pReturned!)}.">PURPLE${purXTxt ? ` ${purXTxt}` : ''}</span>` : '';
-        const moneyChip = `<button class="plp-money${pStake == null ? ' empty' : ''}${isPurple ? ' purple' : ''}" data-plp-money-ev="${esc(e.evKey)}" data-plp-money-id="${esc(String(p.id))}" data-plp-settled="${done ? '1' : ''}" title="${pStake == null
+        const moneyChip = `<button class="plp-money${pStake == null ? ' empty' : ''}${isPurple ? ' purple' : ''}" data-plp-money-ev="${esc(storageEvent)}" data-plp-money-id="${esc(String(p.id))}" data-plp-settled="${done ? '1' : ''}" title="${pStake == null
           ? 'No stake recorded for this slip — click to add what you risked and the TO WIN total. Leave blank for slips you are not tracking in money.'
           : isPurple ? `Pick6 purple payout. Risked $${fmtMoney(pStake)}${pPayout != null ? `, TO WIN $${fmtMoney(pPayout)}` : ''}; Pick6 paid back $${fmtMoney(pReturned!)}${purXTxt ? ` (${purXTxt})` : ''}. Click to edit.`
           : `Risked $${fmtMoney(pStake)}${pPayout != null ? `, TO WIN $${fmtMoney(pPayout)} (the book's TOTAL RETURN, so profit on a cash is $${fmtMoney(pPayout - pStake)})` : ' — no TO WIN recorded, so profit cannot be computed'}. Click to edit.`}">${pStake == null ? '＄ add'
@@ -32069,10 +32134,10 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
         // ⊘ VOID  — the BOOK killed it. You did place it; keep the history, stop
         //           counting it. Reversible.
         // ✕ REMOVE — you recorded it BY MISTAKE. It should leave no trace.
-        const voidBtn = `<button class="plp-void${isVoid ? ' on' : ''}" data-plpv-ev="${esc(e.evKey)}" data-plpv-id="${esc(String(p.id))}" data-plpv-on="${isVoid ? '1' : ''}" data-plp-sum="${esc(legSummary)}" title="${isVoid
+        const voidBtn = `<button class="plp-void${isVoid ? ' on' : ''}" data-plpv-ev="${esc(storageEvent)}" data-plpv-id="${esc(String(p.id))}" data-plpv-on="${isVoid ? '1' : ''}" data-plp-sum="${esc(legSummary)}" title="${isVoid
           ? 'This slip is marked VOID. Click to un-void it and put it back in the record.'
           : 'Mark VOID — the book killed this slip (a fight fell off the card), so it never resolved. It stays in the ledger but stops counting toward your cash record, money totals and concentration. Use ✕ instead if you recorded it by mistake.'}">⊘</button>`;
-        const removeBtn = `<button class="plp-remove" data-plp-ev="${esc(e.evKey)}" data-plp-id="${esc(String(p.id))}" data-plp-sum="${esc(legSummary)}" title="Remove this parlay from the ledger entirely — use when you recorded it BY MISTAKE and it should leave no trace. If the BOOK voided it, use ⊘ instead so the history is kept.">✕</button>`;
+        const removeBtn = `<button class="plp-remove" data-plp-ev="${esc(storageEvent)}" data-plp-id="${esc(String(p.id))}" data-plp-sum="${esc(legSummary)}" title="Remove this parlay from the ledger entirely — use when you recorded it BY MISTAKE and it should leave no trace. If the BOOK voided it, use ⊘ instead so the history is kept.">✕</button>`;
         // GLOW-UP 305: the containment badge. Deliberately on BOTH slips — from the
         // small one you need to know it buys you nothing the big one didn't already
         // have; from the big one you need to know a second slip dies with it.
@@ -32120,7 +32185,7 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
               outcome: x.void || p.voidedAt ? 'void' : x.outcome,
             })), isVoid)
           : '';
-        return `<div class="plp-parlay${inIdx >= 0 ? ' is-inside' : ''}${isVoid ? ' is-void' : ''}${hedgeHtml ? ' has-hedge' : ''}${isPurple ? ' is-purple' : ''}" data-outcome="${isVoid ? 'void' : anyPending ? 'pending' : anyMiss ? 'miss' : 'hit'}" data-name="${slipSearchKey}" style="--plg-i:${cardI}">${phoneSlip}<div class="plp-head"><span class="plp-title">${p.legs.length}-LEG</span>${sgpChip}${p.legs[0]?.bookLabel ? `<span class="plp-book ${ledgerBookClass(String(p.legs[0]?.book || ''))}">${p.legs[0].bookLabel}</span>` : ''}${containTag}${leadChip}${oddsChip}${statusChip}${purpleTag}${isVoid ? '' : whyBtnHtml('slip', e.evKey, String(p.id), p.why, p.whyLate, done)}${moneyChip}${voidBtn}${removeBtn}</div><div class="plp-legs">${legRows}</div>${hedgeHtml}</div>`;
+        return `<div class="plp-parlay${inIdx >= 0 ? ' is-inside' : ''}${isVoid ? ' is-void' : ''}${hedgeHtml ? ' has-hedge' : ''}${isPurple ? ' is-purple' : ''}" data-outcome="${isVoid ? 'void' : anyPending ? 'pending' : anyMiss ? 'miss' : 'hit'}" data-name="${slipSearchKey}" style="--plg-i:${cardI}">${phoneSlip}<div class="plp-head"><span class="plp-title">${p.legs.length}-LEG</span>${sgpChip}${p.legs[0]?.bookLabel ? `<span class="plp-book ${ledgerBookClass(String(p.legs[0]?.book || ''))}">${p.legs[0].bookLabel}</span>` : ''}${containTag}${leadChip}${oddsChip}${statusChip}${purpleTag}${isVoid ? '' : whyBtnHtml('slip', storageEvent, String(p.id), p.why, p.whyLate, done)}${moneyChip}${voidBtn}${removeBtn}</div><div class="plp-legs">${legRows}</div>${hedgeHtml}</div>`;
       }).join('');
       const evCashed = slipOutcomes.filter(o => o === 'hit').length;
       const evSettledSlips = slipOutcomes.filter(o => o !== 'pending').length;
@@ -32433,7 +32498,8 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
       const slips = Array.isArray(slipAll[evKey]) ? slipAll[evKey]! : [];
       for (const p of slips) {
         if (!p || p.voidedAt || p.returned != null || !(p.legs || []).length) continue;
-        const oc = p.legs.map(l => resolveLeg(evDk, l.fighter, l.stat, l.book, l.line, l.dir === 'OVER' ? 'over' : 'under', l.pick, l.result, l.opponent, dkThreeWay(l)).outcome);
+        const card = revisedLedgerCard(evKey, p.placedAt);
+        const oc = p.legs.map(l => resolveLeg(evDk, l.fighter, l.stat, l.book, l.line, l.dir === 'OVER' ? 'over' : 'under', l.pick, l.result, l.opponent, dkThreeWay(l), card).outcome);
         if (oc.includes('miss') || oc.every(o => o === 'hit')) continue;
         for (const l of p.legs) inSlips.add(sig(l.fighter, l.dir, l.stat));
         const books = [...new Set(p.legs.map(l => l.bookLabel).filter(Boolean))];
@@ -32444,13 +32510,17 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
       for (const [legKey, rec] of Object.entries(placedAll[evKey] || {})) {
         if (!rec || rec.outcome) continue;
         if (rec.stake == null && inSlips.has(sig(rec.name, rec.dir, rec.source))) continue;
-        const res = resolveLeg(evDk, rec.name, rec.source, rec.book, rec.line, rec.dir === 'OVER' ? 'over' : 'under', rec.pick, undefined, rec.opponent);
+        const res = resolveLeg(evDk, rec.name, rec.source, rec.book, rec.line, rec.dir === 'OVER' ? 'over' : 'under', rec.pick, undefined, rec.opponent, undefined, revisedLedgerCard(evKey, rec.placedAt));
         if (res.outcome !== 'pending') continue;
         wagers.push({ id: `leg:${legKey}`, kind: 'straight', book: rec.bookLabel || '—', stake: rec.stake ?? null,
           legs: [{ fighter: nk(rec.name) || rec.name, opponent: nk(rec.opponent), dir: rec.dir, stat: rec.source, pick: rec.pick, label: `${prettyName(rec.name)} ${rec.statLabel} ${rec.dir === 'OVER' ? '▲' : '▼'}${rec.line != null ? ` ${rec.line}` : ''}` }] });
         at = Math.max(at, rec.placedAt || 0);
       }
-      if (wagers.length) byEvent.set(evKey, { at, wagers });
+      if (wagers.length) {
+        const key = displayedLedgerKey(evKey, at);
+        const held = byEvent.get(key);
+        byEvent.set(key, held ? { at: Math.max(at, held.at), wagers: [...held.wagers, ...wagers] } : { at, wagers });
+      }
     }
     const pick = [...byEvent.entries()].sort((a, b) => b[1].at - a[1].at)[0];
     if (!pick) return { html: '<div class="inline-empty-msg" style="font-size:10px">No open bets right now. Once you place bets for a card, this shows what each fight has to do for them to cash.</div>', summary: 'no open bets' };
@@ -32514,15 +32584,18 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
   const ONE_DAY_MS = 24 * 60 * 60 * 1000;
   type BiggestMover = { fighter: string; propType: string; platform: string; openLine: number; line: number; delta: number };
   const eventMap = new Map<string, { display: string; date: number; hits: number; total: number; unresolved: number; recordCount: number; clvMoved: number; clvTracked: number; clvAbsSum: number; biggestMover: BiggestMover | null }>();
+  const pastEventKeys = new Set<string>(); // Keep model history grouped by the original event names.
   for (const r of allRows.filter(r => Number.isFinite(Date.parse(r.date)) && Date.parse(r.date) >= londonTs)) {
     const ev = r.event || 'Unknown';
-    const key = eventDedupeKey(ev);
     const rDate = Date.parse(r.date);
-    const bucket = eventMap.get(key) || { display: ev, date: rDate, hits: 0, total: 0, unresolved: 0, recordCount: 0, clvMoved: 0, clvTracked: 0, clvAbsSum: 0, biggestMover: null as BiggestMover | null };
+    if (rDate <= nowTs) pastEventKeys.add(eventDedupeKey(ev));
+    const revised = revisedTitle(ev, rDate);
+    const key = eventDedupeKey(revised?.title ?? ev);
+    const bucket = eventMap.get(key) || { display: revised?.title ?? ev, date: revised ? Date.parse(revised.day) : rDate, hits: 0, total: 0, unresolved: 0, recordCount: 0, clvMoved: 0, clvTracked: 0, clvAbsSum: 0, biggestMover: null as BiggestMover | null };
     // Prefer the longer, more descriptive event name as display name
-    if (ev.length > bucket.display.length) bucket.display = ev;
+    if (!revised && ev.length > bucket.display.length) bucket.display = ev;
     // Track earliest record date for this event
-    if (rDate < bucket.date) bucket.date = rDate;
+    if (!revised && rDate < bucket.date) bucket.date = rDate;
     bucket.recordCount++;
     if (Number.isFinite(Number(r.line)) && Number.isFinite(Number(r.result))) {
       bucket.total++;
@@ -32882,11 +32955,6 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
     .filter(d => d.date > nowTs && d.total === 0);
 
   // Only count resolved rows from past events for stats
-  const pastEventKeys = new Set(
-    Array.from(eventMap.entries())
-      .filter(([, d]) => d.date <= nowTs)
-      .map(([k]) => k)
-  );
   const resolvedRows = allRows.filter(r =>
     Number.isFinite(Number(r.line)) && Number.isFinite(Number(r.result)) &&
     Number.isFinite(Date.parse(r.date)) && Date.parse(r.date) >= londonTs &&
@@ -32900,11 +32968,11 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
   // ── Pending outcomes — past events with unresolved props ─────────────────
   // Build per-event pending breakdowns (propType counts) for the settlement banner
   type PendingEvent = { display: string; total: number; byType: Record<string, number> };
-  const upcomingKey = eventDedupeKey(upcomingEventName || '');
+  const upcomingKey = archiveCardKey(upcomingEventName || '', nowTs);
   const pendingEventMap = new Map<string, PendingEvent>();
   for (const r of allRows) {
     if (!Number.isFinite(Number(r.line)) || Number.isFinite(Number(r.result))) continue;
-    const key = eventDedupeKey(r.event || '');
+    const key = archiveCardKey(r.event || '', Date.parse(r.date));
     const evData = eventMap.get(key);
     if (!evData) continue;
     // ── GLOW-UP 343 · the banner asked to settle a fight that has not happened ──

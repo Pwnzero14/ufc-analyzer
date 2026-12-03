@@ -1,5 +1,6 @@
 import { AllLines, LineDropState, UpcomingCard, AppError } from '../types/index.js';
 import { CONFIG } from '../config/index.js';
+import { CARD_TITLE_HISTORY_KEY, rememberCardTitle } from './card-title-history.js';
 
 /**
  * Centralized storage service for chrome.storage.local
@@ -162,7 +163,9 @@ export class StorageService {
 
   static async setUpcomingCard(card: UpcomingCard): Promise<void> {
     try {
-      await this.chromeSet({ upcoming_ufc_card: card });
+      const raw = await this.chromeGet(['upcoming_ufc_card', CARD_TITLE_HISTORY_KEY]);
+      const history = rememberCardTitle(raw[CARD_TITLE_HISTORY_KEY], card, raw.upcoming_ufc_card);
+      await this.chromeSet({ upcoming_ufc_card: card, ...(history ? { [CARD_TITLE_HISTORY_KEY]: history } : {}) });
       this.log(`Cached upcoming card: ${card.event}`);
     } catch (error) {
       this.logError('Failed to set upcoming card', error);
@@ -172,7 +175,9 @@ export class StorageService {
 
   static async setLastCompletedCard(card: UpcomingCard): Promise<void> {
     try {
-      await this.chromeSet({ last_completed_ufc_card: card });
+      const raw = await this.chromeGet(['upcoming_ufc_card', CARD_TITLE_HISTORY_KEY]);
+      const history = rememberCardTitle(raw[CARD_TITLE_HISTORY_KEY], card, raw.upcoming_ufc_card);
+      await this.chromeSet({ last_completed_ufc_card: card, ...(history ? { [CARD_TITLE_HISTORY_KEY]: history } : {}) });
       this.log(`Cached last completed card: ${card.event}`);
     } catch (error) {
       this.logError('Failed to set last completed card', error);

@@ -44,6 +44,7 @@ import type { ScorecardsState, SpreadRow } from './services/scorecards.js';
 import { FIGHT_STARTS_KEY, CARD_START_KEY, CARD_STARTED_KEY, FIRST_BELL_LEAD_MS, LAST_REFRESH_MARGIN_MS, startsFromUnderdog, startsFromPrizePicks, mergeFightStarts, cardFirstBell, forCard } from './services/card-start.js';
 import type { StartSeen, StartSource, CardStart, CardStarted } from './services/card-start.js';
 import { CARD_WEEK_KEY, CARD_WEEK_AUTOPILOT_KEY, CARD_WEEK_AUTO_KEY, pickCardWeekCards, cardWeekStepsLeft, cardWeekKey } from './services/card-week.js';
+import { CARD_TITLE_HISTORY_KEY, cardTitleLookup, matchesCardIdentity } from './services/card-title-history.js';
 import type { CardWeekState, CardWeekAutoStatus } from './services/card-week.js';
 import { localDay, preCardSnaps } from './services/snap-cutoff.js';
 import { RECAP_KEY, RECAP_DIR, buildRecap, recapSig, recapMarkdown, recapFileBase } from './services/card-recap.js';
@@ -1170,8 +1171,10 @@ async function _fetchAndSettleFromUFCStats(opts?: { forceEventName?: string; inc
     // Record every (fighter|event|prop)→result we resolve this run. Used at write time to
     // re-apply onto a FRESH archive read, so a concurrent storage write (e.g. startup
     // line-archiving) can't clobber the settle — and the settle can't clobber it either.
-    const _resKey = (fighter: string, event: string, propType: string) =>
-      `${_normName(String(fighter || ''))}|${_normEvent(String(event || ''))}|${_normProp(String(propType || ''))}`;
+    const titles = cardTitleLookup((await chrome.storage.local.get(CARD_TITLE_HISTORY_KEY))[CARD_TITLE_HISTORY_KEY]);
+    const revisedRow = (r: Pick<PropArchiveRecord, 'event' | 'date'>) => titles(r.event, Date.parse(r.date));
+    const _resKey = (r: Pick<PropArchiveRecord, 'fighter' | 'event' | 'propType' | 'date' | 'opponent'>) =>
+      `${_normName(String(r.fighter || ''))}|${_normEvent(String(r.event || ''))}|${_normProp(String(r.propType || ''))}${revisedRow(r) ? `|${_normName(r.opponent || '')}` : ''}`;
     const resolvedKeys = new Map<string, number>();
     // Results from THIS run, keyed loosely enough to reach a twin row filed under
     // the other event name for the same card on the same day.
@@ -1295,6 +1298,7 @@ async function _fetchAndSettleFromUFCStats(opts?: { forceEventName?: string; inc
         if (_normName(String(row.fighter || "")) !== nName) continue;
         if (_normEvent(String(row.event || "")) !== nEvent) continue;
         if (_normProp(String(row.propType || "")) !== nProp) continue;
+        if (revisedRow(row) && (!_normName(opponent) || _normName(row.opponent || '') !== _normName(opponent))) continue;
         return 0;
       }
       const row = {
@@ -1306,21 +1310,24 @@ async function _fetchAndSettleFromUFCStats(opts?: { forceEventName?: string; inc
         result,
       } as PropArchiveRecord;
       archive.push(row);
-      resolvedKeys.set(_resKey(name, nEvent, nProp), result);
+      resolvedKeys.set(_resKey(row), result);
       createdRows.push(row);
       return 1;
     }
 
-    function applyResult(names: string[], event: string, propType: string, result: number, refresh = false): number {
+    function applyResult(names: string[], event: string, propType: string, result: number, refresh = false, opponent = ''): number {
       if (!Number.isFinite(result)) return 0;
       const nEvent = _normEvent(event);
       const nProp  = _normProp(propType);
       const nNames = new Set(names.map(_normName).filter(Boolean));
+      const revision = titles(event, evNewest.get(event) ?? NaN);
       let count = 0;
       for (const row of archive) {
         if (!nNames.has(_normName(String(row.fighter || '')))) continue;
-        if (_normEvent(String(row.event || '')) !== nEvent) continue;
+        const rowRevision = revisedRow(row);
+        if (_normEvent(String(row.event || '')) !== nEvent && (!revision || rowRevision !== revision)) continue;
         if (_normProp(String(row.propType || '')) !== nProp) continue;
+        if (rowRevision && (!_normName(opponent) || _normName(row.opponent || '') !== _normName(opponent))) continue;
         // 582: how the fight ended (WIN, MTH, RND) always takes the newest read,
         // so a row written from a half-posted fight page is put right on the
         // next settle instead of standing.
@@ -1332,8 +1339,8 @@ async function _fetchAndSettleFromUFCStats(opts?: { forceEventName?: string; inc
           fixes.push({ fighter: String(row.fighter || ''), prop: propType, from: stored, to: result });
         }
         row.result = result;
-        resolvedKeys.set(_resKey(String(row.fighter || ''), nEvent, nProp), result);
-        resolvedDupe.set(_dupeResKey(String(row.fighter || ''), String(row.event || ''), nProp, String(row.date || '')), result);
+        resolvedKeys.set(_resKey(row), result);
+        if (!rowRevision) resolvedDupe.set(_dupeResKey(String(row.fighter || ''), String(row.event || ''), nProp, String(row.date || '')), result);
         count++;
       }
       return count;
@@ -1417,11 +1424,16 @@ async function _fetchAndSettleFromUFCStats(opts?: { forceEventName?: string; inc
 
     for (const archiveEvent of eventNames) {
       if (opts?.forceEventName && !archiveEvent.toLowerCase().includes(opts.forceEventName.toLowerCase())) continue;
+      const revision = titles(archiveEvent, evNewest.get(archiveEvent) ?? NaN);
+      if (revision && cardWeekKey(archiveEvent) !== cardWeekKey(revision.title) &&
+        eventNames.some(ev => cardWeekKey(ev) === cardWeekKey(revision.title) && titles(ev, evNewest.get(ev) ?? NaN) === revision)) continue;
 
       // Match archive event name to completed event — try exact, then surname-set match
       const norm = normalizeEv(archiveEvent);
       const archiveSurnames = eventSurnames(archiveEvent);
       const match = completedEvents.find(ev => {
+        if (revision) return matchesCardIdentity(revision, ev.url, ev.date)
+          && (!!revision.eventId || titles(ev.name, Date.parse(revision.day)) === revision);
         const n = normalizeEv(ev.name);
         if (n === norm) return true;
         // Partial tail match (handles minor spelling differences)
@@ -1437,7 +1449,7 @@ async function _fetchAndSettleFromUFCStats(opts?: { forceEventName?: string; inc
 
       if (!match) {
         console.log(`[UFC Settle] No completed UFCStats event matched: "${archiveEvent}" — will retry via fighter lookup`);
-        unmatchedEvents.push(archiveEvent);
+        if (!revision) unmatchedEvents.push(archiveEvent); // No fighter-only fallback after a lineup change.
         continue;
       }
       console.log(`[UFC Settle] Matched "${archiveEvent}" → "${match.name}"`);
@@ -1557,11 +1569,11 @@ async function _fetchAndSettleFromUFCStats(opts?: { forceEventName?: string; inc
         let n = 0;
         let created = 0;
         for (const [prop, value] of STATS) {
-          const filled = applyResult(nameVariants, archiveEvent, prop, value, recentEvents.has(archiveEvent));
+          const filled = applyResult(nameVariants, archiveEvent, prop, value, recentEvents.has(archiveEvent), oppByName.get(f.name));
           n += filled;
           // Nothing to update means no line for this stat was ever archived. Keep the
           // computed result anyway so a placed leg on a since-pulled line can still grade.
-          if (filled === 0) created += ensureResultRow(f.name, oppByName.get(f.name) || "", archiveEvent, prop, value, match.date);
+          if (filled === 0 || revision) created += ensureResultRow(f.name, oppByName.get(f.name) || "", revision?.title ?? archiveEvent, prop, value, match.date);
         }
         if (n > 0 || created > 0) {
           console.log(`[UFC Settle] ${f.name}: SS=${f.ss} SS_R1=${f.ssR1} TD=${f.td} FP=${fp.toFixed(1)} FP_PP=${fpPP.toFixed(1)} FT=${f.fightTimeMins.toFixed(2)}min CTRL=${ctrlMins}min (${f.won ? 'W' : 'L'} R${f.round})${created ? ` [+${created} result-only]` : ''}`);
@@ -1734,7 +1746,7 @@ async function _fetchAndSettleFromUFCStats(opts?: { forceEventName?: string; inc
           // Purge foreign ghosts: an unresolved row under an event we just graded, whose fighter
           // isn't on that event's UFCStats roster, can never settle (e.g. UFC 329 Max/Conor lines
           // archived under the finished Freedom 250 card). Drop it.
-          if (lineOk && !hasResult) {
+          if (lineOk && !hasResult && !revisedRow(row)) {
             const roster = eventRosterSurnames.get(_normEvent(String(row.event || '')));
             if (roster && roster.size >= 2 && !_nameTokens(String(row.fighter || '')).some(t => roster.has(t))) {
               _purgedGhosts++;
@@ -1743,11 +1755,11 @@ async function _fetchAndSettleFromUFCStats(opts?: { forceEventName?: string; inc
           }
           // Re-apply this run's resolved results (touch unresolved rows, plus zero-results on re-settle).
           if (lineOk && (!hasResult || (opts?.includeZeroResults && Number(row.result) === 0))) {
-            const r = resolvedKeys.get(_resKey(String(row.fighter || ''), String(row.event || ''), String(row.propType || '')));
+            const r = resolvedKeys.get(_resKey(row));
             if (r !== undefined) { row.result = r; reapplied++; }
           } else if (hasResult && recentNorm.has(_normEvent(String(row.event || '')))
-            && resolvedKeys.has(_resKey(String(row.fighter || ''), String(row.event || ''), String(row.propType || '')))
-            && Math.abs(Number(row.result) - (resolvedKeys.get(_resKey(String(row.fighter || ''), String(row.event || ''), String(row.propType || ''))) as number)) > 0.005) {
+            && resolvedKeys.has(_resKey(row))
+            && Math.abs(Number(row.result) - (resolvedKeys.get(_resKey(row)) as number)) > 0.005) {
             // 665: on a recent card (RECENT_MS) a resolved row follows this run's
             // final read (a stat written from a half-posted page is put right).
             // 667: result-only rows too (no line: KD, CTRL, DEC, KO, SUB for fighters
@@ -1755,9 +1767,9 @@ async function _fetchAndSettleFromUFCStats(opts?: { forceEventName?: string; inc
             // rows without a line, so the fix never landed and every 30-minute
             // re-check logged the same correction again (RE-GRADED showed Santos DEC,
             // Erosa KD, Lee CTRL two and three times on Moicano vs. Nolan).
-            row.result = resolvedKeys.get(_resKey(String(row.fighter || ''), String(row.event || ''), String(row.propType || ''))) as number;
+            row.result = resolvedKeys.get(_resKey(row)) as number;
             reapplied++;
-          } else if (lineOk && hasResult) {
+          } else if (lineOk && hasResult && !revisedRow(row)) {
             // A row that ALREADY holds a result is normally left alone — that is what
             // keeps a re-settle from churning the archive. The one exception is a
             // shadow row: same fighter, same prop, same DAY, same headline pairing,
@@ -1785,11 +1797,10 @@ async function _fetchAndSettleFromUFCStats(opts?: { forceEventName?: string; inc
         // ensureResultRow is lost at the storage boundary. Re-checked against the fresh
         // copy rather than trusted blindly: another writer may have added them already.
         if (createdRows.length) {
-          const seen = new Set(kept.map((r: any) =>
-            `${_normName(String(r.fighter || ''))}|${_normEvent(String(r.event || ''))}|${_normProp(String(r.propType || ''))}`));
+          const seen = new Set(kept.map(_resKey));
           let added = 0;
           for (const nr of createdRows) {
-            const k = `${_normName(String(nr.fighter || ''))}|${_normEvent(String(nr.event || ''))}|${_normProp(String(nr.propType || ''))}`;
+            const k = _resKey(nr);
             if (seen.has(k)) continue;
             seen.add(k);
             kept.push(nr);
