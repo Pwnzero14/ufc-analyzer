@@ -348,3 +348,113 @@ export function ruleText(r: RtRule): string {
   const text = `${RT_LABEL[r.stat] || r.stat.toUpperCase()} ${r.side.toUpperCase()}${parts.length ? ` when ${parts.join(' and ')}` : ''}${filt ? ` (${filt})` : ''}`;
   return isWhatIf(r) ? `What if: ${text} (uses what happened in the fight)` : text;
 }
+
+// ── Idea 5 (11-27) · WALK-FORWARD CUTS ──────────────────────────────────────
+// A cut typed after seeing the whole season can look better than it is. Walk-forward
+// grades each card with the cut refit on the cards before it only: after a warm-up of
+// RT_WF_WARMUP cards, every number in the rule (up to RT_WF_MAX_FIELDS of them; a
+// yes/no field stays as typed) is searched over the deciles of what came before, and
+// the cut whose plays hit best, pulled toward the side's own rate by RT_WF_PRIOR plays,
+// with RT_MIN plays or more, grades the next card. The typed cut and the side alone are
+// graded on the same cards, so the three records compare like for like: a card with too
+// few plays before it to refit is listed but left out of all three totals, so a weak
+// early card it skipped can't make the refit look ahead of the side.
+
+/** Cards held back before the first card walk-forward grades. */
+export const RT_WF_WARMUP = 6;
+/** Numbers refit at most (the first ones in the rule). */
+export const RT_WF_MAX_FIELDS = 2;
+/** Phantom plays at the side's rate that a candidate cut's record is pulled toward, so a
+ *  tiny slice that happened to hit doesn't win the search. */
+export const RT_WF_PRIOR = 10;
+const RT_WF_GRID = [0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9];
+
+export interface RtTally { hit: number; miss: number; push: number }
+export interface RtWalkCard { event: string; date: string; cuts: number[] | null; wf: RtTally; fixed: RtTally; side: RtTally }
+export interface RtWalk {
+  /** Indexes into the rule's conds of the numbers refit. */
+  fields: number[];
+  warmup: number;
+  /** Cards graded after the warm-up with a refit cut (the cards the three totals cover). */
+  cards: number;
+  /** Cards after the warm-up where no cut had RT_MIN plays on the cards before it: listed
+   *  in byCard (cuts null) but left out of every total. */
+  skipped: number;
+  /** The refit cuts, the typed cut and the side alone, on the same graded cards. */
+  wf: RtTally; fixed: RtTally; side: RtTally;
+  /** The cuts refit on every card so far: what the next card would use (null: none fits). */
+  latest: number[] | null;
+  /** The refit record against the side alone on the same cards (rtSideVerdict). */
+  verdict: RtSideVerdict; gap: number;
+  byCard: RtWalkCard[];
+}
+
+const tally = (): RtTally => ({ hit: 0, miss: 0, push: 0 });
+/** The q-th quantile of sorted values, as a value that was seen (lines stay on .5s). */
+const seenQuantile = (sorted: number[], q: number): number => sorted[Math.min(sorted.length - 1, Math.max(0, Math.floor(q * (sorted.length - 1))))];
+
+/** Walk-forward record of a rule with a number in it; null when it has none to refit.
+ *  `obs` is the view the rule is run on (book and card filters already applied). */
+export function rtWalkForward(obs: RtObs[], r: RtRule, opts: { warmup?: number; minPlays?: number; prior?: number } = {}): RtWalk | null {
+  const warmup = opts.warmup ?? RT_WF_WARMUP, minPlays = opts.minPlays ?? RT_MIN, prior = opts.prior ?? RT_WF_PRIOR;
+  const fields = r.conds.map((c, i) => (RT_BOOL.has(c.field) || !Number.isFinite(c.value) ? -1 : i)).filter(i => i >= 0).slice(0, RT_WF_MAX_FIELDS);
+  if (!fields.length) return null;
+  const rest: RtRule = { ...r, conds: r.conds.filter((_, i) => !fields.includes(i)) };
+  type Row = { card: number; g: 'hit' | 'miss' | 'push'; rest: boolean; fixed: boolean; v: Array<number | null> };
+  const mine = obs.filter(o => o.stat === r.stat);
+  const order = [...new Map(mine.map(o => [o.card, o.date] as [string, string])).entries()].sort((a, b) => a[1].localeCompare(b[1]) || a[0].localeCompare(b[0]));
+  const idx = new Map(order.map(([k], i) => [k, i] as [string, number]));
+  const meta = order.map(([k, date]) => ({ key: k, date, event: mine.find(o => o.card === k)?.event || k }));
+  const rows: Row[] = mine.map(o => ({
+    card: idx.get(o.card)!, g: grade(o, r.side), rest: ruleMatches(o, rest), fixed: ruleMatches(o, r),
+    v: fields.map(i => { const x = rtFieldValue(o, r.conds[i].field); return x != null && Number.isFinite(x) ? x : null; }),
+  }));
+  const ops = fields.map(i => r.conds[i].op);
+  const keeps = (row: Row, cuts: number[]): boolean => cuts.every((c, j) => { const x = row.v[j]; return x != null && (ops[j] === '>=' ? x >= c : x <= c); });
+  /** The best cuts on the rows of cards before `upTo` (exclusive), or null. */
+  const fit = (upTo: number): number[] | null => {
+    const train = rows.filter(x => x.card < upTo);
+    let sh = 0, sm = 0;
+    for (const x of train) { if (x.g === 'hit') sh++; else if (x.g === 'miss') sm++; }
+    const q = sh + sm ? sh / (sh + sm) : 0.5;
+    const pool = train.filter(x => x.rest);
+    const grids = fields.map((_, j) => {
+      const vals = pool.map(x => x.v[j]).filter((x): x is number => x != null).sort((a, b) => a - b);
+      return vals.length ? [...new Set(RT_WF_GRID.map(p => seenQuantile(vals, p)))] : [];
+    });
+    if (grids.some(g => !g.length)) return null;
+    let best: number[] | null = null, bestScore = -1, bestN = -1;
+    const walk = (j: number, cuts: number[]): void => {
+      if (j === grids.length) {
+        let h = 0, m = 0;
+        for (const x of pool) { if (!keeps(x, cuts)) continue; if (x.g === 'hit') h++; else if (x.g === 'miss') m++; }
+        const n = h + m;
+        if (n < minPlays) return;
+        const score = (h + prior * q) / (n + prior);
+        if (score > bestScore + 1e-12 || (Math.abs(score - bestScore) <= 1e-12 && n > bestN)) { best = cuts.slice(); bestScore = score; bestN = n; }
+        return;
+      }
+      for (const c of grids[j]) { cuts.push(c); walk(j + 1, cuts); cuts.pop(); }
+    };
+    walk(0, []);
+    return best;
+  };
+  const wf = tally(), fixed = tally(), side = tally();
+  const byCard: RtWalkCard[] = [];
+  let skipped = 0;
+  for (let i = warmup; i < order.length; i++) {
+    const cuts = fit(i);
+    if (!cuts) skipped++;
+    const c: RtWalkCard = { event: meta[i].event, date: meta[i].date, cuts, wf: tally(), fixed: tally(), side: tally() };
+    for (const x of rows) {
+      if (x.card !== i) continue;
+      c.side[x.g]++;
+      if (x.fixed) c.fixed[x.g]++;
+      if (cuts && x.rest && keeps(x, cuts)) c.wf[x.g]++;
+    }
+    if (cuts) for (const [to, from] of [[wf, c.wf], [fixed, c.fixed], [side, c.side]] as Array<[RtTally, RtTally]>) { to.hit += from.hit; to.miss += from.miss; to.push += from.push; }
+    byCard.push(c);
+  }
+  const sv = rtSideVerdict(wf.hit, wf.miss, side);
+  return { fields, warmup, cards: byCard.length - skipped, skipped, wf, fixed, side, latest: fit(order.length), verdict: sv.side, gap: sv.gap, byCard: byCard.reverse() };
+}

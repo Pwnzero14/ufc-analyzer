@@ -1,3 +1,5 @@
+import type { ChalReadyEntry } from './challenger-ready.js';
+import type { RuleBoardEntry } from './rule-board.js';
 export declare const RECAP_KEY = "card_recap_v1";
 export declare const RECAP_DIR = "ufc_project_v2/breakdowns/recap";
 type Res = 'hit' | 'miss' | 'void' | undefined;
@@ -66,6 +68,20 @@ export interface Recap {
         checks: RecapRow[];
         bets: RecapRow[];
     };
+    /** Tracked Challengers ready for his call, as the laptop last counted them; null on a
+     *  build that doesn't save them. `current`: no result has settled since the count. */
+    ready?: {
+        at: string;
+        current: boolean;
+        list: ChalReadyEntry[];
+    } | null;
+    /** Each flip rule's record as the laptop last counted it; null on a build that
+     *  doesn't save them. `current` as for `ready`. */
+    rules?: {
+        at: string;
+        current: boolean;
+        list: RuleBoardEntry[];
+    } | null;
 }
 /** Grades plain rows (fighter, stat, side, line) from the archive with bdGradeLeans. */
 export declare function recapGrade(card: RecapCard, rows: RecapRow[], archive: unknown, keyOf: (e: string) => string, now?: number): RecapRow[];
@@ -78,6 +94,10 @@ export interface RecapInput {
     scout: unknown;
     bd: unknown;
     shadow: unknown;
+    /** The laptop's saved ready-for-your-call list (challenger_ready_v1). */
+    ready?: unknown;
+    /** The laptop's saved flip rule records (rule_board_v1). */
+    rules?: unknown;
     placed: unknown;
     slips: unknown;
     now?: number;

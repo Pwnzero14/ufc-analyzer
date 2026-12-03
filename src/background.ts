@@ -24,22 +24,31 @@ import { TAPE_KEY, TAPE_URL, TAPE_REFRESH_MS, parseTapeIndex, isTapeCard } from 
 import { SOS_KEY, SOS_LIST_URL, SOS_RANKINGS_URL, SOS_MAX_RANKINGS, SOS_REFRESH_MS, SOS_MAX_PROFILES, isSosStore, sosCardKey, sosSameName, sosPickEvent, readTapologySos } from './services/tapology-sos.js';
 import type { SosFighter, SosPageRead, SosStore } from './services/tapology-sos.js';
 import type { LwEvent } from './services/line-watch.js';
+import { CTRL_TRACK, trackControl } from './services/control-tracker.js';
+import { createShadowSsWatcher, isShadowSsChange } from './services/shadow-book-tracker.js';
+import type { Trials } from './services/control-tracker.js';
+import type { PredictionEvent } from './types/index.js';
 import { buildFightNight, FIGHT_NIGHT_KEYS, FIGHT_NIGHT_RECAP_KEY } from './services/fight-night.js';
+import { FN_ESTIMATE_SCORE_KEY, estimateNeedsFinal, fnEstimateStore, freezeEstimateReads, settleEstimateFight, trackEstimateLines, type FnEstimateStore } from './services/fight-night-estimate-score.js';
 import { methodCode } from './services/outcome-bets.js';
 import { fnNormName } from './services/fight-night.js';
-import { LIVE_ROUNDS_KEY, eventBoutLinks, parseLiveRounds } from './services/live-pace.js';
+import { LIVE_ROUNDS_KEY, eventBoutLinks, firstOfficialR2At, parseLiveRounds } from './services/live-pace.js';
 import { capturePage } from './services/card-night-capture.js';
 import { syncRoundTotalsArchive, watchRoundTotals } from './services/round-totals-archive.js';
 import { syncFightOddsArchive, watchFightOdds } from './services/fight-odds-archive.js';
+import { makePrefightSaver, PREFIGHT_RECEIPTS_KEY } from './services/prefight-snapshot.js';
+import type { DkFinishCapture, DkFinishRow } from './services/prefight-snapshot.js';
 import type { LiveBout, LiveRoundsState } from './services/live-pace.js';
 import { SCORECARDS_KEY, SCORECARDS_RETRY_MS, SCORECARDS_LIVE_RETRY_MS, SCORECARDS_CARD_NIGHT_MS, SCORECARDS_GIVE_UP_MS, spreadFights, readCardScorecards, scorecardPixels } from './services/scorecards.js';
 import type { ScorecardsState, SpreadRow } from './services/scorecards.js';
-import { FIGHT_STARTS_KEY, CARD_START_KEY, CARD_STARTED_KEY, startsFromUnderdog, startsFromPrizePicks, mergeFightStarts, cardFirstBell, forCard } from './services/card-start.js';
+import { FIGHT_STARTS_KEY, CARD_START_KEY, CARD_STARTED_KEY, FIRST_BELL_LEAD_MS, LAST_REFRESH_MARGIN_MS, startsFromUnderdog, startsFromPrizePicks, mergeFightStarts, cardFirstBell, forCard } from './services/card-start.js';
 import type { StartSeen, StartSource, CardStart, CardStarted } from './services/card-start.js';
 import { CARD_WEEK_KEY, CARD_WEEK_AUTOPILOT_KEY, CARD_WEEK_AUTO_KEY, pickCardWeekCards, cardWeekStepsLeft, cardWeekKey } from './services/card-week.js';
 import type { CardWeekState, CardWeekAutoStatus } from './services/card-week.js';
 import { localDay, preCardSnaps } from './services/snap-cutoff.js';
 import { RECAP_KEY, RECAP_DIR, buildRecap, recapSig, recapMarkdown, recapFileBase } from './services/card-recap.js';
+import { CHAL_READY_KEY } from './services/challenger-ready.js';
+import { RULE_BOARD_KEY } from './services/rule-board.js';
 import { BRAIN_KEY, BRAIN_FILE, isBrainFeed } from './services/brain-feed.js';
 import { SCOUT_INBOX_KEY, SCOUT_INBOX_FILE, SCOUT_DONE_FILE, buildInbox, inboxSig } from './services/scouting-inbox.js';
 import type { ScoutInbox } from './services/scouting-inbox.js';
@@ -272,6 +281,12 @@ async function initializeBetrLines() {
 // Content script sends LINES_CAPTURED messages with scraped fighter data
 
 chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
+  if (request.type === 'SHADOW_ENGINE_SS') {
+    if (sender.id !== chrome.runtime.id || sender.url?.split(/[?#]/)[0] !== chrome.runtime.getURL('analyzer.html') ||
+        !Array.isArray(request.reads)) { sendResponse({ saved: 0 }); return; }
+    void queueShadowSs.recordEngine(request.reads).then(saved => sendResponse({ saved }));
+    return true;
+  }
   console.log(`[UFC BG] Message received from ${sender.url?.substring(0, 80) || 'unknown'}: type=${request.type}`);
   
   // 730 — a Card week step finished on a run the phone or autopilot started: send
@@ -867,6 +882,18 @@ function outcomeRows(f: { res: string; method: string; round: number; roundRead?
   return [['WIN', win], ['MTH', methodCode(f.method)], ['RND', rnd > 0 ? rnd : NaN]];
 }
 
+// The two existing readers can finish at the same time. Serialize the scorecard
+// writes so a final page and a first forecast cannot overwrite one another.
+let _estimateScoreWrite = Promise.resolve();
+function updateEstimateScore(apply: (store: FnEstimateStore) => boolean): Promise<void> {
+  _estimateScoreWrite = _estimateScoreWrite.then(async () => {
+    const raw = await chrome.storage.local.get([FN_ESTIMATE_SCORE_KEY]);
+    const store = fnEstimateStore(raw[FN_ESTIMATE_SCORE_KEY]);
+    if (apply(store)) await chrome.storage.local.set({ [FN_ESTIMATE_SCORE_KEY]: store });
+  }).catch(e => { console.warn('[Fight Night] estimate scorecard could not save:', e); });
+  return _estimateScoreWrite;
+}
+
 async function fetchFightDetails(url: string): Promise<Array<{
   name: string; won: boolean; res: string; ss: number; ssR1: number; totalStr: number; td: number;
   kd: number; rev: number; sub: number; ctrlSecs: number; method: string; round: number; roundRead?: number;
@@ -965,6 +992,10 @@ async function fetchFightDetails(url: string): Promise<Array<{
     // by grading as soon as the event page flagged the bout. services/fight-page.ts
     // decides: both results, the method, and real Totals (not all zero attempts).
     const final = fightPageFinal(html);
+    if (final) {
+      const at = Date.now();
+      await updateEstimateScore(s => settleEstimateFight(s, url, html, at));
+    }
 
     const result = [];
     // cols: [fighter-link, KD, Sig.Str "X of Y", Sig.Str%, Total "X of Y", TD "X of Y", TD%, Sub, Rev, Ctrl]
@@ -4805,26 +4836,27 @@ async function refreshDKMethodOfVictoryFromApi(reason: string): Promise<number> 
 const DK_ROUND_MOV_URL =
   'https://sportsbook-nash.draftkings.com/api/sportscontent/dkusoh/v1/leagues/9034/categories/558/subcategories/5735';
 
-async function refreshDKRoundMethodFromApi(reason: string): Promise<number> {
+async function refreshDKRoundMethodFromApi(reason: string): Promise<DkFinishCapture | null> {
   try {
     const res = await fetch(DK_ROUND_MOV_URL, { signal: AbortSignal.timeout(15000), headers: { accept: 'application/json' } });
-    if (!res.ok) { console.warn(`[UFC Odds] DK round and method HTTP ${res.status} (${reason})`); return 0; }
+    if (!res.ok) { console.warn(`[UFC Odds] DK round and method HTTP ${res.status} (${reason})`); return null; }
     const data: any = await res.json();
     const selections = Array.isArray(data?.selections) ? data.selections : [];
-    if (!selections.length) { console.warn(`[UFC Odds] DK round and method empty payload (${reason})`); return 0; }
+    if (!selections.length) { console.warn(`[UFC Odds] DK round and method empty payload (${reason})`); return null; }
+    const capturedAt = Date.now();
     const americanOf = (sel: any): number => {
       const raw = String(sel?.displayOdds?.american ?? '').trim();
       const neg = raw.charCodeAt(0) === 0x2212 || raw.charCodeAt(0) === 0x2d;
       const digits = raw.replace(/[^0-9]/g, '');
       return digits ? (neg ? -parseInt(digits, 10) : parseInt(digits, 10)) : NaN;
     };
-    type Row = { ko: Array<number | null>; sub: Array<number | null>; dist: number | null };
-    const byMarket: Record<string, { fighters: Record<string, Row>; dist: number | null }> = {};
+    type Row = DkFinishRow & { dist: number | null };
+    const byMarket: Record<string, DkFinishCapture['markets'][number]> = Object.create(null);
     for (const sel of selections) {
       const mk = String(sel?.marketId ?? '');
       const american = americanOf(sel);
       if (!mk || !Number.isFinite(american)) continue;
-      const g = (byMarket[mk] ??= { fighters: {}, dist: null });
+      const g = (byMarket[mk] ??= { fighters: Object.create(null), dist: null });
       const label = String(sel?.label ?? '');
       if (sel?.outcomeType === 'Tie' || /go the distance/i.test(label)) { g.dist = american; continue; }
       const m = label.match(/^(.*?)\s+to win by\s+(ko|tko|sub)[^]*?\bround\s+(\d)/i);
@@ -4832,7 +4864,7 @@ async function refreshDKRoundMethodFromApi(reason: string): Promise<number> {
       const who = normalizeOddsName(sel?.participants?.[0]?.name ?? m[1]);
       const round = parseInt(m[3], 10);
       if (!who || !(round >= 1 && round <= 5)) continue;
-      const row = (g.fighters[who] ??= { ko: [], sub: [], dist: null });
+      const row = (g.fighters[who] ??= { ko: [], sub: [] });
       (/^sub/i.test(m[2]) ? row.sub : row.ko)[round - 1] = american;
     }
     const out: Record<string, Row> = {};
@@ -4847,15 +4879,51 @@ async function refreshDKRoundMethodFromApi(reason: string): Promise<number> {
     if (n >= 2) {
       await chrome.storage.local.set({ fight_round_mov_dk_v1: out });
       console.log(`[UFC Odds] DK round and method: ${n} fighters (${reason})`);
-      return n;
+      // The export keeps both prices from the same DK market and can date an
+      // unchanged successful fetch. No new odds cache or sync payload is needed.
+      return { capturedAt, markets: Object.values(byMarket) };
     }
     console.warn(`[UFC Odds] DK round and method parsed ${n} fighters — structure changed? (${reason})`);
-    return 0;
+    return null;
   } catch (e) {
     console.warn(`[UFC Odds] DK round and method fetch failed (${reason}):`, e);
-    return 0;
+    return null;
   }
 }
+
+const savePrefightAfterRefresh = makePrefightSaver({
+  read: keys => chrome.storage.local.get(keys),
+  keys: () => chrome.storage.local.getKeys?.() ?? Promise.resolve([]),
+  priorDownload: async id => (await chrome.downloads.search({ id })).some(
+    item => item.state === 'in_progress' || (item.state === 'complete' && item.exists)),
+  download: async (filename, snapshot) => {
+    const url = 'data:application/json;charset=utf-8,' + encodeURIComponent(JSON.stringify(snapshot, null, 2));
+    const id = await chrome.downloads.download({ url, filename, conflictAction: 'overwrite', saveAs: false });
+    const [item] = await chrome.downloads.search({ id });
+    if (!item || item.state === 'interrupted') throw new Error('Chrome did not save the snapshot');
+    const { bouts, sameBookSS, draftKings } = snapshot.coverage;
+    const notify = () => notifyAnalyzerTabs({
+      type: 'PREFIGHT_SNAPSHOT_SAVED',
+      stage: snapshot.stage, bouts, sameBookSS, draftKings,
+    });
+    if (item.state === 'complete') notify();
+    else {
+      const done = (change: chrome.downloads.DownloadDelta) => {
+        if (change.id !== id || !change.state?.current || change.state.current === 'in_progress') return;
+        chrome.downloads.onChanged.removeListener(done);
+        if (change.state.current === 'complete') notify();
+      };
+      chrome.downloads.onChanged.addListener(done);
+      // The data URL can finish between search and registering the listener.
+      const [latest] = await chrome.downloads.search({ id });
+      if (latest && latest.state !== 'in_progress' && chrome.downloads.onChanged.hasListener(done)) {
+        done({ id, state: { current: latest.state } });
+      }
+    }
+    return id;
+  },
+  remember: receipts => chrome.storage.local.set({ [PREFIGHT_RECEIPTS_KEY]: receipts }),
+});
 
 // DK "Fight to Go the Distance" market (category 556 / subcategory 17644 — stable
 // market-type IDs, event-agnostic). Yes = decision (goes the distance), No = finish.
@@ -5128,6 +5196,7 @@ async function autoScrapeAllPlatforms(): Promise<any> {
   const results: Record<string, number> = {};
   const attempts: Record<string, { method: 'api' | 'tab' | 'skip'; url: string; count: number }[]> = {};
   let expectedUnderdogFighters = 20;
+  let snapshotCard: UpcomingCardCache | null = null;
 
   try {
     // Betr is now auto-fetched like the other books. It needs no browser tab (pure
@@ -5141,6 +5210,7 @@ async function autoScrapeAllPlatforms(): Promise<any> {
     try {
       const card = await fetchUpcomingUFCCard();
       if (card?.fighters?.length) {
+        snapshotCard = card;
         expectedUnderdogFighters = Math.max(12, card.fighters.length * 2);
       }
     } catch {
@@ -5728,11 +5798,14 @@ async function autoScrapeAllPlatforms(): Promise<any> {
     await refreshDKRoundStartFromApi('auto-scrape');
     await refreshDKDistanceFromApi('auto-scrape');
     await refreshDKMethodOfVictoryFromApi('auto-scrape');
-    await refreshDKRoundMethodFromApi('auto-scrape');
+    const dkRoundMethod = await refreshDKRoundMethodFromApi('auto-scrape');
+    const snapshot = snapshotCard && savePrefightAfterRefresh(snapshotCard, dkRoundMethod, autoScrapeStart)
+      .catch(e => console.warn('[UFC Snapshot] Local download failed:', e));
     await refreshDKTimeOfFinishFromApi('auto-scrape');
     // DK bet-handle fetch is manual-only (Auto-Fetch button) to avoid tab spam
     // GLOW-UP 611: every book is fresh now, so compare with the last fetch.
     await runLineWatch();
+    await snapshot;
   }
 
   return { status: 'done', results, attempts };
@@ -5788,6 +5861,41 @@ async function alertPhoneForFightNight(fn: FightNightState): Promise<void> {
 // services/line-watch.ts; the result lives in line_watch_v1, which syncs to the
 // phone. Stops with the line refresh, 10 minutes before the first fight, because
 // from then on the books take lines down as each fight starts.
+let ctrlTrackerQueue = Promise.resolve();
+chrome.storage.onChanged.addListener((changes, area) => {
+  if (area !== 'local' || (!changes.lines_pick6 && !changes.prop_predictions_v1)) return;
+  const changed = changes.prop_predictions_v1;
+  const boards = (changed?.newValue ?? []) as PredictionEvent[];
+  const old = (changed?.oldValue ?? []) as PredictionEvent[];
+  const fresh = boards.filter(b=>!old.some(o=>o.event===b.event && o.generatedAt===b.generatedAt));
+  ctrlTrackerQueue = ctrlTrackerQueue.then(async () => {
+    const s = await chrome.storage.local.get([CTRL_TRACK,'upcoming_ufc_card','lines_pick6',LINE_WATCH_KEY,...(fresh.length?['line_history_archive_v1']:[])]);
+    const rows = (s[CTRL_TRACK] ?? {}) as Trials;
+    const now = Date.now();
+    let dirty = false;
+    // On clear or replacement the outgoing capture can be the earliest evidence.
+    for (const payload of [changes.lines_pick6?.oldValue,changes.lines_pick6?.newValue,s.lines_pick6]) {
+      if (payload) dirty = trackControl(rows,s.upcoming_ufc_card,payload,undefined,s[LINE_WATCH_KEY],now) || dirty;
+    }
+    const archive = s.line_history_archive_v1 as {cards?:Record<string,{label:string;series:Record<string,{p6?:unknown[]}>}>} | undefined;
+    for (const board of fresh) {
+      const seen = new Set<string>();
+      for (const c of Object.values(archive?.cards ?? {})) if (cardWeekKey(c.label)===cardWeekKey(board.event)) {
+        for (const [k,books] of Object.entries(c.series)) if (k.endsWith('|ctrl') && books.p6?.length) seen.add(fnNormName(k.slice(0,-5)));
+      }
+      dirty = trackControl(rows,s.upcoming_ufc_card,undefined,board,s[LINE_WATCH_KEY],now,seen) || dirty;
+    }
+    if (dirty) await chrome.storage.local.set({[CTRL_TRACK]:rows});
+  }).catch(err=>console.warn('[control opener tracker]',err));
+});
+
+const queueShadowSs = createShadowSsWatcher((card: UpcomingCardCache) => lineRefreshStopTs(card, parseEventDateMs(card.date)));
+chrome.storage.onChanged.addListener((changes, area) => {
+  if (area === 'local' && isShadowSsChange(changes)) void queueShadowSs(changes);
+});
+chrome.runtime.onStartup.addListener(() => void queueShadowSs());
+chrome.runtime.onInstalled.addListener(() => void queueShadowSs());
+
 async function runLineWatch(): Promise<void> {
   try {
     const raw = await chrome.storage.local.get([...LINE_WATCH_LINE_KEYS, 'upcoming_ufc_card', LINE_WATCH_KEY, USER_NAME_ALIASES_KEY]);
@@ -6274,7 +6382,6 @@ function schedulePostEventAlarm(card: UpcomingCardCache): void {
 // stops sooner once a fight on the card has graded. With no start time from any
 // book it stops at noon, the old midnight stop's safe side for US cards.
 const CARD_DAY_REFRESH_MIN = 30;
-const FIRST_BELL_LEAD_MS = 10 * 60 * 1000;
 const NO_BELL_STOP_MS = 12 * 60 * 60 * 1000;
 
 /** Fold one fetch's start times in and keep the upcoming card's first bell current. */
@@ -6328,7 +6435,7 @@ async function scheduleLineRefresh(card: UpcomingCardCache): Promise<void> {
   const existing = await new Promise<chrome.alarms.Alarm | undefined>((res) => chrome.alarms.get(LINE_REFRESH_ALARM, res));
   if (stopTs - now <= periodMin * 60 * 1000) {
     // The last fetch goes in just before the stop, not up to a whole period early.
-    const when = stopTs - 60 * 1000;
+    const when = stopTs - LAST_REFRESH_MARGIN_MS;
     if (when <= now + 30 * 1000) { chrome.alarms.clear(LINE_REFRESH_ALARM); return; }
     if (existing && existing.periodInMinutes == null && Math.abs(existing.scheduledTime - when) < 1000) return;
     chrome.alarms.create(LINE_REFRESH_ALARM, { when });
@@ -6460,6 +6567,8 @@ chrome.alarms.onAlarm.addListener((alarm) => {
 // only when a round changed, so a quiet tick doesn't trigger a phone sync.
 let _liveReadBusy = false;
 const _liveGradeTries = new Map<string, number>();
+const _estimateFinalTriedAt = new Map<string, number>();
+let _estimateFinalCard = 0;
 /** 658: true when a fight you hold a leg on just got its result on UFCStats (its
  *  page went final, or the event page lists it while its legs are ungraded), so
  *  the caller grades now rather than at the next 5-minute settle. */
@@ -6469,13 +6578,19 @@ async function readLiveRounds(): Promise<boolean> {
   _liveReadBusy = true;
   let fresh = false;
   try {
-    const raw = await chrome.storage.local.get([...FIGHT_NIGHT_KEYS, USER_NAME_ALIASES_KEY]);
+    const raw = await chrome.storage.local.get([...FIGHT_NIGHT_KEYS, USER_NAME_ALIASES_KEY, FN_ESTIMATE_SCORE_KEY]);
     try { applyUserNameAliases(raw[USER_NAME_ALIASES_KEY]); } catch { /* built-in map only */ }
     const st = buildFightNight(raw);
     const card = raw.upcoming_ufc_card as UpcomingCardCache | undefined;
     if (!st?.live || !card?.url || !/ufcstats\.com\/event-details\//i.test(card.url)) return false;
     const held = st.bouts.filter(b => !b.done && b.legs.some(l => l.outcome === 'pending')).map(b => [fnNormName(b.f1), fnNormName(b.f2)]);
-    if (!held.length) return false;
+    const estimateStore = fnEstimateStore(raw[FN_ESTIMATE_SCORE_KEY]);
+    const sameCardDate = card.date === st.date;
+    if (!held.length && !(sameCardDate && estimateNeedsFinal(estimateStore, st.ts))) return false;
+    if (_estimateFinalCard !== st.ts) {
+      _estimateFinalCard = st.ts;
+      _estimateFinalTriedAt.clear();
+    }
     const evHtml = await ufcstatsFetchText(card.url, { signal: AbortSignal.timeout(12000) });
     if (!evHtml) return false;
     const prev = raw[LIVE_ROUNDS_KEY] as LiveRoundsState | undefined;
@@ -6486,18 +6601,32 @@ async function readLiveRounds(): Promise<boolean> {
     // its legs are still ungraded: grade now. Twice per bout at most, so a leg that
     // can't grade (no archive row for it) doesn't turn every tick into a settle.
     const links = eventBoutLinks(evHtml);
+    if (sameCardDate) await updateEstimateScore(s => trackEstimateLines(s, st, links));
+    let estimateOnlyReads = 0;
     for (const x of links) {
       if (!x.done) continue;
       const [p, q] = x.names.map(fnNormName);
-      if (!held.some(([a, b]) => (a === p && b === q) || (a === q && b === p))) continue;
       const n = _liveGradeTries.get(x.url) || 0;
-      if (n >= 2) continue;
+      const needsGrade = n < 2 && held.some(([a, b]) => (a === p && b === q) || (a === q && b === p));
+      // Normal settlement may already have graded the leg. A tracked scorecard
+      // row still needs a verified final page to tell a miss from an exclusion.
+      if (!needsGrade) {
+        const now = Date.now();
+        if (!sameCardDate || estimateOnlyReads >= 2 || !estimateNeedsFinal(estimateStore, st.ts, x.url) ||
+            now - (_estimateFinalTriedAt.get(x.url) || 0) < 6 * 60_000) continue;
+        _estimateFinalTriedAt.set(x.url, now);
+        estimateOnlyReads++;
+      }
       // 665: the event page flags a bout before its fight page is final; grading
       // then wrote zeros. Only a final page counts (the 5-minute settle waits too).
       const page = await ufcstatsFetchText(x.url, { signal: AbortSignal.timeout(12000) }).catch(() => null);
       if (!page || !fightPageFinal(page)) { console.log(`[Live pace] ${x.names.join(' vs ')}: result flagged, fight page not final yet`); continue; }
-      _liveGradeTries.set(x.url, n + 1);
-      fresh = true;
+      const at = Date.now();
+      await updateEstimateScore(s => settleEstimateFight(s, x.url, page, at));
+      if (needsGrade) {
+        _liveGradeTries.set(x.url, n + 1);
+        fresh = true;
+      }
     }
     for (const l of links.filter(x => !x.done).slice(-2)) {
       const [a, b] = l.names.map(fnNormName);
@@ -6505,8 +6634,15 @@ async function readLiveRounds(): Promise<boolean> {
       const html = await ufcstatsFetchText(l.url, { signal: AbortSignal.timeout(12000) });
       const lb = html ? parseLiveRounds(html, l.url, Date.now()) : null;
       if (!lb) continue;
+      if (lb.final && html) await updateEstimateScore(s => settleEstimateFight(s, l.url, html, lb.at));
+      else if (sameCardDate && lb.rounds.some(side => side.length === 2)) await updateEstimateScore(s => freezeEstimateReads(s, st, lb));
       const was = bouts[l.url];
-      if (!was || was.final !== lb.final || JSON.stringify(was.rounds) !== JSON.stringify(lb.rounds)) { bouts[l.url] = lb; changed = true; }
+      const firstR2At = firstOfficialR2At(lb, was);
+      if (firstR2At !== undefined) lb.firstR2At = firstR2At;
+      if (!was || was.firstR2At !== lb.firstR2At || was.final !== lb.final || JSON.stringify(was.rounds) !== JSON.stringify(lb.rounds)) {
+        bouts[l.url] = lb;
+        changed = true;
+      }
       if (lb.final && !was?.final) fresh = true;
       console.log(`[Live pace] ${l.names.join(' vs ')}: ${lb.rounds[0].length} round(s) posted${lb.final ? ', final' : ''}`);
     }
@@ -7241,7 +7377,7 @@ async function recapPass(force = false): Promise<void> {
     const { finished } = pickCardWeekCards(raw['upcoming_ufc_card'], raw['last_completed_ufc_card']);
     if (!finished || Date.now() - finished.ts > 3 * 86_400_000) return;
     const prev = raw[RECAP_KEY] as { key?: string; sig?: string } | undefined;
-    const big = await chrome.storage.local.get(['prop_archive_v1', 'best_picks_snapshots_v1', 'ai_lean_snapshots_v1', SC_LEANS_KEY, BD_LEANS_KEY, 'shadow_calls_v1', 'best_picks_placed_v1', 'parlay_placed_v1']);
+    const big = await chrome.storage.local.get(['prop_archive_v1', 'best_picks_snapshots_v1', 'ai_lean_snapshots_v1', SC_LEANS_KEY, BD_LEANS_KEY, 'shadow_calls_v1', CHAL_READY_KEY, RULE_BOARD_KEY, 'best_picks_placed_v1', 'parlay_placed_v1']);
     const date = new Date(finished.ts).toISOString().slice(0, 10);
     const finishedDay = new Map([[finished.key, localDay(finished.ts)]]);
     const recap = buildRecap({
@@ -7250,7 +7386,7 @@ async function recapPass(force = false): Promise<void> {
       // 676: the board and the leans as they stood at the first bell, not a save made during the fights.
       boardSnaps: preCardSnaps(big['best_picks_snapshots_v1'], cardWeekKey, finishedDay),
       leanSnaps: preCardSnaps(big['ai_lean_snapshots_v1'], cardWeekKey, finishedDay),
-      scout: big[SC_LEANS_KEY], bd: big[BD_LEANS_KEY], shadow: big['shadow_calls_v1'],
+      scout: big[SC_LEANS_KEY], bd: big[BD_LEANS_KEY], shadow: big['shadow_calls_v1'], ready: big[CHAL_READY_KEY], rules: big[RULE_BOARD_KEY],
       placed: big['best_picks_placed_v1'], slips: big['parlay_placed_v1'],
     });
     if (!recap) return;

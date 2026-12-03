@@ -14,7 +14,7 @@ import { NAME_ALIASES, foldLetters } from '../config/index.js';
 import { cardWeekKey, cardEventName, cardDateMs } from './card-week.js';
 import type { StoredCard } from './card-week.js';
 import { outcomeKind, gradeOutcome, shownOutcomeLabel, mostProp, gradeMost, slipPayoutAfterVoids, type SgpGame } from './outcome-bets.js';
-import { LIVE_ROUNDS_KEY, liveRead } from './live-pace.js';
+import { LIVE_ROUNDS_KEY, liveRead, officialR2Receipt, ssFinalRangeAfterR2 } from './live-pace.js';
 import type { FnLive, LiveRoundsState } from './live-pace.js';
 import { cardFirstBell } from './card-start.js';
 import type { FightStarts } from './card-start.js';
@@ -55,6 +55,23 @@ export interface FnBout {
   eta?: number;
   /** 580e: UFCStats has posted rounds for it and it has no result yet. */
   onNow?: boolean;
+  /** Laptop receipt time in ms; null while waiting, absent if not applicable. */
+  r2Receipt?: number | null;
+}
+
+/** One range per fighter with a currently visible Round 2 SS estimate, not per line. */
+export function fnFinalSsRanges(bout: FnBout): Array<{ fighter: string; lo: number; hi: number }> {
+  if (bout.done || !bout.onNow || bout.rounds !== 3) return [];
+  const byFighter = new Map<string, { fighter: string; lo: number; hi: number }>();
+  for (const l of bout.legs) {
+    const lv = l.live;
+    if (l.stat !== 'ss' || l.outcome !== 'pending' || l.void || l.oppChanged || lv?.k !== 2 ||
+        lv.state !== 'live' || lv.pR2 == null || !Number.isFinite(lv.pR2) || lv.sofar == null) continue;
+    const key = fnNormName(l.fighter);
+    const bounds = ssFinalRangeAfterR2(lv.sofar);
+    if (key && bounds && !byFighter.has(key)) byFighter.set(key, { fighter: l.fighter, lo: bounds[0], hi: bounds[1] });
+  }
+  return [...byFighter.values()].sort((a, b) => a.fighter.localeCompare(b.fighter));
 }
 export interface FnSlip {
   id: string; book: string | null; bookLabel: string; n: number; hits: number; misses: number;
@@ -376,6 +393,11 @@ export function buildFightNight(raw: Record<string, unknown>, now = Date.now()):
       const lb = lbs.find(x => { const [p, q] = x.names.map(fnNormName); return (sameFighter(p, a) && sameFighter(q, c)) || (sameFighter(p, c) && sameFighter(q, a)); });
       if (!lb) return;
       if (lb.rounds[0].length) b.onNow = true;
+      if (b.onNow && b.rounds === 3 && b.legs.some(l => l.stat === 'ss' && l.outcome === 'pending' &&
+          !l.void && !l.oppChanged && l.line != null && l.line > 0 && l.line % 1 === 0.5)) {
+        const receipt = officialR2Receipt(lb, card.ts, now);
+        if (receipt !== undefined) b.r2Receipt = receipt;
+      }
       const p0 = fnNormName(lb.names[0]);
       for (const leg of b.legs) {
         if (leg.outcome !== 'pending') continue;

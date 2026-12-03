@@ -136,4 +136,51 @@ export declare function rtFieldGroup(field: string): 'lines' | 'him' | 'opp' | '
 /** One condition in words (659: a yes/no field reads as its yes or no wording). */
 export declare function condText(c: RtCond): string;
 export declare function ruleText(r: RtRule): string;
+/** Cards held back before the first card walk-forward grades. */
+export declare const RT_WF_WARMUP = 6;
+/** Numbers refit at most (the first ones in the rule). */
+export declare const RT_WF_MAX_FIELDS = 2;
+/** Phantom plays at the side's rate that a candidate cut's record is pulled toward, so a
+ *  tiny slice that happened to hit doesn't win the search. */
+export declare const RT_WF_PRIOR = 10;
+export interface RtTally {
+    hit: number;
+    miss: number;
+    push: number;
+}
+export interface RtWalkCard {
+    event: string;
+    date: string;
+    cuts: number[] | null;
+    wf: RtTally;
+    fixed: RtTally;
+    side: RtTally;
+}
+export interface RtWalk {
+    /** Indexes into the rule's conds of the numbers refit. */
+    fields: number[];
+    warmup: number;
+    /** Cards graded after the warm-up with a refit cut (the cards the three totals cover). */
+    cards: number;
+    /** Cards after the warm-up where no cut had RT_MIN plays on the cards before it: listed
+     *  in byCard (cuts null) but left out of every total. */
+    skipped: number;
+    /** The refit cuts, the typed cut and the side alone, on the same graded cards. */
+    wf: RtTally;
+    fixed: RtTally;
+    side: RtTally;
+    /** The cuts refit on every card so far: what the next card would use (null: none fits). */
+    latest: number[] | null;
+    /** The refit record against the side alone on the same cards (rtSideVerdict). */
+    verdict: RtSideVerdict;
+    gap: number;
+    byCard: RtWalkCard[];
+}
+/** Walk-forward record of a rule with a number in it; null when it has none to refit.
+ *  `obs` is the view the rule is run on (book and card filters already applied). */
+export declare function rtWalkForward(obs: RtObs[], r: RtRule, opts?: {
+    warmup?: number;
+    minPlays?: number;
+    prior?: number;
+}): RtWalk | null;
 //# sourceMappingURL=rule-test.d.ts.map

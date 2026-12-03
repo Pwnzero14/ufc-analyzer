@@ -10,10 +10,13 @@ import { BD_LINKS_KEY, BD_STATUS_KEY, BD_NOTES_KEY, BD_NOTES_FILE, BD_DOWNLOAD_D
 import { BD_LEANS_KEY, bdLeansWithLines, bdLockLeans, bdGradeLeans, bdGradeNeed, SC_LEANS_KEY, scoutLeansWithLines } from './services/breakdowns.js';
 import { TAPE_KEY, TAPE_URL, TAPE_REFRESH_MS, parseTapeIndex, isTapeCard } from './services/tape-index.js';
 import { SOS_KEY, SOS_LIST_URL, SOS_RANKINGS_URL, SOS_MAX_RANKINGS, SOS_REFRESH_MS, SOS_MAX_PROFILES, isSosStore, sosCardKey, sosSameName, sosPickEvent, readTapologySos } from './services/tapology-sos.js';
+import { CTRL_TRACK, trackControl } from './services/control-tracker.js';
+import { createShadowSsWatcher, isShadowSsChange } from './services/shadow-book-tracker.js';
 import { buildFightNight, FIGHT_NIGHT_KEYS, FIGHT_NIGHT_RECAP_KEY } from './services/fight-night.js';
+import { FN_ESTIMATE_SCORE_KEY, estimateNeedsFinal, fnEstimateStore, freezeEstimateReads, settleEstimateFight, trackEstimateLines } from './services/fight-night-estimate-score.js';
 import { methodCode } from './services/outcome-bets.js';
 import { fnNormName } from './services/fight-night.js';
-import { LIVE_ROUNDS_KEY, eventBoutLinks, parseLiveRounds } from './services/live-pace.js';
+import { LIVE_ROUNDS_KEY, eventBoutLinks, firstOfficialR2At, parseLiveRounds } from './services/live-pace.js';
 import { capturePage } from './services/card-night-capture.js';
 import { syncRoundTotalsArchive, watchRoundTotals } from './services/round-totals-archive.js';
 import { syncFightOddsArchive, watchFightOdds } from './services/fight-odds-archive.js';
@@ -22,6 +25,8 @@ import { FIGHT_STARTS_KEY, CARD_START_KEY, CARD_STARTED_KEY, startsFromUnderdog,
 import { CARD_WEEK_KEY, CARD_WEEK_AUTOPILOT_KEY, CARD_WEEK_AUTO_KEY, pickCardWeekCards, cardWeekStepsLeft, cardWeekKey } from './services/card-week.js';
 import { localDay, preCardSnaps } from './services/snap-cutoff.js';
 import { RECAP_KEY, RECAP_DIR, buildRecap, recapSig, recapMarkdown, recapFileBase } from './services/card-recap.js';
+import { CHAL_READY_KEY } from './services/challenger-ready.js';
+import { RULE_BOARD_KEY } from './services/rule-board.js';
 import { BRAIN_KEY, BRAIN_FILE, isBrainFeed } from './services/brain-feed.js';
 import { SCOUT_INBOX_KEY, SCOUT_INBOX_FILE, SCOUT_DONE_FILE, buildInbox, inboxSig } from './services/scouting-inbox.js';
 import { WEIGH_INS_KEY, WEIGH_INS_FROM_MS, WEIGH_INS_UNTIL_MS, WEIGH_INS_RETRY_MS, WEIGH_INS_DONE_RETRY_MS, WEIGH_INS_NEWS_URL, parseWeighIns, weighInUrls, findWeighInLink, buildWeighIns, sameCard } from './services/weigh-ins.js';
@@ -236,6 +241,15 @@ async function initializeBetrLines() {
 // ── INCOMING LINES FROM CONTENT SCRIPT ────────────────────────────────
 // Content script sends LINES_CAPTURED messages with scraped fighter data
 chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
+    if (request.type === 'SHADOW_ENGINE_SS') {
+        if (sender.id !== chrome.runtime.id || sender.url?.split(/[?#]/)[0] !== chrome.runtime.getURL('analyzer.html') ||
+            !Array.isArray(request.reads)) {
+            sendResponse({ saved: 0 });
+            return;
+        }
+        void queueShadowSs.recordEngine(request.reads).then(saved => sendResponse({ saved }));
+        return true;
+    }
     console.log(`[UFC BG] Message received from ${sender.url?.substring(0, 80) || 'unknown'}: type=${request.type}`);
     // 730 — a Card week step finished on a run the phone or autopilot started: send
     // the snapshot to the phone now (at most every 2 minutes) instead of at the next
@@ -874,6 +888,18 @@ function outcomeRows(f) {
     const rnd = f.roundRead ?? f.round;
     return [['WIN', win], ['MTH', methodCode(f.method)], ['RND', rnd > 0 ? rnd : NaN]];
 }
+// The two existing readers can finish at the same time. Serialize the scorecard
+// writes so a final page and a first forecast cannot overwrite one another.
+let _estimateScoreWrite = Promise.resolve();
+function updateEstimateScore(apply) {
+    _estimateScoreWrite = _estimateScoreWrite.then(async () => {
+        const raw = await chrome.storage.local.get([FN_ESTIMATE_SCORE_KEY]);
+        const store = fnEstimateStore(raw[FN_ESTIMATE_SCORE_KEY]);
+        if (apply(store))
+            await chrome.storage.local.set({ [FN_ESTIMATE_SCORE_KEY]: store });
+    }).catch(e => { console.warn('[Fight Night] estimate scorecard could not save:', e); });
+    return _estimateScoreWrite;
+}
 async function fetchFightDetails(url) {
     try {
         const html = await ufcstatsFetchText(url, { signal: AbortSignal.timeout(12000) });
@@ -962,6 +988,10 @@ async function fetchFightDetails(url) {
         // by grading as soon as the event page flagged the bout. services/fight-page.ts
         // decides: both results, the method, and real Totals (not all zero attempts).
         const final = fightPageFinal(html);
+        if (final) {
+            const at = Date.now();
+            await updateEstimateScore(s => settleEstimateFight(s, url, html, at));
+        }
         const result = [];
         // cols: [fighter-link, KD, Sig.Str "X of Y", Sig.Str%, Total "X of Y", TD "X of Y", TD%, Sub, Rev, Ctrl]
         for (let i = 0; i < 2; i++) {
@@ -6000,6 +6030,46 @@ async function alertPhoneForFightNight(fn) {
 // services/line-watch.ts; the result lives in line_watch_v1, which syncs to the
 // phone. Stops with the line refresh, 10 minutes before the first fight, because
 // from then on the books take lines down as each fight starts.
+let ctrlTrackerQueue = Promise.resolve();
+chrome.storage.onChanged.addListener((changes, area) => {
+    if (area !== 'local' || (!changes.lines_pick6 && !changes.prop_predictions_v1))
+        return;
+    const changed = changes.prop_predictions_v1;
+    const boards = (changed?.newValue ?? []);
+    const old = (changed?.oldValue ?? []);
+    const fresh = boards.filter(b => !old.some(o => o.event === b.event && o.generatedAt === b.generatedAt));
+    ctrlTrackerQueue = ctrlTrackerQueue.then(async () => {
+        const s = await chrome.storage.local.get([CTRL_TRACK, 'upcoming_ufc_card', 'lines_pick6', LINE_WATCH_KEY, ...(fresh.length ? ['line_history_archive_v1'] : [])]);
+        const rows = (s[CTRL_TRACK] ?? {});
+        const now = Date.now();
+        let dirty = false;
+        // On clear or replacement the outgoing capture can be the earliest evidence.
+        for (const payload of [changes.lines_pick6?.oldValue, changes.lines_pick6?.newValue, s.lines_pick6]) {
+            if (payload)
+                dirty = trackControl(rows, s.upcoming_ufc_card, payload, undefined, s[LINE_WATCH_KEY], now) || dirty;
+        }
+        const archive = s.line_history_archive_v1;
+        for (const board of fresh) {
+            const seen = new Set();
+            for (const c of Object.values(archive?.cards ?? {}))
+                if (cardWeekKey(c.label) === cardWeekKey(board.event)) {
+                    for (const [k, books] of Object.entries(c.series))
+                        if (k.endsWith('|ctrl') && books.p6?.length)
+                            seen.add(fnNormName(k.slice(0, -5)));
+                }
+            dirty = trackControl(rows, s.upcoming_ufc_card, undefined, board, s[LINE_WATCH_KEY], now, seen) || dirty;
+        }
+        if (dirty)
+            await chrome.storage.local.set({ [CTRL_TRACK]: rows });
+    }).catch(err => console.warn('[control opener tracker]', err));
+});
+const queueShadowSs = createShadowSsWatcher((card) => lineRefreshStopTs(card, parseEventDateMs(card.date)));
+chrome.storage.onChanged.addListener((changes, area) => {
+    if (area === 'local' && isShadowSsChange(changes))
+        void queueShadowSs(changes);
+});
+chrome.runtime.onStartup.addListener(() => void queueShadowSs());
+chrome.runtime.onInstalled.addListener(() => void queueShadowSs());
 async function runLineWatch() {
     try {
         const raw = await chrome.storage.local.get([...LINE_WATCH_LINE_KEYS, 'upcoming_ufc_card', LINE_WATCH_KEY, USER_NAME_ALIASES_KEY]);
@@ -6696,6 +6766,8 @@ chrome.alarms.onAlarm.addListener((alarm) => {
 // only when a round changed, so a quiet tick doesn't trigger a phone sync.
 let _liveReadBusy = false;
 const _liveGradeTries = new Map();
+const _estimateFinalTriedAt = new Map();
+let _estimateFinalCard = 0;
 /** 658: true when a fight you hold a leg on just got its result on UFCStats (its
  *  page went final, or the event page lists it while its legs are ungraded), so
  *  the caller grades now rather than at the next 5-minute settle. */
@@ -6706,7 +6778,7 @@ async function readLiveRounds() {
     _liveReadBusy = true;
     let fresh = false;
     try {
-        const raw = await chrome.storage.local.get([...FIGHT_NIGHT_KEYS, USER_NAME_ALIASES_KEY]);
+        const raw = await chrome.storage.local.get([...FIGHT_NIGHT_KEYS, USER_NAME_ALIASES_KEY, FN_ESTIMATE_SCORE_KEY]);
         try {
             applyUserNameAliases(raw[USER_NAME_ALIASES_KEY]);
         }
@@ -6716,8 +6788,14 @@ async function readLiveRounds() {
         if (!st?.live || !card?.url || !/ufcstats\.com\/event-details\//i.test(card.url))
             return false;
         const held = st.bouts.filter(b => !b.done && b.legs.some(l => l.outcome === 'pending')).map(b => [fnNormName(b.f1), fnNormName(b.f2)]);
-        if (!held.length)
+        const estimateStore = fnEstimateStore(raw[FN_ESTIMATE_SCORE_KEY]);
+        const sameCardDate = card.date === st.date;
+        if (!held.length && !(sameCardDate && estimateNeedsFinal(estimateStore, st.ts)))
             return false;
+        if (_estimateFinalCard !== st.ts) {
+            _estimateFinalCard = st.ts;
+            _estimateFinalTriedAt.clear();
+        }
         const evHtml = await ufcstatsFetchText(card.url, { signal: AbortSignal.timeout(12000) });
         if (!evHtml)
             return false;
@@ -6729,15 +6807,25 @@ async function readLiveRounds() {
         // its legs are still ungraded: grade now. Twice per bout at most, so a leg that
         // can't grade (no archive row for it) doesn't turn every tick into a settle.
         const links = eventBoutLinks(evHtml);
+        if (sameCardDate)
+            await updateEstimateScore(s => trackEstimateLines(s, st, links));
+        let estimateOnlyReads = 0;
         for (const x of links) {
             if (!x.done)
                 continue;
             const [p, q] = x.names.map(fnNormName);
-            if (!held.some(([a, b]) => (a === p && b === q) || (a === q && b === p)))
-                continue;
             const n = _liveGradeTries.get(x.url) || 0;
-            if (n >= 2)
-                continue;
+            const needsGrade = n < 2 && held.some(([a, b]) => (a === p && b === q) || (a === q && b === p));
+            // Normal settlement may already have graded the leg. A tracked scorecard
+            // row still needs a verified final page to tell a miss from an exclusion.
+            if (!needsGrade) {
+                const now = Date.now();
+                if (!sameCardDate || estimateOnlyReads >= 2 || !estimateNeedsFinal(estimateStore, st.ts, x.url) ||
+                    now - (_estimateFinalTriedAt.get(x.url) || 0) < 6 * 60000)
+                    continue;
+                _estimateFinalTriedAt.set(x.url, now);
+                estimateOnlyReads++;
+            }
             // 665: the event page flags a bout before its fight page is final; grading
             // then wrote zeros. Only a final page counts (the 5-minute settle waits too).
             const page = await ufcstatsFetchText(x.url, { signal: AbortSignal.timeout(12000) }).catch(() => null);
@@ -6745,8 +6833,12 @@ async function readLiveRounds() {
                 console.log(`[Live pace] ${x.names.join(' vs ')}: result flagged, fight page not final yet`);
                 continue;
             }
-            _liveGradeTries.set(x.url, n + 1);
-            fresh = true;
+            const at = Date.now();
+            await updateEstimateScore(s => settleEstimateFight(s, x.url, page, at));
+            if (needsGrade) {
+                _liveGradeTries.set(x.url, n + 1);
+                fresh = true;
+            }
         }
         for (const l of links.filter(x => !x.done).slice(-2)) {
             const [a, b] = l.names.map(fnNormName);
@@ -6756,8 +6848,15 @@ async function readLiveRounds() {
             const lb = html ? parseLiveRounds(html, l.url, Date.now()) : null;
             if (!lb)
                 continue;
+            if (lb.final && html)
+                await updateEstimateScore(s => settleEstimateFight(s, l.url, html, lb.at));
+            else if (sameCardDate && lb.rounds.some(side => side.length === 2))
+                await updateEstimateScore(s => freezeEstimateReads(s, st, lb));
             const was = bouts[l.url];
-            if (!was || was.final !== lb.final || JSON.stringify(was.rounds) !== JSON.stringify(lb.rounds)) {
+            const firstR2At = firstOfficialR2At(lb, was);
+            if (firstR2At !== undefined)
+                lb.firstR2At = firstR2At;
+            if (!was || was.firstR2At !== lb.firstR2At || was.final !== lb.final || JSON.stringify(was.rounds) !== JSON.stringify(lb.rounds)) {
                 bouts[l.url] = lb;
                 changed = true;
             }
@@ -7665,7 +7764,7 @@ async function recapPass(force = false) {
         if (!finished || Date.now() - finished.ts > 3 * 86400000)
             return;
         const prev = raw[RECAP_KEY];
-        const big = await chrome.storage.local.get(['prop_archive_v1', 'best_picks_snapshots_v1', 'ai_lean_snapshots_v1', SC_LEANS_KEY, BD_LEANS_KEY, 'shadow_calls_v1', 'best_picks_placed_v1', 'parlay_placed_v1']);
+        const big = await chrome.storage.local.get(['prop_archive_v1', 'best_picks_snapshots_v1', 'ai_lean_snapshots_v1', SC_LEANS_KEY, BD_LEANS_KEY, 'shadow_calls_v1', CHAL_READY_KEY, RULE_BOARD_KEY, 'best_picks_placed_v1', 'parlay_placed_v1']);
         const date = new Date(finished.ts).toISOString().slice(0, 10);
         const finishedDay = new Map([[finished.key, localDay(finished.ts)]]);
         const recap = buildRecap({
@@ -7674,7 +7773,7 @@ async function recapPass(force = false) {
             // 676: the board and the leans as they stood at the first bell, not a save made during the fights.
             boardSnaps: preCardSnaps(big['best_picks_snapshots_v1'], cardWeekKey, finishedDay),
             leanSnaps: preCardSnaps(big['ai_lean_snapshots_v1'], cardWeekKey, finishedDay),
-            scout: big[SC_LEANS_KEY], bd: big[BD_LEANS_KEY], shadow: big['shadow_calls_v1'],
+            scout: big[SC_LEANS_KEY], bd: big[BD_LEANS_KEY], shadow: big['shadow_calls_v1'], ready: big[CHAL_READY_KEY], rules: big[RULE_BOARD_KEY],
             placed: big['best_picks_placed_v1'], slips: big['parlay_placed_v1'],
         });
         if (!recap)

@@ -75,6 +75,9 @@ export interface AllLines {
 
 // ── FIGHT HISTORY ─────────────────────────────────────────────────────────
 export interface FightResult {
+  scheduledRounds?: import('../analyzer/fight-length-lens.js').HistoricalRounds | null;
+  technicalDecision?: boolean;
+  splits?: import('../analyzer/round-clear.js').RoundHistory['splits'];
   opp: string;
   fp?: number | null;
   fp_p6?: number | null;
@@ -87,6 +90,7 @@ export interface FightResult {
   ctrlSecs?: number | null;
   timeSecs?: number | null;
   td?: number | null;
+  tdAtt?: number | null; // 1018: takedowns attempted (UFCStats "X of Y")
   kd?: number | null;
   rev?: number | null;
   sub?: number | null; // submission attempts (PrizePicks scoring: 4pts each)
@@ -99,6 +103,7 @@ export interface FightResult {
 }
 
 export interface FightStats {
+  splits?: import('../analyzer/round-clear.js').RoundHistory['splits'];
   sigStr?: number | null;
   sigStrR1?: number | null;
   sigStrBody?: number | null;
@@ -107,6 +112,7 @@ export interface FightStats {
   ctrlSecs?: number | null;
   kd?: number | null;
   td?: number | null;
+  tdAtt?: number | null;
   rev?: number | null;
   sub?: number | null;
 }
@@ -137,6 +143,9 @@ export interface Streak {
 }
 
 export interface OppFightResult {
+  /** Original bout for history research; not the opponent's upcoming schedule. */
+  ssLengthSource?: Pick<FightResult, 'date' | 'sigStr' | 'round' | 'timeSecs' | 'method' | 'scheduledRounds' | 'technicalDecision'>;
+  splits?: import('../analyzer/round-clear.js').RoundHistory['splits'];
   opp: string | null;
   fp: number | null;
   sigStr: number | null;
@@ -145,6 +154,7 @@ export interface OppFightResult {
   sigStrLeg?: number | null;
   totStr: number | null;
   td: number | null;
+  tdAtt?: number | null; // 1018: takedowns the opponent attempted
   kd: number | null;
   sub?: number | null;
   ctrlSecs: number | null;
@@ -439,6 +449,8 @@ export interface PropPrediction {
   modelVersion?: number; // missing on rows predating version stamping (≙ v1)
   weightClass?: WeightClass;
   ss: StatPrediction;
+  /** Prep research only, saved with this exact SS estimate. Never used to price or pick. */
+  ssInfluence?: import('../services/prep-ss-influence.js').PrepSsInfluence;
   td: StatPrediction;
   fantasy: StatPrediction;
   /** MODEL v42. Optional: predictions generated before v42 have no R1 SS. */
@@ -453,6 +465,8 @@ export interface PropPrediction {
   /** 720 — Time Machine line model projections for props the predictor has no number
    *  for: Pick6 Control minutes and PrizePicks FP. Raw model output, no calibration. */
   ctrl?: number | null;
+  /** Research only: evidence-checked control opener in minutes, separate from the raw model. */
+  ctrlOpener?: import('../services/control-opener.js').ControlOpener | null;
   ppFp?: number | null;
 }
 

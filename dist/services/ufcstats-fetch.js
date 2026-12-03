@@ -70,7 +70,7 @@ async function solvePow(html, originUrl) {
         if (hex.slice(0, prefixLen) !== targetPrefix)
             continue;
         try {
-            const base = new URL(originUrl).origin;
+            const base = new URL(ufcstatsRequestUrl(originUrl)).origin;
             const res = await fetch(base + '/__c', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
@@ -91,7 +91,22 @@ async function ensureSession(html, originUrl) {
     }
     return _powInFlight;
 }
+// GLOW-UP 1017 — 11-28 UFCStats moved to https (http now redirects) and its pages
+// switched to relative links (href="/fighter-details/…"). The redirect hit a host the
+// extension had no permission for, and every parser looks for absolute
+// http://www.ufcstats.com/… links, so the whole card came back NO HISTORY. Fetch over
+// https, and put the page's links back in the old absolute http form so every parser,
+// cache key and URL pin keeps working unchanged.
+export function ufcstatsRequestUrl(url) {
+    return url.replace(/^http:\/\/(www\.)?ufcstats\.com\//i, 'https://www.ufcstats.com/');
+}
+export function normalizeUfcstatsHtml(html) {
+    return html
+        .replace(/(href|data-href|data-link|action)="\/(?!\/)/gi, '$1="http://www.ufcstats.com/')
+        .replace(/https?:\/\/(?:www\.)?ufcstats\.com\//gi, 'http://www.ufcstats.com/');
+}
 const MAX_ATTEMPTS = 4;
+const FETCH_TIMEOUT_MS = 15000;
 const MAX_CHALLENGE_SOLVES = 2;
 export async function ufcstatsFetchText(url, init) {
     await acquire();
@@ -107,7 +122,11 @@ export async function ufcstatsFetchText(url, init) {
                 // 729: event and fight pages change all card night; never take Chrome's
                 // cached copy of one (a stale page kept a just-finished fight ungraded).
                 const live = /\/(event|fight)-details\//i.test(url);
-                res = await fetch(url, { ...(live ? { cache: 'no-store' } : {}), ...(init || {}), credentials: 'include' });
+                // GLOW-UP 990 — a page that never answers used to hold its slot (one of
+                // 4) forever and stall every fetch queued behind it. Callers that pass
+                // their own signal keep it; everyone else gets 15s per attempt.
+                const signal = init?.signal ?? AbortSignal.timeout(FETCH_TIMEOUT_MS);
+                res = await fetch(ufcstatsRequestUrl(url), { ...(live ? { cache: 'no-store' } : {}), ...(init || {}), signal, credentials: 'include' });
             }
             catch {
                 continue; // network blip — back off and retry
@@ -122,8 +141,15 @@ export async function ufcstatsFetchText(url, init) {
             // Genuine miss (404, 403 block, …) — retrying won't help.
             if (!res.ok)
                 return null;
-            const text = await res.text();
+            let text;
+            try {
+                text = await res.text();
+            }
+            catch {
+                continue;
+            } // body timed out mid-read
             if (!isChallengeHtml(text)) {
+                text = normalizeUfcstatsHtml(text);
                 void capturePage(url, text); // 594: card-night copy (no-op outside a card's window)
                 return text;
             }

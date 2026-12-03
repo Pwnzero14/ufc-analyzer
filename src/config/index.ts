@@ -1060,7 +1060,30 @@ export const FP_LEAGUE_MEAN_PP = 50.8;
 //   95 — the v93 role swing also calls the round 1 SS over (pass 827): same spot, a round 1
 //      under or no-lean becomes an over. Rule id v95-r1, with a switch. Numbers in
 //      analyzer.ts inside calcSSR1Lean.
-export const MODEL_VERSION = 98;
+//   98 — the FP style call on high lines (Abdi's hint and yes, 11-26). On a high Pick6
+//      (79.5+), Underdog (89.99+) or Betr (95.5+) FP line for a -160 or shorter favourite,
+//      the FP over goes to a fighter who wrestles and finishes (1.95+ TD and 3:48+ control
+//      per 15 min over his last 8 fights, 60%+ of wins by finish: 32 of 41 over since
+//      April, 82% walk-forward) and the under to every other favourite (over 54 of 143).
+//      It re-sides an over or under only, runs after v89 and has the last word in its cell,
+//      and Best Picks lists its side. Rule ids v98-over and v98-under, each with a switch.
+//      Numbers in services/fp-style.ts; gate 7-2 of 9 on the 9 cards with per-stat leans.
+//   99 — rule switches for rules that fire rarely (idea 4 of 11-27, Abdi's "Do all 4"). A
+//      flip rule's switch judged it on its last 10 graded cards once they held 20 legs, so
+//      a rule firing under twice a card could never switch off. The window now counts
+//      further back, card by card, until it holds 20 legs (at most every card the rule
+//      has fired on). Same 50% off and 55% back-on marks. Numbers in
+//      services/rule-switch.ts; no rule had over 10 cards yet, so no lean moved (gate THIN).
+//  100 — closing-odds history for hyphenated names (his pick after the v99 merges, 11-27).
+//      The role swing reads (v93, v94, v95) look a fighter up in src/data/odds-history.ts,
+//      keyed by the UFCStats spelling; a book spelling with a hyphen or a space where
+//      UFCStats has the other (Waldo Cortes-Acosta, Kai Kara France) missed it, so those
+//      reads were silent for 14 of the 1,918 names in the prop archive. A name the key
+//      misses now matches on its letters alone. Numbers in services/odds-history-key.ts.
+//  101 — weekly TRUST refit on Prochazka vs. Stirling (study loop 11-26, shipped 12-03 after
+//      v98-v100 landed on feature). Parity worst gap 0.00002; model gate THIN (3 legs changed
+//      sides, 2-1). Numbers in the TRUST model file only.
+export const MODEL_VERSION = 101;
 
 /** GLOW-UP 649: a promoted source's pull on a lean's confidence (points). */
 export const PROMO_AGREE_CONF = 3;

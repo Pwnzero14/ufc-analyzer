@@ -278,4 +278,29 @@ export function sensesFightMap(name, oppName, cardMs) {
     const r1 = 1 / (1 + Math.exp(-(0.315 * (a.r1 - b.r1) + 0.312 * (b.or1 - a.or1))));
     return { ctrl, oppCtrl, open: 1 - ctrl - oppCtrl, tda, oppTda, r1, n: Math.min(HA.length, MAP_WINDOW), oppN: Math.min(HB.length, MAP_WINDOW) };
 }
+/** 1019: a fighter's own takedown attempts per UFC fight across the data file, for telling
+ *  opponents who really shoot from those who don't. Null when the data isn't loaded or the
+ *  fighter isn't in it (the file holds fighters active since 2024). */
+export function sensesTdShotsPerFight(name) {
+    if (!_data || !name)
+        return null;
+    const f = _data.fighters[sensesKey(name)];
+    if (!f?.f?.length)
+        return null;
+    return { perFight: f.f.reduce((a, x) => a + (x[7] || 0), 0) / f.f.length, n: f.f.length };
+}
+/** 1019: expected takedowns from attempts: his attempts a UFC fight times the share of
+ *  attempts the opponent has let through, pulled toward the UFC's 38% by 8 attempts. Both
+ *  need 3+ UFC fights in the data. The same read the TD attempts Challengers were tested on
+ *  (engine-diag/td-attempts-1019/t1.py). */
+export function sensesTdExpected(name, oppName) {
+    if (!_data || !oppName)
+        return null;
+    const me = _data.fighters[sensesKey(name)], op = _data.fighters[sensesKey(oppName)];
+    if (!me || !op || me.f.length < 3 || op.f.length < 3)
+        return null;
+    const shots = me.f.reduce((a, x) => a + x[7], 0) / me.f.length;
+    const through = (op.f.reduce((a, x) => a + x[8], 0) + 0.38 * 8) / (op.f.reduce((a, x) => a + x[9], 0) + 8);
+    return { shots, through, exp: shots * through };
+}
 //# sourceMappingURL=senses.js.map

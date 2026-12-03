@@ -112,4 +112,20 @@ export interface FightMap {
     oppN: number;
 }
 export declare function sensesFightMap(name: string, oppName: string | null | undefined, cardMs: number): FightMap | null;
+/** 1019: a fighter's own takedown attempts per UFC fight across the data file, for telling
+ *  opponents who really shoot from those who don't. Null when the data isn't loaded or the
+ *  fighter isn't in it (the file holds fighters active since 2024). */
+export declare function sensesTdShotsPerFight(name: string | null | undefined): {
+    perFight: number;
+    n: number;
+} | null;
+/** 1019: expected takedowns from attempts: his attempts a UFC fight times the share of
+ *  attempts the opponent has let through, pulled toward the UFC's 38% by 8 attempts. Both
+ *  need 3+ UFC fights in the data. The same read the TD attempts Challengers were tested on
+ *  (engine-diag/td-attempts-1019/t1.py). */
+export declare function sensesTdExpected(name: string, oppName: string | null | undefined): {
+    shots: number;
+    through: number;
+    exp: number;
+} | null;
 //# sourceMappingURL=senses.d.ts.map

@@ -19,8 +19,15 @@
 // More fields means more chance finds on the older cards, which is what the
 // held-out cards are for.
 //
+// 11-27 (his pick after the v99 merges): a survivor also has to stay ahead of the side
+// alone in the 🧪 Rule tester's walk-forward (rtWalkForward, #565): its numbers refit on
+// the cards before each card and graded on that card, next to every play of the side on
+// the same cards. The held-out split is one cut of the cards, and the same cut found the
+// rule, so it can flatter a rule; on 11-27 one of the six adopted TD unders went 53-23
+// (70%) walk-forward against 70% for the side on the same 22 cards.
+//
 // Pure: the analyzer hands in the observations (rule-test.ts).
-import { ruleMatches, ruleText, RT_FIELDS, RT_BOOL } from './rule-test.js';
+import { ruleMatches, ruleText, RT_FIELDS, RT_BOOL, RT_MIN, rtWalkForward } from './rule-test.js';
 export const MINE_STATS = ['fp', 'ss', 'td'];
 export const MINE_MIN_TRAIN = 40;
 export const MINE_MIN_TEST = 12;
@@ -184,4 +191,26 @@ export function mineRules(obs, maxKeep = 8) {
     }
     return out;
 }
+/** The rule's walk-forward record (the 🧪 Rule tester's, on every book's lines and every
+ *  card), or null when it has no number to refit. */
+export function minedWalk(obs, rule) {
+    const w = rtWalkForward(obs, rule);
+    if (!w)
+        return null;
+    return { cards: w.cards, wf: { hit: w.wf.hit, miss: w.wf.miss }, side: { hit: w.side.hit, miss: w.side.miss } };
+}
+/** Whole points the walk-forward is over the side alone, rounded like the edge column. */
+export function minedWalkEdge(w) {
+    return Math.round(rate(w.wf) * 100) - Math.round(rate(w.side) * 100);
+}
+export function minedWalkCall(w) {
+    if (!w)
+        return 'none';
+    if (w.wf.hit + w.wf.miss < RT_MIN)
+        return 'few';
+    return minedWalkEdge(w) > 0 ? 'ahead' : 'behind';
+}
+/** Can a survivor be adopted? Not when the walk-forward judges it and it isn't ahead.
+ *  With nothing to judge it on ('none', 'few') the held-out cards decide alone, as before. */
+export const minedAdoptable = (w) => minedWalkCall(w) !== 'behind';
 //# sourceMappingURL=rule-miner.js.map

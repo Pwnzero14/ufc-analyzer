@@ -1,4 +1,10 @@
+// HTML parsers for UFCStats fighter pages. Pure functions over raw HTML —
+// no DOM, no module state, no fetch. Splits the per-fighter detail page
+// into career stats, fight history rows, and per-fight detail tables for
+// both the focal fighter and their opponent.
+import { readRoundSplits } from './round-clear.js';
 import { parsePhysicals } from '../services/fighter-facts.js';
+import { fightLengthEvidence } from './fight-length-lens.js';
 export function parseCareerStats(html) {
     const stats = {};
     const li = (label) => {
@@ -81,9 +87,11 @@ export function parseFightHistoryLinks(html) {
 export function parseFightDetailStats(html, fighterName, fighterDetailUrl) {
     const clean = (s) => (s || '').replace(/<[^>]+>/g, '').replace(/&nbsp;/g, ' ').replace(/\s+/g, ' ').trim();
     const firstNum = (s) => { const m = (s || '').match(/(\d+)/); return m ? parseInt(m[1]) : null; };
+    const attemptsOf = (s) => { const m = (s || '').match(/(\d+)\s*of\s*(\d+)/i); return m ? parseInt(m[2]) : null; };
     let detailMethod = null;
     let detailRound = null;
     const methodM = html.match(/Method:\s*<\/i>\s*<i[^>]*>\s*([^<]+)/i);
+    const lengthEvidence = fightLengthEvidence(html, methodM?.[1] ?? '');
     if (methodM) {
         const raw = methodM[1].trim().toLowerCase();
         if (raw.includes('ko') || raw.includes('tko'))
@@ -136,18 +144,18 @@ export function parseFightDetailStats(html, fighterName, fighterDetailUrl) {
     const totalsTable = kdCtrlTables[0] || null;
     const perRoundTable = kdCtrlTables[1] || null;
     if (!totalsTable)
-        return { method: detailMethod, round: detailRound, timeSecs: detailTimeSecs };
+        return { method: detailMethod, round: detailRound, timeSecs: detailTimeSecs, ...lengthEvidence };
     const rows = [...totalsTable.matchAll(/<tr[^>]*>([\s\S]*?)<\/tr>/gi)];
     const dataRows = rows.filter(r => !r[1].includes('<th') && r[1].includes('<td'));
     if (dataRows.length === 0)
-        return { method: detailMethod, round: detailRound, timeSecs: detailTimeSecs };
+        return { method: detailMethod, round: detailRound, timeSecs: detailTimeSecs, ...lengthEvidence };
     const row = dataRows[0][1];
     const tds = [...row.matchAll(/<td[^>]*>([\s\S]*?)<\/td>/gi)].map(m => {
         const ps = [...m[1].matchAll(/<p[^>]*>([\s\S]*?)<\/p>/gi)].map(p => clean(p[1]));
         return ps;
     });
     if (tds.length === 0)
-        return { method: detailMethod, round: detailRound, timeSecs: detailTimeSecs };
+        return { method: detailMethod, round: detailRound, timeSecs: detailTimeSecs, ...lengthEvidence };
     let fIdx = 0;
     if (fighterDetailUrl) {
         const urlId = fighterDetailUrl.match(/fighter-details\/([a-f0-9]+)/i)?.[1];
@@ -170,6 +178,8 @@ export function parseFightDetailStats(html, fighterName, fighterDetailUrl) {
     const sigStr = firstNum(val(2));
     const totStr = firstNum(val(4));
     const td = firstNum(val(5));
+    // 1018: takedowns read "3 of 7"; the second number is the attempts.
+    const tdAtt = attemptsOf(val(5));
     const sub = firstNum(val(7));
     const rev = firstNum(val(8));
     let ctrlSecs = null;
@@ -214,11 +224,12 @@ export function parseFightDetailStats(html, fighterName, fighterDetailUrl) {
             break;
         }
     }
-    return { kd, sigStr, sigStrR1, sigStrBody, sigStrLeg, totStr, td, sub, rev, ctrlSecs, timeSecs: detailTimeSecs, method: detailMethod, round: detailRound };
+    return { splits: readRoundSplits(perRoundTable, fIdx), kd, sigStr, sigStrR1, sigStrBody, sigStrLeg, totStr, td, tdAtt, sub, rev, ctrlSecs, timeSecs: detailTimeSecs, method: detailMethod, round: detailRound, ...lengthEvidence };
 }
 export function parseFightDetailStatsOpponent(html, fighterName, fighterDetailUrl) {
     const clean = (s) => (s || '').replace(/<[^>]+>/g, '').replace(/&nbsp;/g, ' ').replace(/\s+/g, ' ').trim();
     const firstNum = (s) => { const m = (s || '').match(/(\d+)/); return m ? parseInt(m[1]) : null; };
+    const attemptsOf = (s) => { const m = (s || '').match(/(\d+)\s*of\s*(\d+)/i); return m ? parseInt(m[2]) : null; };
     const kdCtrlTables = [];
     for (const tableM of html.matchAll(/<table[^>]*>([\s\S]*?)<\/table>/gi)) {
         const tableHtml = tableM[1];
@@ -256,6 +267,8 @@ export function parseFightDetailStatsOpponent(html, fighterName, fighterDetailUr
                 fIdx = idx;
         }
     }
+    if (!fIdx && fighterName && tds[0]?.[1]?.toLowerCase() === fighterName.toLowerCase())
+        fIdx = 1;
     const oppIdx = fIdx === 0 ? 1 : 0;
     const td0Html = [...row.matchAll(/<td[^>]*>([\s\S]*?)<\/td>/gi)][0]?.[1] || '';
     const nameLinks = [...td0Html.matchAll(/href=(?:["']?)http[^"'\s>]*fighter-details\/[a-f0-9]+[^"'\s>]*[>\s]+([^<]+)/gi)];
@@ -265,6 +278,8 @@ export function parseFightDetailStatsOpponent(html, fighterName, fighterDetailUr
     const sigStr = firstNum(val(2));
     const totStr = firstNum(val(4));
     const td = firstNum(val(5));
+    // 1018: takedowns read "3 of 7"; the second number is the attempts.
+    const tdAtt = attemptsOf(val(5));
     const sub = firstNum(val(7));
     // 865: reversals too, or the opponent's FP misses 5 a reversal (Horiguchi 11-21: 71.5 vs 76.47).
     const rev = firstNum(val(8));
@@ -308,6 +323,6 @@ export function parseFightDetailStatsOpponent(html, fighterName, fighterDetailUr
             break;
         }
     }
-    return { oppName, kd, sigStr, sigStrR1, sigStrBody, sigStrLeg, totStr, td, sub, rev, ctrlSecs };
+    return { splits: readRoundSplits(perRoundTable, oppIdx), oppName, kd, sigStr, sigStrR1, sigStrBody, sigStrLeg, totStr, td, tdAtt, sub, rev, ctrlSecs };
 }
 //# sourceMappingURL=parsers.js.map

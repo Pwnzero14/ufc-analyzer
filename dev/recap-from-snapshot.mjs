@@ -72,7 +72,7 @@ const recap = buildRecap({
   archive: get('prop_archive_v1'), keyOf: cardWeekKey,
   boardSnaps: preCardSnaps(get('best_picks_snapshots_v1'), cardWeekKey, day),
   leanSnaps: preCardSnaps(get('ai_lean_snapshots_v1'), cardWeekKey, day),
-  scout: get('scout_leans_v1'), bd: get('breakdown_leans_v1'), shadow: get('shadow_calls_v1'),
+  scout: get('scout_leans_v1'), bd: get('breakdown_leans_v1'), shadow: get('shadow_calls_v1'), ready: get('challenger_ready_v1'), rules: get('rule_board_v1'),
   placed: get('best_picks_placed_v1'), slips: get('parlay_placed_v1'),
 });
 if (!recap) {

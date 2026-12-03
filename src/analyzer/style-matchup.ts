@@ -3,7 +3,13 @@
 // tier. All three return LeanReason[] arrays consumed by the lean engine.
 import type { FighterDB, FightResult } from '../types/index.js';
 
-export interface LeanReason { icon: 'pos' | 'neg' | 'neu'; text: string }
+export interface LeanReason {
+  icon: 'pos' | 'neg' | 'neu';
+  text: string;
+  /** The flip rule that added this reason when it flipped the lean (a ModelRuleId), so
+   *  the rule's live record can sit beside it. Display only; the text stays as it is. */
+  rule?: string;
+}
 
 export function styleMatchupEdge(styleA: string, styleB: string, dbA: FighterDB, dbB: FighterDB): { delta: number; edges: LeanReason[] } {
   const edges: LeanReason[] = [];

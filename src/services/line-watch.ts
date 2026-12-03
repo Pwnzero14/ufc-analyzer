@@ -101,6 +101,17 @@ export interface LwState {
   events: LwEvent[];     // oldest first, capped
 }
 
+/** Compare a posted control line only to the first capture at that same book and matchup. */
+export function ctrlBookMove(watch: LwState | null, card: string, fighter: string, opponent: string,
+  book: 'p6' | 'pp', posted: number): { from: number; seconds: number } | null {
+  if (!watch || !card || watch.card !== card || !fighter || !opponent) return null;
+  const k = watch.keys[`${fighter}|ctrl|${book}`];
+  if (!k || k.gone || k.miss || !lwSameFighter(fnNormName(k.opp), fnNormName(opponent)) ||
+      k.line !== posted || !Number.isFinite(k.open) || k.open <= 0) return null;
+  const seconds = Math.round(posted * 60) - Math.round(k.open * 60);
+  return seconds ? { from: k.open, seconds } : null;
+}
+
 const MAX_EVENTS = 200;
 const PRICED: Partial<Record<LwBook, 'american' | 'mult'>> = { dk: 'american', ud: 'mult' };
 const MISSES_TO_PULL: Partial<Record<LwBook, number>> = { p6: 2 };
@@ -220,7 +231,7 @@ function pricedVsSomeoneElse(side: CardSide, rawOpp: unknown): boolean {
 }
 
 /** Every posted line on the card, one per fighter|stat|book. */
-export function buildObservations(stored: Record<string, unknown>, card: LwCard): LwObs[] {
+export function buildObservations(stored: Record<string, unknown>, card: LwCard, options?: { includeLowSs?: boolean }): LwObs[] {
   const out = new Map<string, LwObs>();
   for (const key of LINE_WATCH_LINE_KEYS) {
     const b = BOOK_BY_KEY[key];
@@ -235,7 +246,8 @@ export function buildObservations(stored: Record<string, unknown>, card: LwCard)
         if (b === 'dk' && s === 'fp') continue;
         const raw = s === 'fp' ? (num(row[field]) ?? num(row.line)) : num(row[field]);
         if (raw == null) continue;
-        const [lo, hi] = PLAUSIBLE[s];
+        const [min, hi] = PLAUSIBLE[s];
+        const lo = s === 'ss' && options?.includeLowSs ? Number.EPSILON : min;
         if (raw < lo || raw > hi) continue;
         let over: number | null = null, under: number | null = null;
         if (priced === 'american' && po) { over = num(row[`${po}_over_odds`]); under = num(row[`${pu}_under_odds`]); }
@@ -341,7 +353,8 @@ export function stepLineWatch(prevRaw: unknown, obs: LwObs[], card: LwCard, now:
   // Lines posted this fetch.
   for (const [k, o] of present) {
     const st = state.keys[k];
-    if (!st) {
+    // A replacement opponent opens a new control market, not a move from the old fight.
+    if (!st || (o.s === 'ctrl' && (o.b === 'p6' || o.b === 'pp') && !lwSameFighter(fnNormName(st.opp), fnNormName(o.opp)))) {
       state.keys[k] = { f: o.f, name: o.name, opp: o.opp, s: o.s, b: o.b, line: o.line, over: o.over, under: o.under, open: o.line, seen: now, gone: 0, miss: 0, ref: o.line, pxO: o.over, pxU: o.under };
       continue;
     }
