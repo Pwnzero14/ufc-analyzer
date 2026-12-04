@@ -5,6 +5,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import phoneCss from './phone-css.cjs';
 
 const WEB = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(WEB, '..');
@@ -28,7 +29,11 @@ for (const f of ['icon16.png', 'icon48.png', 'icon128.png']) fs.copyFileSync(pat
 // 612: sw.js shows the phone's alerts; it has to sit at the site's root to cover every page.
 for (const f of ['phone-shim.js', 'phone.css', 'manifest.webmanifest', 'sw.js']) fs.copyFileSync(path.join(WEB, f), path.join(OUT, f));
 
-let html = fs.readFileSync(path.join(ROOT, 'analyzer.html'), 'utf8');
+// 1093: drop the laptop-only rules (html:not(.is-phone-web) …) from the page's
+// stylesheet. They never match on the phone, but they made the phone restyle the
+// whole page on every added element and inline style change (web/phone-css.cjs).
+const cssStats = { removedSelectors: 0, removedRules: 0 };
+let html = phoneCss.trimHtml(fs.readFileSync(path.join(ROOT, 'analyzer.html'), 'utf8'), cssStats);
 const head = [
   '<script src="phone-shim.js"></script>',
   '<link rel="manifest" href="manifest.webmanifest">',
@@ -44,4 +49,4 @@ html = html.replace('<head>', `<head>\n${head}`);
 // Last in the document so its rules win ties with the page's own sheets.
 html = html.replace(/<\/body>/i, '<link rel="stylesheet" href="phone.css">\n</body>');
 fs.writeFileSync(path.join(OUT, 'index.html'), html);
-console.log(`phone site built in ${path.relative(ROOT, OUT)}`);
+console.log(`phone site built in ${path.relative(ROOT, OUT)} (${cssStats.removedSelectors} laptop-only selectors left out)`);
