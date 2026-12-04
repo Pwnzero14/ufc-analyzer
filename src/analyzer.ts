@@ -134,7 +134,8 @@ import { ruleBoardSplit, ruleBoardToday, type RuleBoardSplit, type RuleBoardTota
 import type { VmLeg, VmModelLeg, VmCell, VmVerdict } from './services/vs-model.js';
 import type { WeighIns, WeighFighter } from './services/weigh-ins.js';
 import { lineBreakdownHtml } from './services/line-breakdown.js';
-import { cagesideSlip, handleCagesideClick } from './analyzer/cageside-slip.js';
+import { cagesideSlip, handleCagesideClick, bookInk } from './analyzer/cageside-slip.js';
+import { deckGaugeSvg } from './analyzer/deck-gauge.js';
 import { copySlipImage, type SlipImageGroup } from './analyzer/slip-image.js';
 if (document.documentElement.classList.contains('is-phone-web')) {
   document.addEventListener('click', handleCagesideClick);
@@ -21407,8 +21408,16 @@ function statCellHtml(stat: string, statLabel: string, fighter: string, book: st
       + ' From the settled archive row this leg was graded on.';
     return `<i class="bps-stat st-${stat} has-actual" title="${tip.replace(/"/g, '&quot;')}">${statLabel}<small class="bps-actual">${a}${unit}</small></i>`;
   }
-  const proj = live ? projectionForLeg(fighter, stat, book) : null;
-  if (proj == null) return `<i class="bps-stat st-${stat}">${statLabel}</i>`;
+  const pj = live ? legProjection(stat, statLabel, fighter, book, heldLine, dir) : null;
+  if (!pj) return `<i class="bps-stat st-${stat}">${statLabel}</i>`;
+  return `<i class="bps-stat st-${stat} has-proj" title="${pj.tip.replace(/"/g, '&quot;')}">${statLabel}<small class="bps-proj">${pj.shown}</small></i>`;
+}
+
+/** The model's projection for a live leg, as printed and with its tooltip.
+ *  Shared by the old leg cell and the ticket rows (GLOW-UP 1090), so both say the same. */
+function legProjection(stat: string, statLabel: string, fighter: string, book: string | null | undefined, heldLine: number | null | undefined, dir: string): { shown: string; tip: string } | null {
+  const proj = projectionForLeg(fighter, stat, book);
+  if (proj == null) return null;
   const shown = Number.isInteger(proj) ? String(proj) : proj.toFixed(1);
   // Which side of the user's line the model sits on, for the TOOLTIP only. The
   // cell prints the number and nothing else: colour would decide the reading
@@ -21420,7 +21429,7 @@ function statCellHtml(stat: string, statLabel: string, fighter: string, book: st
   const tip = `Model projection for ${prettyName(fighter)} ${statLabel}: ${shown}`
     + (side ? ` — ${side} the ${heldLine} you hold${agree === null ? '' : agree ? ', on your side of it' : ', against your side'}.` : '.')
     + ' From the Prop Line Predictor for this card; the same number the Predictions panel shows. Only SS, TD, R1 SS, FP, PrizePicks FP and Control carry one (the last two from the Time Machine line model).';
-  return `<i class="bps-stat st-${stat} has-proj" title="${tip.replace(/"/g, '&quot;')}">${statLabel}<small class="bps-proj">${shown}</small></i>`;
+  return { shown, tip };
 }
 
 function projectionForLeg(fighter: string, stat: string, book: string | null | undefined): number | null {
@@ -31241,7 +31250,7 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
         // which rewrites ONE stylesheet rule (the search's mechanism) rather
         // than looping rows.
         const facet = tone.startsWith('bk-') ? 'book' : tone.startsWith('sd-') ? 'side' : tone.startsWith('tm-') ? 'timing' : 'stat';
-        return `<span class="plg-bd-cell ${cls} ${tone}" role="button" tabindex="0" data-facet="${facet}" data-facet-v="${ledgerFacetKey(e.key)}" title="${e.label}: ${e.hits} of ${e.settled} settled legs hit (${Math.round(rate * 100)}%) — ${why}. Click to show only these legs; click again to clear.">${e.label} <b>${e.hits}/${e.settled}</b> <i>${Math.round(rate * 100)}%</i></span>`;
+        return `<span class="plg-bd-cell ${cls} ${tone}" role="button" tabindex="0" data-facet="${facet}" data-facet-v="${ledgerFacetKey(e.key)}" style="--p:${Math.round(rate * 100)}" title="${e.label}: ${e.hits} of ${e.settled} settled legs hit (${Math.round(rate * 100)}%) — ${why}. Click to show only these legs; click again to clear.">${e.label} <b>${e.hits}/${e.settled}</b> <i>${Math.round(rate * 100)}%</i></span>`;
       };
       const bookTone2 = (bk: string): string => {
         const k = bk.toLowerCase();
@@ -31391,6 +31400,8 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
       hedge: { pairs: 0, both: 0, none: 0, split: 0, pending: 0, examples: [] },
       reverse: { pairs: 0, both: 0, none: 0, split: 0, pending: 0, examples: [] },
     };
+    // GLOW-UP 1089: the phone deck's CLV tile, summed from the per-card counts below.
+    let plhClvBeat = 0, plhClvN = 0;
     const html = events.map(e => {
       const evSettled = e.legs.filter(l => l.outcome !== 'pending').length;
       const evHits = e.legs.filter(l => l.outcome === 'hit').length;
@@ -31688,7 +31699,16 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
             : `<button class="plc-money empty${moneyTrackedEvents.has(String(l.storageEvent).trim().toLowerCase()) ? ' untracked' : ''}" data-plcm-ev="${escM(l.storageEvent)}" data-plcm-key="${escM(l.legKey)}" data-plcm-settled="${l.canceled || l.outcome !== 'pending' ? '1' : ''}" data-canceled="${l.canceled ? '1' : ''}" title="UNTRACKED: no stake recorded, and this leg is in no parlay on this card — so unlike most blanks here, it is not money accounted for somewhere else. Either it was a straight bet you have not recorded, or you did not back it. Click to record what you risked.">＄</button>`)
           : `<button class="plc-money" data-plcm-ev="${escM(l.storageEvent)}" data-plcm-key="${escM(l.legKey)}" data-plcm-settled="${l.canceled || l.outcome !== 'pending' ? '1' : ''}" data-canceled="${l.canceled ? '1' : ''}" title="Straight bet: risked $${fmtMoney(lStake)}${lPayout != null ? `, TO WIN $${fmtMoney(lPayout)} total return` : ' — no TO WIN recorded'}.${lActual ? ` The book actually returned $${fmtMoney(lReturned!)}.` : lPL != null ? ' P&L below is PROJECTED from TO WIN and assumes all-or-nothing — record the actual return if it paid a partial.' : ''} Click to edit.">$${fmtMoney(lStake)}${lPL != null ? ` <i class="plp-pl ${lPL >= 0 ? 'pos' : 'neg'}${lActual ? '' : ' est'}">${lActual ? '' : '≈'}${lPL >= 0 ? '+' : '−'}$${fmtMoney(Math.abs(lPL))}</i>` : ''}</button>`;
         const searchKey = ledgerSearchKey(`${r.name} ${r.opponent || ''}`);
-        return `<div class="plg-leg${nFight > 1 ? ' in-group' : ''}${isGroupHead ? ' group-head' : ''}${hm ? ` is-hedge hedge-${hm.kind}` : ''}" data-outcome="${l.canceled ? 'void' : l.outcome}" data-name="${searchKey}" data-book="${ledgerFacetKey(String(r.book || ''))}" data-stat="${ledgerFacetKey(String(r.source || ''))}" data-side="${ledgerFacetKey(String(r.dir || ''))}" data-timing="${timingCohort(e.evKey, Number(r.placedAt) || 0)?.key || ''}" style="--plg-i:${Math.min(rowI, 28)}">
+        // GLOW-UP 1089: the phone ticket row's book colour and meter (bar to the
+        // final, tick at the line), as CSS variables so no grid child is added.
+        const meterVars = ((): string => {
+          const ln = Number(r.line), act = Number(l.actual);
+          if (l.canceled || l.outcome === 'pending' || l.actual == null || !Number.isFinite(ln) || !Number.isFinite(act) || okP || mostProp(r.source)) return '';
+          const hi = Math.max(ln, act, 1) * 1.15;
+          const x = (v: number): string => Math.min(100, Math.max(0, v / hi * 100)).toFixed(1);
+          return `;--mf:${x(act)}%;--mt:${x(ln)}%`;
+        })();
+        return `<div class="plg-leg${nFight > 1 ? ' in-group' : ''}${isGroupHead ? ' group-head' : ''}${hm ? ` is-hedge hedge-${hm.kind}` : ''}${meterVars ? ' has-meter' : ''}" data-outcome="${l.canceled ? 'void' : l.outcome}" data-name="${searchKey}" data-book="${ledgerFacetKey(String(r.book || ''))}" data-stat="${ledgerFacetKey(String(r.source || ''))}" data-side="${ledgerFacetKey(String(r.dir || ''))}" data-timing="${timingCohort(e.evKey, Number(r.placedAt) || 0)?.key || ''}" style="--plg-i:${Math.min(rowI, 28)};--leg-ink:${bookInk(String(r.book || ''))}${meterVars}">
           <span class="plc-name" data-who="${ledgerSearchKey(r.name)}"><span class="plc-nm" title="${String(r.pretty).replace(/"/g, '&quot;')}">${r.pretty}</span>${legMoney}${whyBtnHtml('leg', l.storageEvent, l.legKey, r.why, r.whyLate, l.outcome !== 'pending', 'why-in-name')}<button type="button" class="plc-remove" data-plcr-ev="${escM(l.storageEvent)}" data-plcr-key="${escM(l.legKey)}" data-plcr-sum="${escM(`${r.pretty} ${r.dir || ''} ${r.line ?? ''} ${String(r.statLabel || '').toUpperCase()}${r.bookLabel ? ` (${r.bookLabel})` : ''}`.replace(/\s+/g, ' ').trim())}" title="Remove this leg from the ledger: a cashed-out bet, or one recorded by mistake. It leaves My Bets, your record and the money totals.">✕</button></span>
           <span class="plc-bet"${hm ? ` title="${hedgeTip}"` : ''}>${outcomeKind(r.source) ? outcomeBetHtml(r.source, r.dir, r.statLabel, r.name) : mostProp(r.source) ? `<b class="bps-dir ov" title="${mostProp(r.source)!.label}: ${prettyName(String(r.name))} ${mostProp(r.source)!.says} ${prettyName(String(r.opponent || 'his opponent')).replace(/"/g, '&quot;')}. ${mostProp(r.source)!.tie ? 'Wins on equal counts.' : 'A tie loses.'}">${mostProp(r.source)!.tie ? 'TIE' : 'MOST'}</b>${statCellHtml(String(r.source), String(r.statLabel), String(r.name), r.book, null, 'OVER', false, l.outcome === 'pending' ? null : l.actual)}` : `<b class="bps-dir ${r.dir === 'OVER' ? 'ov' : 'un'}">${r.dir}</b><span class="bps-line">${r.line ?? '—'}</span>${statCellHtml(String(r.source), String(r.statLabel), String(r.name), r.book, r.line, String(r.dir), String(e.evKey).trim().toLowerCase() === bestPicksEventKey())}`}</span>
           <span class="bps-vs">${r.opponent ? `vs ${r.opponent}` : ''}</span>
@@ -31753,6 +31773,7 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
         ? `<span class="plg-ev-hedge" title="${hedgePairs} prop${hedgePairs === 1 ? '' : 's'} on this card held on BOTH sides:\n${hedgeList.join('\n')}\n\nA hedged pair contributes about one hit and one miss whatever happens, so YOU ${evHits}/${evSettled} carries ${hedgePairs * 2} legs that say nothing about the reads. MIDDLE can win both, REVERSE can lose both, HEDGE splits.">⇅ ${hedgePairs} HEDGED</span>`
         : '';
       perEvent.push({ label: e.evKey, at: ledgerEvDate(e.evKey) ?? 0, num: evHits, den: evSettled });
+      plhClvBeat += evClvBeat; plhClvN += evClvTotal;
       // GLOW-UP 364 L4 — an event with nothing settled renders three empty
       // columns (ENTRY→CLOSE / ACTUAL / RESULT) and reads as broken rather than
       // as waiting. The class lets it say so.
@@ -31791,7 +31812,45 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
       };
       return `<div class="plg-breakdown plg-middles"><span class="plg-sel-label" title="Every two-sided pair the ledger marks on a prop (OVER and UNDER held on the same fighter and stat), graded once both legs settle. MIDDLE both-cashed is the number that says whether taking the second side has earned its stake.">MIDDLES</span>${cell('middle')}${cell('reverse')}${cell('hedge')}</div>`;
     })();
-    return { html: selection.html + breakdown.html + middlesHtml + ledgerShell('placed', html, { hit: hits, miss: settled - hits, pending: flat.filter(l => l.outcome === 'pending' && !l.canceled).length }, jump), settled, hits, total: flat.length, boardSettled: boardSettledTotal, boardHits: boardHitsTotal, updates, moneyByEvent, perEvent, hedges: hedgesTotal, vsBoard, digest, digests };
+    // ── GLOW-UP 1089 · phone Placed deck ─────────────────────────────────────
+    // The Parlays tab's gauge (1085) for straight legs: your hit rate in the core,
+    // the outer gold ring for your legs, the inner ice ring for the board's closing
+    // picks on the same cards (the YOU / BOARD figures the header already gives),
+    // four readouts and hit rate by card. Same numbers as the strips below it.
+    const placedHero = currentView === 'mybets' && document.documentElement.classList.contains('is-phone-web') && flat.length > 0 ? ((): string => {
+      const he = (v: string): string => v.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
+      const sgn = (v: number): string => `${v > 0 ? '+' : v < 0 ? '−' : ''}$${fmtMoney(Math.abs(v))}`;
+      const pct = (n: number, d: number): number => (d ? Math.round((n / d) * 100) : 0);
+      const youRate = settled ? hits / settled : 0;
+      const boardRate = boardSettledTotal ? boardHitsTotal / boardSettledTotal : 0;
+      const tone = !settled ? 'flat' : !boardSettledTotal ? (youRate >= 0.5 ? 'pos' : 'neg') : youRate >= boardRate ? 'pos' : 'neg';
+      const openN = flat.filter(l => l.outcome === 'pending' && !l.canceled).length;
+      let stStaked = 0, stNet = 0, stSettled = 0;
+      for (const v of moneyByEvent.values()) { stStaked += v.staked; stNet += v.net; stSettled += v.settledWagers; }
+      const orb = `<div class="plh-orb ${tone}">
+          ${deckGaugeSvg(youRate, boardRate, 'plh-arc-roi board')}
+          <div class="plh-core"><small>Hit rate</small><b>${settled ? `${pct(hits, settled)}%` : '—'}</b><span>${settled ? `${hits} of ${settled} legs` : 'nothing settled'}</span></div>
+        </div>`;
+      const legend = `<div class="plh-legend"><span class="k-cash">Outer ring: your legs, ${hits} of ${settled} hit</span>${boardSettledTotal ? `<span class="k-roi board">Inner ring: the board's picks on the same cards, ${pct(boardHitsTotal, boardSettledTotal)}%</span>` : ''}</div>`;
+      const tiles = `<div class="plh-tiles">
+          <span class="t-risk"><b>${openN}</b><small>leg${openN === 1 ? '' : 's'} still open</small></span>
+          <span class="t-cash"><b>${plhClvN ? `${plhClvBeat}<small>/${plhClvN}</small>` : '—'}</b><small>beat the closing line</small></span>
+          <span class="t-near"><b>${stStaked > 0 && stSettled > 0 ? sgn(stNet) : stStaked > 0 ? `$${fmtMoney(stStaked)}` : '—'}</b><small>${stStaked > 0 ? (stSettled > 0 ? `net on straight bets ($${fmtMoney(stStaked)} staked)` : 'staked on straight bets') : 'no straight-bet stakes'}</small></span>
+          <span class="t-log"><b>${flat.length}</b><small>leg${flat.length === 1 ? '' : 's'} logged</small></span>
+        </div>`;
+      const cards = perEvent.filter(p => p.den > 0).sort((a, b) => a.at - b.at).slice(-8);
+      const cardBars = cards.length >= 2
+        ? `<div class="plh-sec"><h4>Hit rate by card</h4><div class="plh-cards rate" style="--n:${cards.length}">${cards.map(p => {
+            const r = pct(p.num, p.den);
+            return `<span class="plh-card ${r >= 50 ? 'pos' : 'neg'}" title="${he(ledgerJumpLabel(p.label))}: ${p.num} of ${p.den} legs hit (${r}%)"><i style="--h:${Math.max(4, r)}%"></i><em>${p.num}/${p.den}</em><small>${he(ledgerJumpLabel(p.label))}</small></span>`;
+          }).join('')}</div></div>`
+        : '';
+      return `<div class="plh plh-placed">
+        <div class="plh-top">${orb}${legend}</div>
+        ${tiles}${cardBars}
+      </div>`;
+    })() : '';
+    return { html: placedHero + selection.html + breakdown.html + middlesHtml + ledgerShell('placed', html, { hit: hits, miss: settled - hits, pending: flat.filter(l => l.outcome === 'pending' && !l.canceled).length }, jump), settled, hits, total: flat.length, boardSettled: boardSettledTotal, boardHits: boardHitsTotal, updates, moneyByEvent, perEvent, hedges: hedgesTotal, vsBoard, digest, digests };
   })();
 
   // GLOW-UP 174: write freshly settled outcomes back onto the placed records
@@ -32310,7 +32369,8 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
             + `<span class="hd-out">${hedgeReadout(pPayout, pStake, price)}</span>`
             + `</div>`;
         })();
-        const phoneSlip = currentView === 'mybets' && document.documentElement.classList.contains('is-phone-web')
+        // GLOW-UP 1090: the laptop's My Bets draws the same ticket (it was phone only).
+        const phoneSlip = currentView === 'mybets'
           ? cagesideSlip(String(p.legs[0]?.book || ''), String(p.legs[0]?.bookLabel || ''), legs.map((x, li) => ({
               fighter: prettyName(String(x.l.fighter || 'Unknown fighter')), stat: String(x.l.stat || ''),
               label: String(x.l.statLabel || x.l.stat || ''), pick: String(x.l.pick || x.l.statLabel || ''),
@@ -32324,6 +32384,10 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
               grade: (() => { const h = legGradeHtml[li] || ''; return h.startsWith('<button') ? h : undefined; })(),
               shared: legSlipCount.get(legKeyOf(x.l)) || 1,
               tools: legJudgesHtml[li] || undefined,
+              // GLOW-UP 1090: the old leg list (hidden under the ticket) showed the
+              // model's projection on the live card; the ticket row carries it now.
+              proj: !outcomeKind(x.l.stat) && evIsLive && x.outcome === 'pending'
+                ? legProjection(String(x.l.stat), String(x.l.statLabel), String(x.l.fighter), x.l.book, x.l.line, String(x.l.dir)) ?? undefined : undefined,
             })), isVoid, needsBook ? 'Awaiting book' : autoVoid
               ? p.returned == null ? 'Voided slip · refund unverified' : 'Voided slip · return recorded' : undefined, !!needsBook)
           : '';
@@ -32471,34 +32535,24 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
       }).join('');
       return `<div class="plp-exposure plp-killers plp-season" title="Across every card in this ledger: the prop type and side whose misses busted the most slips. Fill width is the share of all ${seasonBusts} busted slips; ×n is slips busted with such a leg in them; 'sole' is how many it busted single-handedly."><span class="plp-expo-label">BUSTED BY · ALL CARDS</span>${chips}</div>`;
     })();
-    // ── GLOW-UP 1084/1085 · phone scoreboard ───────────────────────────────
+    // ── GLOW-UP 1084/1085/1090 · ledger scoreboard ───────────────────────────────
     // On the phone the ledger opens on one block that answers "how am I doing"
     // before any slip: a gauge with net in its core (outer gold ring = slips
     // cashed, inner ring = ROI, red and running backwards when it is negative),
     // four readouts, net by card, and each book's net as a lit track. Built from
-    // the same money, cashed and per-card figures as the strip it replaces
-    // (which stays on the laptop). Looks only: nothing is computed differently.
-    const phoneHero = currentView === 'mybets' && document.documentElement.classList.contains('is-phone-web') && count > 0 ? ((): string => {
+    // the same money, cashed and per-card figures as the strip it replaces.
+    // Looks only: nothing is computed differently.
+    // GLOW-UP 1090: the laptop opens on the same gauge (it was phone only) and
+    // its MONEY strip is hidden the same way.
+    const phoneHero = currentView === 'mybets' && count > 0 ? ((): string => {
       const he = (v: string): string => v.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
       const usd = (v: number): string => `${v < 0 ? '−' : ''}$${fmtMoney(Math.abs(v))}`;
       const sgn = (v: number): string => `${v > 0 ? '+' : v < 0 ? '−' : ''}$${fmtMoney(Math.abs(v))}`;
       const tone = (v: number): string => (v > 0 ? 'pos' : v < 0 ? 'neg' : 'flat');
       const rate = settledSlips ? cashed / settledSlips : 0;
       const roiShare = m.slips > 0 ? Math.min(1, Math.abs(roi) / 100) : 0;
-      const arc = (r: number, share: number, cls: string, rev = false): string => {
-        const c = 2 * Math.PI * r;
-        return `<circle cx="110" cy="110" r="${r}" class="${cls}" style="--c:${c.toFixed(1)}" stroke-dasharray="${(share * c).toFixed(1)} ${c.toFixed(1)}" transform="${rev ? 'translate(220 0) scale(-1 1) ' : ''}rotate(-90 110 110)"/>`;
-      };
-      const ticks = Array.from({ length: 60 }, (_, i) => {
-        const a = (i / 60) * Math.PI * 2, long = i % 5 === 0;
-        const r1 = 104, r2 = long ? 97 : 100;
-        return `<line x1="${(110 + r1 * Math.sin(a)).toFixed(1)}" y1="${(110 - r1 * Math.cos(a)).toFixed(1)}" x2="${(110 + r2 * Math.sin(a)).toFixed(1)}" y2="${(110 - r2 * Math.cos(a)).toFixed(1)}"${long ? ' class="lg"' : ''}/>`;
-      }).join('');
       const orb = `<div class="plh-orb ${m.slips > 0 ? tone(net) : 'flat'}">
-          <svg viewBox="0 0 220 220" aria-hidden="true"><g class="plh-ticks">${ticks}</g>
-            <circle cx="110" cy="110" r="90" class="plh-trk"/>${arc(90, rate, 'plh-arc-cash')}
-            <circle cx="110" cy="110" r="78" class="plh-trk thin"/>${arc(78, roiShare, `plh-arc-roi ${tone(roi)}`, roi < 0)}
-            <circle cx="110" cy="110" r="66" class="plh-core-bg"/></svg>
+          ${deckGaugeSvg(rate, roiShare, `plh-arc-roi ${tone(roi)}`, roi < 0)}
           <div class="plh-core"><small>Net</small><b>${m.slips > 0 ? sgn(net) : '$0'}</b><span>${m.slips > 0 ? `${roi >= 0 ? '+' : '−'}${Math.abs(roi).toFixed(0)}% ROI` : 'nothing settled'}</span></div>
         </div>`;
       const cards = evs.map(e => ({ key: e.evKey, m: moneyByEvent.get(e.evKey) })).filter(x => x.m && x.m.settledWagers > 0).slice(0, 8).reverse();
