@@ -1490,6 +1490,12 @@ async function _fetchAndSettleFromUFCStats(opts?: { forceEventName?: string; inc
       // (or a fight page failed): settle what's there, purge nothing.
       const bookedBouts = _eventPageBouts(evHtml);
       const cardComplete = bookedBouts.length > 0 && fullBouts >= bookedBouts.length;
+      if (cardComplete && fullBouts === bookedBouts.length && fightUrls.length === fullBouts) {
+        const scored = [...oppByName].filter(([f, o]) => f.localeCompare(o) < 0).map(([f1, f2]) => ({ f1, f2 }));
+        await StorageService.confirmCardBouts({
+          event: match.name, date: match.date, url: match.url, fighters: bookedBouts.map(([f1, f2]) => ({ f1, f2 })),
+        }, scored).catch(() => {}); // Results can still settle if the bout history write fails.
+      }
       const bookedRoster = _rosterTokens(bookedBouts.flat());
       console.log(`[UFC Settle] Parsed ${allFightResults.length} fighter results from ${fightUrls.length} fights (${fullBouts}/${bookedBouts.length} booked bouts graded${cardComplete ? '' : ' — card not complete, ghost purge off'})`);
       matchedEventCache.push({ date: match.date, name: match.name, results: allFightResults, complete: cardComplete, roster: bookedRoster });

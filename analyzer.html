@@ -40166,7 +40166,7 @@ body.cc-parlaylab .fighter-header-row { display: none; }
 .best-picks-section[data-section-id="placed-ledger"] .plg-leg[data-outcome="pending"] > .plc-status    { counter-increment: pend lpend; }
 .best-picks-section[data-section-id="placed-ledger"] .plg-leg.group-head > .plc-actual,
 .best-picks-section[data-section-id="placed-ledger"] .plg-leg:not(.plg-colhead):not(.in-group) > .plc-actual { counter-increment: fight; }
-.best-picks-section[data-section-id="placed-ledger"] .plg-leg:has(.plc-money:not(.empty)) > .plc-book-cell { counter-increment: staked; }
+.best-picks-section[data-section-id="placed-ledger"] .plg-leg:has(.plc-money:not(.empty,[data-canceled="1"])) > .plc-book-cell { counter-increment: staked; }
 .best-picks-section[data-section-id="placed-ledger"] .plg-leg.is-hedge > .plc-clv                      { counter-increment: hedged; }
 .best-picks-section[data-section-id="parlay-ledger"] .plp-parlay > .plp-head                           { counter-increment: slip lslip; }
 .best-picks-section[data-section-id="parlay-ledger"] .plp-parlay[data-outcome="hit"] > .plp-legs       { counter-increment: cashed lcashed; }
@@ -40427,7 +40427,7 @@ body.cc-parlaylab .fighter-header-row { display: none; }
    same cells as the card counters, so both stay one property each. */
 .best-picks-section[data-section-id="placed-ledger"] .lgr { counter-reset: lrow lhit lmiss lpend card lstaked lhedged lclvn lclvbeat; }
 .best-picks-section[data-section-id="parlay-ledger"] .lgr { counter-reset: lslip lcashed lbust lopen card lpriced lshared learly; }
-.best-picks-section[data-section-id="placed-ledger"] .plg-leg:has(.plc-money:not(.empty)) > .plc-book-cell { counter-increment: staked lstaked; }
+.best-picks-section[data-section-id="placed-ledger"] .plg-leg:has(.plc-money:not(.empty,[data-canceled="1"])) > .plc-book-cell { counter-increment: staked lstaked; }
 .best-picks-section[data-section-id="placed-ledger"] .plg-leg.is-hedge > .plc-clv                      { counter-increment: hedged lhedged; }
 .best-picks-section[data-section-id="placed-ledger"] .plg-leg:has(.plg-clv) > .plc-gap                 { counter-increment: clvn lclvn; }
 .best-picks-section[data-section-id="placed-ledger"] .plg-clv.pos                                      { counter-increment: clvbeat lclvbeat; }
@@ -40934,7 +40934,7 @@ body.cc-parlaylab .fighter-header-row { display: none; }
    card in one line. The money button is the name cell's child (the cell
    carries the row counter), so it takes this one; an UNTRACKED blank is not a
    rider and is left out. */
-.best-picks-section[data-section-id="placed-ledger"] .plg-leg .plc-money.empty:not(.untracked) { counter-increment: riding lriding; }
+.best-picks-section[data-section-id="placed-ledger"] .plg-leg .plc-money.empty:not(.untracked,[data-canceled="1"]) { counter-increment: riding lriding; }
 .best-picks-section[data-section-id="placed-ledger"] .plg-ev-inner:has(.plg-margin[title*="Inside two points"])::after { content: 'TALLY · ' 'LEGS ' counter(row) ' · ' 'FIGHTS ' counter(fight) ' · ' 'HIT ' counter(hit) ' · ' 'MISS ' counter(miss) ' · ' 'OPEN ' counter(pend) ' · ' 'STAKED ' counter(staked) ' · ' 'HEDGED ' counter(hedged) ' · CLV ' counter(clvbeat) '/' counter(clvn) ' · ' 'CLOSE ' counter(close); }
 .best-picks-section[data-section-id="placed-ledger"] .plg-ev-inner:has(.plg-actual.has-flip)::after { content: 'TALLY · ' 'LEGS ' counter(row) ' · ' 'FIGHTS ' counter(fight) ' · ' 'HIT ' counter(hit) ' · ' 'MISS ' counter(miss) ' · ' 'OPEN ' counter(pend) ' · ' 'STAKED ' counter(staked) ' · ' 'HEDGED ' counter(hedged) ' · CLV ' counter(clvbeat) '/' counter(clvn) ' · ' 'FLIPPED ' counter(flip); }
 .best-picks-section[data-section-id="placed-ledger"] .plg-ev-inner:has(.plc-money.empty:not(.untracked))::after { content: 'TALLY · ' 'LEGS ' counter(row) ' · ' 'FIGHTS ' counter(fight) ' · ' 'HIT ' counter(hit) ' · ' 'MISS ' counter(miss) ' · ' 'OPEN ' counter(pend) ' · ' 'STAKED ' counter(staked) ' · ' 'HEDGED ' counter(hedged) ' · CLV ' counter(clvbeat) '/' counter(clvn) ' · ' 'IN SLIPS ' counter(riding); }
