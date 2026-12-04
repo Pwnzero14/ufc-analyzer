@@ -31977,6 +31977,7 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
           ? `<span class="plg-status miss${legs.length - hitN === 1 ? ' near' : ''}" title="${legs.length - hitN} leg(s) missed — the full slip busts (in-app partial pick'em payouts may still apply).${legs.length - hitN === 1 ? ` ONE leg away: ${hitN} of ${legs.length} landed. The read was right and the slip was one leg too long — worth checking whether that leg was the one you were least sure of.` : ''}">✗ BUST ${hitN}/${legs.length}${legs.length - hitN === 1 ? ' <i>1 away</i>' : ''}</span>`
           : `<span class="plg-status hit" title="All ${legs.length} legs hit — slip cashes">✓ CASH ${hitN}/${legs.length}</span>`;
         const legGradeHtml: string[] = [];
+        const legJudgesHtml: string[] = [];
         const legRows = legs.map((x, li) => {
           const ok = outcomeKind(x.l.stat);
           const mark = x.outcome === 'hit' ? '✓' : x.outcome === 'miss' ? '✗' : x.void ? '⊘' : '○';
@@ -31987,7 +31988,10 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
             ? `<button type="button" class="plp-mini oc-grade ${x.outcome}" data-ocg="parlay" data-ocg-ev="${String(storageEvent).replace(/"/g, '&quot;')}" data-ocg-key="${String(p.id).replace(/"/g, '&quot;')}" data-ocg-leg="${li}" data-ocg-cur="${x.l.result || 'pending'}" title="${x.note ? `${x.note.replace(/"/g, '&quot;')}. ` : ''}Grade by hand: tap for ✓ won, again for ✗ lost, again to clear.">${mark}</button>`
             : `<span class="plp-mini ${x.outcome}">${mark}</span>`)
             + (x.l.stat === 'rsprd' && !x.void ? judgesBtn(x.l.fighter, x.l.pick, x.l.line, x.note) : '');
-          legGradeHtml[li] = st;
+          // The phone card draws the hand-grade ring and the judges button in
+          // different places, so keep the two apart for it.
+          legJudgesHtml[li] = x.l.stat === 'rsprd' && !x.void ? judgesBtn(x.l.fighter, x.l.pick, x.l.line, x.note) : '';
+          legGradeHtml[li] = legJudgesHtml[li] ? st.slice(0, st.length - legJudgesHtml[li].length) : st;
           // GLOW-UP 306: this exact leg also carries other slips. Marked ON the leg
           // rather than only summarised on the header, because when you are reading
           // down a slip deciding what hurt, the shared one is the row that matters.
@@ -32214,8 +32218,9 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
               market: outcomeKind(x.l.stat) ? shownOutcomeLabel(String(x.l.stat), String(x.l.statLabel || outcomeLabel(String(x.l.stat), null))) : mostProp(x.l.stat) ? mostProp(x.l.stat)!.label : String(x.l.statLabel || x.l.stat || ''),
               grade: (() => { const h = legGradeHtml[li] || ''; return h.startsWith('<button') ? h : undefined; })(),
               shared: legSlipCount.get(legKeyOf(x.l)) || 1,
+              tools: legJudgesHtml[li] || undefined,
             })), isVoid, needsBook ? 'Awaiting book' : autoVoid
-              ? p.returned == null ? 'Voided slip · refund unverified' : 'Voided slip · return recorded' : undefined)
+              ? p.returned == null ? 'Voided slip · refund unverified' : 'Voided slip · return recorded' : undefined, !!needsBook)
           : '';
         return `<div class="plp-parlay${inIdx >= 0 ? ' is-inside' : ''}${isVoid ? ' is-void' : ''}${hedgeHtml ? ' has-hedge' : ''}${isPurple ? ' is-purple' : ''}${phoneSlip ? ' has-cs' : ''}" data-outcome="${isVoid ? 'void' : anyPending ? 'pending' : anyMiss ? 'miss' : 'hit'}" data-name="${slipSearchKey}" style="--plg-i:${cardI}">${phoneSlip}<div class="plp-head"><span class="plp-title">${p.legs.length}-LEG</span>${sgpChip}${p.legs[0]?.bookLabel ? `<span class="plp-book ${ledgerBookClass(String(p.legs[0]?.book || ''))}">${p.legs[0].bookLabel}</span>` : ''}${containTag}${leadChip}${oddsChip}${statusChip}${purpleTag}${isVoid ? '' : whyBtnHtml('slip', storageEvent, String(p.id), p.why, p.whyLate, done)}${moneyChip}${voidBtn}${removeBtn}</div><div class="plp-legs">${legRows}</div>${hedgeHtml}</div>`;
       }).join('');

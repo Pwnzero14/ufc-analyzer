@@ -14,6 +14,8 @@ export interface CageLeg {
   grade?: string;
   /** How many of this card's slips carry the same leg. */
   shared?: number;
+  /** Extra ledger controls for the leg (the round-spread judges button). */
+  tools?: string;
 }
 const books: Record<string, [string, string, string]> = {
   pick6: ['Pick6', '#ff9a55', 'pick6'], underdog: ['Underdog', '#ffe348', 'underdog'],
@@ -30,18 +32,20 @@ const signed = (n: number) => (n > 0 ? '+' : n < 0 ? '−' : '±') + fmt(Math.ab
 const names = { hit:'Hit', miss:'Miss', pending:'Pending', void:'Void' };
 const marks = { hit:'✓', miss:'✗', pending:'', void:'⊘' };
 
-export function cagesideSlip(book: string, label: string, legs: CageLeg[], voided: boolean, bookStatus?: string): string {
+export function cagesideSlip(book: string, label: string, legs: CageLeg[], voided: boolean, bookStatus?: string, awaitingBook = false): string {
   if (!legs.length) return '';
   const [title, ink, mark] = Object.prototype.hasOwnProperty.call(books, book) ? books[book]! : [label || book || 'Slip', '#b6d4e5', ''];
   const totals = { hit:0, miss:0, pending:0, void:0 };
   legs.forEach(l => { totals[l.outcome]++; });
   const n = legs.length, live = n - totals.void, graded = live - totals.pending;
   // The slip's state, in the words a bettor uses: one miss busts it.
-  const state = voided || !live ? 'void' : totals.miss ? (totals.miss === 1 && !totals.pending ? 'near' : 'miss') : !totals.pending ? 'hit' : graded ? 'live' : 'pending';
-  const stateText = voided || !live ? 'Void'
+  // The ledger's settlement wins: a slip it still holds for the book (a
+  // canceled leg, no return entered) never reads as cashed here.
+  const state = voided || !live ? 'void' : awaitingBook ? 'book' : totals.miss ? (totals.miss === 1 && !totals.pending ? 'near' : 'miss') : !totals.pending ? 'hit' : graded ? 'live' : 'pending';
+  const stateText = voided || !live ? 'Void' : awaitingBook ? 'Awaiting book'
     : totals.miss ? (totals.miss === 1 && !totals.pending ? '1 away' : 'Bust')
     : !totals.pending ? 'Cashed' : graded ? `Live ${totals.hit}/${live}` : 'Pending';
-  const sub = bookStatus || (state === 'pending' ? 'not started' : state === 'live' ? `${totals.pending} to go` : state === 'hit' ? 'every leg landed' : state === 'miss' || state === 'near' ? `${totals.hit} of ${live} landed` : 'voided');
+  const sub = awaitingBook ? `${totals.hit} of ${live} landed, a leg was canceled` : bookStatus || (state === 'pending' ? 'not started' : state === 'live' ? `${totals.pending} to go` : state === 'hit' ? 'every leg landed' : state === 'miss' || state === 'near' ? `${totals.hit} of ${live} landed` : 'voided');
   const logo = mark
     ? '<img alt="" class="cs-logo' + (mark.startsWith('betr-') ? ' cs-wide' : '') + '" src="/book-marks/' + mark + (mark.startsWith('betr-') ? '.svg' : '.jpg') + '">'
     : '<span class="cs-logo cs-mono" aria-hidden="true">' + esc(title.slice(0, 2).toUpperCase()) + '</span>';
@@ -72,7 +76,7 @@ export function cagesideSlip(book: string, label: string, legs: CageLeg[], voide
       + '<em class="cs-mkt">' + esc(market) + '</em>'
       + ((l.shared || 1) > 1 ? '<em class="cs-shared" title="This leg is in ' + l.shared + ' of your slips on this card; they win or lose together.">×' + l.shared + '</em>' : '')
       + '</small></span>'
-      + res + meter + '</div>';
+      + res + (l.tools ? '<span class="cs-tools">' + l.tools + '</span>' : '') + meter + '</div>';
   }).join('');
   return '<cageside-slip style="--cs-ink:' + ink + '" data-state="' + state + '">'
     + '<div class="cs-head">' + logo

@@ -3736,6 +3736,10 @@ html.is-phone-web:not(#_):not(#__):not(#___) body .plp-parlay.has-cs .cs-row[dat
 html.is-phone-web:not(#_):not(#__):not(#___) body .plp-parlay.has-cs .cs-meter b{position:absolute;top:-4px;width:2px;height:12px;border-radius:1px;background:#eef4fa;transform:translateX(-50%);box-shadow:0 0 0 2px #0f1b2c}
 /* an open leg needs no word: the dashed ring says it, and the header says how many are left */
 html.is-phone-web:not(#_):not(#__):not(#___) body .plp-parlay.has-cs .cs-row[data-state=pending] .cs-word{display:none}
+html.is-phone-web:not(#_):not(#__):not(#___) body .plp-parlay.has-cs .cs-state[data-state=book]{color:#d9e7f5;border-color:#5a7590;background:#1b2c40}
+/* the round-spread judges button sits under the ring, where the old row had it beside the grade */
+html.is-phone-web:not(#_):not(#__):not(#___) body .plp-parlay.has-cs .cs-tools{grid-column:1;grid-row:2;justify-self:center}
+html.is-phone-web:not(#_):not(#__):not(#___) body .plp-parlay.has-cs .cs-tools .oc-judges{display:grid!important;place-items:center;width:30px!important;height:30px!important;min-width:0!important;padding:0!important;margin:0!important;border:1px solid #2b4056!important;border-radius:8px!important;background:#111f31!important;color:#a9c3dc!important}
 
 /* ── GLOW-UP 874 · the ⋯ More menu as a tile sheet (looks only) ──
    It was a 220px column of 13 identical rows that ran under the tab bar, so
