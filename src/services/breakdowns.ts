@@ -27,7 +27,7 @@ import { fnNormName, propTypesFor, archiveResult } from './fight-night.js';
 import { SCOUT_AGREE_CONF, SCOUT_AGAINST_CONF } from '../config/index.js';
 import { lwSameFighter, lwCardFrom, buildObservations } from './line-watch.js';
 import type { LwBook, LwObs } from './line-watch.js';
-import { cardWeekKey, cardEventName } from './card-week.js';
+import { cardWeekKey, cardEventName, cardDateMs } from './card-week.js';
 import type { StoredCard } from './card-week.js';
 
 export const BD_LINKS_KEY = 'breakdown_links_v1';
@@ -117,7 +117,11 @@ export interface BdNotes {
   /** 629: where the fights' scout reads come from. */
   scoutSource?: BdScoutSource;
   fights: BdFight[];
+  /** 1091: set when these notes were carried over from the same card under its earlier main event. */
+  carried?: BdCarried;
 }
+/** 1091: where carried-over notes came from, and the fights left behind (not on the card anymore). */
+export interface BdCarried { from: string; fromEvent: string; at: string; dropped: Array<{ f1: string; f2: string }> }
 export type BdNotesStore = Record<string, BdNotes & { importedAt?: number }>;
 
 /** The 11-character video id in any YouTube link (watch, youtu.be, live, shorts, embed), or a bare id. */
@@ -673,4 +677,79 @@ export function scoutRecord(store: unknown): ScRecord {
     }
   }
   return rec;
+}
+
+// ── GLOW-UP 1091 · Main event changed mid-week ─────────────────────────────
+// Links and notes are filed under the card key, the two headliners' surnames. When
+// a headliner is replaced in fight week (Adesanya vs. Magomedov became Adesanya vs.
+// Kopylov), the key changes and every breakdown already added vanished from the
+// window. The background now carries them over: the links move to the new key,
+// and the notes come along without the fights that aren't on the card anymore (the
+// old main event's picks, signals and scout reads were about a different fight, so
+// they mustn't touch the new one).
+
+/** The earlier key this card's breakdowns sit under, when the main event changed mid-week. */
+export function bdEarlierKey(card: BdCard | null, linksRaw: unknown, notesRaw: unknown, now: number): string | null {
+  if (!card || !card.key.includes('|')) return null;
+  const links = (linksRaw && typeof linksRaw === 'object' ? linksRaw : {}) as BdLinks;
+  const notes = (notesRaw && typeof notesRaw === 'object' ? notesRaw : {}) as BdNotesStore;
+  const mine = new Set(card.key.split('|'));
+  const day = cardDateMs(card.date);
+  let best: { key: string; at: number } | null = null;
+  for (const key of new Set([...Object.keys(links), ...Object.keys(notes)])) {
+    if (key === card.key || !key.split('|').some(n => mine.has(n))) continue; // one headliner stays
+    const doc = notes[key];
+    const items = bdLinksFor(links, key);
+    let at: number;
+    if (doc?.card?.date) {
+      // Notes say which day they were for: it must be this card's day.
+      if (!Number.isFinite(day) || cardDateMs(doc.card.date) !== day) continue;
+      at = Math.max(doc.importedAt || 0, ...items.map(l => l.at || 0));
+    } else {
+      // Links only: added in the last two weeks, and never under this card's name.
+      if (!items.length || items.some(l => l.event && l.event === card.event)) continue;
+      at = Math.max(...items.map(l => l.at || 0));
+      if (now - at > 14 * 86_400_000) continue;
+    }
+    if (!best || at > best.at) best = { key, at };
+  }
+  return best ? best.key : null;
+}
+
+/** Notes for the old key, refiled under this card: only fights still on it. */
+export function bdCarryNotes(doc: BdNotes, card: BdCard, from: string): BdNotes {
+  const onCard = (f: BdFight): boolean => card.bouts.some(b => (same(b.f1, f.f1) && same(b.f2, f.f2)) || (same(b.f1, f.f2) && same(b.f2, f.f1)));
+  const { carried: _prev, ...rest } = doc as BdNotes & { importedAt?: number };
+  delete (rest as { importedAt?: number }).importedAt;
+  return {
+    ...rest,
+    card: { event: card.event, date: card.date, key: card.key },
+    fights: doc.fights.filter(onCard),
+    carried: { from, fromEvent: doc.card.event, at: doc.at, dropped: doc.fights.filter(f => !onCard(f)).map(f => ({ f1: f.f1, f2: f.f2 })) },
+  };
+}
+
+/**
+ * The stores with the old key's breakdowns carried to this card, or null when
+ * there's nothing to carry. Notes are carried when the card has none, or when the
+ * ones it has were carried from an older version of the old key's notes. Notes
+ * written for the new card itself are never replaced. The old key's entries stay,
+ * so re-reading an old notes.json doesn't bring them back here.
+ */
+export function bdCarryOver(card: BdCard | null, linksRaw: unknown, notesRaw: unknown, now: number): { from: string; links: BdLinks | null; notes: BdNotesStore | null } | null {
+  const from = bdEarlierKey(card, linksRaw, notesRaw, now);
+  if (!card || !from) return null;
+  let links: BdLinks | null = null;
+  for (const l of bdLinksFor(linksRaw, from)) {
+    if (bdLinksFor(links ?? linksRaw, card.key).some(x => x.id === l.id)) continue;
+    links = bdAddLink(links ?? linksRaw, card.key, { ...l, event: card.event });
+  }
+  const store = (notesRaw && typeof notesRaw === 'object' ? notesRaw : {}) as BdNotesStore;
+  const old = store[from];
+  const have = store[card.key];
+  let notes: BdNotesStore | null = null;
+  if (old && isBdNotes(old) && (!have || (have.carried?.from === from && have.carried.at !== old.at))) {
+    notes = { ...store, [card.key]: { ...bdCarryNotes(old, card, from), importedAt: now } };
+  }
+  return links || notes ? { from, links, notes } : null;
 }
