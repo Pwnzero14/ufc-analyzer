@@ -16810,7 +16810,7 @@ function rulePicksStripHtml(t: RuleToday | null): string {
   }).join('');
   const tot = t.total;
   const totals = tot && tot.rule.n
-    ? `<span class="sr-cell rp-all" title="${esc(`Every flip rule's picks on the boards before, together: ${tot.rule.h} of ${tot.rule.n} (${pc(tot.rule.h, tot.rule.n)}%) on the ${tot.cards} card${tot.cards === 1 ? '' : 's'} since the rules first flipped leans. The brain's season table splits the board the same way.`)}"><b>RULES</b> <em>${pc(tot.rule.h, tot.rule.n)}%</em> <i>${tot.rule.h}/${tot.rule.n}</i></span>`
+    ? `<span class="sr-cell rp-all" title="${esc(`Every flip rule's picks on the boards before, together: ${tot.rule.h} of ${tot.rule.n} (${pc(tot.rule.h, tot.rule.n)}%) on the ${tot.cards} card${tot.cards === 1 ? '' : 's'} since the rules first flipped leans, each card's last board before the fights.`)}"><b>RULES</b> <em>${pc(tot.rule.h, tot.rule.n)}%</em> <i>${tot.rule.h}/${tot.rule.n}</i></span>`
       + (tot.rest.n ? `<span class="sr-cell rp-rest" title="${esc(`The rest of the board on the same ${tot.cards} card${tot.cards === 1 ? '' : 's'}, every pick no flip rule made: ${tot.rest.h} of ${tot.rest.n} (${pc(tot.rest.h, tot.rest.n)}%).`)}"><b>REST</b> <em>${pc(tot.rest.h, tot.rest.n)}%</em> <i>${tot.rest.h}/${tot.rest.n}</i></span>` : '')
     : '';
   const tip = `The picks on today's board that a flip rule made: each rule with its picks today (×) and its record on the boards before (each card's last board before the fights, graded at the board's line), then every rule's picks together against the rest of the board. SHOW › NO RULE PICKS shows the board without them. Display only: the picks keep their side, and keeping a rule is your call.`;
