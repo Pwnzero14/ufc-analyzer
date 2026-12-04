@@ -2669,6 +2669,31 @@ async function fetchFromUFCStatsOnce(name: string): Promise<UFCStatsData|null> {
         detailUrl = findDetailUrl(html, cand.first, cand.last);
         if (detailUrl) { debugLog(`Matched: ${name} via [${cand.char.toUpperCase()}] first=${cand.first} last=${cand.last}`); break; }
       }
+      // 1095: a renamed compound surname (Matthieu Duclos is "Letho-Duclos" on UFCStats, on
+      // the L page) never shows on the letter page the card name points to. On a miss, ask
+      // UFCStats' own search for the card surname (one page, any letter) and take a row only
+      // when exactly one fighter there has the same first name and a last name ending in it.
+      if (!detailUrl) {
+        const tried = new Set<string>();
+        for (const cand of candidates) {
+          const lastWord = cand.last.split(' ').pop() || '';
+          if (!cand.first || lastWord.length < 3 || tried.has(`${cand.first}|${lastWord}`)) continue;
+          tried.add(`${cand.first}|${lastWord}`);
+          const html = await ufcstatsFetchText(`http://www.ufcstats.com/statistics/fighters/search?query=${encodeURIComponent(lastWord)}&page=all`);
+          if (!html) continue;
+          const hits = new Set<string>();
+          for (const row of html.match(/<tr[^>]*>[\s\S]*?<\/tr>/gi) || []) {
+            const url = findDetailUrl(row, cand.first, lastWord);
+            if (url) hits.add(url);
+          }
+          if (hits.size === 1) {
+            detailUrl = [...hits][0];
+            debugLog(`Matched: ${name} via UFCStats search "${lastWord}" (renamed surname)`);
+            break;
+          }
+          if (hits.size > 1) debugLog(`Search "${lastWord}" for ${name}: ${hits.size} fighters match, not guessing`);
+        }
+      }
     }
 
     if (!detailUrl) {
