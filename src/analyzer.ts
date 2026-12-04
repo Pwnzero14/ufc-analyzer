@@ -47,7 +47,9 @@ import type { FightNightState, FnLeg, FnSlip, FnBout, FnRecap, FnPhase, FnOutcom
 import { BACKUP_TIDY_KEY, backupKindOf, planBackupTidy } from './services/backup-tidy.js';
 import type { BackupTidySetting, BackupFile, BackupCard, BackupTidyPlan } from './services/backup-tidy.js';
 import { CARD_START_KEY, forCard } from './services/card-start.js';
-import { buildExposure } from './services/card-exposure.js';
+import { buildExposure, fightKeyOf } from './services/card-exposure.js';
+import { slateStressView } from './analyzer/slate-stress-view.js';
+import type { StressWager } from './services/slate-stress.js';
 import { lineForecast, offForecastGap, FORECAST_FIT } from './services/line-forecast.js';
 import { buildPickemProfile, pickemLegPrice, pickemPriceNote, pickemGoalpost, isPickemBook, PICKEM_BOOKS, sameFightSameSidePairs, taxedTier, sameFightTaxFactor, twoPickPaid, slipPaidBySize, sameFightPairPayout, isTaxedPair, sameFightUncheckedPairs, isFtSsPair, ftSsSameFightLegs } from './services/pickem-ev.js';
 import type { PickemBook, PickemProfile, SlipLike } from './services/pickem-ev.js';
@@ -131,7 +133,8 @@ import { ruleBoardPicks } from './services/rule-board.js'; // a rule's picks on 
 import type { VmLeg, VmModelLeg, VmCell, VmVerdict } from './services/vs-model.js';
 import type { WeighIns, WeighFighter } from './services/weigh-ins.js';
 import { lineBreakdownHtml } from './services/line-breakdown.js';
-import { cagesideSlip, handleCagesideClick } from './analyzer/cageside-slip.js';
+import { cagesideSlip, handleCagesideClick, bookInk } from './analyzer/cageside-slip.js';
+import { deckGaugeSvg } from './analyzer/deck-gauge.js';
 import { copySlipImage, type SlipImageGroup } from './analyzer/slip-image.js';
 if (document.documentElement.classList.contains('is-phone-web')) {
   document.addEventListener('click', handleCagesideClick);
@@ -2377,6 +2380,13 @@ const UFCSTATS_URL_OVERRIDES: Record<string, string> = {
   // the alpha page (first cell back to "Lupita", or nickname moved) can't lose her.
   'loopy godinez': '8e5d953bdb9ae5e7',
   'lupita godinez': '8e5d953bdb9ae5e7',
+  // Matthieu Duclos (Adesanya vs. Kopylov, 2026-12-05): UFCStats now lists him as
+  // "Matthieu Letho-Duclos", which sits on the L alpha page, so the first+last
+  // search on the D page found nobody and his history stuck on "Fetching from
+  // UFCStats...". Pin his id under every spelling the books and card use.
+  'matthieu duclos': 'ec322adbabbfa6e7',
+  'matthieu letho duclos': 'ec322adbabbfa6e7',
+  'matthieu letho-duclos': 'ec322adbabbfa6e7',
 };
 
 // A flat 24h TTL expires a whole card's cache in lockstep — every fighter written on one
@@ -21357,8 +21367,16 @@ function statCellHtml(stat: string, statLabel: string, fighter: string, book: st
       + ' From the settled archive row this leg was graded on.';
     return `<i class="bps-stat st-${stat} has-actual" title="${tip.replace(/"/g, '&quot;')}">${statLabel}<small class="bps-actual">${a}${unit}</small></i>`;
   }
-  const proj = live ? projectionForLeg(fighter, stat, book) : null;
-  if (proj == null) return `<i class="bps-stat st-${stat}">${statLabel}</i>`;
+  const pj = live ? legProjection(stat, statLabel, fighter, book, heldLine, dir) : null;
+  if (!pj) return `<i class="bps-stat st-${stat}">${statLabel}</i>`;
+  return `<i class="bps-stat st-${stat} has-proj" title="${pj.tip.replace(/"/g, '&quot;')}">${statLabel}<small class="bps-proj">${pj.shown}</small></i>`;
+}
+
+/** The model's projection for a live leg, as printed and with its tooltip.
+ *  Shared by the old leg cell and the ticket rows (GLOW-UP 1090), so both say the same. */
+function legProjection(stat: string, statLabel: string, fighter: string, book: string | null | undefined, heldLine: number | null | undefined, dir: string): { shown: string; tip: string } | null {
+  const proj = projectionForLeg(fighter, stat, book);
+  if (proj == null) return null;
   const shown = Number.isInteger(proj) ? String(proj) : proj.toFixed(1);
   // Which side of the user's line the model sits on, for the TOOLTIP only. The
   // cell prints the number and nothing else: colour would decide the reading
@@ -21370,7 +21388,7 @@ function statCellHtml(stat: string, statLabel: string, fighter: string, book: st
   const tip = `Model projection for ${prettyName(fighter)} ${statLabel}: ${shown}`
     + (side ? ` — ${side} the ${heldLine} you hold${agree === null ? '' : agree ? ', on your side of it' : ', against your side'}.` : '.')
     + ' From the Prop Line Predictor for this card; the same number the Predictions panel shows. Only SS, TD, R1 SS, FP, PrizePicks FP and Control carry one (the last two from the Time Machine line model).';
-  return `<i class="bps-stat st-${stat} has-proj" title="${tip.replace(/"/g, '&quot;')}">${statLabel}<small class="bps-proj">${shown}</small></i>`;
+  return { shown, tip };
 }
 
 function projectionForLeg(fighter: string, stat: string, book: string | null | undefined): number | null {
@@ -30305,7 +30323,7 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
   // second render. The later load stays (it also drives the auto-correct and
   // the market shift); a second read of storage is cheap.
   const [result, linesPayload, predsEarly, liveGrades] = await Promise.all([
-    readWithPropArchive([STORAGE_BEST_PICKS_PLACED_KEY, STORAGE_BEST_PICKS_SNAPSHOT_KEY, STORAGE_PARLAY_PLACED_KEY, SETTLE_STUCK_KEY, SHADOW_LOG_KEY, RULE_SWITCH_KEY, RECAP_KEY, BD_LEANS_KEY, SC_LEANS_KEY, FN_ESTIMATE_SCORE_KEY, CARD_TITLE_HISTORY_KEY, BOUT_HISTORY_KEY]),
+    readWithPropArchive([STORAGE_BEST_PICKS_PLACED_KEY, STORAGE_BEST_PICKS_SNAPSHOT_KEY, STORAGE_PARLAY_PLACED_KEY, SETTLE_STUCK_KEY, SHADOW_LOG_KEY, RULE_SWITCH_KEY, RECAP_KEY, BD_LEANS_KEY, SC_LEANS_KEY, FN_ESTIMATE_SCORE_KEY, CARD_TITLE_HISTORY_KEY, BOUT_HISTORY_KEY, 'upcoming_ufc_card']),
     storageGet<Record<string, unknown>>(STORAGE_LINE_KEYS as unknown as string[]),
     PropLinePredictorService.getPredictions().catch((): PredictionEvent[] => []),
     phoneLiveGrades(),
@@ -31185,7 +31203,7 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
         // which rewrites ONE stylesheet rule (the search's mechanism) rather
         // than looping rows.
         const facet = tone.startsWith('bk-') ? 'book' : tone.startsWith('sd-') ? 'side' : tone.startsWith('tm-') ? 'timing' : 'stat';
-        return `<span class="plg-bd-cell ${cls} ${tone}" role="button" tabindex="0" data-facet="${facet}" data-facet-v="${ledgerFacetKey(e.key)}" title="${e.label}: ${e.hits} of ${e.settled} settled legs hit (${Math.round(rate * 100)}%) — ${why}. Click to show only these legs; click again to clear.">${e.label} <b>${e.hits}/${e.settled}</b> <i>${Math.round(rate * 100)}%</i></span>`;
+        return `<span class="plg-bd-cell ${cls} ${tone}" role="button" tabindex="0" data-facet="${facet}" data-facet-v="${ledgerFacetKey(e.key)}" style="--p:${Math.round(rate * 100)}" title="${e.label}: ${e.hits} of ${e.settled} settled legs hit (${Math.round(rate * 100)}%) — ${why}. Click to show only these legs; click again to clear.">${e.label} <b>${e.hits}/${e.settled}</b> <i>${Math.round(rate * 100)}%</i></span>`;
       };
       const bookTone2 = (bk: string): string => {
         const k = bk.toLowerCase();
@@ -31335,6 +31353,8 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
       hedge: { pairs: 0, both: 0, none: 0, split: 0, pending: 0, examples: [] },
       reverse: { pairs: 0, both: 0, none: 0, split: 0, pending: 0, examples: [] },
     };
+    // GLOW-UP 1089: the phone deck's CLV tile, summed from the per-card counts below.
+    let plhClvBeat = 0, plhClvN = 0;
     const html = events.map(e => {
       const evSettled = e.legs.filter(l => l.outcome !== 'pending').length;
       const evHits = e.legs.filter(l => l.outcome === 'hit').length;
@@ -31632,7 +31652,16 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
             : `<button class="plc-money empty${moneyTrackedEvents.has(String(l.storageEvent).trim().toLowerCase()) ? ' untracked' : ''}" data-plcm-ev="${escM(l.storageEvent)}" data-plcm-key="${escM(l.legKey)}" data-plcm-settled="${l.canceled || l.outcome !== 'pending' ? '1' : ''}" data-canceled="${l.canceled ? '1' : ''}" title="UNTRACKED: no stake recorded, and this leg is in no parlay on this card — so unlike most blanks here, it is not money accounted for somewhere else. Either it was a straight bet you have not recorded, or you did not back it. Click to record what you risked.">＄</button>`)
           : `<button class="plc-money" data-plcm-ev="${escM(l.storageEvent)}" data-plcm-key="${escM(l.legKey)}" data-plcm-settled="${l.canceled || l.outcome !== 'pending' ? '1' : ''}" data-canceled="${l.canceled ? '1' : ''}" title="Straight bet: risked $${fmtMoney(lStake)}${lPayout != null ? `, TO WIN $${fmtMoney(lPayout)} total return` : ' — no TO WIN recorded'}.${lActual ? ` The book actually returned $${fmtMoney(lReturned!)}.` : lPL != null ? ' P&L below is PROJECTED from TO WIN and assumes all-or-nothing — record the actual return if it paid a partial.' : ''} Click to edit.">$${fmtMoney(lStake)}${lPL != null ? ` <i class="plp-pl ${lPL >= 0 ? 'pos' : 'neg'}${lActual ? '' : ' est'}">${lActual ? '' : '≈'}${lPL >= 0 ? '+' : '−'}$${fmtMoney(Math.abs(lPL))}</i>` : ''}</button>`;
         const searchKey = ledgerSearchKey(`${r.name} ${r.opponent || ''}`);
-        return `<div class="plg-leg${nFight > 1 ? ' in-group' : ''}${isGroupHead ? ' group-head' : ''}${hm ? ` is-hedge hedge-${hm.kind}` : ''}" data-outcome="${l.canceled ? 'void' : l.outcome}" data-name="${searchKey}" data-book="${ledgerFacetKey(String(r.book || ''))}" data-stat="${ledgerFacetKey(String(r.source || ''))}" data-side="${ledgerFacetKey(String(r.dir || ''))}" data-timing="${timingCohort(e.evKey, Number(r.placedAt) || 0)?.key || ''}" style="--plg-i:${Math.min(rowI, 28)}">
+        // GLOW-UP 1089: the phone ticket row's book colour and meter (bar to the
+        // final, tick at the line), as CSS variables so no grid child is added.
+        const meterVars = ((): string => {
+          const ln = Number(r.line), act = Number(l.actual);
+          if (l.canceled || l.outcome === 'pending' || l.actual == null || !Number.isFinite(ln) || !Number.isFinite(act) || okP || mostProp(r.source)) return '';
+          const hi = Math.max(ln, act, 1) * 1.15;
+          const x = (v: number): string => Math.min(100, Math.max(0, v / hi * 100)).toFixed(1);
+          return `;--mf:${x(act)}%;--mt:${x(ln)}%`;
+        })();
+        return `<div class="plg-leg${nFight > 1 ? ' in-group' : ''}${isGroupHead ? ' group-head' : ''}${hm ? ` is-hedge hedge-${hm.kind}` : ''}${meterVars ? ' has-meter' : ''}" data-outcome="${l.canceled ? 'void' : l.outcome}" data-name="${searchKey}" data-book="${ledgerFacetKey(String(r.book || ''))}" data-stat="${ledgerFacetKey(String(r.source || ''))}" data-side="${ledgerFacetKey(String(r.dir || ''))}" data-timing="${timingCohort(e.evKey, Number(r.placedAt) || 0)?.key || ''}" style="--plg-i:${Math.min(rowI, 28)};--leg-ink:${bookInk(String(r.book || ''))}${meterVars}">
           <span class="plc-name" data-who="${ledgerSearchKey(r.name)}"><span class="plc-nm" title="${String(r.pretty).replace(/"/g, '&quot;')}">${r.pretty}</span>${legMoney}${whyBtnHtml('leg', l.storageEvent, l.legKey, r.why, r.whyLate, l.outcome !== 'pending', 'why-in-name')}<button type="button" class="plc-remove" data-plcr-ev="${escM(l.storageEvent)}" data-plcr-key="${escM(l.legKey)}" data-plcr-sum="${escM(`${r.pretty} ${r.dir || ''} ${r.line ?? ''} ${String(r.statLabel || '').toUpperCase()}${r.bookLabel ? ` (${r.bookLabel})` : ''}`.replace(/\s+/g, ' ').trim())}" title="Remove this leg from the ledger: a cashed-out bet, or one recorded by mistake. It leaves My Bets, your record and the money totals.">✕</button></span>
           <span class="plc-bet"${hm ? ` title="${hedgeTip}"` : ''}>${outcomeKind(r.source) ? outcomeBetHtml(r.source, r.dir, r.statLabel, r.name) : mostProp(r.source) ? `<b class="bps-dir ov" title="${mostProp(r.source)!.label}: ${prettyName(String(r.name))} ${mostProp(r.source)!.says} ${prettyName(String(r.opponent || 'his opponent')).replace(/"/g, '&quot;')}. ${mostProp(r.source)!.tie ? 'Wins on equal counts.' : 'A tie loses.'}">${mostProp(r.source)!.tie ? 'TIE' : 'MOST'}</b>${statCellHtml(String(r.source), String(r.statLabel), String(r.name), r.book, null, 'OVER', false, l.outcome === 'pending' ? null : l.actual)}` : `<b class="bps-dir ${r.dir === 'OVER' ? 'ov' : 'un'}">${r.dir}</b><span class="bps-line">${r.line ?? '—'}</span>${statCellHtml(String(r.source), String(r.statLabel), String(r.name), r.book, r.line, String(r.dir), String(e.evKey).trim().toLowerCase() === bestPicksEventKey())}`}</span>
           <span class="bps-vs">${r.opponent ? `vs ${r.opponent}` : ''}</span>
@@ -31697,6 +31726,7 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
         ? `<span class="plg-ev-hedge" title="${hedgePairs} prop${hedgePairs === 1 ? '' : 's'} on this card held on BOTH sides:\n${hedgeList.join('\n')}\n\nA hedged pair contributes about one hit and one miss whatever happens, so YOU ${evHits}/${evSettled} carries ${hedgePairs * 2} legs that say nothing about the reads. MIDDLE can win both, REVERSE can lose both, HEDGE splits.">⇅ ${hedgePairs} HEDGED</span>`
         : '';
       perEvent.push({ label: e.evKey, at: ledgerEvDate(e.evKey) ?? 0, num: evHits, den: evSettled });
+      plhClvBeat += evClvBeat; plhClvN += evClvTotal;
       // GLOW-UP 364 L4 — an event with nothing settled renders three empty
       // columns (ENTRY→CLOSE / ACTUAL / RESULT) and reads as broken rather than
       // as waiting. The class lets it say so.
@@ -31735,7 +31765,45 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
       };
       return `<div class="plg-breakdown plg-middles"><span class="plg-sel-label" title="Every two-sided pair the ledger marks on a prop (OVER and UNDER held on the same fighter and stat), graded once both legs settle. MIDDLE both-cashed is the number that says whether taking the second side has earned its stake.">MIDDLES</span>${cell('middle')}${cell('reverse')}${cell('hedge')}</div>`;
     })();
-    return { html: selection.html + breakdown.html + middlesHtml + ledgerShell('placed', html, { hit: hits, miss: settled - hits, pending: flat.filter(l => l.outcome === 'pending' && !l.canceled).length }, jump), settled, hits, total: flat.length, boardSettled: boardSettledTotal, boardHits: boardHitsTotal, updates, moneyByEvent, perEvent, hedges: hedgesTotal, vsBoard, digest, digests };
+    // ── GLOW-UP 1089 · phone Placed deck ─────────────────────────────────────
+    // The Parlays tab's gauge (1085) for straight legs: your hit rate in the core,
+    // the outer gold ring for your legs, the inner ice ring for the board's closing
+    // picks on the same cards (the YOU / BOARD figures the header already gives),
+    // four readouts and hit rate by card. Same numbers as the strips below it.
+    const placedHero = currentView === 'mybets' && document.documentElement.classList.contains('is-phone-web') && flat.length > 0 ? ((): string => {
+      const he = (v: string): string => v.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
+      const sgn = (v: number): string => `${v > 0 ? '+' : v < 0 ? '−' : ''}$${fmtMoney(Math.abs(v))}`;
+      const pct = (n: number, d: number): number => (d ? Math.round((n / d) * 100) : 0);
+      const youRate = settled ? hits / settled : 0;
+      const boardRate = boardSettledTotal ? boardHitsTotal / boardSettledTotal : 0;
+      const tone = !settled ? 'flat' : !boardSettledTotal ? (youRate >= 0.5 ? 'pos' : 'neg') : youRate >= boardRate ? 'pos' : 'neg';
+      const openN = flat.filter(l => l.outcome === 'pending' && !l.canceled).length;
+      let stStaked = 0, stNet = 0, stSettled = 0;
+      for (const v of moneyByEvent.values()) { stStaked += v.staked; stNet += v.net; stSettled += v.settledWagers; }
+      const orb = `<div class="plh-orb ${tone}">
+          ${deckGaugeSvg(youRate, boardRate, 'plh-arc-roi board')}
+          <div class="plh-core"><small>Hit rate</small><b>${settled ? `${pct(hits, settled)}%` : '—'}</b><span>${settled ? `${hits} of ${settled} legs` : 'nothing settled'}</span></div>
+        </div>`;
+      const legend = `<div class="plh-legend"><span class="k-cash">Outer ring: your legs, ${hits} of ${settled} hit</span>${boardSettledTotal ? `<span class="k-roi board">Inner ring: the board's picks on the same cards, ${pct(boardHitsTotal, boardSettledTotal)}%</span>` : ''}</div>`;
+      const tiles = `<div class="plh-tiles">
+          <span class="t-risk"><b>${openN}</b><small>leg${openN === 1 ? '' : 's'} still open</small></span>
+          <span class="t-cash"><b>${plhClvN ? `${plhClvBeat}<small>/${plhClvN}</small>` : '—'}</b><small>beat the closing line</small></span>
+          <span class="t-near"><b>${stStaked > 0 && stSettled > 0 ? sgn(stNet) : stStaked > 0 ? `$${fmtMoney(stStaked)}` : '—'}</b><small>${stStaked > 0 ? (stSettled > 0 ? `net on straight bets ($${fmtMoney(stStaked)} staked)` : 'staked on straight bets') : 'no straight-bet stakes'}</small></span>
+          <span class="t-log"><b>${flat.length}</b><small>leg${flat.length === 1 ? '' : 's'} logged</small></span>
+        </div>`;
+      const cards = perEvent.filter(p => p.den > 0).sort((a, b) => a.at - b.at).slice(-8);
+      const cardBars = cards.length >= 2
+        ? `<div class="plh-sec"><h4>Hit rate by card</h4><div class="plh-cards rate" style="--n:${cards.length}">${cards.map(p => {
+            const r = pct(p.num, p.den);
+            return `<span class="plh-card ${r >= 50 ? 'pos' : 'neg'}" title="${he(ledgerJumpLabel(p.label))}: ${p.num} of ${p.den} legs hit (${r}%)"><i style="--h:${Math.max(4, r)}%"></i><em>${p.num}/${p.den}</em><small>${he(ledgerJumpLabel(p.label))}</small></span>`;
+          }).join('')}</div></div>`
+        : '';
+      return `<div class="plh plh-placed">
+        <div class="plh-top">${orb}${legend}</div>
+        ${tiles}${cardBars}
+      </div>`;
+    })() : '';
+    return { html: placedHero + selection.html + breakdown.html + middlesHtml + ledgerShell('placed', html, { hit: hits, miss: settled - hits, pending: flat.filter(l => l.outcome === 'pending' && !l.canceled).length }, jump), settled, hits, total: flat.length, boardSettled: boardSettledTotal, boardHits: boardHitsTotal, updates, moneyByEvent, perEvent, hedges: hedgesTotal, vsBoard, digest, digests };
   })();
 
   // GLOW-UP 174: write freshly settled outcomes back onto the placed records
@@ -31841,6 +31909,8 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
     // ledger from twenty busts that missed three legs each: the first says the
     // slips are one leg too long, the second says the reads are wrong.
     let nearMiss = 0;
+    // GLOW-UP 1084: the phone scoreboard's open-money line, summed per card below.
+    let plhPendStake = 0, plhPendSlips = 0;
     const perEvent: Array<{ label: string; at: number; num: number; den: number }> = [];   // L7, filled in the map
     const money: LedgerMoney = { staked: 0, returned: 0, slips: 0, skipped: 0, projected: 0, byBook: new Map() };
     const html = evs.map(e => {
@@ -32023,6 +32093,8 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
           // bust rather than shouting equally.
           ? `<span class="plg-status miss${legs.length - hitN === 1 ? ' near' : ''}" title="${legs.length - hitN} leg(s) missed — the full slip busts (in-app partial pick'em payouts may still apply).${legs.length - hitN === 1 ? ` ONE leg away: ${hitN} of ${legs.length} landed. The read was right and the slip was one leg too long — worth checking whether that leg was the one you were least sure of.` : ''}">✗ BUST ${hitN}/${legs.length}${legs.length - hitN === 1 ? ' <i>1 away</i>' : ''}</span>`
           : `<span class="plg-status hit" title="All ${legs.length} legs hit — slip cashes">✓ CASH ${hitN}/${legs.length}</span>`;
+        const legGradeHtml: string[] = [];
+        const legJudgesHtml: string[] = [];
         const legRows = legs.map((x, li) => {
           const ok = outcomeKind(x.l.stat);
           const mark = x.outcome === 'hit' ? '✓' : x.outcome === 'miss' ? '✗' : x.void ? '⊘' : '○';
@@ -32033,6 +32105,10 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
             ? `<button type="button" class="plp-mini oc-grade ${x.outcome}" data-ocg="parlay" data-ocg-ev="${String(storageEvent).replace(/"/g, '&quot;')}" data-ocg-key="${String(p.id).replace(/"/g, '&quot;')}" data-ocg-leg="${li}" data-ocg-cur="${x.l.result || 'pending'}" title="${x.note ? `${x.note.replace(/"/g, '&quot;')}. ` : ''}Grade by hand: tap for ✓ won, again for ✗ lost, again to clear.">${mark}</button>`
             : `<span class="plp-mini ${x.outcome}">${mark}</span>`)
             + (x.l.stat === 'rsprd' && !x.void ? judgesBtn(x.l.fighter, x.l.pick, x.l.line, x.note) : '');
+          // The phone card draws the hand-grade ring and the judges button in
+          // different places, so keep the two apart for it.
+          legJudgesHtml[li] = x.l.stat === 'rsprd' && !x.void ? judgesBtn(x.l.fighter, x.l.pick, x.l.line, x.note) : '';
+          legGradeHtml[li] = legJudgesHtml[li] ? st.slice(0, st.length - legJudgesHtml[li].length) : st;
           // GLOW-UP 306: this exact leg also carries other slips. Marked ON the leg
           // rather than only summarised on the header, because when you are reading
           // down a slip deciding what hurt, the shared one is the row that matters.
@@ -32246,17 +32322,29 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
             + `<span class="hd-out">${hedgeReadout(pPayout, pStake, price)}</span>`
             + `</div>`;
         })();
-        const phoneSlip = currentView === 'mybets' && document.documentElement.classList.contains('is-phone-web')
-          ? cagesideSlip(String(p.legs[0]?.book || ''), String(p.legs[0]?.bookLabel || ''), legs.map(x => ({
+        // GLOW-UP 1090: the laptop's My Bets draws the same ticket (it was phone only).
+        const phoneSlip = currentView === 'mybets'
+          ? cagesideSlip(String(p.legs[0]?.book || ''), String(p.legs[0]?.bookLabel || ''), legs.map((x, li) => ({
               fighter: prettyName(String(x.l.fighter || 'Unknown fighter')), stat: String(x.l.stat || ''),
               label: String(x.l.statLabel || x.l.stat || ''), pick: String(x.l.pick || x.l.statLabel || ''),
               dir: String(x.l.dir || '').toUpperCase(), line: x.l.line, actual: x.actual,
               numerical: !outcomeKind(x.l.stat) && !mostProp(x.l.stat) && (x.l.dir === 'OVER' || x.l.dir === 'UNDER'),
               outcome: x.void || p.voidedAt ? 'void' : x.outcome,
+              // GLOW-UP 1083: the card is now the phone's only leg list, so it
+              // carries the readable side, the hand-grade tap and the ×N tag.
+              side: outcomeKind(x.l.stat) ? outcomeSideLabel(String(x.l.stat), String(x.l.dir)) : mostProp(x.l.stat) ? (mostProp(x.l.stat)!.tie ? 'TIE' : 'MOST') : String(x.l.dir || '').toUpperCase(),
+              market: outcomeKind(x.l.stat) ? shownOutcomeLabel(String(x.l.stat), String(x.l.statLabel || outcomeLabel(String(x.l.stat), null))) : mostProp(x.l.stat) ? mostProp(x.l.stat)!.label : String(x.l.statLabel || x.l.stat || ''),
+              grade: (() => { const h = legGradeHtml[li] || ''; return h.startsWith('<button') ? h : undefined; })(),
+              shared: legSlipCount.get(legKeyOf(x.l)) || 1,
+              tools: legJudgesHtml[li] || undefined,
+              // GLOW-UP 1090: the old leg list (hidden under the ticket) showed the
+              // model's projection on the live card; the ticket row carries it now.
+              proj: !outcomeKind(x.l.stat) && evIsLive && x.outcome === 'pending'
+                ? legProjection(String(x.l.stat), String(x.l.statLabel), String(x.l.fighter), x.l.book, x.l.line, String(x.l.dir)) ?? undefined : undefined,
             })), isVoid, needsBook ? 'Awaiting book' : autoVoid
-              ? p.returned == null ? 'Voided slip · refund unverified' : 'Voided slip · return recorded' : undefined)
+              ? p.returned == null ? 'Voided slip · refund unverified' : 'Voided slip · return recorded' : undefined, !!needsBook)
           : '';
-        return `<div class="plp-parlay${inIdx >= 0 ? ' is-inside' : ''}${isVoid ? ' is-void' : ''}${hedgeHtml ? ' has-hedge' : ''}${isPurple ? ' is-purple' : ''}" data-outcome="${isVoid ? 'void' : anyPending ? 'pending' : anyMiss ? 'miss' : 'hit'}" data-name="${slipSearchKey}" style="--plg-i:${cardI}">${phoneSlip}<div class="plp-head"><span class="plp-title">${p.legs.length}-LEG</span>${sgpChip}${p.legs[0]?.bookLabel ? `<span class="plp-book ${ledgerBookClass(String(p.legs[0]?.book || ''))}">${p.legs[0].bookLabel}</span>` : ''}${containTag}${leadChip}${oddsChip}${statusChip}${purpleTag}${isVoid ? '' : whyBtnHtml('slip', storageEvent, String(p.id), p.why, p.whyLate, done)}${moneyChip}${voidBtn}${removeBtn}</div><div class="plp-legs">${legRows}</div>${hedgeHtml}</div>`;
+        return `<div class="plp-parlay${inIdx >= 0 ? ' is-inside' : ''}${isVoid ? ' is-void' : ''}${hedgeHtml ? ' has-hedge' : ''}${isPurple ? ' is-purple' : ''}${phoneSlip ? ' has-cs' : ''}" data-outcome="${isVoid ? 'void' : anyPending ? 'pending' : anyMiss ? 'miss' : 'hit'}" data-name="${slipSearchKey}" style="--plg-i:${cardI}${phoneSlip ? (/--cs-ink:(#[0-9a-fA-F]{3,8})/.exec(phoneSlip)?.[1] ? `;--slip-ink:${/--cs-ink:(#[0-9a-fA-F]{3,8})/.exec(phoneSlip)![1]}` : '') : ''}">${phoneSlip}<div class="plp-head"><span class="plp-title">${p.legs.length}-LEG</span>${sgpChip}${p.legs[0]?.bookLabel ? `<span class="plp-book ${ledgerBookClass(String(p.legs[0]?.book || ''))}">${p.legs[0].bookLabel}</span>` : ''}${containTag}${leadChip}${oddsChip}${statusChip}${purpleTag}${isVoid ? '' : whyBtnHtml('slip', storageEvent, String(p.id), p.why, p.whyLate, done)}${moneyChip}${voidBtn}${removeBtn}</div><div class="plp-legs">${legRows}</div>${hedgeHtml}</div>`;
       }).join('');
       const evCashed = slipOutcomes.filter(o => o === 'hit').length;
       const evSettledSlips = slipOutcomes.filter(o => o !== 'pending').length;
@@ -32290,6 +32378,8 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
       // half-width, and this is context for the slips you are about to read.
       // Only renders when something is at risk — a settled card has no
       // exposure, and an empty rail would be furniture.
+      plhPendStake += evPendingStake;
+      plhPendSlips += slipOutcomes.filter(o => o === 'pending').length;
       const exposureRail = ((): string => {
         if (!evPendingStake || !evExposure.size) return '';
         const top = [...evExposure.values()].sort((a, b) => b.dollars - a.dollars).slice(0, 5);
@@ -32398,7 +32488,58 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
       }).join('');
       return `<div class="plp-exposure plp-killers plp-season" title="Across every card in this ledger: the prop type and side whose misses busted the most slips. Fill width is the share of all ${seasonBusts} busted slips; ×n is slips busted with such a leg in them; 'sole' is how many it busted single-handedly."><span class="plp-expo-label">BUSTED BY · ALL CARDS</span>${chips}</div>`;
     })();
-    return { html: ledgerShell('parlay', moneyStrip + seasonKillersHtml + html, { hit: cashed, miss: settledSlips - cashed, pending: count - settledSlips - voidSlips }, evs.map(e => ({ key: e.evKey, label: ledgerJumpLabel(e.evKey), n: e.list.length }))), count, cashed, settled: settledSlips, near: nearMiss, money, moneyByEvent, perEvent, slipsByEvent, sfGrades };
+    // ── GLOW-UP 1084/1085/1090 · ledger scoreboard ───────────────────────────────
+    // On the phone the ledger opens on one block that answers "how am I doing"
+    // before any slip: a gauge with net in its core (outer gold ring = slips
+    // cashed, inner ring = ROI, red and running backwards when it is negative),
+    // four readouts, net by card, and each book's net as a lit track. Built from
+    // the same money, cashed and per-card figures as the strip it replaces.
+    // Looks only: nothing is computed differently.
+    // GLOW-UP 1090: the laptop opens on the same gauge (it was phone only) and
+    // its MONEY strip is hidden the same way.
+    const phoneHero = currentView === 'mybets' && count > 0 ? ((): string => {
+      const he = (v: string): string => v.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
+      const usd = (v: number): string => `${v < 0 ? '−' : ''}$${fmtMoney(Math.abs(v))}`;
+      const sgn = (v: number): string => `${v > 0 ? '+' : v < 0 ? '−' : ''}$${fmtMoney(Math.abs(v))}`;
+      const tone = (v: number): string => (v > 0 ? 'pos' : v < 0 ? 'neg' : 'flat');
+      const rate = settledSlips ? cashed / settledSlips : 0;
+      const roiShare = m.slips > 0 ? Math.min(1, Math.abs(roi) / 100) : 0;
+      const orb = `<div class="plh-orb ${m.slips > 0 ? tone(net) : 'flat'}">
+          ${deckGaugeSvg(rate, roiShare, `plh-arc-roi ${tone(roi)}`, roi < 0)}
+          <div class="plh-core"><small>Net</small><b>${m.slips > 0 ? sgn(net) : '$0'}</b><span>${m.slips > 0 ? `${roi >= 0 ? '+' : '−'}${Math.abs(roi).toFixed(0)}% ROI` : 'nothing settled'}</span></div>
+        </div>`;
+      const cards = evs.map(e => ({ key: e.evKey, m: moneyByEvent.get(e.evKey) })).filter(x => x.m && x.m.settledWagers > 0).slice(0, 8).reverse();
+      const maxAbs = Math.max(1, ...cards.map(x => Math.abs(x.m!.net)));
+      const cardBars = cards.length >= 2
+        ? `<div class="plh-sec"><h4>Net by card</h4><div class="plh-cards" style="--n:${cards.length}">${cards.map(x => {
+            const h = Math.max(4, Math.round(Math.abs(x.m!.net) / maxAbs * 100));
+            return `<span class="plh-card ${tone(x.m!.net)}" title="${he(ledgerJumpLabel(x.key))}: ${sgn(x.m!.net)} on ${usd(x.m!.staked)} staked"><i style="--h:${h}%"></i><em>${sgn(x.m!.net)}</em><small>${he(ledgerJumpLabel(x.key))}</small></span>`;
+          }).join('')}</div></div>`
+        : '';
+      const books = [...m.byBook.entries()].map(([bk, b]) => ({ bk, net: b.returned - b.staked, staked: b.staked, slips: b.slips }))
+        .sort((a, b) => b.net - a.net);
+      const bookMax = Math.max(1, ...books.map(b => Math.abs(b.net)));
+      const bookRowsHtml = books.length
+        ? `<div class="plh-sec"><h4>By book</h4><div class="plh-books">${books.map(b => {
+            const w = Math.round(Math.abs(b.net) / bookMax * 50);
+            const r = b.staked > 0 ? (b.net / b.staked) * 100 : 0;
+            return `<span class="plh-book ${tone(b.net)}" title="${b.slips} settled slip${b.slips === 1 ? '' : 's'} on ${he(b.bk)}: ${usd(b.staked)} risked."><b>${he(b.bk)}</b><i class="plh-bar"><u style="--w:${w}%"></u></i><em>${sgn(b.net)}</em><small>${r >= 0 ? '+' : '−'}${Math.abs(r).toFixed(0)}%</small></span>`;
+          }).join('')}</div></div>`
+        : '';
+      return `<div class="plh">
+        <div class="plh-top">${orb}
+          <div class="plh-legend"><span class="k-cash">Outer ring: ${Math.round(rate * 100)}% of settled slips cashed</span><span class="k-roi ${tone(roi)}">Inner ring: ROI on ${usd(m.staked)} risked</span></div>
+        </div>
+        <div class="plh-tiles">
+          <span class="t-cash"><b>${cashed}<small>/${settledSlips}</small></b><small>cashed</small></span>
+          <span class="t-near"><b>${nearMiss}</b><small>${nearMiss === 1 ? 'bust' : 'busts'} one leg away</small></span>
+          <span class="t-risk"><b>${usd(plhPendStake)}</b><small>riding on ${plhPendSlips} open</small></span>
+          <span class="t-log"><b>${count}</b><small>slip${count === 1 ? '' : 's'} logged</small></span>
+        </div>
+        ${cardBars}${bookRowsHtml}
+      </div>`;
+    })() : '';
+    return { html: ledgerShell('parlay', phoneHero + moneyStrip + seasonKillersHtml + html, { hit: cashed, miss: settledSlips - cashed, pending: count - settledSlips - voidSlips }, evs.map(e => ({ key: e.evKey, label: ledgerJumpLabel(e.evKey), n: e.list.length }))), count, cashed, settled: settledSlips, near: nearMiss, money, moneyByEvent, perEvent, slipsByEvent, sfGrades };
   })();
   // 684 — the slip-size record Parlay Lab's note reads (services/slip-size.ts).
   try { noteSlipSizeRecord(slipSizeRecord([...parlayLedgerData.slipsByEvent.values()].flatMap(d => d.rows))); } catch { /* the ledger never waits on this */ }
@@ -32544,7 +32685,7 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
   // what each fight has to do for the money to come back (services/card-exposure.ts).
   // One card: the newest one still holding open wagers. A stakeless straight leg
   // that also rides in one of that card's slips is the slip's leg, not a second bet.
-  const cardExposure = ((): { html: string; summary: string } => {
+  const cardExposure = ((): { html: string; summary: string; mount?: (el: HTMLElement) => void } => {
     const placedRaw = result[STORAGE_BEST_PICKS_PLACED_KEY];
     const placedAll = placedRaw && typeof placedRaw === 'object' && !Array.isArray(placedRaw) ? (placedRaw as Record<string, Record<string, PlacedLedgerRec>>) : {};
     const slipRaw = result[STORAGE_PARLAY_PLACED_KEY];
@@ -32560,10 +32701,17 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
       if (!shown.has(k)) shown.set(k, prettyName(canon));
       return k;
     };
-    const byEvent = new Map<string, { at: number; wagers: ExpWagerIn[] }>();
+    const byEvent = new Map<string, { at: number; wagers: ExpWagerIn[]; stress: StressWager[] }>();
+    // Pick'em products can pay with a miss, and the old ledger has no format field.
+    const standardParlayBooks = new Set(['draftkings_sportsbook', 'betr_sportsbook', 'fanduel', 'fanatics', 'thescore', 'caesars', 'betmgm']);
+    const stressLeg = (l: ExpWagerIn['legs'][number], line: number | null) => ({
+      fight: l.fighter && l.opponent ? fightKeyOf(l.fighter, l.opponent) : null,
+      stat: l.stat, dir: l.dir, line, pick: l.pick ?? undefined, label: l.label || l.stat.toUpperCase(),
+    });
     for (const evKey of new Set([...Object.keys(placedAll), ...Object.keys(slipAll)])) {
       const evDk = eventDedupeKey(evKey);
       const wagers: ExpWagerIn[] = [];
+      const stress: StressWager[] = [];
       let at = 0;
       const inSlips = new Set<string>();
       const slips = Array.isArray(slipAll[evKey]) ? slipAll[evKey]! : [];
@@ -32573,12 +32721,21 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
         if (cancellationDisposition(canceled) === 'void') continue;
         const liveLegs = p.legs.filter((_l, i) => !canceled[i]);
         const card = revisedLedgerCard(evKey, p.placedAt);
-        const oc = liveLegs.map(l => resolveLeg(evDk, l.fighter, l.stat, l.book, l.line, l.dir === 'OVER' ? 'over' : 'under', l.pick, l.result, l.opponent, dkThreeWay(l), card).outcome);
+        const grades = liveLegs.map(l => resolveLeg(evDk, l.fighter, l.stat, l.book, l.line, l.dir === 'OVER' ? 'over' : 'under', l.pick, l.result, l.opponent, dkThreeWay(l), card));
+        const oc = grades.map(g => g.outcome);
         if (oc.includes('miss') || oc.every(o => o === 'hit')) continue;
         for (const l of liveLegs) inSlips.add(sig(l.fighter, l.dir, l.stat));
         const books = [...new Set(p.legs.map(l => l.bookLabel).filter(Boolean))];
-        wagers.push({ id: p.id, kind: 'slip', book: books.join('/') || '—', stake: p.stake ?? null,
-          legs: liveLegs.map(l => ({ fighter: nk(l.fighter) || l.fighter, opponent: nk(l.opponent), dir: l.dir, stat: l.stat, pick: l.pick, label: `${prettyName(l.fighter)} ${l.statLabel} ${l.dir === 'OVER' ? '▲' : '▼'}${l.line != null ? ` ${l.line}` : ''}` })) });
+        const wager: ExpWagerIn = { id: p.id, kind: 'slip', book: books.join('/') || '—', stake: p.stake ?? null,
+          legs: liveLegs.map(l => ({ fighter: nk(l.fighter) || l.fighter, opponent: nk(l.opponent), dir: l.dir, stat: l.stat, pick: l.pick, label: `${prettyName(l.fighter)} ${l.statLabel} ${l.dir === 'OVER' ? '▲' : '▼'}${l.line != null ? ` ${l.line}` : ''}` })) };
+        wagers.push(wager);
+        const pending = wager.legs.flatMap((l, i) => grades[i].outcome === 'pending' && !grades[i].void ? [stressLeg(l, liveLegs[i].line)] : []);
+        const bk = liveLegs[0]?.book || '';
+        if (pending.length) stress.push({
+          id: `slip:${p.id}`, kind: 'slip', book: wager.book,
+          mustHitAll: standardParlayBooks.has(bk) && liveLegs.every(l => l.book === bk) && !canceled.some(Boolean) && !grades.some(g => g.void),
+          legs: pending,
+        });
         at = Math.max(at, p.placedAt || 0);
       }
       for (const [legKey, rec] of Object.entries(placedAll[evKey] || {})) {
@@ -32587,19 +32744,44 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
         if (rec.stake == null && inSlips.has(sig(rec.name, rec.dir, rec.source))) continue;
         const res = resolveLeg(evDk, rec.name, rec.source, rec.book, rec.line, rec.dir === 'OVER' ? 'over' : 'under', rec.pick, undefined, rec.opponent, undefined, revisedLedgerCard(evKey, rec.placedAt));
         if (res.outcome !== 'pending') continue;
-        wagers.push({ id: `leg:${legKey}`, kind: 'straight', book: rec.bookLabel || '—', stake: rec.stake ?? null,
-          legs: [{ fighter: nk(rec.name) || rec.name, opponent: nk(rec.opponent), dir: rec.dir, stat: rec.source, pick: rec.pick, label: `${prettyName(rec.name)} ${rec.statLabel} ${rec.dir === 'OVER' ? '▲' : '▼'}${rec.line != null ? ` ${rec.line}` : ''}` }] });
+        const wager: ExpWagerIn = { id: `leg:${legKey}`, kind: 'straight', book: rec.bookLabel || '—', stake: rec.stake ?? null,
+          legs: [{ fighter: nk(rec.name) || rec.name, opponent: nk(rec.opponent), dir: rec.dir, stat: rec.source, pick: rec.pick, label: `${prettyName(rec.name)} ${rec.statLabel} ${rec.dir === 'OVER' ? '▲' : '▼'}${rec.line != null ? ` ${rec.line}` : ''}` }] };
+        wagers.push(wager);
+        if (!res.void && rec.returned == null) stress.push({ id: wager.id, kind: 'straight', book: wager.book, mustHitAll: true, legs: [stressLeg(wager.legs[0], rec.line)] });
         at = Math.max(at, rec.placedAt || 0);
       }
       if (wagers.length) {
         const key = displayedLedgerKey(evKey, at);
         const held = byEvent.get(key);
-        byEvent.set(key, held ? { at: Math.max(at, held.at), wagers: [...held.wagers, ...wagers] } : { at, wagers });
+        byEvent.set(key, held ? { at: Math.max(at, held.at), wagers: [...held.wagers, ...wagers], stress: [...held.stress, ...stress] } : { at, wagers, stress });
       }
     }
     const pick = [...byEvent.entries()].sort((a, b) => b[1].at - a[1].at)[0];
     if (!pick) return { html: '<div class="inline-empty-msg" style="font-size:10px">No open bets right now. Once you place bets for a card, this shows what each fight has to do for them to cash.</div>', summary: 'no open bets' };
-    const [evKey, { wagers }] = pick;
+    const [evKey, { wagers, stress }] = pick;
+    const schedule = result['upcoming_ufc_card'] as UpcomingCard | undefined;
+    const date = cardDateMs(schedule?.date || '');
+    const officialTitle = schedule?.event ? cardEventName(schedule.event, schedule.fighters) : '';
+    const revision = officialTitle ? revisedTitle(officialTitle, date) : undefined;
+    const dayMs = 86_400_000;
+    let stressView: ReturnType<typeof slateStressView> | null = null;
+    if (stress.length && officialTitle && Number.isFinite(date) && nowTs < date + 2 * dayMs &&
+      eventDedupeKey(revision?.title ?? officialTitle) === eventDedupeKey(evKey)) {
+      const keys = new Set([officialTitle, evKey, ...(revision?.former ?? [])].map(eventDedupeKey));
+      const done = new Set<string>();
+      for (const key of keys) for (const row of rowsForEvent(key)) {
+        if (!row.fighter || !row.opponent || row.result == null || !Number.isFinite(Number(row.result)) ||
+          (row.propType !== 'MTH' && row.propType !== 'RND') || !(Math.abs(Date.parse(row.date) - date) < dayMs)) continue;
+        done.add(fightKeyOf(nk(row.fighter), nk(row.opponent)));
+      }
+      const fights = (schedule?.fighters ?? []).flatMap(f => {
+        const a = nk(f.f1), b = nk(f.f2);
+        if (!a || !b || a === b) return [];
+        const key = fightKeyOf(a, b);
+        return done.has(key) ? [] : [{ key, name: `${prettyName(f.f1)} vs ${prettyName(f.f2)}`, rounds: f.scheduledRounds === 5 ? 5 as const : f.scheduledRounds === 3 ? 3 as const : null }];
+      });
+      stressView = slateStressView(`${eventDedupeKey(evKey)}|${date}`, fights, stress);
+    }
     const rep = buildExposure(wagers);
     const q = (s: string): string => s.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
     const nm = (k: string): string => shown.get(k) || prettyName(k);
@@ -32648,8 +32830,9 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
       ${rep.dollars ? `<span class="cxp-stat"><b>$${Math.round(rep.dollars)}</b> at risk</span>` : ''}
       ${rep.unpriced ? `<span class="cxp-stat" title="Bets with no stake recorded are counted but carry no dollars. Add the stake in the ledger to price them.">${rep.unpriced} no stake</span>` : ''}</div>`;
     return {
-      html: `<div class="cxp">${head}${flags.length ? `<div class="cxp-flags">${flags.join('')}</div>` : ''}<div class="cxp-fights">${rows || '<div class="inline-empty-msg" style="font-size:10px">None of the open bets say anything about how a fight ends (KD and R1 SS legs only).</div>'}</div></div>`,
+      html: `<div class="cxp">${head}${stressView?.html ?? ''}${flags.length ? `<div class="cxp-flags">${flags.join('')}</div>` : ''}<div class="cxp-fights">${rows || '<div class="inline-empty-msg" style="font-size:10px">None of the open bets say anything about how a fight ends (KD and R1 SS legs only).</div>'}</div></div>`,
       summary: `<span style="font-size:10px;color:var(--text-muted)" title="What each fight has to do for your open bets to cash.">${rep.wagers} open${rep.dollars ? ` · $${Math.round(rep.dollars)}` : ''}</span>`,
+      mount: stressView?.mount,
     };
   })();
 
@@ -35606,6 +35789,8 @@ your own ${c.own.hit}/${c.own.n} · taken ${c.taken.hit}/${c.taken.n} · skipped
       btn.textContent = resetLabel;
     }
   };
+
+  cardExposure.mount?.(container);
 
   // Wire up action buttons
   // Digest: NEW -> read folds it to the strip; open unfolds it again. The
