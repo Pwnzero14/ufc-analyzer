@@ -24,6 +24,10 @@ const eventDay = (date: string): string => {
 };
 export const matchesCardIdentity = (card: CardTitle, url: string, date: string): boolean =>
   eventDay(date) === card.day && (!card.eventId || card.eventId === eventId(url));
+export const officialCardIdentity = (url: string, date: string): { id: string; day: string } | null => {
+  const id = eventId(url), day = eventDay(date);
+  return id && day ? { id, day } : null;
+};
 
 /** Only the same UFCStats event ID on the same calendar day can establish an alias. */
 export function rememberCardTitle(raw: unknown, card: Card, previous?: Card): History | null {

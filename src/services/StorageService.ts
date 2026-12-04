@@ -1,6 +1,7 @@
 import { AllLines, LineDropState, UpcomingCard, AppError } from '../types/index.js';
 import { CONFIG } from '../config/index.js';
 import { CARD_TITLE_HISTORY_KEY, rememberCardTitle } from './card-title-history.js';
+import { BOUT_HISTORY_KEY, observeBookedBouts, confirmCompletedBouts } from './bout-cancellations.js';
 
 /**
  * Centralized storage service for chrome.storage.local
@@ -163,14 +164,24 @@ export class StorageService {
 
   static async setUpcomingCard(card: UpcomingCard): Promise<void> {
     try {
-      const raw = await this.chromeGet(['upcoming_ufc_card', CARD_TITLE_HISTORY_KEY]);
+      const raw = await this.chromeGet(['upcoming_ufc_card', CARD_TITLE_HISTORY_KEY, BOUT_HISTORY_KEY]);
       const history = rememberCardTitle(raw[CARD_TITLE_HISTORY_KEY], card, raw.upcoming_ufc_card);
-      await this.chromeSet({ upcoming_ufc_card: card, ...(history ? { [CARD_TITLE_HISTORY_KEY]: history } : {}) });
+      const prior = Array.isArray(raw.upcoming_ufc_card?.fighters)
+        ? observeBookedBouts(raw[BOUT_HISTORY_KEY], raw.upcoming_ufc_card) : null;
+      const bookings = observeBookedBouts(prior ?? raw[BOUT_HISTORY_KEY], card) ?? prior;
+      await this.chromeSet({ upcoming_ufc_card: card, ...(history ? { [CARD_TITLE_HISTORY_KEY]: history } : {}),
+        ...(bookings ? { [BOUT_HISTORY_KEY]: bookings } : {}) });
       this.log(`Cached upcoming card: ${card.event}`);
     } catch (error) {
       this.logError('Failed to set upcoming card', error);
       throw error;
     }
+  }
+
+  static async confirmCardBouts(card: Pick<UpcomingCard, 'event' | 'date' | 'url' | 'fighters'>, scored: UpcomingCard['fighters']): Promise<void> {
+    const raw = await this.chromeGet([BOUT_HISTORY_KEY]);
+    const bookings = confirmCompletedBouts(raw[BOUT_HISTORY_KEY], card, scored, Date.now());
+    if (bookings) await this.chromeSet({ [BOUT_HISTORY_KEY]: bookings });
   }
 
   static async setLastCompletedCard(card: UpcomingCard): Promise<void> {
