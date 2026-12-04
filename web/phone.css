@@ -3726,6 +3726,9 @@ html.is-phone-web:not(#_):not(#__):not(#___) body .plp-parlay.has-cs .cs-dir.up{
 html.is-phone-web:not(#_):not(#__):not(#___) body .plp-parlay.has-cs .cs-ln{font-weight:800;font-size:13px;line-height:1;color:#f4f8fc}
 html.is-phone-web:not(#_):not(#__):not(#___) body .plp-parlay.has-cs .cs-mkt,html.is-phone-web:not(#_):not(#__):not(#___) body .plp-parlay.has-cs .cs-shared{font-weight:700;font-size:10.5px;line-height:1;font-style:normal;padding:3px 6px;border-radius:5px;background:#1c2f45;color:#a9c3dc;border:1px solid #2c4560}
 html.is-phone-web:not(#_):not(#__):not(#___) body .plp-parlay.has-cs .cs-shared{background:#2a2312;color:#f2c45a;border-color:#6b5524}
+/* the model's projection on the live card: the number only, no colour (it would decide the reading) */
+html.is-phone-web:not(#_):not(#__):not(#___) body .plp-parlay.has-cs .cs-proj{font-weight:700;font-size:10.5px;line-height:1;font-style:normal;padding:3px 6px;border-radius:5px;background:transparent;color:#a9c3dc;border:1px dashed #3b5878;white-space:nowrap}
+html.is-phone-web:not(#_):not(#__):not(#___) body .plp-parlay.has-cs .cs-proj b{font-weight:800;color:#eef4fa}
 html.is-phone-web:not(#_):not(#__):not(#___) body .plp-parlay.has-cs .cs-final{justify-self:end;text-align:right;display:flex;flex-direction:column;align-items:flex-end;gap:3px}
 html.is-phone-web:not(#_):not(#__):not(#___) body .plp-parlay.has-cs .cs-final b{font-weight:800;font-size:17px;line-height:1;color:#f4f8fc}
 html.is-phone-web:not(#_):not(#__):not(#___) body .plp-parlay.has-cs .cs-final small{font-weight:700;font-size:11.5px;line-height:1}
@@ -4063,6 +4066,8 @@ html.is-phone-web:not(#_):not(#__):not(#___) body .plp-parlay.has-cs .cs-dir.up{
 html.is-phone-web:not(#_):not(#__):not(#___) body .plp-parlay.has-cs .cs-ln{font-family:'Orbitron','Space Grotesk',sans-serif!important;font-size:12.5px!important;letter-spacing:.03em}
 html.is-phone-web:not(#_):not(#__):not(#___) body .plp-parlay.has-cs .cs-mkt{border-radius:6px 2px 6px 2px!important;background:#0b1834!important;border-color:#6fe7ff33!important;color:#9fd9f2!important;letter-spacing:.06em}
 html.is-phone-web:not(#_):not(#__):not(#___) body .plp-parlay.has-cs .cs-shared{border-radius:6px 2px 6px 2px!important;background:#221a06!important;border-color:#ffd36e55!important;color:#ffd36e!important}
+html.is-phone-web:not(#_):not(#__):not(#___) body .plp-parlay.has-cs .cs-proj{border-radius:6px 2px 6px 2px;border-color:#9fd9f255;color:#8fb3cc;letter-spacing:.06em}
+html.is-phone-web:not(#_):not(#__):not(#___) body .plp-parlay.has-cs .cs-proj b{font-family:'Orbitron','Space Grotesk',sans-serif;letter-spacing:.03em}
 html.is-phone-web:not(#_):not(#__):not(#___) body .plp-parlay.has-cs .cs-final b{font-family:'Orbitron','Space Grotesk',sans-serif!important;font-weight:700!important;font-size:17px!important}
 html.is-phone-web:not(#_):not(#__):not(#___) body .plp-parlay.has-cs .cs-row[data-state=hit] .cs-final b{color:#c9ffeb!important;text-shadow:0 0 12px #47f5b088}
 html.is-phone-web:not(#_):not(#__):not(#___) body .plp-parlay.has-cs .cs-row[data-state=miss] .cs-final b{color:#ffd0d8!important;text-shadow:0 0 12px #ff5c7a88}

@@ -21367,8 +21367,16 @@ function statCellHtml(stat: string, statLabel: string, fighter: string, book: st
       + ' From the settled archive row this leg was graded on.';
     return `<i class="bps-stat st-${stat} has-actual" title="${tip.replace(/"/g, '&quot;')}">${statLabel}<small class="bps-actual">${a}${unit}</small></i>`;
   }
-  const proj = live ? projectionForLeg(fighter, stat, book) : null;
-  if (proj == null) return `<i class="bps-stat st-${stat}">${statLabel}</i>`;
+  const pj = live ? legProjection(stat, statLabel, fighter, book, heldLine, dir) : null;
+  if (!pj) return `<i class="bps-stat st-${stat}">${statLabel}</i>`;
+  return `<i class="bps-stat st-${stat} has-proj" title="${pj.tip.replace(/"/g, '&quot;')}">${statLabel}<small class="bps-proj">${pj.shown}</small></i>`;
+}
+
+/** The model's projection for a live leg, as printed and with its tooltip.
+ *  Shared by the old leg cell and the ticket rows (GLOW-UP 1090), so both say the same. */
+function legProjection(stat: string, statLabel: string, fighter: string, book: string | null | undefined, heldLine: number | null | undefined, dir: string): { shown: string; tip: string } | null {
+  const proj = projectionForLeg(fighter, stat, book);
+  if (proj == null) return null;
   const shown = Number.isInteger(proj) ? String(proj) : proj.toFixed(1);
   // Which side of the user's line the model sits on, for the TOOLTIP only. The
   // cell prints the number and nothing else: colour would decide the reading
@@ -21380,7 +21388,7 @@ function statCellHtml(stat: string, statLabel: string, fighter: string, book: st
   const tip = `Model projection for ${prettyName(fighter)} ${statLabel}: ${shown}`
     + (side ? ` — ${side} the ${heldLine} you hold${agree === null ? '' : agree ? ', on your side of it' : ', against your side'}.` : '.')
     + ' From the Prop Line Predictor for this card; the same number the Predictions panel shows. Only SS, TD, R1 SS, FP, PrizePicks FP and Control carry one (the last two from the Time Machine line model).';
-  return `<i class="bps-stat st-${stat} has-proj" title="${tip.replace(/"/g, '&quot;')}">${statLabel}<small class="bps-proj">${shown}</small></i>`;
+  return { shown, tip };
 }
 
 function projectionForLeg(fighter: string, stat: string, book: string | null | undefined): number | null {
@@ -32329,6 +32337,10 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
               grade: (() => { const h = legGradeHtml[li] || ''; return h.startsWith('<button') ? h : undefined; })(),
               shared: legSlipCount.get(legKeyOf(x.l)) || 1,
               tools: legJudgesHtml[li] || undefined,
+              // GLOW-UP 1090: the old leg list (hidden under the ticket) showed the
+              // model's projection on the live card; the ticket row carries it now.
+              proj: !outcomeKind(x.l.stat) && evIsLive && x.outcome === 'pending'
+                ? legProjection(String(x.l.stat), String(x.l.statLabel), String(x.l.fighter), x.l.book, x.l.line, String(x.l.dir)) ?? undefined : undefined,
             })), isVoid, needsBook ? 'Awaiting book' : autoVoid
               ? p.returned == null ? 'Voided slip · refund unverified' : 'Voided slip · return recorded' : undefined, !!needsBook)
           : '';
