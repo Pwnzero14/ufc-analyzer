@@ -63231,6 +63231,44 @@ html:not(.is-phone-web):not(#_):not(#__):not(#___) body .plp-parlay.has-cs>.plp-
 html:not(.is-phone-web):not(#_):not(#__):not(#___) body .plp-parlay.has-cs:hover{box-shadow:0 22px 44px -26px #000,0 0 40px -14px #6fe7ffbb!important}
 html:not(.is-phone-web):not(#_):not(#__):not(#___) body .plp-parlay.has-cs .cs-row:hover{background-color:#6fe7ff08!important}
 /* ── END GLOW-UP 1090 ── */
+/* ═══ GLOW-UP 1096 · UI weak spots, round 39 (looks only) ═══
+   1 · Phone Archive: section titles stay on one line. The tag beside each title
+       spelled its group ("SCOREBOARDS"), the same word as the tab above, and
+       took 107px of a 354px header, so FP Target Scorecard, SS Stack Scorecard,
+       Base Rate Benchmark and Matchup Reads Scorecard broke onto two lines. The
+       tag keeps its number and colour, like Calibration's already does.
+   2 · Phone Same-fight finder / Synergy pairs: a long name (Mahammadali
+       Osmanli) wrapped to two lines and pushed its row 9px taller than the one
+       above. The stat column is 30px (its chip is 27) and the gap 4px, so the
+       name gets 148px.
+   3 · Laptop Same-fight finder: each pair lays its two legs on the same
+       columns, so the side, stat and line sit at the same spot on every card
+       instead of drifting with the length of the first name.
+   4 · Laptop Ranked Legs: on a row carrying a rule badge (v64 live 6/12 ·
+       FAILING) the "vs Tulio" sat off to the right of the two-line block;
+       it now follows the name like every other row, the badge underneath.
+   5 · Laptop fight board tiles: Pred FP's label clears its 5R tag (they
+       touched, "PRED FP5R"), and the SS gap chip keeps "PTD 0.5" on the same
+       line as the number (-19.0 wrapped it under, -11.0 did not). */
+html.is-phone-web:not(#_):not(#__):not(#___)[data-phone-view="archive"] #cardContainer .best-picks-section > .best-picks-header > .a464-tag { font-size: 0 !important; gap: 0 !important; letter-spacing: 0 !important; }
+html.is-phone-web:not(#_):not(#__):not(#___)[data-phone-view="archive"] #cardContainer .best-picks-section > .best-picks-header > .a464-tag > b { font-size: 10px !important; }
+html.is-phone-web:not(#_):not(#__):not(#___) .synergy-pair-legs > .synergy-pair-leg { grid-template-columns: minmax(0, 1fr) 50px 30px 60px; column-gap: 4px; }
+html.is-phone-web:not(#_):not(#__):not(#___) .synergy-pair-legs > .synergy-pair-leg > .parlay-leg-name { letter-spacing: -.01em; }
+html:not(.is-phone-web):not(#_):not(#__) .sff-card > .synergy-pair-legs { display: grid; grid-template-columns: minmax(0, 1fr) 18px minmax(0, 1fr); column-gap: 10px; align-items: center; }
+html:not(.is-phone-web):not(#_):not(#__) .sff-card > .synergy-pair-legs > .synergy-pair-leg { display: grid; grid-template-columns: minmax(0, 1fr) 50px 30px 60px; column-gap: 4px; align-items: center; min-width: 0; }
+html:not(.is-phone-web):not(#_):not(#__) .sff-card > .synergy-pair-legs > .synergy-pair-leg > * { justify-self: start; min-width: 0; }
+html:not(.is-phone-web):not(#_):not(#__) .sff-card > .synergy-pair-legs > .synergy-pair-leg > .parlay-leg-name { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; letter-spacing: -.01em; }
+html:not(.is-phone-web):not(#_):not(#__) .parlay-leg-row > .plr-id:has(> .pl-rule-name) { display: grid; grid-template-columns: auto max-content max-content minmax(0, 1fr); column-gap: 6px; align-items: center; justify-content: start; }
+html:not(.is-phone-web):not(#_):not(#__) .parlay-leg-row > .plr-id:has(> .pl-rule-name) > .bp-avatar { grid-column: 1; grid-row: 1 / span 2; }
+html:not(.is-phone-web):not(#_):not(#__) .parlay-leg-row > .plr-id > .pl-rule-name { display: contents; }
+html:not(.is-phone-web):not(#_):not(#__) .parlay-leg-row > .plr-id > .pl-rule-name > .parlay-leg-name { grid-column: 2; grid-row: 1; }
+html:not(.is-phone-web):not(#_):not(#__) .parlay-leg-row > .plr-id > .pl-rule-name > :not(.parlay-leg-name) { grid-column: 2 / -1; grid-row: 2; justify-self: start; }
+html:not(.is-phone-web):not(#_):not(#__) .parlay-leg-row > .plr-id:has(> .pl-rule-name) > .parlay-leg-vs { grid-column: 3; grid-row: 1; }
+html:not(.is-phone-web):not(#_):not(#__) .parlay-leg-row > .plr-id:has(> .pl-rule-name) > :not(.bp-avatar, .pl-rule-name, .parlay-leg-vs) { grid-column: 4; grid-row: 1; justify-self: start; }
+html:not(.is-phone-web):not(#_):not(#__) #cardContainer .stat-card-fp > .stat-card-head { justify-content: space-between; column-gap: 4px; }
+html:not(.is-phone-web):not(#_):not(#__) #cardContainer .stat-card-fp > .stat-card-head > :is(.stat-card-label, .round-norm-tag) { letter-spacing: 0 !important; }
+html:not(.is-phone-web):not(#_):not(#__) #cardContainer .stat-delta-block { flex-wrap: nowrap; justify-content: space-between; column-gap: 4px; }
+html:not(.is-phone-web):not(#_):not(#__) #cardContainer .stat-delta-block > .stat-delta-td { white-space: nowrap; letter-spacing: 0 !important; }
 </style>
 </head>
 <body>
