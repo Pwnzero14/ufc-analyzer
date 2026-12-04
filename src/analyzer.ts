@@ -163,6 +163,7 @@ import { ctrlCapSec, ctrlCapShare, ctrlMatchPace, ctrlPerMin, decisionHistory, f
 import { simulateSgp, sgpChance, sgpIdeas, sgpHistoryFit, americanFair, sgpEv, sgpGradeActual, sgpReport, type SgpSims, type SgpLegs, type SgpMethod } from './analyzer/sgp-sim.js';
 import type { FpxLine, FpxLines, FpxPace, FpxScenario, FpxResult, FpxSim, FpxMov, FpxRoundMov, FpxEndHist, FpxNs } from './analyzer/fantasy-predictor.js';
 import { lenFromMinuteBuckets, lenFromLadder, lenFromSurvival, lenFromHistory, expectedMinutes, pDecisionOf, ratesFor, probOverVolume, probAtLeastCount, simulateFP, seedOf, normCdf, simulateFightJoint, simulateScenarios, DEFAULT_TUNE, standingFactor, WIN_PACE, winLossPace } from './analyzer/prob-engine.js';
+import { strikeEdgeBreaker } from './analyzer/edge-breaker.js';
 import type { LenDist, League, Rate, FighterRates, JointLeg, JointEnd, JointRes, EngineTune, ScenarioKey, ScenarioOut, NonSigFn } from './analyzer/prob-engine.js';
 import {
   styleMatchupEdge,
@@ -16959,6 +16960,41 @@ function addPhoneBestPicksRows(container: HTMLElement): void {
   });
 }
 
+function populateEdgeBreaker(detail: HTMLDetailsElement, row: HTMLElement): void {
+  const body = detail.querySelector<HTMLElement>('.bp-break-body');
+  const label = detail.querySelector<HTMLElement>('.bp-break-label');
+  if (!body || !label) return;
+  const key = (name: string): string => (normalizeName(name) || name).trim().toLowerCase();
+  const f = allFighters.find(x => key(x.name) === key(row.dataset['jump'] || ''));
+  const opponent = f?.opponent;
+  const opp = opponent ? allFighters.find(x => x !== f && key(x.name) === key(opponent)) : null;
+  const line = Number(detail.dataset['bpBreak']);
+  const side = row.classList.contains('under') ? 'under' : 'over';
+  const unavailable = (): void => {
+    label.textContent = 'Unavailable';
+    body.textContent = 'Not enough matchup data for this check.';
+  };
+  if (!f?.db?.history?.length || !opp?.db?.history?.length) { unavailable(); return; }
+  const d = fightLengthDist(f.name, opp.name, opp.db, f.db);
+  if (!d) { unavailable(); return; }
+  const tune = peTuneOf('SS');
+  const rates = ratesFor(f.db.history, opp.db.oppHistory, leagueRates(), tune, opp.db.history);
+  const test = strikeEdgeBreaker(d, tune.r1Split ? rates.ssR1 : rates.ss, tune.r1Split ? rates.ssLate : undefined, line, side);
+  if (!test) { unavailable(); return; }
+  label.textContent = test.label;
+  const pct = (p: number): string => p > 0.99 ? '&gt;99%' : p < 0.01 ? '&lt;1%' : `${Math.round(100 * p)}%`;
+  const format = (r: typeof test.base): string => `${pct(r.chance)} ${side === 'over' ? 'Over' : 'Under'}${r.push >= 0.005 ? ` · ${pct(r.push)} push` : ''}`;
+  const stays = (r: typeof test.base): string => r.favors === side ? 'Holds' : r.favors === 'even' ? 'Even' : test.base.favors === side ? 'Flips' : 'Opposite';
+  const length = test.movedTime;
+  const time = length ? Math.abs(length.change) === 60 ? '1 min' : `${Math.abs(length.change)} sec` : '';
+  const probe = (heading: string, val: typeof test.base | null): string =>
+    `<div><dt>${heading}</dt><dd>${val ? `${format(val)} <small>${stays(val)}</small>` : '&mdash;'}</dd></div>`;
+  body.innerHTML = `<dl>${probe(`Current line <b>${line}</b>`, test.base)}
+    ${probe(test.movedLine ? `If line ${side === 'over' ? 'rises' : 'falls'} to <b>${+(line + test.movedLine.change).toFixed(2)}</b>` : 'No lower line tested', test.movedLine)}
+    ${probe(length ? `If fights run <b>${time} ${length.change < 0 ? 'shorter' : 'longer'}</b>` : 'Already at full distance', length)}</dl>
+    <p>Raw strike model · One change at a time. Does not change WIN% or EV.</p>`;
+}
+
 function renderBestPicks(container: HTMLElement, renderSeq = 0): Promise<void> {
   return (async () => {
   const mySeq = renderSeq;
@@ -19086,6 +19122,8 @@ function renderBestPicks(container: HTMLElement, renderSeq = 0): Promise<void> {
           ${evd ? '' : evTag}${splitNote}${projTag}${durTag}
         </div>
         ${slateBtn}${copyBtn}
+        ${el._source === 'ss' && line != null && Number.isFinite(line) && line > 0 && f.db?.history?.length && f.opponent
+          ? `<details class="bp-break" data-bp-break="${line}"><summary class="bp-break-head"><span>Edge Breaker</span><span class="bp-break-label">What if?</span></summary><div class="bp-break-body"></div></details>` : ''}
       </div>`;
       // 703 — what this row showed, read off its own HTML, for the Chip Scorecard.
       if (el.lean === 'over' || el.lean === 'under') {
@@ -19706,7 +19744,16 @@ function renderBestPicks(container: HTMLElement, renderSeq = 0): Promise<void> {
     el.addEventListener('click', () => jumpToFighterCard(el.dataset['jump'] || ''));
   });
   container.querySelectorAll<HTMLElement>('.best-pick-row[data-jump]').forEach(el => {
-    el.addEventListener('click', () => jumpToFighterCard(el.dataset['jump'] || ''));
+    const breaker = el.querySelector<HTMLDetailsElement>('.bp-break');
+    el.addEventListener('click', (e) => {
+      if (breaker?.contains(e.target as Node)) return;
+      jumpToFighterCard(el.dataset['jump'] || '');
+    });
+    breaker?.addEventListener('toggle', () => {
+      if (!breaker.open || breaker.dataset['checked']) return;
+      populateEdgeBreaker(breaker, el);
+      breaker.dataset['checked'] = '1';
+    });
   });
   // GLOW-UP 196 L2 — the shared-fight roll-up's leg buttons carry data-jump too, but
   // the handler above is scoped to .best-pick-row, so they need their own binding.
