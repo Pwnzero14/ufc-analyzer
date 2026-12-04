@@ -3643,7 +3643,7 @@ html.is-phone-web .prelines-matchups li {
   }
 }
 
-/* ── GLOW-UP 1080 · Parlay ledger: one slip, one ticket (looks only) ──
+/* ── GLOW-UP 1083 · Parlay ledger: one slip, one ticket (looks only) ──
    The phone drew a hero card AND the old slip row under it, so every leg was
    listed twice with two different looks. Now the hero card is the whole slip:
    book and state on top, one segment per leg, the stake to payout line with the
@@ -3742,8 +3742,8 @@ html.is-phone-web:not(#_):not(#__):not(#___) body .plp-parlay.has-cs .cs-state[d
 /* the round-spread judges button sits under the ring, where the old row had it beside the grade */
 html.is-phone-web:not(#_):not(#__):not(#___) body .plp-parlay.has-cs .cs-tools{grid-column:1;grid-row:2;justify-self:center}
 html.is-phone-web:not(#_):not(#__):not(#___) body .plp-parlay.has-cs .cs-tools .oc-judges{display:grid!important;place-items:center;width:30px!important;height:30px!important;min-width:0!important;padding:0!important;margin:0!important;border:1px solid #2b4056!important;border-radius:8px!important;background:#111f31!important;color:#a9c3dc!important}
-/* ── GLOW-UP 1081 · Parlays tab, the rest of the screen (looks only) ──
-   With the slips now tickets (1080), the screen around them is redone in the
+/* ── GLOW-UP 1084 · Parlays tab, the rest of the screen (looks only) ──
+   With the slips now tickets (1083), the screen around them is redone in the
    same language: a scoreboard on top (net, cash ring, one-aways, open money,
    net by card, books), a plain filter bar, each card as a banner, exposure as
    share bars, and the mono TALLY footer dropped (the scoreboard says it). All
@@ -3895,13 +3895,13 @@ html.is-phone-web:not(#_):not(#__):not(#___) body .best-picks-section[data-secti
 html.is-phone-web:not(#_):not(#__):not(#___) body .best-picks-section[data-section-id="parlay-ledger"] .plp-expo-label{text-transform:lowercase!important}html.is-phone-web:not(#_):not(#__):not(#___) body .best-picks-section[data-section-id="parlay-ledger"] .plp-expo-label::first-letter{text-transform:uppercase}
 html.is-phone-web:not(#_):not(#__):not(#___) body .best-picks-section[data-section-id="parlay-ledger"] .plg-ev-body::before,html.is-phone-web:not(#_):not(#__):not(#___) body .best-picks-section[data-section-id="parlay-ledger"] .plg-ev-body::after{content:none!important;display:none!important}
 html.is-phone-web:not(#_):not(#__):not(#___) body .best-picks-section[data-section-id="parlay-ledger"] .plg-ev-head>.plg-ev-record,html.is-phone-web:not(#_):not(#__):not(#___) body .best-picks-section[data-section-id="parlay-ledger"] .plg-ev-head>.plg-ev-near,html.is-phone-web:not(#_):not(#__):not(#___) body .best-picks-section[data-section-id="parlay-ledger"] .plg-ev-head>.plg-ev-money{text-transform:none!important}
-/* ── GLOW-UP 1082 · Parlays tab as a holographic command deck (looks only) ──
+/* ── GLOW-UP 1085 · Parlays tab as a holographic command deck (looks only) ──
    Third pass on the phone Parlays tab, asked for as "unrecognizable, futuristic,
    awe". One light source: ice-cyan edge light on deep-space glass, gold kept for
    money, mint and red only for hit and miss. Orbitron carries the numbers,
    Space Grotesk the words (both already loaded by the app). One motion: the
    gauge rings draw in when the tab opens, off under reduced motion. Same
-   elements and handlers as 1080-1081; this block only restyles them. */
+   elements and handlers as 1083-1084; this block only restyles them. */
 html.is-phone-web:not(#_):not(#__):not(#___) body .best-picks-section[data-section-id="parlay-ledger"]{--hx-ice:#6fe7ff;--hx-blue:#5b8cff;--hx-gold:#ffd36e;--hx-mint:#47f5b0;--hx-red:#ff5c7a;--hx-text:#eaf4ff;--hx-dim:#8aa3c6;--hx-edge:#6fe7ff38;
   --hx-glass:linear-gradient(160deg,#101d3a 0%,#0a1328 52%,#060c1b 100%);font-family:'Space Grotesk',system-ui,sans-serif!important}
 html.is-phone-web:not(#_):not(#__):not(#___) body .best-picks-section[data-section-id="parlay-ledger"] .plh,html.is-phone-web:not(#_):not(#__):not(#___) body .best-picks-section[data-section-id="parlay-ledger"] .plh *{font-family:'Space Grotesk',system-ui,sans-serif}
@@ -4072,7 +4072,7 @@ html.is-phone-web:not(#_):not(#__):not(#___) body .plp-parlay.has-cs .cs-meter i
 html.is-phone-web:not(#_):not(#__):not(#___) body .plp-parlay.has-cs .cs-row[data-state=miss] .cs-meter i{background:linear-gradient(90deg,#ff5c7a22,#ff5c7a)!important;box-shadow:0 0 8px #ff5c7a}
 html.is-phone-web:not(#_):not(#__):not(#___) body .plp-parlay.has-cs .cs-meter b{width:2px!important;height:13px!important;top:-5px!important;background:#9ff1ff!important;box-shadow:0 0 8px #6fe7ff!important}
 html.is-phone-web:not(#_):not(#__):not(#___) body .best-picks-section[data-section-id="parlay-ledger"] .plh>*{position:relative}
-/* ── END GLOW-UP 1080-1082 ── */
+/* ── END GLOW-UP 1083-1085 ── */
 
 /* ── GLOW-UP 874 · the ⋯ More menu as a tile sheet (looks only) ──
    It was a 220px column of 13 identical rows that ran under the tab bar, so

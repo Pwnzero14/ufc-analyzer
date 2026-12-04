@@ -1,5 +1,5 @@
 // Read-only phone presentation. Outcomes always come from the ledger grader.
-// GLOW-UP 1080: one slip, one card. The phone used to draw this hero card AND
+// GLOW-UP 1083: one slip, one card. The phone used to draw this hero card AND
 // the old slip row under it, so every leg was listed twice. The card is now the
 // whole slip: header (book, legs, state), a segment per leg, then one row per
 // leg. The old row's money and action buttons are pulled into the card by CSS

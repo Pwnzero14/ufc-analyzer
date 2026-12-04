@@ -62678,6 +62678,39 @@ html:not(.is-phone-web):not(#_):not(#__) .best-picks-section > .best-picks-heade
 html:not(.is-phone-web):not(#_):not(#__) .best-picks-section > .best-picks-header .bph-stats > :is(.bps-tally, .bph-move, .bph-avgd) { letter-spacing: .06em !important; }
 html:not(.is-phone-web):not(#_):not(#__) .best-picks-section > .best-picks-header .bph-stats > .bps-tally { padding-left: 7px !important; padding-right: 7px !important; }
 html:not(.is-phone-web):not(#_):not(#__) .best-picks-section > .best-picks-header .bph-stats > .bph-ev-split { margin-left: 2px !important; }
+
+/* 1080: compact, read-only strike what-ifs below the existing pick. */
+#cardContainer .best-pick-row > .bp-break {
+  grid-column: 1 / -1; grid-row: 4; flex: 1 1 100%; min-width: 0; max-width: 100%;
+  align-self: start; position: relative; z-index: 1;
+  color: #e8effc; border: 1px solid #a8844e66; border-radius: 0 6px;
+  background: linear-gradient(118deg, #302633, #121a2a 70%);
+  font: 11px/1.35 'JetBrains Mono', monospace;
+}
+#cardContainer .bp-break-head {
+  display: flex; align-items: center; justify-content: space-between; gap: 2px 8px; flex-wrap: wrap;
+  min-height: 25px; padding: 3px 7px; cursor: pointer; list-style: none;
+  font-weight: 700; color: #f3d287;
+}
+#cardContainer .bp-break-head::-webkit-details-marker { display: none; }
+#cardContainer .bp-break-head:focus-visible { outline: 2px solid #f3d287; outline-offset: -2px; }
+#cardContainer .bp-break-label { font-weight: 400; }
+#cardContainer .bp-break-label::after { content: ' +'; }
+#cardContainer .bp-break[open] .bp-break-label::after { content: ' −'; }
+#cardContainer .bp-break-body { padding: 0 7px 6px; overflow-wrap: anywhere; cursor: auto; }
+#cardContainer .bp-break-body dl, #cardContainer .bp-break-body p { margin: 0; }
+#cardContainer .bp-break-body dl > div {
+  display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 2px 8px;
+  padding: 4px 0; border-top: 1px solid #8aa4cb33;
+}
+#cardContainer .bp-break-body dt { color: #b8c7df; }
+#cardContainer .bp-break-body dt b { color: #eef4ff; }
+#cardContainer .bp-break-body dd { margin: 0; color: #f3d287; }
+#cardContainer .bp-break-body dd small { font-size: 1em; color: #c2cde1; }
+#cardContainer .bp-break-body p { margin-top: 4px; color: #b8c7df; }
+@media (pointer: coarse) {
+  #cardContainer .bp-break-head { min-height: 44px; }
+}
 </style>
 </head>
 <body>
