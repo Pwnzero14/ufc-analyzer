@@ -2379,6 +2379,13 @@ const UFCSTATS_URL_OVERRIDES: Record<string, string> = {
   // the alpha page (first cell back to "Lupita", or nickname moved) can't lose her.
   'loopy godinez': '8e5d953bdb9ae5e7',
   'lupita godinez': '8e5d953bdb9ae5e7',
+  // Matthieu Duclos (Adesanya vs. Kopylov, 2026-12-05): UFCStats now lists him as
+  // "Matthieu Letho-Duclos", which sits on the L alpha page, so the first+last
+  // search on the D page found nobody and his history stuck on "Fetching from
+  // UFCStats...". Pin his id under every spelling the books and card use.
+  'matthieu duclos': 'ec322adbabbfa6e7',
+  'matthieu letho duclos': 'ec322adbabbfa6e7',
+  'matthieu letho-duclos': 'ec322adbabbfa6e7',
 };
 
 // A flat 24h TTL expires a whole card's cache in lockstep — every fighter written on one
