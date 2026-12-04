@@ -49733,12 +49733,24 @@ async function refetchFighters(names: string[]): Promise<void> {
 
 // ── 914 · PAST CARDS' FIGHTERS REFRESH THEMSELVES ─────────────────────────
 // The automatic version of refetchFighters (services/stale-roster.ts says why). Laptop
-// only, once per page load, three minutes after the board loads so it never competes
-// with Generate Predictions or the first render, and never on a card day. At most 25
-// fighters a load, one at a time, two seconds apart. Each attempt is logged in
-// past_refresh_log_v1 so a fighter UFCStats has nothing new for waits three days.
+// only, three minutes after the board loads so it never competes with Generate
+// Predictions or the first render, and never on a card day. At most 25 fighters a
+// round, one at a time, two seconds apart. Each attempt is logged in
+// past_refresh_log_v1 so a fighter UFCStats has nothing new for waits before the next try.
+//
+// 1094: it finishes the job on its own. The window reaches back a year (was 60 days), a
+// new round starts every 30 minutes while the analyzer stays open until nobody is left,
+// a round that picked up fights runs ⟳ Repair from Cache by itself, and the outcome goes
+// to past_refresh_status_v1, which syncs to the phone and the snapshot so the weekly
+// study loop can check it instead of asking him to paste refetchFighters.
 const PAST_REFRESH_KEY = 'past_refresh_log_v1';
+const PAST_REFRESH_MISSES_KEY = 'past_refresh_misses_v1';
+const PAST_REFRESH_STATUS_KEY = 'past_refresh_status_v1';
+const PAST_REFRESH_LOOKBACK_DAYS = 365;
+const PAST_REFRESH_PER_ROUND = 25;
+const PAST_REFRESH_ROUND_GAP_MS = 30 * 60_000;
 let _pastRefreshStarted = false;
+let _pastRefreshRunning = false;
 function ufcstatsCacheKeyFor(raw: string): string {
   let name = normalizeName(String(raw || '').trim()) || String(raw || '').trim();
   const aliased = UFCSTATS_NAME_ALIASES[name.toLowerCase()];
@@ -49748,18 +49760,37 @@ function ufcstatsCacheKeyFor(raw: string): string {
 function scheduleStaleRosterRefresh(): void {
   if (_pastRefreshStarted || document.documentElement.classList.contains('is-phone-web')) return;
   _pastRefreshStarted = true;
-  setTimeout(() => { void refreshStaleRoster().catch((e) => debugLog(`914 past refresh stopped: ${(e as Error).message}`)); }, 3 * 60_000);
+  const round = (): void => {
+    if (_pastRefreshRunning) return;
+    _pastRefreshRunning = true;
+    void refreshStaleRoster()
+      .catch((e) => debugLog(`914 past refresh stopped: ${(e as Error).message}`))
+      .finally(() => { _pastRefreshRunning = false; });
+  };
+  setTimeout(() => { round(); setInterval(round, PAST_REFRESH_ROUND_GAP_MS); }, 3 * 60_000);
+}
+interface PastRefreshStatus {
+  at: number;
+  /** Fighters this round tried, and how each came out. */
+  tried: number; gained: string[]; nothingNew: string[]; failed: string[];
+  /** Fighters still behind and due, after this round. */
+  left: number;
+  /** Fighters behind but waiting out a retry (UFCStats had nothing new last time). */
+  waiting: number;
+  repair?: { rowsChanged: number; fighters: number };
 }
 async function refreshStaleRoster(): Promise<void> {
   // Never while a card is on: its own fetches and settling come first.
   const cardDay = upcomingCardDay();
   if (cardDay && cardDay === localDay(Date.now())) return;
-  const raw = await storageGet<Record<string, unknown>>([STORAGE_PROP_ARCHIVE_KEY, PAST_REFRESH_KEY]);
+  const raw = await storageGet<Record<string, unknown>>([STORAGE_PROP_ARCHIVE_KEY, PAST_REFRESH_KEY, PAST_REFRESH_MISSES_KEY]);
   const archive = Array.isArray(raw[STORAGE_PROP_ARCHIVE_KEY]) ? raw[STORAGE_PROP_ARCHIVE_KEY] as Array<Record<string, unknown>> : [];
   const tried = (raw[PAST_REFRESH_KEY] && typeof raw[PAST_REFRESH_KEY] === 'object' ? raw[PAST_REFRESH_KEY] : {}) as Record<string, number>;
-  const cutoff = new Date(Date.now() - 60 * 86_400_000).toISOString().slice(0, 10);
+  const misses = (raw[PAST_REFRESH_MISSES_KEY] && typeof raw[PAST_REFRESH_MISSES_KEY] === 'object' ? raw[PAST_REFRESH_MISSES_KEY] : {}) as Record<string, number>;
+  const cutoff = new Date(Date.now() - (PAST_REFRESH_LOOKBACK_DAYS + 1) * 86_400_000).toISOString().slice(0, 10);
   const keys = [...new Set(archive
-    .filter((r) => r && r['result'] != null && String(r['date'] || '').slice(0, 10) >= cutoff)
+    .filter((r) => r && r['result'] != null)
+    .filter((r) => { const t = Date.parse(String(r['date'] || '')); return !Number.isFinite(t) || new Date(t).toISOString().slice(0, 10) >= cutoff; })
     .map((r) => ufcstatsCacheKeyFor(String(r['fighter'] || '')))
     .filter(Boolean))];
   if (!keys.length) return;
@@ -49775,28 +49806,60 @@ async function refreshStaleRoster(): Promise<void> {
     }
     if (best) newestCached.set(k, best);
   }
-  const todo = staleRoster({ archive, newestCached, tried, keyOf: ufcstatsCacheKeyFor, now: Date.now() });
-  if (!todo.length) return;
-  debugLog(`914 past refresh: ${todo.length} fighters behind a settled card (${todo.slice(0, 5).map((t) => t.name).join(', ')}…)`);
-  let gained = 0;
+  const base = { archive, newestCached, keyOf: ufcstatsCacheKeyFor, now: Date.now(), lookbackDays: PAST_REFRESH_LOOKBACK_DAYS, max: Number.POSITIVE_INFINITY };
+  const behindAll = staleRoster({ ...base, tried: {} });
+  const due = staleRoster({ ...base, tried, misses });
+  if (!due.length) {
+    // Keep the status honest when nothing is due (the phone shows how many are waiting).
+    const prev = (await storageGet<Record<string, PastRefreshStatus | undefined>>([PAST_REFRESH_STATUS_KEY]))[PAST_REFRESH_STATUS_KEY];
+    if (!prev || prev.left !== 0 || prev.waiting !== behindAll.length) {
+      await storageSet({ [PAST_REFRESH_STATUS_KEY]: { ...(prev || { tried: 0, gained: [], nothingNew: [], failed: [] }), at: prev?.at || Date.now(), left: 0, waiting: behindAll.length } });
+    }
+    return;
+  }
+  const todo = due.slice(0, PAST_REFRESH_PER_ROUND);
+  debugLog(`914 past refresh: ${due.length} fighters behind a settled card, ${todo.length} this round (${todo.slice(0, 5).map((t) => t.name).join(', ')}…)`);
+  const gained: string[] = [], nothingNew: string[] = [], failed: string[] = [];
   for (const t of todo) {
+    // A card can start while a round runs (the laptop stays open all week).
+    const day = upcomingCardDay();
+    if (day && day === localDay(Date.now())) break;
     const before = (await storageGet<Record<string, any>>([t.key]))[t.key];
     // Mark stale rather than delete, so a failed fetch keeps the old copy.
     if (before) await storageSet({ [t.key]: { ...before, fetchedAt: 0 } });
+    // The Once form: the plain one falls back to the saved copy (1018), which would
+    // count a failed fetch as done and leave fetchedAt at 0.
     let ok = false;
-    try { ok = !!(await fetchFromUFCStats(t.name)); } catch { ok = false; }
+    try { ok = !!(await fetchFromUFCStatsOnce(t.name)); } catch { ok = false; }
     const after = (await storageGet<Record<string, any>>([t.key]))[t.key];
     const n0 = Array.isArray(before?.fightHistory) ? before.fightHistory.length : 0;
     const n1 = Array.isArray(after?.fightHistory) ? after.fightHistory.length : 0;
-    if (ok && n1 > n0) gained++;
     // A failed fetch can leave fetchedAt at 0; put the old stamp back so the next
     // board read doesn't take it for a fresh miss.
     if (!ok && before && after && !after.fetchedAt) await storageSet({ [t.key]: { ...after, fetchedAt: before.fetchedAt } });
+    if (ok && n1 > n0) { gained.push(t.name); delete misses[t.key]; }
+    else { (ok ? nothingNew : failed).push(t.name); misses[t.key] = (Number(misses[t.key]) || 0) + 1; }
     tried[t.key] = Date.now();
-    await storageSet({ [PAST_REFRESH_KEY]: tried });
+    await storageSet({ [PAST_REFRESH_KEY]: tried, [PAST_REFRESH_MISSES_KEY]: misses });
     await new Promise((r) => setTimeout(r, 2000));
   }
-  debugLog(`914 past refresh: ${gained} of ${todo.length} picked up a newer fight`);
+  let repair: PastRefreshStatus['repair'];
+  if (gained.length) {
+    // The fights just fetched only reach graded rows through the repair (866 runs the same one).
+    try {
+      if (_phoneRepairRun) await _phoneRepairRun;
+      const res = await healArchiveFromCache();
+      repair = { rowsChanged: res.rowsChanged, fighters: res.fighters };
+    } catch (e) { debugLog(`914 past refresh: repair stopped: ${(e as Error).message}`); }
+  }
+  const stillDue = staleRoster({ ...base, now: Date.now(), tried, misses });
+  const status: PastRefreshStatus = {
+    at: Date.now(), tried: gained.length + nothingNew.length + failed.length, gained, nothingNew, failed,
+    left: stillDue.length, waiting: Math.max(0, staleRoster({ ...base, now: Date.now(), tried: {} }).length - stillDue.length), ...(repair ? { repair } : {}),
+  };
+  await storageSet({ [PAST_REFRESH_STATUS_KEY]: status });
+  if (gained.length) void runtimeSendMessage({ type: 'PUSH_NOW' }).catch(() => null);
+  debugLog(`914 past refresh: ${gained.length} of ${status.tried} picked up a newer fight; ${status.left} still due${repair ? `; repair corrected ${repair.rowsChanged} rows` : ''}`);
 }
 
 async function archivePerformanceForRosterFighter(
