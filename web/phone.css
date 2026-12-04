@@ -3643,26 +3643,99 @@ html.is-phone-web .prelines-matchups li {
   }
 }
 
-/* Read-only mobile slip; the original ledger controls stay immediately below. */
-cageside-slip{display:block;min-width:0;margin:0 0 8px;grid-column:1/-1;flex:1 0 100%;overflow:hidden;border:1px solid #536778;border-radius:16px 4px;background:linear-gradient(118deg,#192a39,#101d2b 48%,#122131);color:#eaf2f9;font:14px/1.25 Corbel,sans-serif;text-align:left}
+/* ── GLOW-UP 1080 · Parlay ledger: one slip, one ticket (looks only) ──
+   The phone drew a hero card AND the old slip row under it, so every leg was
+   listed twice with two different looks. Now the hero card is the whole slip:
+   book and state on top, one segment per leg, the stake to payout line with the
+   slip's actions, a tear line, then one row per leg. The old row's buttons are
+   pulled into the card (cageside-slip is display:contents) and its leg list is
+   hidden on phones. Same navy glass, chrome blue and gold as the rest. */
+cageside-slip{display:block;min-width:0;color:#eaf2f9;text-align:left}
 cageside-slip *{box-sizing:border-box}
-.cs-head,.cs-stage,.cs-line,.cs-foot,.cs-market h4{display:flex;align-items:center;justify-content:space-between;gap:6px}
-.cs-head{padding:12px;min-height:104px;background:radial-gradient(ellipse at 85% 87%,color-mix(in srgb,var(--cs-ink) 23%,transparent),transparent 43%),linear-gradient(118deg,#263a4b,#101e30 53%,#334353 54%,#172431 75%);border-top:1px solid #a1b6c680}
-.cs-head>div{min-width:0}.cs-head strong{display:block;font:italic 700 clamp(21px,7vw,36px)/1.04 Corbel,sans-serif;overflow-wrap:anywhere}
-.cs-head img{height:26px;width:26px;border-radius:6px;margin-bottom:3px}.cs-head img.cs-wide{width:100px;object-fit:contain}
-.cs-dial{width:36%;max-width:146px;flex:none;color:var(--cs-ink);filter:drop-shadow(0 5px 3px #060a11)}
-.cs-stage,.cs-summary{padding:6px 10px;background:#142231;border-top:1px solid #354858;font:12px Consolas,monospace}.cs-summary{display:flex;gap:10px;flex-wrap:wrap}
-cageside-slip [data-state=hit]{color:#a7e5ca}cageside-slip [data-state=miss]{color:#ffafbb}cageside-slip [data-state=void]{color:#f4daab}
-.cs-rail{display:grid;grid-template-columns:repeat(auto-fit,minmax(44px,1fr));gap:3px;padding:5px;background:#0c1723}
-cageside-slip button{min-height:44px;cursor:pointer;color:#d4e2ee;font:600 13px Corbel,sans-serif;background:linear-gradient(145deg,#293b49,#172432);border:1px solid #435667;border-radius:6px 2px;padding:3px}
-.cs-rail b,.cs-rail small{display:block}.cs-rail b{font-size:17px;color:#ecf3fa}.cs-rail small{font-size:11px}
-cageside-slip button[aria-pressed=true]{border-color:var(--cs-ink);box-shadow:inset 0 -2px var(--cs-ink)}cageside-slip :focus-visible{outline:2px solid #fff;outline-offset:-2px}
-.cs-modes{display:flex;gap:4px;padding:6px}.cs-modes button{flex:1}.cs-market{padding:0 9px 8px}.cs-market h4{margin:6px 0 0;padding:8px;border-left:2px solid var(--cs-ink);background:linear-gradient(95deg,#2a3c4c,#172637);font:italic 700 17px Corbel,sans-serif}.cs-market h4 small{font:10px Consolas,monospace;white-space:nowrap}
-.cs-row{padding:8px 5px;border-top:1px solid #334656;scroll-margin-block:16px}.cs-line{flex-wrap:wrap;justify-content:flex-start}.cs-line strong{overflow-wrap:anywhere}.cs-line span{margin-left:auto;font:600 12px Consolas,monospace;overflow-wrap:anywhere}.cs-line small{color:#b8c9d9}.cs-foot{font:11px Corbel,sans-serif;padding-top:4px}
-.cs-track{display:block;position:relative;height:4px;margin:8px 0 1px;background:#314253}.cs-track i,.cs-track b,.cs-track em{position:absolute}.cs-track i{inset-block:0;background:color-mix(in srgb,var(--cs-ink) 56%,#334352)}.cs-track b{width:2px;height:10px;top:-3px;background:#eff4fa;transform:translateX(-50%)}.cs-track em{height:7px;width:7px;top:-1.5px;transform:translateX(-50%) rotate(45deg);background:var(--cs-ink)}
-.cs-margin,.cs-margin-view .cs-count,.cs-return{display:none}.cs-margin-view .cs-margin{display:block}.cs-row[data-focused]{box-shadow:inset 2px 0 var(--cs-ink);background:#253342}.cs-row[data-focused] .cs-return{display:block;margin-left:auto;border:0;background:none;color:var(--cs-ink)}
-.cs-axis{font:11px/1.4 Corbel,sans-serif;color:#bfcedc}.cs-market.cs-takedowns h4{border-color:#9ddbe4}
-.cs-market.cs-takedowns .cs-track i{background:#577c89}.cs-market.cs-takedowns .cs-track em{background:#b3e8ef}
+html.is-phone-web:not(#_):not(#__):not(#___) body .plp-parlay.has-cs{display:flex!important;flex-direction:column!important;gap:0!important;position:relative!important;padding:0!important;margin:0 0 14px!important;min-height:0!important;
+  border:1px solid #2b4056!important;border-radius:14px!important;overflow:hidden!important;
+  background:radial-gradient(130% 90% at 100% 0%,#1d3350 0%,transparent 55%),linear-gradient(165deg,#15253a 0%,#0f1b2c 58%,#0c1726 100%)!important;
+  box-shadow:0 14px 28px -18px #000,inset 0 1px 0 #ffffff14!important;font-variant-numeric:tabular-nums}
+html.is-phone-web:not(#_):not(#__):not(#___) body .plp-parlay.has-cs::before,html.is-phone-web:not(#_):not(#__):not(#___) body .plp-parlay.has-cs::after{display:none!important}
+html.is-phone-web:not(#_):not(#__):not(#___) body .plp-parlay.has-cs>cageside-slip{display:contents!important}
+html.is-phone-web:not(#_):not(#__):not(#___) body .plp-parlay.has-cs .cs-head{order:1;display:grid;grid-template-columns:38px minmax(0,1fr) auto;align-items:center;gap:11px;padding:13px 12px 9px 15px;
+  background:radial-gradient(90% 160% at 0% 0%,color-mix(in srgb,var(--cs-ink) 17%,transparent),transparent 62%)}
+html.is-phone-web:not(#_):not(#__):not(#___) body .plp-parlay.has-cs .cs-head::before{content:"";position:absolute;left:0;top:0;bottom:0;width:3px;background:linear-gradient(180deg,var(--cs-ink),color-mix(in srgb,var(--cs-ink) 25%,transparent))}
+html.is-phone-web:not(#_):not(#__):not(#___) body .plp-parlay.has-cs .cs-logo{display:block;width:38px;height:38px;border-radius:10px;object-fit:cover;box-shadow:0 0 0 1px #ffffff24,0 4px 10px -4px #000}
+html.is-phone-web:not(#_):not(#__):not(#___) body .plp-parlay.has-cs .cs-logo.cs-wide{object-fit:contain;padding:4px;background:#0b1422}
+html.is-phone-web:not(#_):not(#__):not(#___) body .plp-parlay.has-cs .cs-mono{display:grid;place-items:center;background:var(--cs-ink);color:#0a1422;font-weight:800;font-size:14px;line-height:1}
+html.is-phone-web:not(#_):not(#__):not(#___) body .plp-parlay.has-cs .cs-id{min-width:0}
+html.is-phone-web:not(#_):not(#__):not(#___) body .plp-parlay.has-cs .cs-id strong{display:block;font-weight:700;font-size:17px;line-height:1.15;color:#f4f8fc;letter-spacing:.2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+html.is-phone-web:not(#_):not(#__):not(#___) body .plp-parlay.has-cs .cs-id small{display:block;margin-top:3px;font-weight:500;font-size:12px;line-height:1.2;color:#93a8bd;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+html.is-phone-web:not(#_):not(#__):not(#___) body .plp-parlay.has-cs .cs-state{font-weight:800;font-size:10.5px;line-height:1;letter-spacing:.7px;text-transform:uppercase;padding:6px 10px;border-radius:999px;border:1px solid #3a5068;background:#182a3e;color:#b8c8d8;white-space:nowrap}
+html.is-phone-web:not(#_):not(#__):not(#___) body .plp-parlay.has-cs .cs-state[data-state=live]{color:#a9d0ff;border-color:#3f6fa8;background:#14294a;box-shadow:0 0 12px -4px #5b9cff}
+html.is-phone-web:not(#_):not(#__):not(#___) body .plp-parlay.has-cs .cs-state[data-state=hit]{color:#06150e;border-color:transparent;background:linear-gradient(180deg,#9af3c9,#4fcf95);box-shadow:0 0 16px -4px #4fcf95}
+html.is-phone-web:not(#_):not(#__):not(#___) body .plp-parlay.has-cs .cs-state[data-state=miss]{color:#ffb6c1;border-color:#7a2f40;background:#38141f}
+html.is-phone-web:not(#_):not(#__):not(#___) body .plp-parlay.has-cs .cs-state[data-state=near]{color:#ffd77a;border-color:#7a5d22;background:#30260f}
+html.is-phone-web:not(#_):not(#__):not(#___) body .plp-parlay.has-cs .cs-state[data-state=void]{color:#f2dbad;border-color:#6b5530;background:#2e2618}
+html.is-phone-web:not(#_):not(#__):not(#___) body .plp-parlay.has-cs .cs-prog{order:2;display:flex;gap:4px;padding:0 12px 11px 15px}
+html.is-phone-web:not(#_):not(#__):not(#___) body .plp-parlay.has-cs .cs-prog i{flex:1;height:5px;border-radius:3px;background:#26384c}
+html.is-phone-web:not(#_):not(#__):not(#___) body .plp-parlay.has-cs .cs-prog i[data-state=hit]{background:#5fd6a0;box-shadow:0 0 8px -2px #5fd6a0}
+html.is-phone-web:not(#_):not(#__):not(#___) body .plp-parlay.has-cs .cs-prog i[data-state=miss]{background:#ff7d8f;box-shadow:0 0 8px -2px #ff7d8f}
+html.is-phone-web:not(#_):not(#__):not(#___) body .plp-parlay.has-cs .cs-prog i[data-state=void]{background:#6d5d3f}
+/* stake to payout, the slip's one bold line, with its actions beside it */
+html.is-phone-web:not(#_):not(#__):not(#___) body .plp-parlay.has-cs>.plp-head{order:3;display:grid!important;grid-template-columns:minmax(0,1fr) auto auto auto;grid-auto-flow:row dense;align-items:center;gap:8px 6px!important;
+  padding:0 12px 12px 15px!important;margin:0!important;min-height:0!important;background:none!important;border:0!important;box-shadow:none!important;position:static!important}
+html.is-phone-web:not(#_):not(#__):not(#___) body .plp-parlay.has-cs>.plp-head::before,html.is-phone-web:not(#_):not(#__):not(#___) body .plp-parlay.has-cs>.plp-head::after{display:none!important}
+/* kept in the page (visually hidden, not display:none) so the card's TALLY counters still count them */
+html.is-phone-web:not(#_):not(#__):not(#___) body .plp-parlay.has-cs>.plp-head>.plp-title,html.is-phone-web:not(#_):not(#__):not(#___) body .plp-parlay.has-cs>.plp-head>.plp-book,html.is-phone-web:not(#_):not(#__):not(#___) body .plp-parlay.has-cs>.plp-head>.plg-status,html.is-phone-web:not(#_):not(#__):not(#___) body .plp-parlay.has-cs>.plp-legs{position:absolute!important;left:0!important;top:0!important;width:1px!important;height:1px!important;overflow:hidden!important;clip-path:inset(50%)!important;visibility:hidden!important;pointer-events:none!important;margin:0!important;padding:0!important;border:0!important}
+html.is-phone-web:not(#_):not(#__):not(#___) body .plp-parlay.has-cs>.plp-head>*{grid-column:1/-1;margin:0!important;justify-self:start}
+html.is-phone-web:not(#_):not(#__):not(#___) body .plp-parlay.has-cs>.plp-head>.plp-money{grid-column:1/-1;grid-row:1;justify-self:stretch;display:flex!important;align-items:center;gap:8px;min-height:46px;height:auto!important;padding:7px 11px!important;
+  border:1px solid #30506f!important;border-radius:11px!important;background:linear-gradient(180deg,#1a2e47,#132338)!important;box-shadow:inset 0 1px 0 #ffffff12!important;
+  color:#f4f8fc!important;font-weight:800!important;font-size:19px!important;line-height:1.1!important;letter-spacing:.2px;text-shadow:none!important;clip-path:none!important;transform:none!important;white-space:nowrap;overflow:hidden}
+html.is-phone-web:not(#_):not(#__):not(#___) body .plp-parlay.has-cs>.plp-head>.plp-money::before,html.is-phone-web:not(#_):not(#__):not(#___) body .plp-parlay.has-cs>.plp-head>.plp-money::after{display:none!important}
+html.is-phone-web:not(#_):not(#__):not(#___) body .plp-parlay.has-cs>.plp-head>.plp-money i{font-weight:700!important;font-size:11px!important;line-height:1!important;font-style:normal!important;padding:4px 7px!important;border-radius:999px!important;margin:0!important;background:#22395a!important;color:#a9d0ff!important;border:0!important}
+html.is-phone-web:not(#_):not(#__):not(#___) body .plp-parlay.has-cs>.plp-head>.plp-money .plp-pl.pos{background:#173a2b!important;color:#8ff0c2!important}
+html.is-phone-web:not(#_):not(#__):not(#___) body .plp-parlay.has-cs>.plp-head>.plp-money .plp-pl.neg{background:#3a1620!important;color:#ffb0bc!important}
+html.is-phone-web:not(#_):not(#__):not(#___) body .plp-parlay.has-cs>.plp-head>.plp-money.empty{color:#93a8bd!important;font-size:14px!important;font-weight:600!important}
+html.is-phone-web:not(#_):not(#__):not(#___) body .plp-parlay.has-cs>.plp-head>.why-btn,html.is-phone-web:not(#_):not(#__):not(#___) body .plp-parlay.has-cs>.plp-head>.plp-void,html.is-phone-web:not(#_):not(#__):not(#___) body .plp-parlay.has-cs>.plp-head>.plp-remove{grid-row:2;justify-self:center;display:grid!important;place-items:center;width:38px!important;height:34px!important;min-width:0!important;padding:0!important;
+  border:1px solid #2b4056!important;border-radius:10px!important;background:#111f31!important;color:#8ea4b9!important;font-weight:600!important;font-size:16px!important;line-height:1!important;box-shadow:none!important;clip-path:none!important}
+html.is-phone-web:not(#_):not(#__):not(#___) body .plp-parlay.has-cs>.plp-head>.why-btn{grid-column:2}html.is-phone-web:not(#_):not(#__):not(#___) body .plp-parlay.has-cs>.plp-head>.plp-void{grid-column:3}html.is-phone-web:not(#_):not(#__):not(#___) body .plp-parlay.has-cs>.plp-head>.plp-remove{grid-column:4}
+html.is-phone-web:not(#_):not(#__):not(#___) body .plp-parlay.has-cs>.plp-head>.plp-void.on{color:#f2dbad!important;border-color:#6b5530!important}
+html.is-phone-web:not(#_):not(#__):not(#___) body .plp-parlay.has-cs>.plp-head>.why-btn::before,html.is-phone-web:not(#_):not(#__):not(#___) body .plp-parlay.has-cs>.plp-head>.why-btn::after,html.is-phone-web:not(#_):not(#__):not(#___) body .plp-parlay.has-cs>.plp-head>.plp-void::before,html.is-phone-web:not(#_):not(#__):not(#___) body .plp-parlay.has-cs>.plp-head>.plp-void::after,html.is-phone-web:not(#_):not(#__):not(#___) body .plp-parlay.has-cs>.plp-head>.plp-remove::before,html.is-phone-web:not(#_):not(#__):not(#___) body .plp-parlay.has-cs>.plp-head>.plp-remove::after{display:none!important}
+html.is-phone-web:not(#_):not(#__):not(#___) body .plp-parlay.has-cs>.plp-head>.plp-lead{grid-column:1;grid-row:2;align-self:center;font-weight:500!important;font-size:11.5px!important;line-height:1.2!important;font-style:normal!important;color:#8197ad!important;background:none!important;border:0!important;padding:2px 2px 0!important}
+html.is-phone-web:not(#_):not(#__):not(#___) body .plp-parlay.has-cs>.plp-head>.plp-lead::before{content:"Placed "!important;position:static!important;display:inline!important;width:auto!important;height:auto!important;margin:0!important;background:none!important;border:0!important;box-shadow:none!important;transform:none!important;color:inherit!important;font:inherit!important}
+/* the tear line: legs below it are the ticket body */
+html.is-phone-web:not(#_):not(#__):not(#___) body .plp-parlay.has-cs .cs-legs{order:4;position:relative;border-top:1.5px dashed #2f4760;padding:2px 0 4px}
+html.is-phone-web:not(#_):not(#__):not(#___) body .plp-parlay.has-cs .cs-legs::before,html.is-phone-web:not(#_):not(#__):not(#___) body .plp-parlay.has-cs .cs-legs::after{content:"";position:absolute;top:-9px;width:16px;height:16px;border-radius:50%;background:#0a1320;border:1px solid #2b4056}
+html.is-phone-web:not(#_):not(#__):not(#___) body .plp-parlay.has-cs .cs-legs::before{left:-9px}html.is-phone-web:not(#_):not(#__):not(#___) body .plp-parlay.has-cs .cs-legs::after{right:-9px}
+html.is-phone-web:not(#_):not(#__):not(#___) body .plp-parlay.has-cs>.plp-hedge{order:5;margin:0 12px 12px 15px!important}
+html.is-phone-web:not(#_):not(#__):not(#___) body .plp-parlay.has-cs .cs-row{display:grid;grid-template-columns:26px minmax(0,1fr) auto;column-gap:11px;row-gap:7px;align-items:center;padding:11px 12px 11px 15px}
+html.is-phone-web:not(#_):not(#__):not(#___) body .plp-parlay.has-cs .cs-row+.cs-row{border-top:1px solid #ffffff0c}
+html.is-phone-web:not(#_):not(#__):not(#___) body .plp-parlay.has-cs .cs-row[data-state=hit]{background:linear-gradient(90deg,#5fd6a012,transparent 45%)}
+html.is-phone-web:not(#_):not(#__):not(#___) body .plp-parlay.has-cs .cs-row[data-state=miss]{background:linear-gradient(90deg,#ff7d8f14,transparent 45%)}
+html.is-phone-web:not(#_):not(#__):not(#___) body .plp-parlay.has-cs .cs-mark{display:grid;place-items:center}
+html.is-phone-web:not(#_):not(#__):not(#___) body .plp-parlay.has-cs .cs-mark>i,html.is-phone-web:not(#_):not(#__):not(#___) body .plp-parlay.has-cs .cs-mark>.plp-mini{display:grid!important;place-items:center;width:24px!important;height:24px!important;min-width:0!important;padding:0!important;margin:0!important;border-radius:50%!important;
+  font-weight:800!important;font-size:12px!important;line-height:1!important;font-style:normal!important;border:1.5px dashed #455c74!important;background:transparent!important;color:transparent!important;box-shadow:none!important}
+html.is-phone-web:not(#_):not(#__):not(#___) body .plp-parlay.has-cs .cs-mark>.plp-mini{border-color:#a8873b!important;color:#d8b25a!important}
+html.is-phone-web:not(#_):not(#__):not(#___) body .plp-parlay.has-cs .cs-mark>[data-state=hit],html.is-phone-web:not(#_):not(#__):not(#___) body .plp-parlay.has-cs .cs-mark>.plp-mini.hit{border:0!important;background:#5fd6a0!important;color:#05140c!important}
+html.is-phone-web:not(#_):not(#__):not(#___) body .plp-parlay.has-cs .cs-mark>[data-state=miss],html.is-phone-web:not(#_):not(#__):not(#___) body .plp-parlay.has-cs .cs-mark>.plp-mini.miss{border:0!important;background:#ff7d8f!important;color:#1c060b!important}
+html.is-phone-web:not(#_):not(#__):not(#___) body .plp-parlay.has-cs .cs-mark>[data-state=void]{border:0!important;background:#6d5d3f!important;color:#f2dbad!important}
+html.is-phone-web:not(#_):not(#__):not(#___) body .plp-parlay.has-cs .cs-who{min-width:0}
+html.is-phone-web:not(#_):not(#__):not(#___) body .plp-parlay.has-cs .cs-who strong{display:block;font-weight:650;font-size:15px;line-height:1.2;color:#eef4fa;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+html.is-phone-web:not(#_):not(#__):not(#___) body .plp-parlay.has-cs .cs-who small{display:flex;align-items:center;flex-wrap:wrap;gap:6px;margin-top:4px;font-size:12px;line-height:1}
+html.is-phone-web:not(#_):not(#__):not(#___) body .plp-parlay.has-cs .cs-dir{font-weight:800;font-size:11px;line-height:1;font-style:normal;letter-spacing:.3px}
+html.is-phone-web:not(#_):not(#__):not(#___) body .plp-parlay.has-cs .cs-dir.up{color:#6fe0a6}html.is-phone-web:not(#_):not(#__):not(#___) body .plp-parlay.has-cs .cs-dir.dn{color:#ff97a6}
+html.is-phone-web:not(#_):not(#__):not(#___) body .plp-parlay.has-cs .cs-ln{font-weight:800;font-size:13px;line-height:1;color:#f4f8fc}
+html.is-phone-web:not(#_):not(#__):not(#___) body .plp-parlay.has-cs .cs-mkt,html.is-phone-web:not(#_):not(#__):not(#___) body .plp-parlay.has-cs .cs-shared{font-weight:700;font-size:10.5px;line-height:1;font-style:normal;padding:3px 6px;border-radius:5px;background:#1c2f45;color:#a9c3dc;border:1px solid #2c4560}
+html.is-phone-web:not(#_):not(#__):not(#___) body .plp-parlay.has-cs .cs-shared{background:#2a2312;color:#f2c45a;border-color:#6b5524}
+html.is-phone-web:not(#_):not(#__):not(#___) body .plp-parlay.has-cs .cs-final{justify-self:end;text-align:right;display:flex;flex-direction:column;align-items:flex-end;gap:3px}
+html.is-phone-web:not(#_):not(#__):not(#___) body .plp-parlay.has-cs .cs-final b{font-weight:800;font-size:17px;line-height:1;color:#f4f8fc}
+html.is-phone-web:not(#_):not(#__):not(#___) body .plp-parlay.has-cs .cs-final small{font-weight:700;font-size:11.5px;line-height:1}
+html.is-phone-web:not(#_):not(#__):not(#___) body .plp-parlay.has-cs .cs-row[data-state=hit] .cs-final small{color:#6fe0a6}html.is-phone-web:not(#_):not(#__):not(#___) body .plp-parlay.has-cs .cs-row[data-state=miss] .cs-final small{color:#ff97a6}
+html.is-phone-web:not(#_):not(#__):not(#___) body .plp-parlay.has-cs .cs-word{font-weight:600;font-size:12px;line-height:1;color:#7f95ab}
+html.is-phone-web:not(#_):not(#__):not(#___) body .plp-parlay.has-cs .cs-row[data-state=hit] .cs-word{color:#6fe0a6}html.is-phone-web:not(#_):not(#__):not(#___) body .plp-parlay.has-cs .cs-row[data-state=miss] .cs-word{color:#ff97a6}html.is-phone-web:not(#_):not(#__):not(#___) body .plp-parlay.has-cs .cs-row[data-state=void] .cs-word{color:#d8c08e}
+html.is-phone-web:not(#_):not(#__):not(#___) body .plp-parlay.has-cs .cs-meter{grid-column:2/-1;position:relative;display:block;height:4px;border-radius:2px;background:#22344a}
+html.is-phone-web:not(#_):not(#__):not(#___) body .plp-parlay.has-cs .cs-meter i{position:absolute;left:0;top:0;bottom:0;border-radius:2px;background:linear-gradient(90deg,#2f6f57,#5fd6a0)}
+html.is-phone-web:not(#_):not(#__):not(#___) body .plp-parlay.has-cs .cs-row[data-state=miss] .cs-meter i{background:linear-gradient(90deg,#6f2f3c,#ff7d8f)}
+html.is-phone-web:not(#_):not(#__):not(#___) body .plp-parlay.has-cs .cs-meter b{position:absolute;top:-4px;width:2px;height:12px;border-radius:1px;background:#eef4fa;transform:translateX(-50%);box-shadow:0 0 0 2px #0f1b2c}
+/* an open leg needs no word: the dashed ring says it, and the header says how many are left */
+html.is-phone-web:not(#_):not(#__):not(#___) body .plp-parlay.has-cs .cs-row[data-state=pending] .cs-word{display:none}
 
 /* ── GLOW-UP 874 · the ⋯ More menu as a tile sheet (looks only) ──
    It was a 220px column of 13 identical rows that ran under the tab bar, so

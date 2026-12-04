@@ -31976,6 +31976,7 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
           // bust rather than shouting equally.
           ? `<span class="plg-status miss${legs.length - hitN === 1 ? ' near' : ''}" title="${legs.length - hitN} leg(s) missed — the full slip busts (in-app partial pick'em payouts may still apply).${legs.length - hitN === 1 ? ` ONE leg away: ${hitN} of ${legs.length} landed. The read was right and the slip was one leg too long — worth checking whether that leg was the one you were least sure of.` : ''}">✗ BUST ${hitN}/${legs.length}${legs.length - hitN === 1 ? ' <i>1 away</i>' : ''}</span>`
           : `<span class="plg-status hit" title="All ${legs.length} legs hit — slip cashes">✓ CASH ${hitN}/${legs.length}</span>`;
+        const legGradeHtml: string[] = [];
         const legRows = legs.map((x, li) => {
           const ok = outcomeKind(x.l.stat);
           const mark = x.outcome === 'hit' ? '✓' : x.outcome === 'miss' ? '✗' : x.void ? '⊘' : '○';
@@ -31986,6 +31987,7 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
             ? `<button type="button" class="plp-mini oc-grade ${x.outcome}" data-ocg="parlay" data-ocg-ev="${String(storageEvent).replace(/"/g, '&quot;')}" data-ocg-key="${String(p.id).replace(/"/g, '&quot;')}" data-ocg-leg="${li}" data-ocg-cur="${x.l.result || 'pending'}" title="${x.note ? `${x.note.replace(/"/g, '&quot;')}. ` : ''}Grade by hand: tap for ✓ won, again for ✗ lost, again to clear.">${mark}</button>`
             : `<span class="plp-mini ${x.outcome}">${mark}</span>`)
             + (x.l.stat === 'rsprd' && !x.void ? judgesBtn(x.l.fighter, x.l.pick, x.l.line, x.note) : '');
+          legGradeHtml[li] = st;
           // GLOW-UP 306: this exact leg also carries other slips. Marked ON the leg
           // rather than only summarised on the header, because when you are reading
           // down a slip deciding what hurt, the shared one is the row that matters.
@@ -32200,16 +32202,22 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
             + `</div>`;
         })();
         const phoneSlip = currentView === 'mybets' && document.documentElement.classList.contains('is-phone-web')
-          ? cagesideSlip(String(p.legs[0]?.book || ''), String(p.legs[0]?.bookLabel || ''), legs.map(x => ({
+          ? cagesideSlip(String(p.legs[0]?.book || ''), String(p.legs[0]?.bookLabel || ''), legs.map((x, li) => ({
               fighter: prettyName(String(x.l.fighter || 'Unknown fighter')), stat: String(x.l.stat || ''),
               label: String(x.l.statLabel || x.l.stat || ''), pick: String(x.l.pick || x.l.statLabel || ''),
               dir: String(x.l.dir || '').toUpperCase(), line: x.l.line, actual: x.actual,
               numerical: !outcomeKind(x.l.stat) && !mostProp(x.l.stat) && (x.l.dir === 'OVER' || x.l.dir === 'UNDER'),
               outcome: x.void || p.voidedAt ? 'void' : x.outcome,
+              // GLOW-UP 1080: the card is now the phone's only leg list, so it
+              // carries the readable side, the hand-grade tap and the ×N tag.
+              side: outcomeKind(x.l.stat) ? outcomeSideLabel(String(x.l.stat), String(x.l.dir)) : mostProp(x.l.stat) ? (mostProp(x.l.stat)!.tie ? 'TIE' : 'MOST') : String(x.l.dir || '').toUpperCase(),
+              market: outcomeKind(x.l.stat) ? shownOutcomeLabel(String(x.l.stat), String(x.l.statLabel || outcomeLabel(String(x.l.stat), null))) : mostProp(x.l.stat) ? mostProp(x.l.stat)!.label : String(x.l.statLabel || x.l.stat || ''),
+              grade: (() => { const h = legGradeHtml[li] || ''; return h.startsWith('<button') ? h : undefined; })(),
+              shared: legSlipCount.get(legKeyOf(x.l)) || 1,
             })), isVoid, needsBook ? 'Awaiting book' : autoVoid
               ? p.returned == null ? 'Voided slip · refund unverified' : 'Voided slip · return recorded' : undefined)
           : '';
-        return `<div class="plp-parlay${inIdx >= 0 ? ' is-inside' : ''}${isVoid ? ' is-void' : ''}${hedgeHtml ? ' has-hedge' : ''}${isPurple ? ' is-purple' : ''}" data-outcome="${isVoid ? 'void' : anyPending ? 'pending' : anyMiss ? 'miss' : 'hit'}" data-name="${slipSearchKey}" style="--plg-i:${cardI}">${phoneSlip}<div class="plp-head"><span class="plp-title">${p.legs.length}-LEG</span>${sgpChip}${p.legs[0]?.bookLabel ? `<span class="plp-book ${ledgerBookClass(String(p.legs[0]?.book || ''))}">${p.legs[0].bookLabel}</span>` : ''}${containTag}${leadChip}${oddsChip}${statusChip}${purpleTag}${isVoid ? '' : whyBtnHtml('slip', storageEvent, String(p.id), p.why, p.whyLate, done)}${moneyChip}${voidBtn}${removeBtn}</div><div class="plp-legs">${legRows}</div>${hedgeHtml}</div>`;
+        return `<div class="plp-parlay${inIdx >= 0 ? ' is-inside' : ''}${isVoid ? ' is-void' : ''}${hedgeHtml ? ' has-hedge' : ''}${isPurple ? ' is-purple' : ''}${phoneSlip ? ' has-cs' : ''}" data-outcome="${isVoid ? 'void' : anyPending ? 'pending' : anyMiss ? 'miss' : 'hit'}" data-name="${slipSearchKey}" style="--plg-i:${cardI}">${phoneSlip}<div class="plp-head"><span class="plp-title">${p.legs.length}-LEG</span>${sgpChip}${p.legs[0]?.bookLabel ? `<span class="plp-book ${ledgerBookClass(String(p.legs[0]?.book || ''))}">${p.legs[0].bookLabel}</span>` : ''}${containTag}${leadChip}${oddsChip}${statusChip}${purpleTag}${isVoid ? '' : whyBtnHtml('slip', storageEvent, String(p.id), p.why, p.whyLate, done)}${moneyChip}${voidBtn}${removeBtn}</div><div class="plp-legs">${legRows}</div>${hedgeHtml}</div>`;
       }).join('');
       const evCashed = slipOutcomes.filter(o => o === 'hit').length;
       const evSettledSlips = slipOutcomes.filter(o => o !== 'pending').length;
