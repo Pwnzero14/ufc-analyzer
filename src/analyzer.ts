@@ -47,7 +47,9 @@ import type { FightNightState, FnLeg, FnSlip, FnBout, FnRecap, FnPhase, FnOutcom
 import { BACKUP_TIDY_KEY, backupKindOf, planBackupTidy } from './services/backup-tidy.js';
 import type { BackupTidySetting, BackupFile, BackupCard, BackupTidyPlan } from './services/backup-tidy.js';
 import { CARD_START_KEY, forCard } from './services/card-start.js';
-import { buildExposure } from './services/card-exposure.js';
+import { buildExposure, fightKeyOf } from './services/card-exposure.js';
+import { slateStressView } from './analyzer/slate-stress-view.js';
+import type { StressWager } from './services/slate-stress.js';
 import { lineForecast, offForecastGap, FORECAST_FIT } from './services/line-forecast.js';
 import { buildPickemProfile, pickemLegPrice, pickemPriceNote, pickemGoalpost, isPickemBook, PICKEM_BOOKS, sameFightSameSidePairs, taxedTier, sameFightTaxFactor, twoPickPaid, slipPaidBySize, sameFightPairPayout, isTaxedPair, sameFightUncheckedPairs, isFtSsPair, ftSsSameFightLegs } from './services/pickem-ev.js';
 import type { PickemBook, PickemProfile, SlipLike } from './services/pickem-ev.js';
@@ -2378,6 +2380,13 @@ const UFCSTATS_URL_OVERRIDES: Record<string, string> = {
   // the alpha page (first cell back to "Lupita", or nickname moved) can't lose her.
   'loopy godinez': '8e5d953bdb9ae5e7',
   'lupita godinez': '8e5d953bdb9ae5e7',
+  // Matthieu Duclos (Adesanya vs. Kopylov, 2026-12-05): UFCStats now lists him as
+  // "Matthieu Letho-Duclos", which sits on the L alpha page, so the first+last
+  // search on the D page found nobody and his history stuck on "Fetching from
+  // UFCStats...". Pin his id under every spelling the books and card use.
+  'matthieu duclos': 'ec322adbabbfa6e7',
+  'matthieu letho duclos': 'ec322adbabbfa6e7',
+  'matthieu letho-duclos': 'ec322adbabbfa6e7',
 };
 
 // A flat 24h TTL expires a whole card's cache in lockstep — every fighter written on one
@@ -30306,7 +30315,7 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
   // second render. The later load stays (it also drives the auto-correct and
   // the market shift); a second read of storage is cheap.
   const [result, linesPayload, predsEarly, liveGrades] = await Promise.all([
-    readWithPropArchive([STORAGE_BEST_PICKS_PLACED_KEY, STORAGE_BEST_PICKS_SNAPSHOT_KEY, STORAGE_PARLAY_PLACED_KEY, SETTLE_STUCK_KEY, SHADOW_LOG_KEY, RULE_SWITCH_KEY, RECAP_KEY, BD_LEANS_KEY, SC_LEANS_KEY, FN_ESTIMATE_SCORE_KEY, CARD_TITLE_HISTORY_KEY, BOUT_HISTORY_KEY]),
+    readWithPropArchive([STORAGE_BEST_PICKS_PLACED_KEY, STORAGE_BEST_PICKS_SNAPSHOT_KEY, STORAGE_PARLAY_PLACED_KEY, SETTLE_STUCK_KEY, SHADOW_LOG_KEY, RULE_SWITCH_KEY, RECAP_KEY, BD_LEANS_KEY, SC_LEANS_KEY, FN_ESTIMATE_SCORE_KEY, CARD_TITLE_HISTORY_KEY, BOUT_HISTORY_KEY, 'upcoming_ufc_card']),
     storageGet<Record<string, unknown>>(STORAGE_LINE_KEYS as unknown as string[]),
     PropLinePredictorService.getPredictions().catch((): PredictionEvent[] => []),
     phoneLiveGrades(),
@@ -32664,7 +32673,7 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
   // what each fight has to do for the money to come back (services/card-exposure.ts).
   // One card: the newest one still holding open wagers. A stakeless straight leg
   // that also rides in one of that card's slips is the slip's leg, not a second bet.
-  const cardExposure = ((): { html: string; summary: string } => {
+  const cardExposure = ((): { html: string; summary: string; mount?: (el: HTMLElement) => void } => {
     const placedRaw = result[STORAGE_BEST_PICKS_PLACED_KEY];
     const placedAll = placedRaw && typeof placedRaw === 'object' && !Array.isArray(placedRaw) ? (placedRaw as Record<string, Record<string, PlacedLedgerRec>>) : {};
     const slipRaw = result[STORAGE_PARLAY_PLACED_KEY];
@@ -32680,10 +32689,17 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
       if (!shown.has(k)) shown.set(k, prettyName(canon));
       return k;
     };
-    const byEvent = new Map<string, { at: number; wagers: ExpWagerIn[] }>();
+    const byEvent = new Map<string, { at: number; wagers: ExpWagerIn[]; stress: StressWager[] }>();
+    // Pick'em products can pay with a miss, and the old ledger has no format field.
+    const standardParlayBooks = new Set(['draftkings_sportsbook', 'betr_sportsbook', 'fanduel', 'fanatics', 'thescore', 'caesars', 'betmgm']);
+    const stressLeg = (l: ExpWagerIn['legs'][number], line: number | null) => ({
+      fight: l.fighter && l.opponent ? fightKeyOf(l.fighter, l.opponent) : null,
+      stat: l.stat, dir: l.dir, line, pick: l.pick ?? undefined, label: l.label || l.stat.toUpperCase(),
+    });
     for (const evKey of new Set([...Object.keys(placedAll), ...Object.keys(slipAll)])) {
       const evDk = eventDedupeKey(evKey);
       const wagers: ExpWagerIn[] = [];
+      const stress: StressWager[] = [];
       let at = 0;
       const inSlips = new Set<string>();
       const slips = Array.isArray(slipAll[evKey]) ? slipAll[evKey]! : [];
@@ -32693,12 +32709,21 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
         if (cancellationDisposition(canceled) === 'void') continue;
         const liveLegs = p.legs.filter((_l, i) => !canceled[i]);
         const card = revisedLedgerCard(evKey, p.placedAt);
-        const oc = liveLegs.map(l => resolveLeg(evDk, l.fighter, l.stat, l.book, l.line, l.dir === 'OVER' ? 'over' : 'under', l.pick, l.result, l.opponent, dkThreeWay(l), card).outcome);
+        const grades = liveLegs.map(l => resolveLeg(evDk, l.fighter, l.stat, l.book, l.line, l.dir === 'OVER' ? 'over' : 'under', l.pick, l.result, l.opponent, dkThreeWay(l), card));
+        const oc = grades.map(g => g.outcome);
         if (oc.includes('miss') || oc.every(o => o === 'hit')) continue;
         for (const l of liveLegs) inSlips.add(sig(l.fighter, l.dir, l.stat));
         const books = [...new Set(p.legs.map(l => l.bookLabel).filter(Boolean))];
-        wagers.push({ id: p.id, kind: 'slip', book: books.join('/') || '—', stake: p.stake ?? null,
-          legs: liveLegs.map(l => ({ fighter: nk(l.fighter) || l.fighter, opponent: nk(l.opponent), dir: l.dir, stat: l.stat, pick: l.pick, label: `${prettyName(l.fighter)} ${l.statLabel} ${l.dir === 'OVER' ? '▲' : '▼'}${l.line != null ? ` ${l.line}` : ''}` })) });
+        const wager: ExpWagerIn = { id: p.id, kind: 'slip', book: books.join('/') || '—', stake: p.stake ?? null,
+          legs: liveLegs.map(l => ({ fighter: nk(l.fighter) || l.fighter, opponent: nk(l.opponent), dir: l.dir, stat: l.stat, pick: l.pick, label: `${prettyName(l.fighter)} ${l.statLabel} ${l.dir === 'OVER' ? '▲' : '▼'}${l.line != null ? ` ${l.line}` : ''}` })) };
+        wagers.push(wager);
+        const pending = wager.legs.flatMap((l, i) => grades[i].outcome === 'pending' && !grades[i].void ? [stressLeg(l, liveLegs[i].line)] : []);
+        const bk = liveLegs[0]?.book || '';
+        if (pending.length) stress.push({
+          id: `slip:${p.id}`, kind: 'slip', book: wager.book,
+          mustHitAll: standardParlayBooks.has(bk) && liveLegs.every(l => l.book === bk) && !canceled.some(Boolean) && !grades.some(g => g.void),
+          legs: pending,
+        });
         at = Math.max(at, p.placedAt || 0);
       }
       for (const [legKey, rec] of Object.entries(placedAll[evKey] || {})) {
@@ -32707,19 +32732,44 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
         if (rec.stake == null && inSlips.has(sig(rec.name, rec.dir, rec.source))) continue;
         const res = resolveLeg(evDk, rec.name, rec.source, rec.book, rec.line, rec.dir === 'OVER' ? 'over' : 'under', rec.pick, undefined, rec.opponent, undefined, revisedLedgerCard(evKey, rec.placedAt));
         if (res.outcome !== 'pending') continue;
-        wagers.push({ id: `leg:${legKey}`, kind: 'straight', book: rec.bookLabel || '—', stake: rec.stake ?? null,
-          legs: [{ fighter: nk(rec.name) || rec.name, opponent: nk(rec.opponent), dir: rec.dir, stat: rec.source, pick: rec.pick, label: `${prettyName(rec.name)} ${rec.statLabel} ${rec.dir === 'OVER' ? '▲' : '▼'}${rec.line != null ? ` ${rec.line}` : ''}` }] });
+        const wager: ExpWagerIn = { id: `leg:${legKey}`, kind: 'straight', book: rec.bookLabel || '—', stake: rec.stake ?? null,
+          legs: [{ fighter: nk(rec.name) || rec.name, opponent: nk(rec.opponent), dir: rec.dir, stat: rec.source, pick: rec.pick, label: `${prettyName(rec.name)} ${rec.statLabel} ${rec.dir === 'OVER' ? '▲' : '▼'}${rec.line != null ? ` ${rec.line}` : ''}` }] };
+        wagers.push(wager);
+        if (!res.void && rec.returned == null) stress.push({ id: wager.id, kind: 'straight', book: wager.book, mustHitAll: true, legs: [stressLeg(wager.legs[0], rec.line)] });
         at = Math.max(at, rec.placedAt || 0);
       }
       if (wagers.length) {
         const key = displayedLedgerKey(evKey, at);
         const held = byEvent.get(key);
-        byEvent.set(key, held ? { at: Math.max(at, held.at), wagers: [...held.wagers, ...wagers] } : { at, wagers });
+        byEvent.set(key, held ? { at: Math.max(at, held.at), wagers: [...held.wagers, ...wagers], stress: [...held.stress, ...stress] } : { at, wagers, stress });
       }
     }
     const pick = [...byEvent.entries()].sort((a, b) => b[1].at - a[1].at)[0];
     if (!pick) return { html: '<div class="inline-empty-msg" style="font-size:10px">No open bets right now. Once you place bets for a card, this shows what each fight has to do for them to cash.</div>', summary: 'no open bets' };
-    const [evKey, { wagers }] = pick;
+    const [evKey, { wagers, stress }] = pick;
+    const schedule = result['upcoming_ufc_card'] as UpcomingCard | undefined;
+    const date = cardDateMs(schedule?.date || '');
+    const officialTitle = schedule?.event ? cardEventName(schedule.event, schedule.fighters) : '';
+    const revision = officialTitle ? revisedTitle(officialTitle, date) : undefined;
+    const dayMs = 86_400_000;
+    let stressView: ReturnType<typeof slateStressView> | null = null;
+    if (stress.length && officialTitle && Number.isFinite(date) && nowTs < date + 2 * dayMs &&
+      eventDedupeKey(revision?.title ?? officialTitle) === eventDedupeKey(evKey)) {
+      const keys = new Set([officialTitle, evKey, ...(revision?.former ?? [])].map(eventDedupeKey));
+      const done = new Set<string>();
+      for (const key of keys) for (const row of rowsForEvent(key)) {
+        if (!row.fighter || !row.opponent || row.result == null || !Number.isFinite(Number(row.result)) ||
+          (row.propType !== 'MTH' && row.propType !== 'RND') || !(Math.abs(Date.parse(row.date) - date) < dayMs)) continue;
+        done.add(fightKeyOf(nk(row.fighter), nk(row.opponent)));
+      }
+      const fights = (schedule?.fighters ?? []).flatMap(f => {
+        const a = nk(f.f1), b = nk(f.f2);
+        if (!a || !b || a === b) return [];
+        const key = fightKeyOf(a, b);
+        return done.has(key) ? [] : [{ key, name: `${prettyName(f.f1)} vs ${prettyName(f.f2)}`, rounds: f.scheduledRounds === 5 ? 5 as const : f.scheduledRounds === 3 ? 3 as const : null }];
+      });
+      stressView = slateStressView(`${eventDedupeKey(evKey)}|${date}`, fights, stress);
+    }
     const rep = buildExposure(wagers);
     const q = (s: string): string => s.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
     const nm = (k: string): string => shown.get(k) || prettyName(k);
@@ -32768,8 +32818,9 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
       ${rep.dollars ? `<span class="cxp-stat"><b>$${Math.round(rep.dollars)}</b> at risk</span>` : ''}
       ${rep.unpriced ? `<span class="cxp-stat" title="Bets with no stake recorded are counted but carry no dollars. Add the stake in the ledger to price them.">${rep.unpriced} no stake</span>` : ''}</div>`;
     return {
-      html: `<div class="cxp">${head}${flags.length ? `<div class="cxp-flags">${flags.join('')}</div>` : ''}<div class="cxp-fights">${rows || '<div class="inline-empty-msg" style="font-size:10px">None of the open bets say anything about how a fight ends (KD and R1 SS legs only).</div>'}</div></div>`,
+      html: `<div class="cxp">${head}${stressView?.html ?? ''}${flags.length ? `<div class="cxp-flags">${flags.join('')}</div>` : ''}<div class="cxp-fights">${rows || '<div class="inline-empty-msg" style="font-size:10px">None of the open bets say anything about how a fight ends (KD and R1 SS legs only).</div>'}</div></div>`,
       summary: `<span style="font-size:10px;color:var(--text-muted)" title="What each fight has to do for your open bets to cash.">${rep.wagers} open${rep.dollars ? ` · $${Math.round(rep.dollars)}` : ''}</span>`,
+      mount: stressView?.mount,
     };
   })();
 
@@ -35726,6 +35777,8 @@ your own ${c.own.hit}/${c.own.n} · taken ${c.taken.hit}/${c.taken.n} · skipped
       btn.textContent = resetLabel;
     }
   };
+
+  cardExposure.mount?.(container);
 
   // Wire up action buttons
   // Digest: NEW -> read folds it to the strip; open unfolds it again. The
