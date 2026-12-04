@@ -16,6 +16,8 @@ export interface CageLeg {
   shared?: number;
   /** Extra ledger controls for the leg (the round-spread judges button). */
   tools?: string;
+  /** The model's projection on the live card, as printed, with its tooltip (GLOW-UP 1090). */
+  proj?: { shown: string; tip: string };
 }
 const books: Record<string, [string, string, string]> = {
   pick6: ['Pick6', '#ff9a55', 'pick6'], underdog: ['Underdog', '#ffe348', 'underdog'],
@@ -74,6 +76,7 @@ export function cagesideSlip(book: string, label: string, legs: CageLeg[], voide
       + '<small><em class="cs-dir' + (up ? ' up' : ' dn') + '">' + (up ? '▲' : '▼') + ' ' + esc(side) + '</em>'
       + (numericLine ? '<b class="cs-ln">' + fmt(l.line!) + '</b>' : '')
       + '<em class="cs-mkt">' + esc(market) + '</em>'
+      + (l.proj ? '<em class="cs-proj" title="' + esc(l.proj.tip) + '">proj <b>' + esc(l.proj.shown) + '</b></em>' : '')
       + ((l.shared || 1) > 1 ? '<em class="cs-shared" title="This leg is in ' + l.shared + ' of your slips on this card; they win or lose together.">×' + l.shared + '</em>' : '')
       + '</small></span>'
       + res + (l.tools ? '<span class="cs-tools">' + l.tools + '</span>' : '') + meter + '</div>';
@@ -89,3 +92,8 @@ export function cagesideSlip(book: string, label: string, legs: CageLeg[], voide
 // The card no longer has jump or chart-mode buttons; kept so the listener in
 // analyzer.ts stays harmless.
 export function handleCagesideClick(_e: MouseEvent): void { /* nothing to do */ }
+/** A book's ink, the colour its slips and ticket rows are edged in (GLOW-UP 1089). */
+export function bookInk(book: string): string {
+  const k = String(book || '').toLowerCase();
+  return Object.prototype.hasOwnProperty.call(books, k) ? books[k]![1] : '#6fe7ff';
+}
