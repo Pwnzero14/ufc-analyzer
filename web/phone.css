@@ -1077,10 +1077,13 @@ html.is-phone-web #emptyState { display: none !important; }
   html.is-phone-web[data-phone-view="bestpicks"] .bp-slate-tray .bps-ck,
   html.is-phone-web[data-phone-view="bestpicks"] .bp-slate-tray .bps-ck b { font-size: 10px !important; }
 
-  /* back-to-top sits above the slate bar instead of on its buttons */
-  html.is-phone-web[data-phone-view="bestpicks"]:has(.bp-slate-tray) .back-to-top { bottom: calc(166px + env(safe-area-inset-bottom)) !important; }
+  /* back-to-top sits above the slate bar instead of on its buttons
+     (1092: .phone-bp-tray / .phone-bp-tray-body are set by phone-shim.js where
+     these asked :has() of <html>, which restyled the whole page on every
+     added element; same matches, same specificity) */
+  html.is-phone-web[data-phone-view="bestpicks"].phone-bp-tray .back-to-top { bottom: calc(166px + env(safe-area-inset-bottom)) !important; }
   /* …and steps aside while the tray is open as a sheet */
-  html.is-phone-web[data-phone-view="bestpicks"]:has(.bp-slate-tray .bps-body) .back-to-top { visibility: hidden !important; }
+  html.is-phone-web[data-phone-view="bestpicks"].phone-bp-tray.phone-bp-tray-body .back-to-top { visibility: hidden !important; }
 
   /* ── Considered but cut: title row, then each fighter on one line with the reason under it ── */
   html.is-phone-web[data-phone-view="bestpicks"] .bp-nearmiss { margin: 16px 0 0 !important; }
@@ -2335,7 +2338,9 @@ html.is-phone-web #archiveBackfillBtn { display: none !important; }
     font-size: 0 !important; color: transparent !important; border-right: 2px solid #7f8fb2; border-bottom: 2px solid #7f8fb2; border-radius: 1px;
     transform: rotate(45deg); transition: transform .2s cubic-bezier(.2,.8,.2,1);
   }
-  html.is-phone-web #lineMovementSummary:has(> #movementSummaryBody[style*="none"]) #movementSummaryToggle { transform: rotate(-45deg); margin-top: -4px !important; }
+  /* 1092: .mvs-shut (phone-shim.js) stands in for :has(> #movementSummaryBody[style*="none"]);
+     a :has() that reads the style attribute restyled the whole page on every inline style change */
+  html.is-phone-web #lineMovementSummary.mvs-shut:not(#_) #movementSummaryToggle { transform: rotate(-45deg); margin-top: -4px !important; }
   html.is-phone-web #movementSummaryBody { max-height: none !important; overflow: visible !important; }
   html.is-phone-web #lineMovementSummary :is(.mvs-filter, .mvs-slate-btn, .mvs-more) { min-height: 32px !important; padding-top: 0 !important; padding-bottom: 0 !important; display: inline-flex !important; align-items: center; }
 

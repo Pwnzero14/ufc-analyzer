@@ -481,7 +481,7 @@
       // 570: My Bets is the Archive panel trimmed, so it wears Archive's phone
       // layout; data-phone-screen names the screen itself.
       document.documentElement.dataset.phoneScreen = active;
-      document.documentElement.dataset.phoneView = active === 'mybets' ? 'archive' : active;
+      setPhoneView(active === 'mybets' ? 'archive' : active); // 1092: waits for the new screen's content
       // 888: no fighters loaded at all (between cards) lights the Board's plate.
       document.documentElement.classList.toggle('phone-no-card', (document.getElementById('tabCountAll')?.textContent || '').trim() === '0');
       for (const b of seg.querySelectorAll('button')) {
@@ -1325,12 +1325,88 @@
     viewport.addEventListener('scroll', updateViewport);
     field.addEventListener('focus', updateViewport);
   }
+  // ── 1092 · a screen's phone layout switches with its content ──
+  // phone.css styles each screen through html[data-phone-view]. Flipping that
+  // attribute restyles everything on the page, and the page's render of the new
+  // screen only lands a frame later, so the OLD screen was restyled for the new
+  // one first: ~2 s of frozen phone leaving My Bets for the Board (laptop-speed
+  // test), ~0.3 s leaving the Board, for a screen about to be thrown away. Now a
+  // switch that leaves or enters a non-board screen holds the attribute until the
+  // page replaces #cardContainer's content (the skeleton or the new screen), and
+  // sets it in the same microtask, before that frame is drawn. The old screen
+  // keeps its own layout until it goes, exactly as it looked before. A fallback
+  // timer sets it anyway if the page never replaces the content.
+  let pendingPhoneView = null, pendingPhoneTimer = 0;
+  function applyPendingView() {
+    clearTimeout(pendingPhoneTimer);
+    if (pendingPhoneView === null) return;
+    const v = pendingPhoneView;
+    pendingPhoneView = null;
+    if (document.documentElement.dataset.phoneView !== v) document.documentElement.dataset.phoneView = v;
+  }
+  function setPhoneView(v) {
+    const root = document.documentElement;
+    const cur = root.dataset.phoneView;
+    if (cur === v) { pendingPhoneView = null; clearTimeout(pendingPhoneTimer); return; }
+    if (!cur || (BOARD_VIEWS.includes(cur) && BOARD_VIEWS.includes(v))) { pendingPhoneView = null; clearTimeout(pendingPhoneTimer); root.dataset.phoneView = v; return; }
+    if (pendingPhoneView === v) return; // already waiting; don't push the fallback back
+    pendingPhoneView = v;
+    clearTimeout(pendingPhoneTimer);
+    pendingPhoneTimer = setTimeout(applyPendingView, 250);
+  }
+
+  // ── 1092 · plain classes for the :has() rules that sat on <html> ──
+  // phone.css asked :has() of <html> itself (the Best Picks tray moving the
+  // back-to-top button) and read the inline style attribute inside a :has()
+  // (the Line Movers caret). Either one made the
+  // browser restyle the WHOLE page after every added element or inline style
+  // change: measured ~0.15 s on the board and ~0.7 s on My Bets each time, many
+  // times per tab switch. These classes state the same facts and the CSS reads
+  // them instead, with the same specificity. Worked out in the same microtask as
+  // the change (mutation observers run before the frame is drawn), so the look
+  // never lags a frame behind.
+  const flip = (el, cls, on) => { if (el && el.classList.contains(cls) !== on) el.classList.toggle(cls, on); };
+  let watchedMovers = null;
+  const attrWatch = new MutationObserver(() => syncHasStandIns());
+  function syncHasStandIns() {
+    const root = document.documentElement;
+    // :has(.bp-slate-tray) / :has(.bp-slate-tray .bps-body), read only on Best Picks
+    // (the only screen whose rules use them; the attribute change re-runs this).
+    if (root.dataset.phoneView === 'bestpicks') {
+      flip(root, 'phone-bp-tray', !!document.querySelector('.bp-slate-tray'));
+      flip(root, 'phone-bp-tray-body', !!document.querySelector('.bp-slate-tray .bps-body'));
+    }
+    // #lineMovementSummary:has(> #movementSummaryBody[style*="none"])
+    const movers = document.getElementById('movementSummaryBody');
+    const box = document.getElementById('lineMovementSummary');
+    flip(box, 'mvs-shut', !!(movers && box && movers.parentElement === box && (movers.getAttribute('style') || '').includes('none')));
+    // The style attribute that fact reads, watched where it lives (re-aimed if the page replaces it).
+    if (movers !== watchedMovers) {
+      attrWatch.disconnect();
+      watchedMovers = movers;
+      if (movers) attrWatch.observe(movers, { attributes: true, attributeFilter: ['style'] });
+    }
+  }
+
   function start538() {
     buildNavBar();
     buildCtlRow();
     installPhoneSearch();
-    new MutationObserver(pfQueue).observe(document.body, { childList: true, subtree: true });
-    new MutationObserver(pfQueue).observe(document.documentElement, { attributes: true, attributeFilter: ['data-phone-view'] });
+    syncHasStandIns();
+    // 1092: Data and My Bets sections are folded the moment the page inserts them,
+    // not on the next animation frame. Waiting a frame let the browser style and lay
+    // out every section first (the parlay ledger alone is ~45,000 elements), about
+    // 2.5 s on My Bets, only to hide most of it straight after. A mutation observer
+    // runs before the frame is drawn, so the closed sections are never drawn at all.
+    // Same folds, same order; only the timing changes.
+    new MutationObserver((records) => {
+      if (pendingPhoneView !== null) {
+        const cc = document.getElementById('cardContainer');
+        if (cc && records.some((r) => r.target === cc)) applyPendingView();
+      }
+      foldDataScreen(); syncHasStandIns(); pfQueue();
+    }).observe(document.body, { childList: true, subtree: true });
+    new MutationObserver(() => { syncHasStandIns(); pfQueue(); }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-phone-view'] });
     let railQueued = false;
     window.addEventListener('scroll', () => {
       if (railQueued) return; railQueued = true;

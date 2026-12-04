@@ -62415,7 +62415,9 @@ html:not(#_):not(#__) #reportModal .rc-avg b { display: inline-block; min-width:
    3 Fighter card: "W.Avg: 47.6" was the only mixed-case label beside NO LEAN YET and the stat chips; it is in capitals.
    4 What's New: a long place chip broke with one word left on its second line; its lines are balanced.
    5 Phone Line Bias Edge Finder: the n= count was a 35% hover hint the phone can't hover, and its varying width pushed the edge values out of line. */
-html.is-phone-web:not(#_):not(#__):has(#fightNightModal:not(.is-hidden)) #phoneNavBar { opacity: 0 !important; transform: translateY(-100%) !important; pointer-events: none !important; }
+/* 1092: a sibling combinator instead of :has() on <html> (#phoneNavBar is appended to <body> after the
+   static #fightNightModal); same match, same specificity, and no whole-page restyle per added element */
+html.is-phone-web:not(#_):not(#__) #fightNightModal:not(.is-hidden) ~ #phoneNavBar { opacity: 0 !important; transform: translateY(-100%) !important; pointer-events: none !important; }
 html:not(#_):not(#__) .rc-event-meta .rc-vb { white-space: nowrap; }
 html:not(#_):not(#__) .weighted-avg-label { text-transform: uppercase; }
 html:not(#_):not(#__) .wn-where > span { text-wrap: balance; }
