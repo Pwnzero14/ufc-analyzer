@@ -31794,6 +31794,8 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
     // ledger from twenty busts that missed three legs each: the first says the
     // slips are one leg too long, the second says the reads are wrong.
     let nearMiss = 0;
+    // GLOW-UP 1081: the phone scoreboard's open-money line, summed per card below.
+    let plhPendStake = 0, plhPendSlips = 0;
     const perEvent: Array<{ label: string; at: number; num: number; den: number }> = [];   // L7, filled in the map
     const money: LedgerMoney = { staked: 0, returned: 0, slips: 0, skipped: 0, projected: 0, byBook: new Map() };
     const html = evs.map(e => {
@@ -32256,6 +32258,8 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
       // half-width, and this is context for the slips you are about to read.
       // Only renders when something is at risk — a settled card has no
       // exposure, and an empty rail would be furniture.
+      plhPendStake += evPendingStake;
+      plhPendSlips += slipOutcomes.filter(o => o === 'pending').length;
       const exposureRail = ((): string => {
         if (!evPendingStake || !evExposure.size) return '';
         const top = [...evExposure.values()].sort((a, b) => b.dollars - a.dollars).slice(0, 5);
@@ -32364,7 +32368,52 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
       }).join('');
       return `<div class="plp-exposure plp-killers plp-season" title="Across every card in this ledger: the prop type and side whose misses busted the most slips. Fill width is the share of all ${seasonBusts} busted slips; ×n is slips busted with such a leg in them; 'sole' is how many it busted single-handedly."><span class="plp-expo-label">BUSTED BY · ALL CARDS</span>${chips}</div>`;
     })();
-    return { html: ledgerShell('parlay', moneyStrip + seasonKillersHtml + html, { hit: cashed, miss: settledSlips - cashed, pending: count - settledSlips - voidSlips }, evs.map(e => ({ key: e.evKey, label: ledgerJumpLabel(e.evKey), n: e.list.length }))), count, cashed, settled: settledSlips, near: nearMiss, money, moneyByEvent, perEvent, slipsByEvent, sfGrades };
+    // ── GLOW-UP 1081 · phone scoreboard ────────────────────────────────────
+    // On the phone the ledger opens on one block that answers "how am I doing"
+    // before any slip: net and ROI, the cash ring, one-aways and open money,
+    // net by card, and each book's net as a diverging bar. Built from the same
+    // money, cashed and per-card figures as the strip it replaces (which stays
+    // on the laptop). Looks only: no figure here is computed differently.
+    const phoneHero = currentView === 'mybets' && document.documentElement.classList.contains('is-phone-web') && count > 0 ? ((): string => {
+      const he = (v: string): string => v.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
+      const usd = (v: number): string => `${v < 0 ? '−' : ''}$${fmtMoney(Math.abs(v))}`;
+      const sgn = (v: number): string => `${v > 0 ? '+' : v < 0 ? '−' : ''}$${fmtMoney(Math.abs(v))}`;
+      const tone = (v: number): string => (v > 0 ? 'pos' : v < 0 ? 'neg' : 'flat');
+      const rate = settledSlips ? cashed / settledSlips : 0;
+      const C = 2 * Math.PI * 30;
+      const ring = `<svg class="plh-ring" viewBox="0 0 72 72" aria-hidden="true"><circle cx="36" cy="36" r="30" class="plh-ring-bg"/><circle cx="36" cy="36" r="30" class="plh-ring-fg" stroke-dasharray="${(rate * C).toFixed(1)} ${C.toFixed(1)}" transform="rotate(-90 36 36)"/></svg>`;
+      const netBlock = m.slips > 0
+        ? `<div class="plh-net ${tone(net)}"><small>Net on settled slips</small><b>${sgn(net)}</b><span>${roi >= 0 ? '+' : '−'}${Math.abs(roi).toFixed(0)}% ROI on ${usd(m.staked)} risked</span></div>`
+        : `<div class="plh-net flat"><small>Net on settled slips</small><b>$0</b><span>Nothing with a stake has settled yet</span></div>`;
+      const cards = evs.map(e => ({ key: e.evKey, m: moneyByEvent.get(e.evKey) })).filter(x => x.m && x.m.settledWagers > 0).slice(0, 8).reverse();
+      const maxAbs = Math.max(1, ...cards.map(x => Math.abs(x.m!.net)));
+      const cardBars = cards.length >= 2
+        ? `<div class="plh-sec"><h4>Net by card</h4><div class="plh-cards" style="--n:${cards.length}">${cards.map(x => {
+            const h = Math.max(4, Math.round(Math.abs(x.m!.net) / maxAbs * 100));
+            return `<span class="plh-card ${tone(x.m!.net)}" title="${he(ledgerJumpLabel(x.key))}: ${sgn(x.m!.net)} on ${usd(x.m!.staked)} staked"><em>${sgn(x.m!.net)}</em><i style="--h:${h}%"></i><small>${he(ledgerJumpLabel(x.key))}</small></span>`;
+          }).join('')}</div></div>`
+        : '';
+      const books = [...m.byBook.entries()].map(([bk, b]) => ({ bk, net: b.returned - b.staked, staked: b.staked, slips: b.slips }))
+        .sort((a, b) => b.net - a.net);
+      const bookMax = Math.max(1, ...books.map(b => Math.abs(b.net)));
+      const bookRowsHtml = books.length
+        ? `<div class="plh-sec"><h4>By book</h4><div class="plh-books">${books.map(b => {
+            const w = Math.round(Math.abs(b.net) / bookMax * 50);
+            const r = b.staked > 0 ? (b.net / b.staked) * 100 : 0;
+            return `<span class="plh-book ${tone(b.net)}" title="${b.slips} settled slip${b.slips === 1 ? '' : 's'} on ${he(b.bk)}: ${usd(b.staked)} risked."><b>${he(b.bk)}</b><i class="plh-bar"><u style="--w:${w}%"></u></i><em>${sgn(b.net)}</em><small>${r >= 0 ? '+' : '−'}${Math.abs(r).toFixed(0)}%</small></span>`;
+          }).join('')}</div></div>`
+        : '';
+      return `<div class="plh">
+        <div class="plh-top">${netBlock}<div class="plh-cash">${ring}<b>${cashed}<small>/${settledSlips}</small></b><span>cashed</span></div></div>
+        <div class="plh-tiles">
+          <span><b>${nearMiss}</b><small>${nearMiss === 1 ? 'bust was' : 'busts were'} one leg away</small></span>
+          <span><b>${usd(plhPendStake)}</b><small>riding on ${plhPendSlips} open slip${plhPendSlips === 1 ? '' : 's'}</small></span>
+          <span><b>${count}</b><small>slip${count === 1 ? '' : 's'} logged</small></span>
+        </div>
+        ${cardBars}${bookRowsHtml}
+      </div>`;
+    })() : '';
+    return { html: ledgerShell('parlay', phoneHero + moneyStrip + seasonKillersHtml + html, { hit: cashed, miss: settledSlips - cashed, pending: count - settledSlips - voidSlips }, evs.map(e => ({ key: e.evKey, label: ledgerJumpLabel(e.evKey), n: e.list.length }))), count, cashed, settled: settledSlips, near: nearMiss, money, moneyByEvent, perEvent, slipsByEvent, sfGrades };
   })();
   // 684 — the slip-size record Parlay Lab's note reads (services/slip-size.ts).
   try { noteSlipSizeRecord(slipSizeRecord([...parlayLedgerData.slipsByEvent.values()].flatMap(d => d.rows))); } catch { /* the ledger never waits on this */ }
