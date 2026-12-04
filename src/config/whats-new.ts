@@ -15,6 +15,12 @@ export interface WhatsNewEntry {
 }
 
 export const WHATS_NEW: WhatsNewEntry[] = [
+  {
+    id: '#689', date: '2026-12-04', title: 'Best Picks: the picks a flip rule made, counted',
+    text: 'Each pick a flip rule made wears its rule’s live record, but nothing said how much of today’s board rests on the rules or how their picks have done on the board next to the rest of it. A RULE PICKS strip above the board now counts them: each rule with its picks today and its record on the boards before, then every rule’s board picks together against the rest of the board on the same cards. SHOW › NO RULE PICKS shows the board without them. Display only: the picks keep their side.',
+    where: 'Best Picks › RULE PICKS strip and SHOW › NO RULE PICKS',
+    open: '.tab-btn[data-view="bestpicks"]',
+  },
   { id: '1088', date: '2026-12-04', title: 'My Bets: stress-test one fight across the slate', text: 'In Exposure, test a Round 1 finish or a fight going the distance. See which open straights and parlays are ruled out, which legs clear, and what the scenario cannot decide. Each slip counts once. A failed leg on an uncertain slip format does not mean the slip is lost. Grades and payouts are unchanged.', where: 'My Bets > Exposure > Slate Stress Test' },
   { id: '1087', date: '2026-12-04', title: 'Matthieu Duclos fight history loads again', text: 'UFCStats now lists him as Matthieu Letho-Duclos, so his history stuck on Fetching from UFCStats. The analyzer now goes straight to his UFCStats page. Clear cache and reload his fight once if it still shows the old message.', where: 'Fight Board > Duclos vs. Rodrigues' },
   { id: '1085', date: '2026-12-04', title: 'Phone Parlays: a holographic command deck', text: 'The Parlays tab gets a new futuristic look. Net sits in the core of a gauge: the gold outer ring shows slips cashed, and the inner ring shows ROI (red, running backwards, when it is negative). Slips are glass tickets lit in their book\'s color, with hexagon book marks, a glowing payout, energy-cell leg bars, and lit meters on settled counts. Cards, filters, and exposure use the same ice-blue light. Numbers and buttons are unchanged.', where: 'Phone > Bets > Parlays' },

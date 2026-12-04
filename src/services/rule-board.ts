@@ -68,6 +68,8 @@ export interface RuleBoardEntry {
   sw?: { on: boolean; h: number; n: number; cards: number; changedAt: string | null };
   /** Its same-side base, as its SAME SIDE row shows it (RULE_MIN_LEGS legs or more). */
   base?: { rate: number; edge: number; lines: number; legs: number };
+  /** Its picks on the Best Picks board (ON THE BOARD), when the laptop counted them. */
+  board?: RuleBoardPicks;
 }
 export interface RuleBoardStore {
   v: 1;
@@ -77,6 +79,8 @@ export interface RuleBoardStore {
    *  that sees more knows results came in after the count. */
   settled: number;
   list: RuleBoardEntry[];
+  /** Every rule's board picks together and the rest of the board on those cards. */
+  boardAll?: RuleBoardTotal;
 }
 
 const recOk = (x: unknown): boolean => {
@@ -92,9 +96,18 @@ function swOk(s: unknown): boolean {
   const x = s as RuleBoardEntry['sw'] | null;
   return !!x && typeof x.on === 'boolean' && recOk(x) && Number.isInteger(x.cards) && (x.changedAt === null || typeof x.changedAt === 'string');
 }
+function boardOk(b: unknown): boolean {
+  const x = b as RuleBoardPicks | null;
+  return !!x && typeof x === 'object' && recOk(x) && Number.isInteger(x.cards) && x.cards >= 0 && recOk(x.rest);
+}
+function boardAllOk(b: unknown): boolean {
+  const x = b as RuleBoardTotal | null;
+  return !!x && typeof x === 'object' && recOk(x.rule) && recOk(x.rest) && Number.isInteger(x.cards) && x.cards >= 0;
+}
 
 /** The saved list, or null when there isn't one. An entry that doesn't read drops out;
- *  a base or switch that doesn't read drops out of its entry, which stays. */
+ *  a base, switch or board record that doesn't read drops out of its entry, which stays,
+ *  and so does a total that doesn't read. */
 export function ruleBoardStore(raw: unknown): RuleBoardStore | null {
   const s = raw as Partial<RuleBoardStore> | null;
   if (!s || typeof s !== 'object' || s.v !== 1 || !Array.isArray(s.list)) return null;
@@ -105,15 +118,16 @@ export function ruleBoardStore(raw: unknown): RuleBoardStore | null {
       let out = e;
       if (out.base !== undefined && !baseOk(out.base, out.n)) { const { base: _b, ...rest } = out; out = rest; }
       if (out.sw !== undefined && !swOk(out.sw)) { const { sw: _s, ...rest } = out; out = rest; }
+      if (out.board !== undefined && !boardOk(out.board)) { const { board: _o, ...rest } = out; out = rest; }
       return out;
     });
-  return { v: 1, at: Number(s.at) || 0, settled: Number(s.settled) || 0, list };
+  return { v: 1, at: Number(s.at) || 0, settled: Number(s.settled) || 0, list, ...(boardAllOk(s.boardAll) ? { boardAll: s.boardAll } : {}) };
 }
 
 /** True when two lists hold the same records, whatever order each object's keys come
  *  in: the laptop's storage hands objects back with their keys sorted, so comparing the
  *  saved list's JSON with a new one's would always differ. */
-export function ruleBoardSame(a: readonly RuleBoardEntry[], b: readonly RuleBoardEntry[]): boolean {
+export function ruleBoardSame(a: readonly unknown[], b: readonly unknown[]): boolean {
   const canon = (x: unknown): unknown => Array.isArray(x) ? x.map(canon)
     : x && typeof x === 'object' ? Object.fromEntries(Object.keys(x as object).sort().map(k => [k, canon((x as Record<string, unknown>)[k])])) : x;
   return JSON.stringify(canon(a)) === JSON.stringify(canon(b));
@@ -257,11 +271,24 @@ export interface RuleBoardPicks {
 /** Grades one pick on its card: true hit, false miss, null not settled (or a push). */
 export type RuleLegGrade = (ek: string, fighter: string, stat: string, platform: string, side: string, line: number) => boolean | null;
 
+/** Every flip rule's board picks together, and the rest of the board on the same cards. */
+export interface RuleBoardTotal {
+  /** Every graded board pick a flip rule made. */
+  rule: { h: number; n: number };
+  /** Every other graded board pick on those cards. */
+  rest: { h: number; n: number };
+  /** The cards counted: each one's last board before it, on cards where a rule had a read. */
+  cards: number;
+}
+export interface RuleBoardSplit { rules: Map<string, RuleBoardPicks>; total: RuleBoardTotal }
+
 /** Each flip rule's picks on the Best Picks board over every card: on each card's last
  *  saved board (the newest `date`; pass the saves from before each card), the picks a rule
  *  made (ruleMadeKeys on that card's lean snapshots), graded at the board's line, and the
- *  board's other picks on the cards where it made one. */
-export function ruleBoardPicks(boardSnaps: unknown, leanSnaps: unknown, keyOf: (event: string) => string, grade: RuleLegGrade): Map<string, RuleBoardPicks> {
+ *  board's other picks on the cards where it made one. `total` puts every rule's picks
+ *  together against the rest of the board on every card a rule had a read, the way the
+ *  brain's season table splits the board. */
+export function ruleBoardSplit(boardSnaps: unknown, leanSnaps: unknown, keyOf: (event: string) => string, grade: RuleLegGrade): RuleBoardSplit {
   const list = (x: unknown): Array<Record<string, any>> => (Array.isArray(x) ? x.filter(s => s && typeof s === 'object') : []);
   const boards = new Map<string, Record<string, any>>();
   for (const s of list(boardSnaps)) {
@@ -276,6 +303,7 @@ export function ruleBoardPicks(boardSnaps: unknown, leanSnaps: unknown, keyOf: (
     if (ek) (leans.get(ek) ?? leans.set(ek, []).get(ek)!).push(s);
   }
   const out = new Map<string, RuleBoardPicks>();
+  const total: RuleBoardTotal = { rule: { h: 0, n: 0 }, rest: { h: 0, n: 0 }, cards: 0 };
   for (const [ek, b] of boards) {
     const made = ruleMadeKeys(leans.get(ek) ?? []);
     if (!made.size) continue;
@@ -297,6 +325,60 @@ export function ruleBoardPicks(boardSnaps: unknown, leanSnaps: unknown, keyOf: (
       e.rest.h += restH; e.rest.n += rest.length;
       out.set(id, e);
     }
+    if (!graded.length) continue;
+    total.cards++;
+    for (const g of graded) { const t = g.rule ? total.rule : total.rest; t.n++; if (g.hit) t.h++; }
   }
-  return out;
+  return { rules: out, total };
+}
+/** Each flip rule's picks on the board (ruleBoardSplit without the total): the Rule
+ *  Scoreboard's ON THE BOARD row. */
+export function ruleBoardPicks(boardSnaps: unknown, leanSnaps: unknown, keyOf: (event: string) => string, grade: RuleLegGrade): Map<string, RuleBoardPicks> {
+  return ruleBoardSplit(boardSnaps, leanSnaps, keyOf, grade).rules;
+}
+
+// ── RULE PICKS ON TODAY'S BOARD ─────────────────────────────────────────────
+// Since the rules first flipped leans, the board picks they made have done worse than
+// the rest of the board, and each one wears its rule's live record (ruleChip), but
+// nothing said how much of today's board rests on the rules. Best Picks counts them in
+// one strip, with each rule's board record so far and all rules' together against the
+// rest of the board, from the list the laptop saves (RULE_BOARD_KEY), and its NO RULE
+// PICKS chip shows the board without them. Display only: the picks keep their side.
+
+export interface RuleTodayCell {
+  id: string;
+  /** "v64 TD" */
+  label: string;
+  /** Its picks on today's board. */
+  picks: number;
+  status: RuleStatus | null;
+  /** It needs a look (ruleFlags): the same ⚠ its picks' chips wear. */
+  warn: boolean;
+  /** Its picks on the boards before, when the laptop has counted them. */
+  board: RuleBoardPicks | null;
+}
+export interface RuleToday {
+  /** Today's board picks, and how many of them a flip rule made. */
+  picks: number;
+  rulePicks: number;
+  /** One per rule with a pick today, the most picks first. */
+  cells: RuleTodayCell[];
+  /** Every rule's board picks so far against the rest of the board, when counted. */
+  total: RuleBoardTotal | null;
+}
+
+/** Today's board in one line: `rules` holds each board pick's flip rule (null for a pick
+ *  no rule made), `store` the saved list. Null when no pick today is a rule's. */
+export function ruleBoardToday(rules: ReadonlyArray<string | null | undefined>, store: Pick<RuleBoardStore, 'list' | 'boardAll'> | null): RuleToday | null {
+  const count = new Map<string, number>();
+  for (const r of rules) if (r) count.set(r, (count.get(r) || 0) + 1);
+  if (!count.size) return null;
+  const byId = new Map((store?.list ?? []).map(e => [e.id, e] as const));
+  const cells = [...count].map(([id, picks]): RuleTodayCell => {
+    const e = byId.get(id);
+    return { id, label: e ? `v${e.version} ${chalStatLabel(e.stat)}` : id, picks, status: e?.status ?? null, warn: e ? ruleFlags(e).length > 0 : false, board: e?.board ?? null };
+  }).sort((a, b) => b.picks - a.picks || a.id.localeCompare(b.id));
+  let rulePicks = 0;
+  for (const c of cells) rulePicks += c.picks;
+  return { picks: rules.length, rulePicks, cells, total: store?.boardAll ?? null };
 }
