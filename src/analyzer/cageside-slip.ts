@@ -89,3 +89,8 @@ export function cagesideSlip(book: string, label: string, legs: CageLeg[], voide
 // The card no longer has jump or chart-mode buttons; kept so the listener in
 // analyzer.ts stays harmless.
 export function handleCagesideClick(_e: MouseEvent): void { /* nothing to do */ }
+/** A book's ink, the colour its slips and ticket rows are edged in (GLOW-UP 1089). */
+export function bookInk(book: string): string {
+  const k = String(book || '').toLowerCase();
+  return Object.prototype.hasOwnProperty.call(books, k) ? books[k]![1] : '#6fe7ff';
+}
