@@ -24030,6 +24030,41 @@ const _archiveCollapsedSections = new Set<string>();
 // _archiveCollapsedSections above, which is the house pattern for view state.
 const _ledgerCollapsedEvents = new Set<string>();
 
+// ── PASS 1092 · a closed card's slip tickets are drawn when it opens ─────────
+// Since 1090 every parlay draws its ticket on the laptop too, ~55 elements a slip.
+// Inside a closed card nobody sees them, but the browser still re-checked all of
+// them (19k of My Bets' 60k) against the page's :has() rules on every change
+// anywhere: a hover, a tick of the header, a click on UPDATE READY. So a closed
+// card holds an empty <template> and its tickets' HTML waits here, built exactly as
+// before; opening the card puts them in place. Until then the slip has no has-cs
+// class, so if a closed body is ever shown some other way (print) it shows the
+// plain slip row, never an empty ticket. Looks only: same HTML, drawn later.
+const _lazyTickets = new Map<string, string>();
+let _lazyTicketSeq = 0;
+/** Grade and judges buttons on a ticket bind per element; renderArchivePanel sets this. */
+let _ledgerLegBinder: ((root: ParentNode) => void) | null = null;
+function lazyTicketSlot(html: string): string {
+  const id = String(++_lazyTicketSeq);
+  _lazyTickets.set(id, html);
+  return `<template class="cs-lazy" data-cs-lazy="${id}"></template>`;
+}
+/** Draws the waiting tickets under `root` (a card, or the whole page before printing). */
+function hydrateLazyTickets(root: ParentNode): void {
+  root.querySelectorAll<HTMLTemplateElement>('template.cs-lazy').forEach((slot) => {
+    const id = slot.dataset.csLazy || '';
+    const html = _lazyTickets.get(id);
+    if (html) {
+      slot.insertAdjacentHTML('afterend', html);
+      const ticket = slot.nextElementSibling;
+      slot.closest('.plp-parlay')?.classList.add('has-cs');
+      if (ticket) _ledgerLegBinder?.(ticket);
+      _lazyTickets.delete(id);
+    }
+    slot.remove();
+  });
+}
+if (typeof window !== 'undefined') window.addEventListener('beforeprint', () => hydrateLazyTickets(document));
+
 // ── GLOW-UP 374 L3 · CROSS-HIGHLIGHT ─────────────────────────────────────────
 // Hover a fighter's name anywhere in either ledger (or an EXPOSURE chip) and
 // every leg carrying that fighter lights up across every slip, in BOTH
@@ -31950,6 +31985,7 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
     // GLOW-UP 350: same collapse contract as the placed ledger, keyed separately
     // so opening an event in one ledger does not open it in the other.
     applyLedgerCollapseDefaults('parlay', evs.map(e => e.evKey));
+    _lazyTickets.clear(); // PASS 1092: this render's closed cards fill it again
     let count = 0, cashed = 0, settledSlips = 0, voidSlips = 0;
     // GLOW-UP 375 L4 — busts that were ONE leg from cashing. 307 marks the slip;
     // nothing counted them. Twenty one-away busts out of forty is a different
@@ -32042,6 +32078,8 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
       // the digest's join key (fighter | side line stat), so a slip can light
       // and filter the legs it was made of.
       const evRows: SlipRow[] = [];
+      // PASS 1092: a closed card's tickets wait until it opens (see lazyTicketSlot).
+      const evClosed = _ledgerCollapsedEvents.has(ledgerEvKey('parlay', e.evKey));
       const cards = e.list.map((p, pi) => {
         const storageEvent = sourceEvents.get(p) ?? e.evKey;
         const evDk = eventDedupeKey(storageEvent);
@@ -32391,7 +32429,7 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
             })), isVoid, needsBook ? 'Awaiting book' : autoVoid
               ? p.returned == null ? 'Voided slip · refund unverified' : 'Voided slip · return recorded' : undefined, !!needsBook)
           : '';
-        return `<div class="plp-parlay${inIdx >= 0 ? ' is-inside' : ''}${isVoid ? ' is-void' : ''}${hedgeHtml ? ' has-hedge' : ''}${isPurple ? ' is-purple' : ''}${phoneSlip ? ' has-cs' : ''}" data-outcome="${isVoid ? 'void' : anyPending ? 'pending' : anyMiss ? 'miss' : 'hit'}" data-name="${slipSearchKey}" style="--plg-i:${cardI}${phoneSlip ? (/--cs-ink:(#[0-9a-fA-F]{3,8})/.exec(phoneSlip)?.[1] ? `;--slip-ink:${/--cs-ink:(#[0-9a-fA-F]{3,8})/.exec(phoneSlip)![1]}` : '') : ''}">${phoneSlip}<div class="plp-head"><span class="plp-title">${p.legs.length}-LEG</span>${sgpChip}${p.legs[0]?.bookLabel ? `<span class="plp-book ${ledgerBookClass(String(p.legs[0]?.book || ''))}">${p.legs[0].bookLabel}</span>` : ''}${containTag}${leadChip}${oddsChip}${statusChip}${purpleTag}${isVoid ? '' : whyBtnHtml('slip', storageEvent, String(p.id), p.why, p.whyLate, done)}${moneyChip}${voidBtn}${removeBtn}</div><div class="plp-legs">${legRows}</div>${hedgeHtml}</div>`;
+        return `<div class="plp-parlay${inIdx >= 0 ? ' is-inside' : ''}${isVoid ? ' is-void' : ''}${hedgeHtml ? ' has-hedge' : ''}${isPurple ? ' is-purple' : ''}${phoneSlip && !evClosed ? ' has-cs' : ''}" data-outcome="${isVoid ? 'void' : anyPending ? 'pending' : anyMiss ? 'miss' : 'hit'}" data-name="${slipSearchKey}" style="--plg-i:${cardI}${phoneSlip ? (/--cs-ink:(#[0-9a-fA-F]{3,8})/.exec(phoneSlip)?.[1] ? `;--slip-ink:${/--cs-ink:(#[0-9a-fA-F]{3,8})/.exec(phoneSlip)![1]}` : '') : ''}">${phoneSlip && evClosed ? lazyTicketSlot(phoneSlip) : phoneSlip}<div class="plp-head"><span class="plp-title">${p.legs.length}-LEG</span>${sgpChip}${p.legs[0]?.bookLabel ? `<span class="plp-book ${ledgerBookClass(String(p.legs[0]?.book || ''))}">${p.legs[0].bookLabel}</span>` : ''}${containTag}${leadChip}${oddsChip}${statusChip}${purpleTag}${isVoid ? '' : whyBtnHtml('slip', storageEvent, String(p.id), p.why, p.whyLate, done)}${moneyChip}${voidBtn}${removeBtn}</div><div class="plp-legs">${legRows}</div>${hedgeHtml}</div>`;
       }).join('');
       const evCashed = slipOutcomes.filter(o => o === 'hit').length;
       const evSettledSlips = slipOutcomes.filter(o => o !== 'pending').length;
@@ -36692,24 +36730,30 @@ Optional note (e.g. "Ochoa withdrew"). Leave blank to skip.`, '');
   });
 
   wireLedgerHover();
-  container.querySelectorAll<HTMLElement>('.oc-grade').forEach(btn => {
-    btn.addEventListener('click', async (ev) => {
-      ev.stopPropagation();
-      const d = btn.dataset;
-      const grade = nextHandGrade(d.ocgCur as 'hit' | 'miss' | 'pending');
-      const ok = await setOutcomeLegGrade(d.ocg === 'placed' ? 'placed' : 'parlay', d.ocgEv || '', d.ocgKey || '', Number(d.ocgLeg) || 0, grade);
-      showToast(!ok ? 'Could not save that grade' : grade === 'hit' ? '✓ Graded as won' : grade === 'miss' ? '✗ Graded as lost' : '○ Grade cleared');
-      if (ok) void renderArchivePanel(container);
+  // PASS 1092: one binder for the hand-grade and judges buttons, run on the panel
+  // now and on a closed card's tickets when it opens (they are drawn then).
+  const bindLegButtons = (root: ParentNode): void => {
+    root.querySelectorAll<HTMLElement>('.oc-grade').forEach(btn => {
+      btn.addEventListener('click', async (ev) => {
+        ev.stopPropagation();
+        const d = btn.dataset;
+        const grade = nextHandGrade(d.ocgCur as 'hit' | 'miss' | 'pending');
+        const ok = await setOutcomeLegGrade(d.ocg === 'placed' ? 'placed' : 'parlay', d.ocgEv || '', d.ocgKey || '', Number(d.ocgLeg) || 0, grade);
+        showToast(!ok ? 'Could not save that grade' : grade === 'hit' ? '✓ Graded as won' : grade === 'miss' ? '✗ Graded as lost' : '○ Grade cleared');
+        if (ok) void renderArchivePanel(container);
+      });
     });
-  });
-  container.querySelectorAll<HTMLElement>('.oc-judges').forEach(btn => {
-    btn.addEventListener('click', (ev) => {
-      ev.stopPropagation();
-      const d = btn.dataset;
-      const line = d.rsgL ? Number(d.rsgL) : NaN;
-      openJudgesModal(d.rsgF || '', Number(d.rsgR), Number.isFinite(line) ? line : null, () => void renderArchivePanel(container));
+    root.querySelectorAll<HTMLElement>('.oc-judges').forEach(btn => {
+      btn.addEventListener('click', (ev) => {
+        ev.stopPropagation();
+        const d = btn.dataset;
+        const line = d.rsgL ? Number(d.rsgL) : NaN;
+        openJudgesModal(d.rsgF || '', Number(d.rsgR), Number.isFinite(line) ? line : null, () => void renderArchivePanel(container));
+      });
     });
-  });
+  };
+  _ledgerLegBinder = bindLegButtons;
+  bindLegButtons(container);
   // 852 — ✕ on a placed leg (cashed out, or recorded by mistake).
   container.querySelectorAll<HTMLElement>('.plc-remove').forEach(btn => {
     btn.addEventListener('click', async (ev) => {
@@ -37182,6 +37226,7 @@ Save anyway?`)) return;
         ev.classList.add('ev-collapsed');
         body.style.maxHeight = '0';
       } else {
+        hydrateLazyTickets(ev); // PASS 1092: its tickets go in before the height is measured
         ev.classList.remove('ev-collapsed');
         body.style.maxHeight = body.scrollHeight + 'px';
         body.addEventListener('transitionend', function done() {
@@ -58202,11 +58247,15 @@ async function checkForUpdate(): Promise<void> {
   } catch { /* no stamp: npm run update has not run on this laptop */ }
   const loaded = (await storageGet<Record<string, unknown>>(['ext_loaded_update_stamp']))['ext_loaded_update_stamp'];
   // undefined = this code was loaded before 556c, so nothing to compare against.
-  btn.hidden = !stamp || loaded === undefined || stamp === loaded;
-  if (!btn.hidden) {
+  // PASS 1092: set only on a change. A same-value write still told the What's due
+  // light to repaint (it watches this attribute) once a minute, for nothing.
+  const hide = !stamp || loaded === undefined || stamp === loaded;
+  if (btn.hidden !== hide) btn.hidden = hide;
+  if (!hide) {
     let commit = '';
     try { commit = String(JSON.parse(stamp!).commit || ''); } catch { /* stamp without a commit */ }
-    btn.title = `npm run update pulled new code${commit ? ` (${commit})` : ''}. Click to reload the extension; the analyzer reopens by itself.`;
+    const title = `npm run update pulled new code${commit ? ` (${commit})` : ''}. Click to reload the extension; the analyzer reopens by itself.`;
+    if (btn.title !== title) btn.title = title;
   }
 }
 
@@ -58824,10 +58873,15 @@ async function paintDueLight(): Promise<void> {
   if (!btn) return;
   _dueItems = await collectDueItems();
   const tone = _dueItems.some(i => i.tone === 'err') ? 'err' : _dueItems.length ? 'due' : 'ok';
-  btn.dataset['tone'] = tone;
+  // PASS 1092: write only what changed. This repaints every minute and whenever the
+  // Slate check or UPDATE READY changes; rewriting the same words swapped the text
+  // node, and any change under the header made the browser re-check the whole page.
+  if (btn.dataset['tone'] !== tone) btn.dataset['tone'] = tone;
   const label = btn.querySelector<HTMLElement>('.dl-t');
-  if (label) label.textContent = _dueItems.length ? `${_dueItems.length} DUE` : 'ALL CLEAR';
-  btn.title = _dueItems.length ? _dueItems.map(i => i.text).join('\n') : 'Nothing needs doing';
+  const text = _dueItems.length ? `${_dueItems.length} DUE` : 'ALL CLEAR';
+  if (label && label.textContent !== text) label.textContent = text;
+  const title = _dueItems.length ? _dueItems.map(i => i.text).join('\n') : 'Nothing needs doing';
+  if (btn.title !== title) btn.title = title;
   const pop = document.getElementById('duePop');
   if (pop && !pop.hidden) paintDuePop();
 }
@@ -60643,7 +60697,12 @@ function addDynamicEffects(): void {
   }, 5000);
 
   // Dynamic particle generation
-  setInterval(() => {
+  // PASS 1092: the particle layer has been display:none since the chrome-motion stop
+  // (`:root body :is(.particles, .quantum-particles)`), so these were invisible, yet
+  // each one added and removed under <body> made the browser re-check the whole page
+  // (over a second on a full My Bets). Run only if the layer is ever shown again.
+  const particleHost = document.querySelector<HTMLElement>('.quantum-particles');
+  if (particleHost && getComputedStyle(particleHost).display !== 'none') setInterval(() => {
     if (Math.random() > 0.9) { // 10% chance
       const particle = document.createElement('div');
       particle.className = 'quantum-particle';
