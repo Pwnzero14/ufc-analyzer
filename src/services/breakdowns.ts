@@ -733,16 +733,18 @@ export function bdCarryNotes(doc: BdNotes, card: BdCard, from: string): BdNotes 
  * The stores with the old key's breakdowns carried to this card, or null when
  * there's nothing to carry. Notes are carried when the card has none, or when the
  * ones it has were carried from an older version of the old key's notes. Notes
- * written for the new card itself are never replaced. The old key's entries stay,
- * so re-reading an old notes.json doesn't bring them back here.
+ * written for the new card itself are never replaced. The old key's notes stay, so
+ * re-reading an old notes.json doesn't bring them back here; its links move.
  */
 export function bdCarryOver(card: BdCard | null, linksRaw: unknown, notesRaw: unknown, now: number): { from: string; links: BdLinks | null; notes: BdNotesStore | null } | null {
   const from = bdEarlierKey(card, linksRaw, notesRaw, now);
   if (!card || !from) return null;
+  // The links move (not copy): a link left under the old key would be read twice,
+  // and one he removes from this card would come straight back on the next pass.
   let links: BdLinks | null = null;
   for (const l of bdLinksFor(linksRaw, from)) {
-    if (bdLinksFor(links ?? linksRaw, card.key).some(x => x.id === l.id)) continue;
-    links = bdAddLink(links ?? linksRaw, card.key, { ...l, event: card.event });
+    if (!bdLinksFor(links ?? linksRaw, card.key).some(x => x.id === l.id)) links = bdAddLink(links ?? linksRaw, card.key, { ...l, event: card.event });
+    links = bdRemoveLink(links ?? linksRaw, from, l.id);
   }
   const store = (notesRaw && typeof notesRaw === 'object' ? notesRaw : {}) as BdNotesStore;
   const old = store[from];

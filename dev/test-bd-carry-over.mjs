@@ -45,7 +45,11 @@ const moved = bdCarryOver(card, links, notes, now);
 assert.equal(moved.from, 'adesanya|magomedov');
 assert.deepEqual(bdLinksFor(moved.links, card.key).map(l => l.id).sort(), ['aaaaaaaaaaa', 'bbbbbbbbbbb']);
 assert.ok(bdLinksFor(moved.links, card.key).every(l => l.event === card.event));
-assert.equal(bdLinksFor(moved.links, 'adesanya|magomedov').length, 2, 'the old key keeps its links');
+assert.equal(bdLinksFor(moved.links, 'adesanya|magomedov').length, 0, 'links move, so none is read twice');
+// A link he removes from the new card stays removed.
+const cut = { ...moved.links, [card.key]: { bbbbbbbbbbb: moved.links[card.key].bbbbbbbbbbb } };
+const again = bdCarryOver(card, cut, moved.notes, now + 60_000);
+assert.ok(!again || !again.links, 'a removed link never comes back');
 const doc = moved.notes[card.key];
 assert.equal(doc.card.key, card.key);
 assert.equal(doc.card.event, card.event);
