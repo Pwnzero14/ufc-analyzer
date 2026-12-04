@@ -481,7 +481,7 @@
       // 570: My Bets is the Archive panel trimmed, so it wears Archive's phone
       // layout; data-phone-screen names the screen itself.
       document.documentElement.dataset.phoneScreen = active;
-      setPhoneView(active === 'mybets' ? 'archive' : active); // 1092: waits for the new screen's content
+      setPhoneView(active === 'mybets' ? 'archive' : active); // 1093: waits for the new screen's content
       // 888: no fighters loaded at all (between cards) lights the Board's plate.
       document.documentElement.classList.toggle('phone-no-card', (document.getElementById('tabCountAll')?.textContent || '').trim() === '0');
       for (const b of seg.querySelectorAll('button')) {
@@ -1325,7 +1325,7 @@
     viewport.addEventListener('scroll', updateViewport);
     field.addEventListener('focus', updateViewport);
   }
-  // ── 1092 · a screen's phone layout switches with its content ──
+  // ── 1093 · a screen's phone layout switches with its content ──
   // phone.css styles each screen through html[data-phone-view]. Flipping that
   // attribute restyles everything on the page, and the page's render of the new
   // screen only lands a frame later, so the OLD screen was restyled for the new
@@ -1355,7 +1355,7 @@
     pendingPhoneTimer = setTimeout(applyPendingView, 250);
   }
 
-  // ── 1092 · plain classes for the :has() rules that sat on <html> ──
+  // ── 1093 · plain classes for the :has() rules that sat on <html> ──
   // phone.css asked :has() of <html> itself (the Best Picks tray moving the
   // back-to-top button) and read the inline style attribute inside a :has()
   // (the Line Movers caret). Either one made the
@@ -1393,7 +1393,7 @@
     buildCtlRow();
     installPhoneSearch();
     syncHasStandIns();
-    // 1092: Data and My Bets sections are folded the moment the page inserts them,
+    // 1093: Data and My Bets sections are folded the moment the page inserts them,
     // not on the next animation frame. Waiting a frame let the browser style and lay
     // out every section first (the parlay ledger alone is ~45,000 elements), about
     // 2.5 s on My Bets, only to hide most of it straight after. A mutation observer

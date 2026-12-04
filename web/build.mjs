@@ -29,7 +29,7 @@ for (const f of ['icon16.png', 'icon48.png', 'icon128.png']) fs.copyFileSync(pat
 // 612: sw.js shows the phone's alerts; it has to sit at the site's root to cover every page.
 for (const f of ['phone-shim.js', 'phone.css', 'manifest.webmanifest', 'sw.js']) fs.copyFileSync(path.join(WEB, f), path.join(OUT, f));
 
-// 1092: drop the laptop-only rules (html:not(.is-phone-web) …) from the page's
+// 1093: drop the laptop-only rules (html:not(.is-phone-web) …) from the page's
 // stylesheet. They never match on the phone, but they made the phone restyle the
 // whole page on every added element and inline style change (web/phone-css.cjs).
 const cssStats = { removedSelectors: 0, removedRules: 0 };

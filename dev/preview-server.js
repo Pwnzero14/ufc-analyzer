@@ -122,7 +122,7 @@ http.createServer((req, res) => {
       '<script>window.requestAnimationFrame = (cb) => setTimeout(() => cb(performance.now()), 16); window.cancelAnimationFrame = (id) => clearTimeout(id);</script>',
       '<script src="/phone-shim.js"></script>',
     ].join('\n');
-    // 1092: the same laptop-only rule trim web/build.mjs gives the phone site.
+    // 1093: the same laptop-only rule trim web/build.mjs gives the phone site.
     let html = require('../web/phone-css.cjs').trimHtml(fs.readFileSync(path.join(ROOT, 'analyzer.html'), 'utf8'));
     html = html.replace(/<meta name="viewport"[^>]*>/, '<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">');
     html = html.replace('<head>', `<head>\n${head}`);
