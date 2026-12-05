@@ -63298,6 +63298,28 @@ html:not(#_):not(#__) .ts-strip .ts-sizes { grid-template-columns: none; grid-au
 html:not(.is-phone-web):not(#_):not(#__) .cardweek-modal-box .cw-auto { padding-left: 5px; }
 html:not(.is-phone-web):not(#_):not(#__) .cardweek-modal-box .cw-auto > .cw-auto-tog { column-gap: 35px; }
 html:not(.is-phone-web):not(#_):not(#__) .cardweek-modal-box .cw-auto > .cw-auto-last { margin-left: 69px; }
+/* ═══ GLOW-UP 1098 · UI weak spots, round 41 (looks only) ═══
+   1 · Laptop fight board: the record line (30-1-0 · grappler) broke onto two
+       lines on most cards because it was a few pixels wider than its 120px
+       slot. Tighter spacing keeps it on one line.
+   2 · Fight board divider (phone and laptop): "Light Heavyweight" wrapped to
+       two lines in the weight chip. It stays on one line.
+   3 · Phone lean badge: on Magomedov's UNDER (SS) badge the ↑+5 move tag was
+       cut off at the edge. A little less padding and letter-spacing lets the
+       whole badge fit; the others look the same.
+   4 · Laptop Archive › Rule Scoreboard: the key column was 122px, so ALL R1
+       SS LEANS broke onto two lines. The column is 134px on every row, so the
+       rows still line up and the key stays on one line.
+   5 · Laptop Best Picks: the reason chips under each pick (✓ DURATION ·
+       PROJECTION · OPPONENT ✗ ARCHIVE) left the last chip alone on a second
+       row on 7 of 8 picks. Slightly narrower chips put all four on one row. */
+html:not(.is-phone-web):not(#_):not(#__) #cardContainer .fi-head > .fighter-record { letter-spacing: 0 !important; white-space: nowrap; }
+html:not(.is-phone-web):not(#_):not(#__) #cardContainer .fi-head > .fighter-record > .fr-sep { word-spacing: -.12em; }
+html:not(#_):not(#__) .fight-spine-chips > .fight-spine-weight { white-space: nowrap; flex-shrink: 0; letter-spacing: .1px !important; }
+html.is-phone-web:not(#_):not(#__) .lean-badge { padding-left: 9px !important; padding-right: 9px !important; }
+html.is-phone-web:not(#_):not(#__) .lean-badge > .lean-conf-inline { letter-spacing: .6px !important; }
+@media (min-width: 900px) { html:not(.is-phone-web):not(#_):not(#__) .rsb-row { grid-template-columns: 134px auto 1fr; } }
+html:not(.is-phone-web):not(#_):not(#__) .best-pick-row .bp-factors > .bp-factor { padding-left: 6px !important; padding-right: 6px !important; letter-spacing: .3px !important; }
 </style>
 </head>
 <body>
