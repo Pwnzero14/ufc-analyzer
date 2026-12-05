@@ -63274,6 +63274,30 @@ html:not(.is-phone-web):not(#_):not(#__) #cardContainer .stat-card-fp > .stat-ca
 html:not(.is-phone-web):not(#_):not(#__) #cardContainer .stat-card-fp > .stat-card-head > :is(.stat-card-label, .round-norm-tag) { letter-spacing: 0 !important; }
 html:not(.is-phone-web):not(#_):not(#__) #cardContainer .stat-delta-block { flex-wrap: nowrap; justify-content: space-between; column-gap: 4px; }
 html:not(.is-phone-web):not(#_):not(#__) #cardContainer .stat-delta-block > .stat-delta-td { white-space: nowrap; letter-spacing: 0 !important; }
+/* ═══ GLOW-UP 1097 · UI weak spots, round 40 (looks only) ═══
+   1 · Best Picks SS stacks (phone and laptop): the "no lean" chip slid left
+       or right with the width of the finish figure beside it (fin 0% / 50% /
+       100%), so the chips in one stack didn't line up. The finish figure gets
+       a fixed, right-aligned slot.
+   2 · Laptop 100% Agreed: "FT OVER 22.5 Underdog" broke onto two lines under
+       a long name (Ian Machado Garry) and made that tile taller than the
+       rest. The prop stays on one line; the gaps give back the 6px it needs.
+   3 · Laptop What's New: the list stopped at 620px, leaving a fifth of the
+       window empty below the window. It now grows with the window height.
+   4 · Trust Slips (phone and laptop): the payout tiles kept a third column
+       for a 4-pick that isn't there, so 2-PICK and 3-PICK sat in two thirds
+       of the row with an empty slot. The tiles now share the full row.
+   5 · Card week (laptop): the Autopilot switch sat off the step rail and its
+       text started 13px left of the step text above. The switch centres on
+       the rail and the text lines up with the steps. */
+html:not(#_):not(#__) .ssk-leg > .ssk-fin { min-width: 48px; text-align: right; box-sizing: border-box; }
+html:not(.is-phone-web):not(#_):not(#__) .fa-row { column-gap: 7px; }
+html:not(.is-phone-web):not(#_):not(#__) .fa-row > .ts-prop { white-space: nowrap; }
+html:not(.is-phone-web):not(#_):not(#__) .whatsnew-modal-box > .wn-list { height: auto; max-height: max(620px, calc(100vh - 230px)); }
+html:not(#_):not(#__) .ts-strip .ts-sizes { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }
+html:not(.is-phone-web):not(#_):not(#__) .cardweek-modal-box .cw-auto { padding-left: 5px; }
+html:not(.is-phone-web):not(#_):not(#__) .cardweek-modal-box .cw-auto > .cw-auto-tog { column-gap: 35px; }
+html:not(.is-phone-web):not(#_):not(#__) .cardweek-modal-box .cw-auto > .cw-auto-last { margin-left: 69px; }
 </style>
 </head>
 <body>
