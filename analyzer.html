@@ -63436,6 +63436,18 @@ html:not(#_):not(#__) .cal-verdict > b { white-space: nowrap; }
 html:not(#_):not(#__) .cal-stat-head { text-wrap: balance; }
 /* 5 Grading: "above 56%" stays with BEST/WORST COMBOS instead of dropping "56%" onto its own line */
 html:not(#_):not(#__) .combo-card-title > span { white-space: nowrap; }
+/* ═══ GLOW-UP 1107 · UI weak spots, round 48 (looks only) ═══
+   1 phone Best Overs / Best Unders headers: the lit glow was pinned 38px down, so on the two-line phone header it ran straight through "avg 69%"; sit it on the bottom edge */
+html.is-phone-web:not(#_):not(#__) .best-picks-header:has(> .bph-stats)::before { top: auto !important; bottom: -1px !important; }
+/* 2 phone stack and TD Targets notes: two- and three-line text was squeezed inside a fully round pill; soften the corners and even the lines */
+html.is-phone-web:not(#_):not(#__) .ssk-label > .ssk-sub { border-radius: 10px !important; padding: 6px 10px !important; text-wrap: balance; line-height: 1.45; }
+/* 3 laptop SGP Finder Report Card: the result line inherited the Orbitron title font; set it in the panel's mono like the rest of the card */
+html:not(#_):not(#__) .sgp-best-h > span { font: 500 11px/1.5 'JetBrains Mono', ui-monospace, monospace; letter-spacing: .02em; text-transform: none; color: var(--text3); }
+/* 4 phone SGP Finder: the report line and the DK prices note no longer leave "slips" or "price." alone on the last line */
+html.is-phone-web:not(#_):not(#__) .sgp-best-h > span { text-wrap: balance; }
+html.is-phone-web:not(#_):not(#__) .sgp-dk { text-wrap: pretty; }
+/* 5 Best Overs / Best Unders header stats: "avg 69%" sat in lower case beside "AVG Δ -1.3" and "3 PICKS"; one case */
+html:not(#_):not(#__) .bph-stats > .bph-avg { text-transform: uppercase; letter-spacing: .06em; }
 </style>
 </head>
 <body>
