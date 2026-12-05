@@ -124,6 +124,9 @@ export const OUTCOME_KINDS: OutcomeKind[] = [
   { key: 'trnd', label: 'Total Rounds', says: p => p === '…' ? 'the total time both fighters spend in the fight' : `2:30 of Round ${Math.floor(Number(p)) + 1}`,
     picks: TOTAL_ROUNDS, pickHint: 'total rounds', fight: true, overUnder: true },
   { key: 'mdc', label: 'METHOD DBL CHANCE', says: methodDoubleSays, picks: METHOD_DOUBLE, pickHint: 'methods' },
+  // 1105: FanDuel's "Double Chance" method: he wins by either of two methods.
+  { key: 'mdbl', label: 'METHOD DBL', says: p => { const d = methodDoublePick(p); return d ? `wins by ${mdcWords(d.mine)} or by ${mdcWords(d.theirs)} (Double Chance; a draw loses)` : 'wins by either of two methods (Double Chance; a draw loses)'; },
+    picks: [['ko:sub', 'KO or SUB'], ['ko:dec', 'KO or DEC'], ['sub:dec', 'SUB or DEC']], pickHint: 'methods' },
   { key: 'g60', label: 'GONE IN 60', says: () => 'wins in the first 60 seconds' },
   // 754: the fight-level Gone in 60 Seconds ("Either Fighter to Win in the First 60 Seconds").
   { key: 'fg60', label: 'FIGHT GONE IN 60', says: () => 'either fighter wins in the first 60 seconds', fight: true },
@@ -379,6 +382,13 @@ export function gradeOutcome(stat: string, pick: string | null | undefined, dir:
       yes = want === 'ko' ? mth === MTH.KO || mth === MTH.DQ : want === 'sub' ? mth === MTH.SUB : isDec(mth);
     }
     else if (win !== 1) yes = false;
+    else if (stat === 'mdbl') {
+      // 1105: he won; either picked method counts (KO/TKO includes DQ).
+      const d = methodDoublePick(pick);
+      if (!d || mth == null) return { outcome: 'pending', actual: null };
+      const ok = (h: string): boolean => h === 'ko' ? mth === MTH.KO || mth === MTH.DQ : h === 'sub' ? mth === MTH.SUB : isDec(mth);
+      yes = ok(d.mine) || ok(d.theirs);
+    }
     else {
       if (mth == null) return { outcome: 'pending', actual: null };
       if (stat === 'itd') yes = mth === MTH.KO || mth === MTH.SUB;
