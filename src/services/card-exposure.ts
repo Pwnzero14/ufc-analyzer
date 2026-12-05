@@ -103,6 +103,13 @@ export function legNeeds(leg: ExpLegIn): ExpNeed[] {
       win(over ? me : opp); break;
     case 'itd': case 'g60':
       if (over) { len('short'); win(me); } else if (leg.stat === 'itd') len('long'); break;
+    case 'mdc': {
+      // 1099: method double chance. Only a length bet when both sides agree on it.
+      const m = /^(ko|sub|dec):(ko|sub|dec)$/i.exec(pick);
+      if (over && m && m[1] === 'dec' && m[2] === 'dec') len('long');
+      else if (over && m && m[1] !== 'dec' && m[2] !== 'dec') len('short');
+      break;
+    }
     case 'kornd': case 'subrnd':
       if (over) { len('short'); win(me); } break;
     case 'udec': case 'sdec':
