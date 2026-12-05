@@ -83,4 +83,16 @@ assert.equal(recorded.slips.find(s => s.id === 'all-canceled').state, 'void');
 assert.equal(recorded.slips.find(s => s.id === 'all-canceled').returned, 10);
 assert.equal(recorded.money.riding, 3);
 assert.equal(recorded.money.settled, 0);
+// 1107: a pick'em slip (Underdog) drops the canceled leg and settles on the rest.
+assert.deepEqual(cancellationSettlement([evidence, undefined, undefined], false, null, true), {
+  suppressPrice: false, awaitingBook: false, autoVoid: false,
+});
+assert.equal(cancellationSettlement([evidence, undefined], false, null, true).awaitingBook, true, 'one pick left is refunded by the app');
+const ud = (l) => ({ ...l, book:'underdog', dir:'UNDER', line:60.5 });
+raw.parlay_placed_v1[original].push({ id:'ud-repriced', placedAt, legs:[ud(pintoLeg), ud(romanLeg), { ...ud(romanLeg), line:59.5 }], stake:25, payout:162.5 });
+const udNight = buildFightNight(raw, now);
+const udSlip = udNight.slips.find(s => s.id === 'ud-repriced');
+assert.equal(udSlip.state, 'cashed', 'Underdog pays the slip on the leg that is left');
+assert.equal(udSlip.awaitingBook, undefined);
+assert.ok(udSlip.payout > 25 && udSlip.payout < 162.5, 'priced as the smaller slip');
 console.log('OK cancellations: verified source, full void, partial remains open, late replacement, straight history, and actual return');
