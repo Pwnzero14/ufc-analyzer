@@ -63392,6 +63392,22 @@ html.is-phone-web:not(#_):not(#__):not(#___) body .rsb-top > .rsb-status { grid-
 html.is-phone-web:not(#_):not(#__):not(#___) body .rsb-top > .rsb-title { grid-area: title; text-wrap: balance; }
 html:not(.is-phone-web):not(#_):not(#__) .mrs-grid > .mrs-item > .rsb-rows { align-self: stretch; display: flex; flex-direction: column; }
 html:not(.is-phone-web):not(#_):not(#__) .mrs-grid > .mrs-item > .rsb-rows > .rsb-row:last-child { flex: 1 1 auto; align-content: start; }
+/* ═══ GLOW-UP 1103 · UI weak spots, round 45 (looks only) ═══
+   1 Reason Scorecard rows: the Rule tester's narrow-screen .rs-gap area rule leaked in and pushed the gap into a stray column (tall rows, empty verdict column) */
+.rs-table .rs-row > .rs-gap { grid-area: auto; }
+.rs-table .rs-row > .rs-gap::before { content: none; }
+/* 2 phone Apex Unders + FP Target rows: label column was squeezed (0.9fr) beside an empty middle column; use the phone 3-column layout */
+html.is-phone-web:not(#_):not(#__) #cardContainer .best-picks-section:is([data-section-id="apex-unders"], [data-section-id="fp-target-score"]) .ssc-row { grid-template-columns: 28px minmax(0, 1fr) auto; }
+/* 3 phone Rule Miner: the side-alone rate floated alone under the rule; label it and sit it under the records */
+html.is-phone-web:not(#_):not(#__) .best-picks-section[data-section-id="rule-miner"] .mine-row:not(.head) > .mine-b { grid-column: 2 / 4; grid-row: 1; align-self: end; justify-self: end; text-align: right; white-space: nowrap; color: var(--text3); }
+html.is-phone-web:not(#_):not(#__) .best-picks-section[data-section-id="rule-miner"] .mine-row:not(.head) > span:nth-child(2) { grid-row: 1; grid-column: 2; }
+html.is-phone-web:not(#_):not(#__) .best-picks-section[data-section-id="rule-miner"] .mine-row:not(.head) > span:nth-child(3) { grid-row: 1; grid-column: 3; }
+html.is-phone-web:not(#_):not(#__) .best-picks-section[data-section-id="rule-miner"] .mine-row:not(.head) > .mine-b::before { content: 'side alone '; display: inline !important; position: static !important; padding: 0 !important; margin: 0 !important; background: none !important; border: 0 !important; box-shadow: none !important; color: var(--text3); font: inherit; letter-spacing: .04em; }
+/* 4 laptop Apex Unders + FP Target rows: result column fixed so the date/score column lines up whatever the result chip says */
+html:not(.is-phone-web):not(#_):not(#__) #cardContainer .best-picks-section:is([data-section-id="apex-unders"], [data-section-id="fp-target-score"]) .ssc-row { grid-template-columns: 28px minmax(0, .9fr) minmax(0, 1.5fr) 92px; }
+/* 5 Chip Scorecard: chip names in one case (corr, line moved against, -EV row sat beside SAME FIGHT, CHECK LINE) */
+.chs-chip { text-transform: uppercase; letter-spacing: .04em; }
+.chs-chip > small { text-transform: none; letter-spacing: normal; }
 </style>
 </head>
 <body>
