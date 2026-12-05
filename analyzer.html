@@ -63368,6 +63368,30 @@ html.is-phone-web:not(#_):not(#__) #ruleTestModal .rt-stat > em { text-wrap: bal
 html.is-phone-web:not(#_):not(#__) #ruleTestModal .rt-step > .rt-step-l { text-wrap: balance; }
 html.is-phone-web:not(#_):not(#__) .ab-sgp-on > em { text-wrap: balance; }
 html.is-phone-web:not(#_):not(#__) #breakdownsModal .bd-link > .bd-st { text-wrap: balance; }
+/* ═══ GLOW-UP 1102 · UI weak spots, round 44 (looks only) ═══
+   1 · Phone Archive › Rule Scoreboard: the ALL SS LEANS / ALL TD LEANS /
+       ALL FP LEANS keys broke into two cramped lines ("ALL" over "LEANS")
+       while SAME SIDE and ON THE BOARD stayed on one. They fit on one line.
+   2 · Laptop Archive › Rule Scoreboard and Challengers: long right-aligned
+       notes (BUILT ON, PROMISED) left a single word alone on the last line,
+       e.g. "both". The lines are balanced now.
+   3 · Phone Archive › Matchup Reads Scorecard and Second Opinion: the card
+       title was squeezed between the tag and the TRACKED pill, so it ran to
+       five lines. Tag and pill share the top row and the title gets the full
+       width below, as on the laptop.
+   4 · Laptop Archive › Matchup Reads Scorecard: the LIVE and VS THE BOARD
+       panels ended at different heights across a row of cards. The last
+       panel in each card now fills down, so the bottoms line up.
+   5 · Phone Archive › Rule Scoreboard and Challengers: same as 3 for these
+       cards, whose titles ran to three or four lines beside the status pill. */
+html.is-phone-web:not(#_):not(#__) .rsb-row > .rsb-k { white-space: nowrap; letter-spacing: .4px !important; }
+html:not(.is-phone-web):not(#_):not(#__) .rsb-row > .rsb-note { text-wrap: balance; }
+html.is-phone-web:not(#_):not(#__):not(#___) body .rsb-top { display: grid !important; grid-template-columns: auto minmax(0, 1fr); grid-template-areas: "ver status" "title title"; align-items: center; row-gap: 7px; }
+html.is-phone-web:not(#_):not(#__):not(#___) body .rsb-top > .rsb-ver { grid-area: ver; justify-self: start; }
+html.is-phone-web:not(#_):not(#__):not(#___) body .rsb-top > .rsb-status { grid-area: status; justify-self: end; }
+html.is-phone-web:not(#_):not(#__):not(#___) body .rsb-top > .rsb-title { grid-area: title; text-wrap: balance; }
+html:not(.is-phone-web):not(#_):not(#__) .mrs-grid > .mrs-item > .rsb-rows { align-self: stretch; display: flex; flex-direction: column; }
+html:not(.is-phone-web):not(#_):not(#__) .mrs-grid > .mrs-item > .rsb-rows > .rsb-row:last-child { flex: 1 1 auto; align-content: start; }
 </style>
 </head>
 <body>
