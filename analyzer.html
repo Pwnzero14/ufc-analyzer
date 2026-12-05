@@ -60881,7 +60881,9 @@ html:not(#_):not(#__) body .ies > .fn-add:hover { filter: brightness(1.08); }
 html:not(#_):not(#__) body .ies > .fn-add:active { transform: translateY(1px); }
 html:not(#_):not(#__) body .ies > .fn-add:focus-visible { outline: 2px solid #1a1200; outline-offset: -5px; }
 html:not(#_):not(#__) body .ies > .fn-add > .lic { width: 1.3em; height: 1.3em; vertical-align: 0; stroke-width: 2.1; }
-html:not(.is-phone-web) body:has(#fightNightModal:not(.is-hidden)) #addBetModal { z-index: 5001; }
+/* 1109: body.fn-open (set by bindFightNight) instead of body:has(#fightNightModal:not(.is-hidden)), which made
+   <body> a :has() anchor so every added element restyled the whole page; same match, same specificity */
+html:not(.is-phone-web):not(#_) body.fn-open #addBetModal { z-index: 5001; }
 /* GLOW-UP 1025 — the tags under a fighter's name on the laptop board (CHAOS, GOES LONG, OFF FORECAST, the stat targets). From 1,101px up that row starts under the portrait, at the card's left edge (739's -68px), so it gets the whole name column, but it began right after the record line. Whenever the name block was shorter than the 60px portrait, the row sat over the bottom of the hexagon: a fighter with no form dots yet (a debut, or under two UFC results), or any fighter while the stats were still loading. That was 11px at 1,366px for a two-line name and 22–25px for a one-line name (every name is one line at 1,200–1,280px). A zero-width float as tall as the portrait now holds the row's place, and the row clears it, so it starts 5px under the hexagon when the name block is short and stays where it was when the name block is already taller. The card doesn't get taller: the stat tiles beside the name are taller than the name column either way. The SLIM rows, the 600–1,100px one-column card (a 34px portrait with the tags in the name column) and the phone are unchanged. */
 @media (min-width: 1101px) {
   html:not(.is-phone-web):not(#_) body #cardContainer:not(.slate-compact) .fight-pair .fi-head::before { content: ""; float: left; width: 0; height: 64px; }
@@ -62381,7 +62383,8 @@ html:not(#_):not(#__):not(#___) body .ies {
    5 Archive digest: the " · " between 2/5 WITH and 0/2 AGAINST dangled on its
      own line once the two stacked. */
 html:not(.is-phone-web):not(#_):not(#__) #cardContainer .bd-chips > .brain-chip { padding-top: 0 !important; padding-bottom: 0 !important; line-height: 10px !important; }
-html:not(.is-phone-web):not(#_):not(#__) body:has(#cardContainer > .prelines-banner) .fighter-header-row { display: none !important; }
+/* 1109: body.cc-prelines (565's card-kid classes) instead of body:has(#cardContainer > .prelines-banner); same match, same specificity */
+html:not(.is-phone-web):not(#_):not(#__):not(#___) body.cc-prelines .fighter-header-row { display: none !important; }
 @media (max-width: 700px) {
   html.is-phone-web:not(#_):not(#__) #cardContainer .fighter-detail .stat-pair .detail-panel .detail-panel-title > .phh-separator { display: none !important; }
   html.is-phone-web:not(#_):not(#__) #cardContainer .detail-section-head .dsh-vs { display: none !important; }
