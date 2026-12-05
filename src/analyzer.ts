@@ -42,7 +42,7 @@ import { SOS_KEY, isSosStore, sosTier } from './services/tapology-sos.js';
 import type { SosStore, SosFighter } from './services/tapology-sos.js';
 import type { CardWeekStep, CardWeekCard, CardWeekState, CardWeekAutoStatus } from './services/card-week.js';
 import { buildFightNight, FIGHT_NIGHT_KEYS, fnNormName, fnAgo, fnPhase, sameFighter as fnSameFighter, fnGradeKey, fnLegGrades, fnFinalSsRanges } from './services/fight-night.js';
-import { OUTCOME_KINDS, outcomeKind, outcomeLabel, outcomeSideLabel, totalRoundsPicks, shownOutcomeLabel, gradeOutcome, nextHandGrade, winRoundsPick, fightRoundMethodPick, decimalOdds, mostProp, gradeMost, slipPayoutAfterVoids, sgpDecimal, type SgpGame } from './services/outcome-bets.js';
+import { OUTCOME_KINDS, outcomeKind, methodDoublePick, outcomeLabel, outcomeSideLabel, totalRoundsPicks, shownOutcomeLabel, gradeOutcome, nextHandGrade, winRoundsPick, fightRoundMethodPick, decimalOdds, mostProp, gradeMost, slipPayoutAfterVoids, sgpDecimal, type SgpGame } from './services/outcome-bets.js';
 import type { FightNightState, FnLeg, FnSlip, FnBout, FnRecap, FnPhase, FnOutcome, FnLegGrade } from './services/fight-night.js';
 import { BACKUP_TIDY_KEY, backupKindOf, planBackupTidy } from './services/backup-tidy.js';
 import type { BackupTidySetting, BackupFile, BackupCard, BackupTidyPlan } from './services/backup-tidy.js';
@@ -54047,7 +54047,7 @@ function bdStatusLine(id: string): { cls: string; text: string; retry: boolean }
   if (!st) return { cls: 'wait', text: fnIsPhone() ? 'Waiting for the laptop to read it' : 'Waiting to be read', retry: false };
   if (st.state === 'working') return { cls: 'wait', text: 'Reading the captions…', retry: false };
   if (st.state === 'saved') {
-    const bits = [st.secs ? bdClock(st.secs) : '', st.captions && /auto/i.test(st.captions) ? 'auto-captions' : st.captions ? 'captions' : '', st.chars ? `${Math.round(st.chars / 1000)}k characters` : ''].filter(Boolean);
+    const bits = [st.secs ? bdClock(st.secs) : '', st.captions && /auto/i.test(st.captions) ? 'auto\u2011captions' : st.captions ? 'captions' : '', st.chars ? `${Math.round(st.chars / 1000)}k characters` : ''].filter(Boolean);
     return { cls: 'ok', text: `Transcript saved${bits.length ? ` · ${bits.join(' · ')}` : ''}`, retry: false };
   }
   const left = st.tries < BD_MAX_TRIES;
@@ -56942,13 +56942,17 @@ function fnRootHtml(b: FnBout): string {
     const yes = l.dir === 'OVER';
     const k = outcomeKind(l.stat);
     const what = `${sur(l.fighter)} ${l.label}`;
-    if (yes && k && !k.fight && !k.hand && l.stat !== 'rsprd') winners.add(sur(l.fighter));
+    if (yes && k && !k.fight && !k.hand && l.stat !== 'rsprd' && l.stat !== 'mdc') winners.add(sur(l.fighter));
     if (!yes && l.stat === 'ml') winners.add(sur(other(l.fighter)));
     if (mostProp(l.stat) && !mostProp(l.stat)!.tie) winners.add(`${sur(l.fighter)} (most ${mostProp(l.stat)!.base.toUpperCase()})`);
     const toDec = (yes && (l.stat === 'gtd' || l.stat === 'fudec' || l.stat === 'fsdec' || l.stat === 'udec' || l.stat === 'sdec' || (l.stat === 'rnd' && l.pick === 'D')))
       || (!yes && (l.stat === 'itd' || l.stat === 'g60')) || (l.stat === 'ft' && yes);
     const finish = (yes && (l.stat === 'itd' || l.stat === 'kornd' || l.stat === 'subrnd' || l.stat === 'g60' || l.stat === 'fg60' || l.stat === 'frnd' || l.stat === 'frndm' || l.stat === 'ko' || l.stat === 'sub' || (l.stat === 'rnd' && l.pick !== 'D') || (l.stat === 'wrnd' && /^u/i.test(String(l.pick || '')))))
       || (!yes && (l.stat === 'gtd' || l.stat === 'fsr')) || (l.stat === 'ft' && !yes);
+    // 1099: a method double chance needs a decision (both sides DEC) or a finish (neither DEC).
+    const mdc = yes && l.stat === 'mdc' ? methodDoublePick(l.pick) : null;
+    if (mdc && mdc.mine === 'dec' && mdc.theirs === 'dec') long.push(what);
+    if (mdc && mdc.mine !== 'dec' && mdc.theirs !== 'dec') short.push(what);
     if (toDec) long.push(what);
     if (finish) short.push(what);
     // Count props: whose numbers you need up, whose down.
@@ -57947,7 +57951,7 @@ async function saveAddBet(): Promise<void> {
     if (kind) {
       const pick = l.pick.trim();
       if (kind.overUnder && !addBetPickOptions(l, card)?.some(([value]) => value === pick)) { _ab.msg = `Leg ${i + 1} needs a Total Rounds line for this fight.`; paintAddBet(); return; }
-      if (kind.picks && !pick) { _ab.msg = kind.pickHint ? `Leg ${i + 1} needs its ${kind.pickHint}${kind.key === 'wrnd' ? ', like Under 0.5' : ', like R1 KO/TKO/DQ'}.` : `Leg ${i + 1} needs its round${kind.picks.some(p => p[0].includes(',')) ? 's' : ''}.`; paintAddBet(); return; }
+      if (kind.picks && !pick) { _ab.msg = kind.pickHint ? `Leg ${i + 1} needs its ${kind.pickHint}${kind.key === 'wrnd' ? ', like Under 0.5' : kind.key === 'mdc' ? ', like DEC or opp KO' : ', like R1 KO/TKO/DQ'}.` : `Leg ${i + 1} needs its round${kind.picks.some(p => p[0].includes(',')) ? 's' : ''}.`; paintAddBet(); return; }
       if (kind.hand && !kind.picks && !pick) { _ab.msg = `Leg ${i + 1} needs the bet, as the book words it.`; paintAddBet(); return; }
       const spread = kind.spread ? Number(l.line.trim().replace(/[\u2212\u2013\u2014]/g, '-').replace(/\s+/g, '')) : NaN;
       if (kind.spread && !Number.isFinite(spread)) { _ab.msg = `Leg ${i + 1} needs the spread, like -1.5.`; paintAddBet(); return; }
