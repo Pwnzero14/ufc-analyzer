@@ -63243,7 +63243,9 @@ html:not(.is-phone-web):not(#_):not(#__):not(#___) body .plp-parlay.has-cs .cs-r
        name gets 148px.
    3 · Laptop Same-fight finder: each pair lays its two legs on the same
        columns, so the side, stat and line sit at the same spot on every card
-       instead of drifting with the length of the first name.
+       instead of drifting with the length of the first name. Only on cards
+       600px and wider (a container query); narrower cards keep the old
+       flowing row, so names never get squeezed to a few letters.
    4 · Laptop Ranked Legs: on a row carrying a rule badge (v64 live 6/12 ·
        FAILING) the "vs Tulio" sat off to the right of the two-line block;
        it now follows the name like every other row, the badge underneath.
@@ -63254,10 +63256,13 @@ html.is-phone-web:not(#_):not(#__):not(#___)[data-phone-view="archive"] #cardCon
 html.is-phone-web:not(#_):not(#__):not(#___)[data-phone-view="archive"] #cardContainer .best-picks-section > .best-picks-header > .a464-tag > b { font-size: 10px !important; }
 html.is-phone-web:not(#_):not(#__):not(#___) .synergy-pair-legs > .synergy-pair-leg { grid-template-columns: minmax(0, 1fr) 50px 30px 60px; column-gap: 4px; }
 html.is-phone-web:not(#_):not(#__):not(#___) .synergy-pair-legs > .synergy-pair-leg > .parlay-leg-name { letter-spacing: -.01em; }
-html:not(.is-phone-web):not(#_):not(#__) .sff-card > .synergy-pair-legs { display: grid; grid-template-columns: minmax(0, 1fr) 18px minmax(0, 1fr); column-gap: 10px; align-items: center; }
-html:not(.is-phone-web):not(#_):not(#__) .sff-card > .synergy-pair-legs > .synergy-pair-leg { display: grid; grid-template-columns: minmax(0, 1fr) 50px 30px 60px; column-gap: 4px; align-items: center; min-width: 0; }
-html:not(.is-phone-web):not(#_):not(#__) .sff-card > .synergy-pair-legs > .synergy-pair-leg > * { justify-self: start; min-width: 0; }
-html:not(.is-phone-web):not(#_):not(#__) .sff-card > .synergy-pair-legs > .synergy-pair-leg > .parlay-leg-name { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; letter-spacing: -.01em; }
+html:not(.is-phone-web):not(#_):not(#__) .sff-card { container-type: inline-size; }
+@container (min-width: 600px) {
+  html:not(.is-phone-web):not(#_):not(#__) .sff-card > .synergy-pair-legs { display: grid; grid-template-columns: minmax(0, 1fr) 18px minmax(0, 1fr); column-gap: 6px; align-items: center; }
+  html:not(.is-phone-web):not(#_):not(#__) .sff-card > .synergy-pair-legs > .synergy-pair-leg { display: grid; grid-template-columns: minmax(0, 1fr) 50px 30px 60px; column-gap: 4px; align-items: center; min-width: 0; }
+  html:not(.is-phone-web):not(#_):not(#__) .sff-card > .synergy-pair-legs > .synergy-pair-leg > * { justify-self: start; min-width: 0; }
+  html:not(.is-phone-web):not(#_):not(#__) .sff-card > .synergy-pair-legs > .synergy-pair-leg > .parlay-leg-name { max-width: 100%; letter-spacing: -.01em; }
+}
 html:not(.is-phone-web):not(#_):not(#__) .parlay-leg-row > .plr-id:has(> .pl-rule-name) { display: grid; grid-template-columns: auto max-content max-content minmax(0, 1fr); column-gap: 6px; align-items: center; justify-content: start; }
 html:not(.is-phone-web):not(#_):not(#__) .parlay-leg-row > .plr-id:has(> .pl-rule-name) > .bp-avatar { grid-column: 1; grid-row: 1 / span 2; }
 html:not(.is-phone-web):not(#_):not(#__) .parlay-leg-row > .plr-id > .pl-rule-name { display: contents; }
