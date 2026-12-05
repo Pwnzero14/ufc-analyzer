@@ -130,6 +130,7 @@ import { RULE_BOARD_KEY, RULE_MIN_LEGS, RULE_STATUS_LABEL, ruleStatus, ruleCardR
 import type { RuleBoardEntry, RuleBoardStore } from './services/rule-board.js';
 import { parlayRuleChip, ruleChip, type RuleChip } from './services/rule-board.js'; // the live record on a flipped pick
 import { ruleBoardPicks } from './services/rule-board.js'; // a rule's picks on the board
+import { ruleBoardSplit, ruleBoardToday, type RuleBoardSplit, type RuleBoardTotal, type RuleToday } from './services/rule-board.js'; // rule picks on today's board
 import type { VmLeg, VmModelLeg, VmCell, VmVerdict } from './services/vs-model.js';
 import type { WeighIns, WeighFighter } from './services/weigh-ins.js';
 import { lineBreakdownHtml } from './services/line-breakdown.js';
@@ -729,6 +730,9 @@ let bestPicksFlaggedOnly = false;
 // alone flags a third of the picks. This isolates the picks carrying TWO OR MORE
 // caveats — the ones where the objections compound rather than stand alone.
 let bestPicksSevereOnly = false;
+// Rule picks on today's board — NO RULE PICKS shows the board without the picks a flip
+// rule made (the rows wearing a rule's live record). Display only: they keep their side.
+let bestPicksNoRulePicks = false;
 // GLOW-UP 192 (L5): entry-plan view — the board regrouped by the app you'd
 // actually enter each pick in.
 let bestPicksByBook = false;
@@ -16813,6 +16817,31 @@ function trustCheckStripHtml(): string {
   return `<section class="sr-strip tc-strip" aria-label="Trust check"><span class="sr-title">${LINE_ICON.compass} TRUST CHECK</span><span class="sr-sub">${chk.cards} CARD${chk.cards === 1 ? '' : 'S'} SINCE 11-12</span>${cells}</section>`;
 }
 
+// ── RULE PICKS ON TODAY'S BOARD (services/rule-board.ts ruleBoardToday) ──────
+// How many of today's picks a flip rule made, each rule's board record so far and every
+// rule's together against the rest of the board, from the list the laptop saves.
+// SHOW › NO RULE PICKS hides them. Display only.
+function rulePicksStripHtml(t: RuleToday | null): string {
+  if (!t) return '';
+  const esc = tpEsc;
+  const pc = (h: number, n: number): number => Math.round(h / Math.max(1, n) * 100);
+  const cells = t.cells.map(c => {
+    const b = c.board;
+    const tip = `${c.label} (${c.id}) made ${c.picks} of today's picks${c.status ? ` and reads ${RULE_STATUS_LABEL[c.status]} on the Rule Scoreboard` : ''}. `
+      + (b && b.n
+        ? `On the boards before, its picks went ${b.h} of ${b.n} (${pc(b.h, b.n)}%) on ${b.cards} card${b.cards === 1 ? '' : 's'}${b.rest.n ? `, while the rest of the board went ${b.rest.h} of ${b.rest.n} (${pc(b.rest.h, b.rest.n)}%) on those cards` : ''}.`
+        : 'None of its picks on a board before has settled yet.');
+    return `<span class="sr-cell rp-cell" title="${esc(tip)}"><b>${c.warn ? '⚠\u00a0' : ''}${esc(c.label)}</b> <i>×${c.picks}</i> <em>${b && b.n ? `${b.h}/${b.n}` : '—'}</em></span>`;
+  }).join('');
+  const tot = t.total;
+  const totals = tot && tot.rule.n
+    ? `<span class="sr-cell rp-all" title="${esc(`Every flip rule's picks on the boards before, together: ${tot.rule.h} of ${tot.rule.n} (${pc(tot.rule.h, tot.rule.n)}%) on the ${tot.cards} card${tot.cards === 1 ? '' : 's'} since the rules first flipped leans, each card's last board before the fights.`)}"><b>RULES</b> <em>${pc(tot.rule.h, tot.rule.n)}%</em> <i>${tot.rule.h}/${tot.rule.n}</i></span>`
+      + (tot.rest.n ? `<span class="sr-cell rp-rest" title="${esc(`The rest of the board on the same ${tot.cards} card${tot.cards === 1 ? '' : 's'}, every pick no flip rule made: ${tot.rest.h} of ${tot.rest.n} (${pc(tot.rest.h, tot.rest.n)}%).`)}"><b>REST</b> <em>${pc(tot.rest.h, tot.rest.n)}%</em> <i>${tot.rest.h}/${tot.rest.n}</i></span>` : '')
+    : '';
+  const tip = `The picks on today's board that a flip rule made: each rule with its picks today (×) and its record on the boards before (each card's last board before the fights, graded at the board's line), then every rule's picks together against the rest of the board. SHOW › NO RULE PICKS shows the board without them. Display only: the picks keep their side, and keeping a rule is your call.`;
+  return `<section class="sr-strip rp-strip" aria-label="Flip rule picks on today's board" title="${esc(tip)}"><span class="sr-title">${LINE_ICON.swap} RULE PICKS</span><span class="sr-sub">${t.rulePicks} OF ${t.picks} TODAY${bestPicksNoRulePicks ? ' · HIDDEN' : ''}</span>${cells}${totals}</section>`;
+}
+
 // PASS 766 — ≡ 100% AGREED (services/full-agree.ts): every prop where all of the analyzer's
 // other reads (695b's signal stack: the Challengers, the line predictor, the scout reads, the
 // breakdowns) side with the board's lean, two reads at least: the fight-card chips that show
@@ -18249,6 +18278,9 @@ function renderBestPicks(container: HTMLElement, renderSeq = 0): Promise<void> {
     vintage: LineVintage | null; ageH: number | null;
     // GLOW-UP 617 — two or more breakdowns lean this pick's way (the row's gold 🎙 mark).
     backed: boolean;
+    // The flip rule that made this pick: its lean sits on the rule's side, the same test
+    // the row's live record chip and the lean snapshots use.
+    rule: ModelRuleId | null;
   } => {
     const el = getBestPickLeanForDir(f, dir) || getBestPickLean(f);
     // Same line/book resolution the row render uses: stat picks take the
@@ -18302,6 +18334,7 @@ function renderBestPicks(container: HTMLElement, renderSeq = 0): Promise<void> {
       vintage: pickLineVintage(f.name, resolvedBook, el._source, line, el.lean),
       ageH: bookAgeHours(resolvedBook),
       backed: bdBacked(f.name, el._source || 'fp', String(el.lean || '')),
+      rule: el.rule && MODEL_RULE_SIDE[el.rule] === el.lean ? el.rule : null,
     };
   };
   const overMetrics = new Map(overs.map(f => [f.name, bpViewMetric(f, 'over')] as const));
@@ -18319,6 +18352,7 @@ function renderBestPicks(container: HTMLElement, renderSeq = 0): Promise<void> {
       if (bestPicksSevereOnly && m.caveats < 2) return false;
       if (bestPicksMySpotsOnly && !mySpotFor(metrics === overMetrics ? 'over' : 'under', m.src)) return false;
       if (bestPicksBackedOnly && !m.backed) return false;
+      if (bestPicksNoRulePicks && m.rule) return false;
       return true;
     });
     if (bestPicksSortMode === 'ev') {
@@ -18462,6 +18496,7 @@ function renderBestPicks(container: HTMLElement, renderSeq = 0): Promise<void> {
   })();
   const bpSevereCount = [...overMetrics.values(), ...underMetrics.values()].filter(m => m.caveats >= 2).length;
   const bpBackedCount = bpAllMetrics.filter(m => m.backed).length;
+  const bpRuleCount = bpAllMetrics.filter(m => m.rule).length;
   const bpChipsHtml = Object.keys(BP_SRC_CHIP)
     .filter(s => (bpSrcCounts.get(s) || 0) > 0)
     .map(s => `<button class="bpc-chip${bestPicksStatFilter === s ? ' on' : ''}" data-bp-stat="${s}" title="Show only ${BP_SRC_CHIP[s]} picks (click again for all)">${BP_SRC_CHIP[s]} <i>${bpSrcCounts.get(s)}</i></button>`)
@@ -18495,6 +18530,7 @@ function renderBestPicks(container: HTMLElement, renderSeq = 0): Promise<void> {
       <button class="bpc-chip bpc-flagged${bestPicksFlaggedOnly ? ' on' : ''}" data-bp-flaggedonly="1" title="Only picks carrying at least one caveat — ⚠ PROJ SAYS, ⚠ NEEDS ROUNDS, or negative EV. Note this widens sharply once real prices post (negative EV alone can flag a third of the board); when it does, use 2+ CAVEATS for the picks whose objections actually compound.">FLAGGED <i>${(overs.length + unders.length) - bpCleanCount}</i></button>
       ${bpMySpotsList || bestPicksMySpotsOnly ? `<button class="bpc-chip bpc-myspots${bestPicksMySpotsOnly ? ' on' : ''}" data-bp-myspots="1" title="Only picks on a side and stat your own settled record says you do well on: 10+ legs and a hit rate (shrunk toward 50/50 so a thin bucket cannot claim its extremes) 5+ points over your season. Your spots: ${bpMySpotsList || 'none yet'}. Click again to clear.">★ MY SPOTS <i>${bpMySpotsCount}</i></button>` : ''}
       ${bpSevereCount > 0 ? `<button class="bpc-chip bpc-severe${bestPicksSevereOnly ? ' on' : ''}" data-bp-severeonly="1" title="Picks carrying TWO OR MORE caveats at once — e.g. negative EV AND the projection arguing against its own lean, or a volume over that needs rounds against a finisher AND prices badly. One objection is a note; two stacking is the actual review queue. Hidden when nothing on the board qualifies.">${LINE_ICON.warn} 2+ CAVEATS <i>${bpSevereCount}</i></button>` : ''}
+      ${bpRuleCount > 0 || bestPicksNoRulePicks ? `<button class="bpc-chip bpc-norule${bestPicksNoRulePicks ? ' on' : ''}" data-bp-norule="1" title="The board without the ${bpRuleCount} pick${bpRuleCount === 1 ? '' : 's'} a flip rule made (the rows wearing a rule's live record; the RULE PICKS strip above counts them). Display only: those picks keep their side.">NO RULE PICKS <i>${bpAllMetrics.length - bpRuleCount}</i></button>` : ''}
     </span>
     <span class="bpc-group">
       <span class="bpc-label">VIEW</span>
@@ -19754,8 +19790,9 @@ function renderBestPicks(container: HTMLElement, renderSeq = 0): Promise<void> {
       ${bestPicksSlateOpen ? `<div class="bps-body">${groupsHtml}</div>` : ''}
     </div>`;
   };
+  const rulePicksHtml = (() => { try { return rulePicksStripHtml(ruleBoardToday(bpAllMetrics.map(m => m.rule), { list: [..._ruleLive.values()], boardAll: _ruleBoardAll ?? undefined })); } catch { return ''; } })();
   container.innerHTML = hasAnyPicks
-    ? locksHtml + bpControlsHtml + gridHtml + buildSlateTray()
+    ? locksHtml + rulePicksHtml + bpControlsHtml + gridHtml + buildSlateTray()
     : (preLinesMode ? bpPreLinesHtml() : '<div class="inline-empty-msg ies"><b>NO BEST PICKS YET</b><span>Best Picks fill in once lines are loaded and the fighter stats finish loading.</span></div>');
   if (!hasAnyPicks && preLinesMode) wireBpPreLines(container);
 
@@ -19908,6 +19945,7 @@ function renderBestPicks(container: HTMLElement, renderSeq = 0): Promise<void> {
       bestPicksSevereOnly = false;
       bestPicksMySpotsOnly = false;
       bestPicksBackedOnly = false;
+      bestPicksNoRulePicks = false;
       bpRerender();
     });
   });
@@ -19916,6 +19954,9 @@ function renderBestPicks(container: HTMLElement, renderSeq = 0): Promise<void> {
   });
   container.querySelectorAll<HTMLElement>('[data-bp-backed]').forEach(btn => {
     btn.addEventListener('click', () => { bestPicksBackedOnly = !bestPicksBackedOnly; bpRerender(); });
+  });
+  container.querySelectorAll<HTMLElement>('[data-bp-norule]').forEach(btn => {
+    btn.addEventListener('click', () => { bestPicksNoRulePicks = !bestPicksNoRulePicks; bpRerender(); });
   });
 
   // GLOW-UP 168: slate handlers — toggle on rows, remove/clear/collapse in
@@ -27759,7 +27800,7 @@ function ruleSideBase(r: RuleScoreSpec, live: RuleLeg[], sideRate: ReturnType<ty
  *  saved so the morning-after card recap can list them. Laptop only: the per-load record
  *  loader calls it on every load and settle with the saved switch state, and the switch
  *  check with the state it just applied. It writes only when something changed. */
-async function saveRuleBoard(graded: SnapStatLean[], state: RuleSwitchState, rowsForEvent: (key: string) => PropArchiveRecord[], archive: unknown): Promise<void> {
+async function saveRuleBoard(graded: SnapStatLean[], state: RuleSwitchState, rowsForEvent: (key: string) => PropArchiveRecord[], archive: unknown, board?: RuleBoardSplit): Promise<void> {
   const sideRate = makeSideRate(rowsForEvent);
   const r3 = (x: number): number => Math.round(x * 1000) / 1000;
   const list: RuleBoardEntry[] = [];
@@ -27780,8 +27821,14 @@ async function saveRuleBoard(graded: SnapStatLean[], state: RuleSwitchState, row
   }
   const settled = chalSettledRows(archive);
   const cur = ruleBoardStore((await storageGet<Record<string, unknown>>([RULE_BOARD_KEY]))[RULE_BOARD_KEY]);
-  if (cur && cur.settled === settled && ruleBoardSame(cur.list, list)) return;
-  const store: RuleBoardStore = { v: 1, at: Date.now(), settled, list };
+  // Each rule's picks on the board and every rule's together, for Best Picks' RULE PICKS
+  // strip: counted where the board's saves are read (loadFighterRecords). The switch
+  // check doesn't read them, so it keeps the last count.
+  const was = new Map((cur?.list ?? []).map(e => [e.id, e.board] as const));
+  for (const e of list) { const b = board ? board.rules.get(e.id) : was.get(e.id); if (b) e.board = b; }
+  const boardAll = board ? board.total : cur?.boardAll;
+  if (cur && cur.settled === settled && ruleBoardSame(cur.list, list) && ruleBoardSame([cur.boardAll ?? null], [boardAll ?? null])) return;
+  const store: RuleBoardStore = { v: 1, at: Date.now(), settled, list, ...(boardAll ? { boardAll } : {}) };
   await storageSet({ [RULE_BOARD_KEY]: store });
 }
 
@@ -54268,7 +54315,8 @@ async function loadFighterRecords(): Promise<void> {
   let raw: Record<string, unknown>;
   try { raw = await readWithPropArchive([STORAGE_AI_LEAN_SNAPSHOT_KEY]); } catch { return; }
   // 676: records, brain weights and lean histories read the leans as they stood at the first bell.
-  raw[STORAGE_AI_LEAN_SNAPSHOT_KEY] = preCardSnaps(raw[STORAGE_AI_LEAN_SNAPSHOT_KEY], frDedupeKey, archiveCardDays(raw[STORAGE_PROP_ARCHIVE_KEY], frDedupeKey));
+  const frCardDays = archiveCardDays(raw[STORAGE_PROP_ARCHIVE_KEY], frDedupeKey);
+  raw[STORAGE_AI_LEAN_SNAPSHOT_KEY] = preCardSnaps(raw[STORAGE_AI_LEAN_SNAPSHOT_KEY], frDedupeKey, frCardDays);
   const map = buildFighterRecords(raw[STORAGE_AI_LEAN_SNAPSHOT_KEY], raw[STORAGE_PROP_ARCHIVE_KEY], frDedupeKey, frNorm);
   // 709: the base-rate alarm over Best Picks, from the same pre-card reads.
   try {
@@ -54287,7 +54335,11 @@ async function loadFighterRecords(): Promise<void> {
       if (rows.length && snaps.length) {
         const byEvent = makeRowsByEvent(rows, frDedupeKey);
         const sw = (await storageGet<Record<string, unknown>>([RULE_SWITCH_KEY]))[RULE_SWITCH_KEY] as RuleSwitchState | undefined;
-        await saveRuleBoard(snapshotStatLeans(snaps, byEvent, frDedupeKey), sw && typeof sw === 'object' && sw.rules ? sw : { at: '', rules: {} }, byEvent, rows);
+        // Each rule's picks on the boards before each card (the Rule Scoreboard's ON THE
+        // BOARD) and every rule's together, for Best Picks' RULE PICKS strip.
+        const boardSnaps = preCardSnaps((await storageGet<Record<string, unknown>>([STORAGE_BEST_PICKS_SNAPSHOT_KEY]))[STORAGE_BEST_PICKS_SNAPSHOT_KEY], frDedupeKey, frCardDays);
+        const board = ruleBoardSplit(boardSnaps, snaps, frDedupeKey, makeLegGrader(byEvent).gradeLeg);
+        await saveRuleBoard(snapshotStatLeans(snaps, byEvent, frDedupeKey), sw && typeof sw === 'object' && sw.rules ? sw : { at: '', rules: {} }, byEvent, rows, board);
       }
     } catch (e) { debugLog(`rule board save failed: ${(e as Error).message}`); }
   }
@@ -54680,15 +54732,19 @@ function reasonBadge(stat: string, r: LeanReason, names: string[]): string {
 // Each flip rule's record since it shipped and its status, from the list the laptop
 // saves (RULE_BOARD_KEY), beside the reason on every pick the rule flipped.
 let _ruleLive = new Map<string, RuleBoardEntry>();
+/** Every rule's board picks together and the rest of the board (Best Picks' RULE PICKS strip). */
+let _ruleBoardAll: RuleBoardTotal | null = null;
 let _ruleLiveSig = '';
-/** Reads the saved list again; true when what the chips say changed. */
+/** Reads the saved list again; true when what the chips or the RULE PICKS strip say changed. */
 async function loadRuleLive(): Promise<boolean> {
-  let list: RuleBoardEntry[];
-  try { list = ruleBoardStore((await storageGet<Record<string, unknown>>([RULE_BOARD_KEY]))[RULE_BOARD_KEY])?.list ?? []; } catch { return false; }
-  const sig = JSON.stringify(list.map(e => [e.id, ruleChip(e)]));
+  let store: RuleBoardStore | null;
+  try { store = ruleBoardStore((await storageGet<Record<string, unknown>>([RULE_BOARD_KEY]))[RULE_BOARD_KEY]); } catch { return false; }
+  const list = store?.list ?? [];
+  const sig = JSON.stringify([list.map(e => [e.id, ruleChip(e), e.board ?? null]), store?.boardAll ?? null]);
   if (sig === _ruleLiveSig) return false;
   _ruleLiveSig = sig;
   _ruleLive = new Map(list.map(e => [e.id, e]));
+  _ruleBoardAll = store?.boardAll ?? null;
   return true;
 }
 /** The rule's live record on a lean a flip rule made. Empty unless the lean still sits
