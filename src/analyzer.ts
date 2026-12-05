@@ -54026,6 +54026,16 @@ function bdFightHtml(f: BdFight, srcNames: Record<string, string>, scoutName = '
   </article>`;
 }
 
+/** 1091: the main event changed after these breakdowns were added; say what came over and what didn't. */
+function bdCarriedHtml(doc: BdNotes | null): string {
+  const c = doc?.carried;
+  if (!c) return '';
+  const n = doc.sources.length;
+  const fromName = c.fromEvent.replace(/^.*?:\s*/, '');
+  const dropped = c.dropped.map(f => `${prettyName(f.f1)} vs ${prettyName(f.f2)}`);
+  return `<div class="bd-carry"><span class="bd-carry-tag">MAIN EVENT CHANGED</span><p>These ${n} breakdown${n === 1 ? ' was' : 's were'} added when the card was <b>${bdEsc(fromName)}</b>, and ${n === 1 ? 'it carries' : 'they carry'} over to this card.${dropped.length ? ` ${bdEsc(dropped.join(', '))} ${dropped.length === 1 ? 'isn\u2019t' : 'aren\u2019t'} on the card anymore, so ${dropped.length === 1 ? 'that fight\u2019s' : 'those fights\u2019'} picks, stat calls and scout reads were left out.` : ''} Paste a stream that covers the new main event to add it.</p></div>`;
+}
+
 function paintBreakdowns(): void {
   const sub = document.getElementById('bdSub');
   const linksEl = document.getElementById('bdLinks');
@@ -54051,7 +54061,7 @@ function paintBreakdowns(): void {
   const srcNames = Object.fromEntries((doc?.sources || []).map(s => [s.id, s.name]));
   const fights = doc ? doc.fights.map(f => bdFightHtml(f, srcNames, scoutSourceName(doc))).join('') : '';
   const made = doc ? `<p class="bd-made">Notes from ${doc.sources.map(s => bdEsc(s.name)).join(', ')} · written ${bdEsc(new Date(doc.at).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }))}. The stat calls are read from what each analyst said, and they're tracked against results before they count for anything.${doc.fights.some(f => Array.isArray(f.scout) && f.scout.length) ? ` The ${SCOUT_MARK} reads are from ${bdEsc(scoutSourceName(doc))}${doc.scoutSource?.asOf ? ` (as of ${bdEsc(doc.scoutSource.asOf)})` : ''}, and those do move the model: +${SCOUT_AGREE_CONF} confidence on a lean that agrees, −${SCOUT_AGAINST_CONF} on one that doesn't.` : ''}</p>` : '';
-  body.innerHTML = `${inboxNoteHtml()}${recapNoteHtml(_recapMeta)}${next ? `<p class="bd-next">${next}</p>` : ''}${doc || Object.keys(_bdLeanStore).length ? bdLeansHtml() : ''}${_scLeans.length || Object.keys(_scStore).length ? scoutLeansHtml() : ''}${made}${fights}`;
+  body.innerHTML = `${inboxNoteHtml()}${recapNoteHtml(_recapMeta)}${bdCarriedHtml(doc)}${next ? `<p class="bd-next">${next}</p>` : ''}${doc || Object.keys(_bdLeanStore).length ? bdLeansHtml() : ''}${_scLeans.length || Object.keys(_scStore).length ? scoutLeansHtml() : ''}${made}${fights}`;
   // The fight a chip opened stays marked while the window is open; it scrolls into view once.
   if (_bdFocus) {
     const key = fnNormName(_bdFocus);

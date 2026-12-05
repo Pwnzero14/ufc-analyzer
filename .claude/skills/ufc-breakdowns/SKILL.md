@@ -77,6 +77,15 @@ URL needs a token only the player makes, so fetching it directly comes back empt
    give 2–4 highlights: splits, signals both sources back, and anything touching
    a bet they hold.
 
+## Main event changed mid-week (GLOW-UP 1091)
+
+The card key follows the main event, so a replaced headliner changes it. The
+laptop carries the card's links and notes over to the new key on its own, minus
+the fights not on the card anymore, and rewrites `card.json`. Next time you
+write notes.json, use the new `card.json` key and leave the old main event out.
+A stream that covers only the new main event goes in under the source that made
+it (its `picks` use that source's id).
+
 ## Shape
 
 ```json
