@@ -63425,6 +63425,17 @@ html:not(.is-phone-web):not(#_):not(#__) .pred-row .pred-fighter .pf-sub { flex-
 html:not(.is-phone-web):not(#_):not(#__) .pred-row .pred-fighter .pf-sub > .pf-vs { flex: 1 0 100%; max-width: 100%; }
 /* 5 Learning Summary: the TRENDS chip hung at the top beside the taller WEIGHTS button; centre it on the button line */
 html:not(#_):not(#__) .learn-meta-row > .learn-trend-label { margin-top: 12px; }
+/* ═══ GLOW-UP 1105 · UI weak spots, round 47 (looks only) ═══
+   1 phone Platform Bias: "DK SPORTSBOOK" was cut to "DK SPORTSBO…" in its book plate; let it fit */
+html.is-phone-web:not(#_):not(#__):not(#___) .best-picks-section[data-section-id="bias"] .bias-platform { overflow: visible !important; text-overflow: clip !important; letter-spacing: -.01em !important; font-size: 9px !important; padding-inline: 3px !important; }
+/* 2 Platform Bias: prop names in one case ("ss leg", "ss body" sat beside "Fantasy", "FightTime", "SS") */
+html:not(#_):not(#__) .best-picks-section[data-section-id="bias"] .bias-prop { text-transform: uppercase; letter-spacing: .04em; }
+/* 3 Calibration verdict: "-2.6 pts over-confident" stays together instead of leaving "over-confident" alone on a line */
+html:not(#_):not(#__) .cal-verdict > b { white-space: nowrap; }
+/* 4 Calibration: the BEST PICKS BOARD · RAW CONFIDENCE heading breaks evenly instead of leaving "345 GRADED" alone */
+html:not(#_):not(#__) .cal-stat-head { text-wrap: balance; }
+/* 5 Grading: "above 56%" stays with BEST/WORST COMBOS instead of dropping "56%" onto its own line */
+html:not(#_):not(#__) .combo-card-title > span { white-space: nowrap; }
 </style>
 </head>
 <body>
