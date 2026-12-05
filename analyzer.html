@@ -63320,6 +63320,33 @@ html.is-phone-web:not(#_):not(#__) .lean-badge { padding-left: 9px !important; p
 html.is-phone-web:not(#_):not(#__) .lean-badge > .lean-conf-inline { letter-spacing: .6px !important; }
 @media (min-width: 900px) { html:not(.is-phone-web):not(#_):not(#__) .rsb-row { grid-template-columns: 134px auto 1fr; } }
 html:not(.is-phone-web):not(#_):not(#__) .best-pick-row .bp-factors > .bp-factor { padding-left: 6px !important; padding-right: 6px !important; letter-spacing: .3px !important; }
+/* ═══ GLOW-UP 1100 · UI weak spots, round 42 (looks only) ═══
+   1 · Laptop fight board, PRED FP tile: the green tone dot sat alone on its
+       own line between the number and the L3 trend chip. The dot now sits
+       beside the number and the chip has its own line under it.
+   2 · Phone Calibration › Calibration Curve: the GAP numbers over the bars
+       (-20% -37% -35%) ran into each other. Slightly smaller, tighter digits
+       leave a clear gap between columns.
+   3 · Phone Calibration › Line Bias heatmap: PP's FP cell broke "10 · thin"
+       over two lines, so that row stood taller than the others. It stays on
+       one line.
+   4 · Laptop Rule Tester: condition 01 shows "199 left · 60%" and the empty
+       rows 02 and 03 don't, so their dropdowns and OVER/UNDER buttons sat at
+       different places. Every row now keeps that slot, so they line up.
+   5 · Phone Rule Tester result: the RULE number sat 4px higher than SIDE
+       ALONE and EDGE next to it. The three numbers share one line now. */
+html:not(.is-phone-web):not(#_):not(#__) #cardContainer .stat-card-fp .stat-card-big > .stat-card-meta { display: contents; }
+html:not(.is-phone-web):not(#_):not(#__) #cardContainer .stat-card-fp .stat-card-big > .stat-card-meta > .tone-dot { align-self: center; margin: 0 0 0 5px !important; }
+html:not(.is-phone-web):not(#_):not(#__) #cardContainer .stat-card-fp .stat-card-big > .stat-card-meta > .stat-trend-chip { flex: 0 0 auto; margin-left: 0 !important; margin-top: 3px; }
+html.is-phone-web:not(#_):not(#__):not(#___) #cardContainer .calib-col > .calib-col-diff { font-size: 9px !important; letter-spacing: -.04em !important; white-space: nowrap; }
+html.is-phone-web:not(#_):not(#__) .bias-heat-cell > .bias-heat-n { white-space: nowrap; font-size: 9px !important; letter-spacing: -.02em; }
+@media (min-width: 601px) {
+  html:not(.is-phone-web):not(#_):not(#__) #ruleTestModal .rt-slot > .rt-slot-n { display: block; min-width: 96px; text-align: right; }
+}
+html.is-phone-web:not(#_):not(#__) #ruleTestModal .rt-stat { align-content: start; }
+html.is-phone-web:not(#_):not(#__) #ruleTestModal .rt-stat > span { line-height: 17px; }
+html.is-phone-web:not(#_):not(#__) #ruleTestModal .rt-stat > b { line-height: 25px; }
+html.is-phone-web:not(#_):not(#__) #ruleTestModal .rt-stat > b > small { line-height: 0; }
 </style>
 </head>
 <body>
