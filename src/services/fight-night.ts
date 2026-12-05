@@ -13,6 +13,7 @@
 import { NAME_ALIASES, foldLetters } from '../config/index.js';
 import { cardWeekKey, cardEventName, cardDateMs } from './card-week.js';
 import { CARD_TITLE_HISTORY_KEY, cardTitleLookup, revisedBoutResults } from './card-title-history.js';
+import { isPickemBook } from './pickem-ev.js';
 import { BOUT_HISTORY_KEY, canceledBoutLookup, cancellationSettlement, type BoutCancellation } from './bout-cancellations.js';
 import type { StoredCard } from './card-week.js';
 import { outcomeKind, gradeOutcome, shownOutcomeLabel, mostProp, gradeMost, slipPayoutAfterVoids, type SgpGame } from './outcome-bets.js';
@@ -358,7 +359,7 @@ export function buildFightNight(raw: Record<string, unknown>, now = Date.now()):
     const voids = ls.filter(l => l.void).length;
     const left = ls.filter(l => l.outcome === 'pending' && !l.void);
     const isVoid = !!s.voidedAt || voids === ls.length;
-    const { suppressPrice, awaitingBook } = cancellationSettlement(ls.map(l => l.canceled), isVoid, s.returned);
+    const { suppressPrice, awaitingBook } = cancellationSettlement(ls.map(l => l.canceled), isVoid, s.returned, ls.every(l => isPickemBook(l.book)));
     const state: FnSlip['state'] = isVoid ? 'void' : awaitingBook ? 'open' : missed.length ? 'dead' : !left.length ? 'cashed' : hits ? 'alive' : 'open';
     const slip: FnSlip = {
       id: String(s.id || ''), book: ls[0].book, bookLabel: ls[0].bookLabel, n: ls.length, hits, misses: missed.length,

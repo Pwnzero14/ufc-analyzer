@@ -87,16 +87,20 @@ export function cancellationDisposition(legs: ReadonlyArray<BoutCancellation | u
   return legs.every(Boolean) ? 'void' : 'partial';
 }
 
-/** Cancellation decisions are shared by the archive ledger and the live tracker. */
+/** Cancellation decisions are shared by the archive ledger and the live tracker.
+ *  1107: on a pick'em app (Underdog, PrizePicks, Pick6, Betr) a canceled leg just
+ *  drops and the slip settles on the rest at the smaller slip's price, so
+ *  `pickem` slips settle like any voided leg instead of waiting on the book. */
 export function cancellationSettlement(
   legs: ReadonlyArray<BoutCancellation | undefined>, allVoided: boolean,
-  recordedReturn: unknown,
+  recordedReturn: unknown, pickem = false,
 ): { suppressPrice: boolean; awaitingBook: boolean; autoVoid: boolean } {
   const mode = cancellationDisposition(legs);
   const haveReturn = recordedReturn != null && recordedReturn !== '' && Number.isFinite(Number(recordedReturn));
+  const reprices = pickem && mode === 'partial' && !allVoided;
   return {
-    suppressPrice: mode !== 'none',
+    suppressPrice: mode !== 'none' && !reprices,
     autoVoid: mode !== 'none' && allVoided,
-    awaitingBook: mode === 'partial' && !allVoided && !haveReturn,
+    awaitingBook: mode === 'partial' && !allVoided && !haveReturn && !reprices,
   };
 }

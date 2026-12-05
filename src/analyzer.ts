@@ -32086,7 +32086,7 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
         const settledN = legs.filter(x => x.outcome !== 'pending').length;
         const hitN = legs.filter(x => x.outcome === 'hit').length;
         const isVoid = !!p.voidedAt || (voidN > 0 && voidN === legs.length);
-        const cancelState = cancellationSettlement(canceled, isVoid, p.returned);
+        const cancelState = cancellationSettlement(canceled, isVoid, p.returned, (p.legs || []).length > 0 && (p.legs || []).every(l => isPickemBook(l.book)));
         const autoVoid = !p.voidedAt && cancelState.autoVoid;
         const needsBook = cancelState.awaitingBook;
         const anyPending = needsBook || legs.some(x => x.outcome === 'pending' && !x.void);
