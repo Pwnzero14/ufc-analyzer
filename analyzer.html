@@ -63347,6 +63347,26 @@ html.is-phone-web:not(#_):not(#__) #ruleTestModal .rt-stat { align-content: star
 html.is-phone-web:not(#_):not(#__) #ruleTestModal .rt-stat > span { line-height: 17px; }
 html.is-phone-web:not(#_):not(#__) #ruleTestModal .rt-stat > b { line-height: 25px; }
 html.is-phone-web:not(#_):not(#__) #ruleTestModal .rt-stat > b > small { line-height: 0; }
+/* ═══ GLOW-UP 1101 · UI weak spots, round 43 (looks only) ═══
+   1 · Laptop Breakdowns: the BREAKDOWN LEANS note runs to two lines and the
+       SCOUT READS one doesn't, so the record tiles, chips and lists of the two
+       columns started at different heights. The columns share rows now.
+   2 · Phone Rule Tester result: "1 push · 30 cards" left "cards" alone on a
+       second line. It splits evenly now: "1 push ·" over "30 cards".
+   3 · Phone Rule Tester, HOW IT NARROWS: "opponent's TD line 1.5 or over"
+       left "over" alone on its own line. The two lines are balanced now.
+   4 · Phone Add bet: the SAME GAME PARLAY note left "price" alone on its
+       last line. The lines are balanced now.
+   5 · Phone Breakdowns: the transcript line under each video started its
+       second line with "· 152k characters". It now breaks evenly, so no
+       line starts with a dot. */
+@media (min-width: 1200px) {
+  html:not(.is-phone-web):not(#_):not(#__) body #breakdownsModal div:has(> section.bd-leans ~ section.bd-leans) > section.bd-leans { grid-row: span 4; grid-template-rows: subgrid; row-gap: 8px; }
+}
+html.is-phone-web:not(#_):not(#__) #ruleTestModal .rt-stat > em { text-wrap: balance; }
+html.is-phone-web:not(#_):not(#__) #ruleTestModal .rt-step > .rt-step-l { text-wrap: balance; }
+html.is-phone-web:not(#_):not(#__) .ab-sgp-on > em { text-wrap: balance; }
+html.is-phone-web:not(#_):not(#__) #breakdownsModal .bd-link > .bd-st { text-wrap: balance; }
 </style>
 </head>
 <body>

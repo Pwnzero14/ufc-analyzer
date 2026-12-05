@@ -54000,7 +54000,7 @@ function bdStatusLine(id: string): { cls: string; text: string; retry: boolean }
   if (!st) return { cls: 'wait', text: fnIsPhone() ? 'Waiting for the laptop to read it' : 'Waiting to be read', retry: false };
   if (st.state === 'working') return { cls: 'wait', text: 'Reading the captions…', retry: false };
   if (st.state === 'saved') {
-    const bits = [st.secs ? bdClock(st.secs) : '', st.captions && /auto/i.test(st.captions) ? 'auto-captions' : st.captions ? 'captions' : '', st.chars ? `${Math.round(st.chars / 1000)}k characters` : ''].filter(Boolean);
+    const bits = [st.secs ? bdClock(st.secs) : '', st.captions && /auto/i.test(st.captions) ? 'auto\u2011captions' : st.captions ? 'captions' : '', st.chars ? `${Math.round(st.chars / 1000)}k characters` : ''].filter(Boolean);
     return { cls: 'ok', text: `Transcript saved${bits.length ? ` · ${bits.join(' · ')}` : ''}`, retry: false };
   }
   const left = st.tries < BD_MAX_TRIES;
