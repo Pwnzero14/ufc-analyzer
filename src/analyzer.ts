@@ -671,6 +671,7 @@ function publishChromeHeight(): void {
 const CARD_KID_CLASSES: Array<[string, string]> = [
   ['data-subnav', 'cc-subnav'], ['parlay-lab', 'cc-parlaylab'], ['best-picks-grid', 'cc-bpgrid'], ['calib-hero', 'cc-calib'],
   ['inline-empty-msg', 'cc-empty'], // 916: an empty view has no columns for the header row to name
+  ['prelines-banner', 'cc-prelines'], // 1109: was body:has(#cardContainer > .prelines-banner) (header row hidden in PREP MODE)
 ];
 let _cardKidObserver: MutationObserver | null = null;
 function syncCardKidClasses(): void {
@@ -57277,6 +57278,17 @@ async function openFightNight(): Promise<void> {
 function bindFightNight(): void {
   const modal = document.getElementById('fightNightModal');
   if (!modal) return;
+  // 1109: body.fn-open says the Fight night screen is open (the laptop's Add bet
+  // opens above it). It replaces body:has(#fightNightModal:not(.is-hidden)) in the
+  // CSS, which made <body> a :has() anchor: every element added anywhere on the
+  // page then restyled the whole page, ~0.9 s each time with My Bets open. Set in
+  // the same microtask as the modal's class change, so it never lags a frame.
+  const syncFnOpen = (): void => {
+    const on = !modal.classList.contains('is-hidden');
+    if (document.body.classList.contains('fn-open') !== on) document.body.classList.toggle('fn-open', on);
+  };
+  new MutationObserver(syncFnOpen).observe(modal, { attributes: true, attributeFilter: ['class'] });
+  syncFnOpen();
   const close = (): void => modal.classList.add('is-hidden');
   document.getElementById('fightNightBtn')?.addEventListener('click', () => { void openFightNight(); });
   document.getElementById('fightNightChip')?.addEventListener('click', () => { void openFightNight(); });
