@@ -49963,9 +49963,9 @@ async function archivePerformanceForRosterFighter(
     }
   }
 
-  if (updates.length) await PropArchiveService.updateResults(updates);
-  if (!records.length) return;
-  await PropArchiveService.addProps(records);
+  // PASS 1111: shared with the other fighters whose stats land at the same time
+  // (one read of the archive and at most one save, not two reads per fighter).
+  if (updates.length || records.length) await PropArchiveService.archiveFighter(updates, records);
 }
 
 async function runArchiveBackfillPass(): Promise<void> {
@@ -60950,15 +60950,39 @@ if (savedPrefs?.theme) {
 // GLOW-UP 745: the holo loops (turning rings, scan lines, the VS pulse) run only on fights that
 // are on screen. Every fight on the card used to animate all the time, which the browser paid
 // for on each frame of a scroll. A fight gets .fc-live while it is in or near the viewport; the
-// CSS holds the loops still without it. Checked after a scroll settles and on a slow timer, since
-// the board rebuilds its rows.
+// CSS holds the loops still without it.
+// PASS 1111: an IntersectionObserver reports which fights are near the screen, so nothing
+// measures every fight after each scroll or on a 1.5 s timer. Rows the board adds are picked
+// up when the page changes. Browsers without one keep the old timed check.
 (() => {
   if (typeof document === 'undefined' || typeof window === 'undefined') return;
+  const SEL = '.fight-pair, .lean-triage > .lean-view-row';
+  if (typeof IntersectionObserver === 'function' && typeof MutationObserver === 'function') {
+    const io = new IntersectionObserver((entries) => {
+      for (const e of entries) {
+        const p = e.target as HTMLElement;
+        if (p.classList.contains('fc-live') !== e.isIntersecting) p.classList.toggle('fc-live', e.isIntersecting);
+      }
+    }, { rootMargin: '120px 0px' });
+    const watched = new Set<Element>();
+    let wait = 0;
+    const adopt = (): void => {
+      wait = 0;
+      for (const p of Array.from(watched)) if (!p.isConnected) { io.unobserve(p); watched.delete(p); }
+      document.querySelectorAll(SEL).forEach((p) => { if (!watched.has(p)) { watched.add(p); io.observe(p); } });
+    };
+    const start = (): void => {
+      new MutationObserver(() => { if (!wait) wait = window.setTimeout(adopt, 120); }).observe(document.body, { childList: true, subtree: true });
+      adopt();
+    };
+    if (document.body) start(); else document.addEventListener('DOMContentLoaded', start, { once: true });
+    return;
+  }
   let timer = 0;
   const sync = (): void => {
     timer = 0;
     const vh = window.innerHeight || 0;
-    document.querySelectorAll<HTMLElement>('.fight-pair, .lean-triage > .lean-view-row').forEach((p) => {
+    document.querySelectorAll<HTMLElement>(SEL).forEach((p) => {
       const r = p.getBoundingClientRect();
       const on = r.bottom > -120 && r.top < vh + 120;
       if (on !== p.classList.contains('fc-live')) p.classList.toggle('fc-live', on);
@@ -60969,6 +60993,82 @@ if (savedPrefs?.theme) {
   window.addEventListener('resize', kick, { passive: true });
   window.setInterval(kick, 1500);
   kick();
+})();
+
+// PASS 1111: glow you can't see sleeps. With a fight open, about 100 looping glow animations
+// kept running below the screen: the page stayed ~90% busy with nothing moving on screen (17%
+// with those paused), so clicks and scrolling lagged. Each looping CSS animation in the board
+// area now pauses while its element is more than 120px off screen. When it comes back it gets
+// its original start time, so it is exactly where it would have been had it never stopped.
+// Nothing on screen changes, and 745's .fc-live still decides which fights loop at all.
+// Left alone: elements with no box of their own (they never report being on screen) and any
+// element a CSS animation-play-state rule controls (the hover shimmers), because pausing from
+// script would stop those rules from working on it.
+(() => {
+  if (typeof document === 'undefined' || typeof window === 'undefined') return;
+  if (typeof IntersectionObserver !== 'function' || typeof MutationObserver !== 'function'
+    || typeof Element.prototype.getAnimations !== 'function' || typeof CSSAnimation === 'undefined') return;
+  const asleep = new Map<Animation, number>(); // paused here -> its start time
+  let loopsOf = new Map<Element, Animation[]>();
+  let cssPlayState: string | null = null; // selectors of rules that pause animations (animation-play-state: paused)
+  const playStateRules = (): string => {
+    if (cssPlayState != null) return cssPlayState;
+    const sels: string[] = [];
+    const walk = (rules: CSSRuleList): void => {
+      for (const r of Array.from(rules)) {
+        if (r instanceof CSSStyleRule) { if (/paused/.test(r.style.getPropertyValue('animation-play-state'))) sels.push(r.selectorText); }
+        else if ('cssRules' in r && (r as CSSGroupingRule).cssRules) walk((r as CSSGroupingRule).cssRules);
+      }
+    };
+    for (const sheet of Array.from(document.styleSheets)) { try { walk(sheet.cssRules); } catch { /* another origin's sheet */ } }
+    const probe = document.createDocumentFragment();
+    cssPlayState = sels.filter((x) => { try { probe.querySelector(x); return true; } catch { return false; } }).join(', ');
+    return cssPlayState;
+  };
+  const sleep = (a: Animation): void => {
+    if (a.playState !== 'running' || a.startTime == null) return;
+    asleep.set(a, Number(a.startTime));
+    a.pause();
+  };
+  const wake = (a: Animation): void => {
+    const st = asleep.get(a);
+    if (st == null) return;
+    asleep.delete(a);
+    if (a.playState === 'paused') a.startTime = st; // back in step, as if it never stopped
+  };
+  const io = new IntersectionObserver((entries) => {
+    for (const e of entries) for (const a of loopsOf.get(e.target) || []) { if (e.isIntersecting) wake(a); else sleep(a); }
+  }, { rootMargin: '120px 0px' });
+  let wait = 0;
+  const scan = (): void => {
+    wait = 0;
+    const root = document.getElementById('cardContainer');
+    if (!root) return;
+    const skip = playStateRules();
+    const next = new Map<Element, Animation[]>();
+    for (const a of root.getAnimations({ subtree: true })) {
+      if (!(a instanceof CSSAnimation) || !(a.timeline instanceof DocumentTimeline)) continue;
+      if (a.effect?.getTiming().iterations !== Infinity) continue;
+      const el = (a.effect as KeyframeEffect | null)?.target;
+      if (!el || el.getClientRects().length === 0 || (skip && el.matches(skip))) continue;
+      const list = next.get(el);
+      if (list) list.push(a); else next.set(el, [a]);
+    }
+    // Anything paused here that is no longer watched runs again.
+    for (const a of Array.from(asleep.keys())) {
+      const el = (a.effect as KeyframeEffect | null)?.target;
+      if (!el || !(next.get(el) || []).includes(a)) wake(a);
+    }
+    loopsOf = next;
+    io.disconnect();
+    for (const el of next.keys()) io.observe(el); // each observe reports where the element is now
+  };
+  const kick = (): void => { if (!wait) wait = window.setTimeout(scan, 400); };
+  const start = (): void => {
+    new MutationObserver(kick).observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['class'] });
+    kick();
+  };
+  if (document.body) start(); else document.addEventListener('DOMContentLoaded', start, { once: true });
 })();
 
 // GLOW-UP 764: rate meters in the Archive's record tables. A cell that reads "11/16 69%"
