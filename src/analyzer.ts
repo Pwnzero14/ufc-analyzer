@@ -50436,8 +50436,51 @@ let _lwShowAll = false;
 let _lwBoardKeys: { sig: string; map: Map<string, string> } | null = null;
 /** 612 — the phone's alert sign-up ('on' | 'off' | 'home' | 'denied' | 'unsupported'); '' off the phone. */
 let _lwPushState = '';
-type PhoneHooks = { pushState?: () => Promise<string>; openAlerts?: () => void; alertsChanged?: () => void; freshBreakdowns?: () => Promise<boolean> };
+type PhoneHooks = { pushState?: () => Promise<string>; openAlerts?: () => void; alertsChanged?: () => void; freshBreakdowns?: () => Promise<boolean>; dataChanged?: (keys: string[]) => void };
 const phoneHooks = (): PhoneHooks | null => (window as unknown as { __ufcPhone?: PhoneHooks }).__ufcPhone ?? null;
+
+// ── PASS 1114 · the phone follows the laptop in place ───────────────────────
+// web/phone-shim.js lays each change packet from the laptop over the phone's copy (no
+// reload) and calls this with the keys that changed. It makes the refreshes the laptop
+// page makes when its background writes: the board re-reads its stores (LINES_UPDATED),
+// and a ledger or archive change refreshes the fight night chip and an open Archive,
+// My Bets or Calibration (ARCHIVE_SETTLED). Those three screens keep what they show
+// for anything else; the board catches up when you go back to it. Fighter caches and
+// logs (the past-fight refresh writes them every few seconds) redraw nothing.
+// Fighter records and the confidence memory read the archive, not the bet ledgers, so
+// only an archive change rebuilds them (about a second on the phone for nothing when a
+// grade only touched a slip).
+const PHONE_QUIET_KEY = /^(ufcstats_|past_refresh_|settle_|update_|ext_loaded_|scouting_inbox_|mined_rules_|prop_archive_backfill_)|_(log|debug)_v\d+$/;
+let _phoneBoardStale = false;
+function phoneDataChanged(keys: string[]): void {
+  const settledKeys: string[] = [STORAGE_PARLAY_PLACED_KEY, STORAGE_BEST_PICKS_PLACED_KEY, STORAGE_PROP_ARCHIVE_KEY];
+  if (keys.includes(STORAGE_PROP_ARCHIVE_KEY)) {
+    _confidenceMemoryCache = null;
+    void loadFighterRecords();
+    _rtObs = null;
+  }
+  if (keys.some((k) => settledKeys.includes(k))) {
+    void refreshFightNight();
+    if (isArchiveView() || currentView === 'calibration') phoneRedrawView();
+  }
+  if (!keys.some((k) => !settledKeys.includes(k) && !PHONE_QUIET_KEY.test(k))) return;
+  if (isArchiveView() || currentView === 'calibration') { _phoneBoardStale = true; return; }
+  requestDataReload();
+}
+// My Bets takes seconds to draw on a phone: redraw once the page has stopped scrolling,
+// and only once for packets that land close together.
+let _phoneViewRedraw = false;
+function phoneRedrawView(): void {
+  if (_phoneViewRedraw) return;
+  _phoneViewRedraw = true;
+  setTimeout(() => afterScrollQuiet(() => {
+    _phoneViewRedraw = false;
+    const container = document.getElementById('cardContainer');
+    if (!container) return;
+    if (isArchiveView()) void renderArchivePanel(container);
+    else if (currentView === 'calibration') void renderCalibrationPanel(container);
+  }), 300);
+}
 function refreshPushState(): void {
   const ph = phoneHooks();
   if (!ph?.pushState) return;
@@ -59870,6 +59913,9 @@ function initAnalyzerCore(): void {
       if (container) container.style.display = 'block';
     }
     renderFighters();
+    // 1114: the phone took in the laptop's changes while My Bets, Archive or
+    // Calibration was up: the board re-reads them now.
+    if (_phoneBoardStale && !isArchiveView() && currentView !== 'calibration') { _phoneBoardStale = false; requestDataReload(); }
     // GLOW-UP 163: sync Slate Check panel + sticky mini-verdict visibility
     // immediately on view switch (was lagging until the next heartbeat).
     void renderQAPanel();
@@ -60348,6 +60394,10 @@ function initAnalyzerCore(): void {
       setTimeout(() => showToast('Tip: press ? for keyboard shortcuts — / to search, 1–5 to switch views'), 2500);
     }
   } catch { /* storage unavailable */ }
+
+  // 1114: the phone's copy follows the laptop in place from here on (web/phone-shim.js).
+  const phoneSync = phoneHooks();
+  if (phoneSync) phoneSync.dataChanged = phoneDataChanged;
 
   // Initial data load
   requestDataReload();

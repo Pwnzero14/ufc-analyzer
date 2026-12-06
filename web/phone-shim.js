@@ -103,12 +103,16 @@
   });
   const cacheGet = () => idb('readonly', (s) => s.get('last')).catch(() => null);
   const cachePut = (v) => idb('readwrite', (s) => s.put(v, 'last')).catch(() => null);
-  const cacheDrop = () => idb('readwrite', (s) => s.delete('last')).catch(() => null);
+  const cacheDrop = () => idb('readwrite', (s) => { s.delete('chain'); return s.delete('last'); }).catch(() => null);
+  // 1114: the change packets laid over that base, {base, manifest, list: [{seq, id, gz}]}.
+  const chainGet = () => idb('readonly', (s) => s.get('chain')).catch(() => null);
+  const chainPut = (v) => idb('readwrite', (s) => s.put(v, 'chain')).catch(() => null);
+  const chainDrop = () => idb('readwrite', (s) => s.delete('chain')).catch(() => null);
 
   const api = async (path, as) => {
     const r = await fetch(path, { headers: { 'X-Sync-Key': localStorage.getItem(KEY_LS) || '' }, cache: 'no-store' });
     if (r.status === 401) { const e = new Error('wrong key'); e.code = 401; throw e; }
-    if (!r.ok) throw new Error(`${path}: http ${r.status}`);
+    if (!r.ok) { const e = new Error(`${path}: http ${r.status}`); e.code = r.status; throw e; }
     return as === 'buf' ? r.arrayBuffer() : r.json();
   };
 
@@ -128,14 +132,56 @@
     return JSON.parse(await new Response(stream).text());
   }
 
+  // A snapshot can be hours old; without this the page drops every cached
+  // UFCStats entry as stale and tries live fetches the phone can't make.
+  const freshen = (k, v) => { if (/^ufcstats_v\d+_/.test(k) && v && typeof v === 'object' && typeof v.fetchedAt === 'number') v.fetchedAt = Date.now(); return v; };
   function fill(payload) {
     const data = (payload && payload.storage) || {};
-    for (const [k, v] of Object.entries(data)) {
-      // A snapshot can be hours old; without this the page drops every cached
-      // UFCStats entry as stale and tries live fetches the phone can't make.
-      if (/^ufcstats_v\d+_/.test(k) && v && typeof v === 'object' && typeof v.fetchedAt === 'number') v.fetchedAt = Date.now();
-      store[k] = v;
+    for (const [k, v] of Object.entries(data)) store[k] = freshen(k, v);
+  }
+
+  // ── PASS 1114: change packets ──
+  // Between full snapshots (the base) the laptop sends packets with only the keys that
+  // changed (web/worker.js). The manifest lists them in order; this phone lays the ones
+  // it hasn't got over its copy, in place: no reload, nothing re-downloaded. Each packet
+  // lists the phone entries its data already holds (`landed`), which stop being laid
+  // over. A new base that only closes the chain this phone holds (`from`, nothing in
+  // `changed`) is noted in place too; only a base after a restart on the laptop needs
+  // the old full download and reload.
+  const landed = new Set();
+  const tipOf = (m) => (m && Array.isArray(m.deltas) && m.deltas.length ? String(m.deltas[m.deltas.length - 1].id) : '');
+  const seqOf = (m) => (m && Array.isArray(m.deltas) && m.deltas.length ? Number(m.deltas[m.deltas.length - 1].seq) || 0 : 0);
+  const syncAt = (m) => (m ? m.at || m.exportedAt : null);
+  const sigOf = (m) => (m ? `${m.id}:${tipOf(m)}` : '');
+  // What the 'last' record keeps: the base alone.
+  const baseOnly = (m) => { const { deltas: _d, from: _f, changed: _c, ...rest } = m; return { ...rest, at: m.exportedAt, deltas: [] }; };
+  const getPacket = (id) => api(`/api/delta?id=${encodeURIComponent(id)}`, 'buf');
+  // Lays one packet over the store; returns the keys it touched.
+  function applyPacket(p) {
+    const keys = [];
+    for (const [k, v] of Object.entries((p && p.set) || {})) { store[k] = freshen(k, v); keys.push(k); }
+    for (const k of (p && Array.isArray(p.del) ? p.del : [])) { delete store[k]; keys.push(k); }
+    for (const oid of (p && Array.isArray(p.landed) ? p.landed : [])) landed.add(oid);
+    if (landed.size > 1500) { const keep = [...landed].slice(-1000); landed.clear(); for (const o of keep) landed.add(o); }
+    return keys;
+  }
+  // The saved packets for the saved base, in order, at open (the page hasn't started).
+  async function loadChain() {
+    const rec = await chainGet();
+    if (!rec || rec.base !== manifest.id || !Array.isArray(rec.list)) return;
+    const done = [];
+    for (const pk of rec.list) {
+      if (Number(pk.seq) !== done.length + 1) break;
+      let p = null;
+      try { p = await parseGz(pk.gz); } catch { p = null; }
+      if (!p || p.base !== manifest.id || String(p.prev || '') !== (done.length ? done[done.length - 1].id : '')) break;
+      applyPacket(p);
+      done.push({ seq: pk.seq, id: pk.id });
     }
+    if (!done.length) return;
+    const listed = ((rec.manifest && rec.manifest.deltas) || []).filter((d) => d.seq <= done.length);
+    const deltas = listed.length === done.length ? listed : done;
+    manifest = { ...manifest, deltas, at: (deltas[deltas.length - 1] && deltas[deltas.length - 1].exportedAt) || manifest.at };
   }
 
   // GLOW-UP 573: the saved copy draws straight away and the site is checked
@@ -144,6 +190,8 @@
   // yet it reloads onto it (instant, from the saved copy); once you have, a pill
   // offers it so the page never jumps under your finger. A save that fails
   // falls back to the old wait-and-download for one load, so it can't loop.
+  // 1114: newer packets on the same base (or a base that closes this chain) are
+  // laid over in place instead; see refresh().
   const SKIP_SAVED = 'ufc_phone_skip_saved';
   let touched = false;
   for (const t of ['pointerdown', 'keydown', 'wheel']) addEventListener(t, () => { touched = true; }, { capture: true, passive: true, once: true });
@@ -155,9 +203,11 @@
       let payload = null;
       try { payload = await parseGz(cached.gz); } catch { payload = null; }
       if (payload) {
-        manifest = cached.manifest;
+        manifest = baseOnly(cached.manifest);
         cached = null;
         fill(payload);
+        payload = null;
+        await loadChain();
         checking = true;
         return;
       }
@@ -165,7 +215,7 @@
     if (cached && cached.manifest && cached.payload) {
       // A copy saved before 728 holds the parsed snapshot: draw it once, and
       // checkSaved swaps it for the gzipped form (old copy is never re-cloned).
-      manifest = cached.manifest;
+      manifest = baseOnly(cached.manifest);
       fill(cached.payload);
       cached = null;
       legacySaved = true;
@@ -174,32 +224,194 @@
     }
     cached = null;
     const m = await api('/api/manifest');
-    manifest = m;
     pill('Downloading your data…');
     const gz = await downloadGz(m);
-    void cachePut({ manifest: m, gz });
+    const list = await Promise.all((m.deltas || []).map(async (d) => ({ seq: d.seq, id: d.id, gz: await getPacket(d.id) })));
+    void cachePut({ manifest: baseOnly(m), gz }).then((ok) => (ok != null && list.length ? chainPut({ base: m.id, manifest: m, list }) : chainDrop()));
     fill(await parseGz(gz));
+    for (const pk of list) applyPacket(await parseGz(pk.gz));
+    manifest = m;
   }
   let checking = false;
   let legacySaved = false; // 728: the saved copy is a pre-728 parsed snapshot
   async function checkSaved() {
+    const r = await refresh({ atLoad: true });
+    if (r === 'offline') pill(`Offline · showing ${ago(syncAt(manifest))}`, () => location.reload());
+    else if (r === 'applied' || (r === 'same' && !crashedLast)) pillTime();
+  }
+
+  // 1114: the newest data from the site. 'same' (nothing new), 'applied' (packets laid
+  // over in place), 'base' (a full snapshot this phone can't build from what it holds:
+  // downloaded and offered as a reload), 'offline'. One at a time.
+  let refreshing = null;
+  function refresh(o) {
+    if (!refreshing) refreshing = refreshOnce(o || {}).finally(() => { refreshing = null; });
+    return refreshing;
+  }
+  async function refreshOnce(o) {
     let m = null;
     try { m = await api('/api/manifest'); } catch (e) {
-      if (e.code === 401) { await cacheDrop(); localStorage.removeItem(KEY_LS); location.reload(); return; }
-      pill(`Offline · showing ${ago(manifest.exportedAt)}`, () => location.reload());
+      if (e.code === 401) { await cacheDrop(); localStorage.removeItem(KEY_LS); location.reload(); }
+      return 'offline';
+    }
+    if (!manifest) return 'same';
+    const plan = legacySaved ? null : planFor(m);
+    if (plan && !plan.old.length && !plan.next.length && !plan.adopt) return 'same';
+    if (plan) {
+      try { await applyRemote(m, plan); return 'applied'; } catch (e) {
+        if (e && e.code === 401) return 'offline';
+        // A packet that didn't come: try again next time. One the site no longer has
+        // (a replaced chain's big packets are deleted) means the full snapshot instead.
+        if (!(e && (e.mismatch || e.code === 404))) return 'offline';
+      }
+    }
+    return fullBase(m, o);
+  }
+  // Which packets turn what this phone holds into m, or null when they can't.
+  function planFor(m) {
+    const have = seqOf(manifest);
+    const tip = tipOf(manifest);
+    const holds = (chain) => !have || chain.some((d) => Number(d.seq) === have && String(d.id) === tip);
+    const after = (chain) => chain.filter((d) => Number(d.seq) > have);
+    const run = (chain, from) => chain.every((d, i) => Number(d.seq) === from + i + 1);
+    const chainOf = (x) => (Array.isArray(x) ? x : []);
+    if (m.id === manifest.id) {
+      const chain = chainOf(m.deltas);
+      // A manifest read from a slower copy of the site can lag behind: keep what's here.
+      if (seqOf(m) <= have) return { old: [], next: [], adopt: null };
+      if (!holds(chain) || !run(after(chain), have)) return null;
+      return { old: after(chain), next: [], adopt: null };
+    }
+    const f = m.from;
+    if (!f || f.base !== manifest.id || !Array.isArray(m.changed) || m.changed.length) return null;
+    const chain = chainOf(f.chain);
+    if (String(f.tip || '') !== (chain.length ? String(chain[chain.length - 1].id) : '')) return null;
+    if (!holds(chain) || !run(after(chain), have)) return null;
+    const next = chainOf(m.deltas);
+    if (!run(next, 0)) return null;
+    return { old: after(chain), next, adopt: m };
+  }
+  let lastBox = null; // the outbox as last read, for when a read fails
+  let saving = Promise.resolve();
+  async function applyRemote(m, plan) {
+    const want = [...plan.old.map((d) => ({ d, base: manifest.id })), ...plan.next.map((d) => ({ d, base: m.id }))];
+    // Everything first, so the page never reads a half-laid copy.
+    const [bufs, box] = await Promise.all([
+      Promise.all(want.map((w) => getPacket(w.d.id))),
+      api('/api/outbox').catch(() => lastBox),
+    ]);
+    if (Array.isArray(box)) lastBox = box;
+    const packets = [];
+    for (const b of bufs) packets.push(await parseGz(b));
+    // Each packet must follow the one before it on its base ('' for a base's first).
+    let onBase = manifest.id;
+    let prev = tipOf(manifest);
+    for (let i = 0; i < packets.length; i++) {
+      const p = packets[i];
+      if (want[i].base !== onBase) { onBase = want[i].base; prev = ''; }
+      if (!p || p.base !== want[i].base || String(p.prev || '') !== prev) { const e = new Error('packet out of order'); e.mismatch = true; throw e; }
+      prev = String(want[i].d.id);
+    }
+    const keys = new Set();
+    for (const p of packets) for (const k of applyPacket(p)) keys.add(k);
+    const changed = [...keys];
+    // This phone's own changes the laptop hasn't got yet, laid back over the keys that came in.
+    overlayEntries(lastBox, changed);
+    const held = manifest;
+    manifest = m;
+    const news = changed.filter((k) => !(BET_KEYS.includes(k) || SETTING_KEYS.includes(k)) || rebase(k));
+    if (pillEl && pillEl.dataset.kind === 'time') pillTime();
+    notify(news);
+    saving = saving.then(() => saveChain(held, m, plan, want, bufs)).catch(() => {});
+  }
+  async function saveChain(held, m, plan, want, bufs) {
+    const list = want.map((w, i) => ({ seq: w.d.seq, id: w.d.id, gz: bufs[i], base: w.base }));
+    if (!plan.adopt) {
+      const rec = await chainGet();
+      const kept = rec && rec.base === m.id && Array.isArray(rec.list) && rec.list.length === seqOf(held) ? rec.list : null;
+      if (!kept && seqOf(held)) { await chainDrop(); return; } // the saved chain had a gap: the next open fetches it again
+      await chainPut({ base: m.id, manifest: m, list: [...(kept || []), ...list.map(({ base: _b, ...x }) => x)] });
       return;
     }
-    if (m.id === manifest.id && !legacySaved) return;
-    pill('↻ Getting newer data…');
+    // A new base: saved whole, so the next open starts from it.
     let gz = null;
-    try { gz = await downloadGz(m); } catch { pill('New data synced · tap to load', () => location.reload()); return; }
-    // Only the small gzipped copy is saved; it is parsed on the next load.
-    const saved = await cachePut({ manifest: m, gz });
-    if (m.id === manifest.id) { if (saved == null) { try { sessionStorage.setItem(SKIP_SAVED, '1'); } catch { /* private mode */ } } pill(`📱 ${ago(manifest.exportedAt).replace('synced ', '')}`, syncNow); return; }
-    if (saved == null) { try { sessionStorage.setItem(SKIP_SAVED, '1'); } catch { /* private mode */ } }
-    if (!touched) location.reload();
-    else pill('↻ Fresh data · tap to load', () => location.reload());
+    try { gz = await downloadGz(m); } catch { return; }
+    if ((await cachePut({ manifest: baseOnly(m), gz })) == null) return;
+    const next = list.filter((x) => x.base === m.id).map(({ base: _b, ...x }) => x);
+    if (next.length) await chainPut({ base: m.id, manifest: m, list: next }); else await chainDrop();
   }
+  // A full snapshot: downloaded and saved, then offered (or loaded, if the page is
+  // still untouched at open, or Sync now asked for it). Packets that land on it
+  // meanwhile are saved with it, so the reload shows them too.
+  let pending = null; // {id, list, saved}: a newer base saved for the next open
+  async function fullBase(m, o) {
+    const offer = () => {
+      if ((o.atLoad && !touched) || o.tapped) location.reload();
+      else pill('↻ Fresh data · tap to load', () => location.reload());
+    };
+    if (!pending || pending.id !== m.id) {
+      pill('↻ Getting newer data…');
+      let gz = null;
+      try { gz = await downloadGz(m); } catch { pill('New data synced · tap to load', () => location.reload()); return 'base'; }
+      // Only the small gzipped copy is saved; it is parsed on the next load.
+      const saved = await cachePut({ manifest: baseOnly(m), gz });
+      gz = null;
+      if (saved == null) { try { sessionStorage.setItem(SKIP_SAVED, '1'); } catch { /* private mode */ } }
+      await chainDrop();
+      if (legacySaved && m.id === manifest.id) {
+        // 728: the same snapshot, now saved in its gzipped form; its packets go on in place.
+        legacySaved = false;
+        const plan = planFor(m);
+        if (plan) { try { await applyRemote(m, plan); return 'applied'; } catch { /* next check */ } }
+        pillTime();
+        return 'same';
+      }
+      pending = { id: m.id, list: [], saved: saved != null };
+    }
+    const add = pending.saved ? (m.deltas || []).filter((d) => Number(d.seq) > pending.list.length) : [];
+    if (add.length && Number(add[0].seq) === pending.list.length + 1) {
+      try {
+        const got = await Promise.all(add.map(async (d) => ({ seq: d.seq, id: d.id, gz: await getPacket(d.id) })));
+        pending.list.push(...got);
+        await chainPut({ base: m.id, manifest: m, list: pending.list });
+      } catch { /* the next open fetches them */ }
+    }
+    offer();
+    return 'base';
+  }
+
+  // 1114: what the page should hear about the laptop's changes: the analyzer's own
+  // storage listeners (only ever for keys that came from the laptop, never the page's
+  // own writes: those would loop), then its refresh hook (analyzer.ts phoneDataChanged).
+  const changeListeners = new Set();
+  function notify(keys) {
+    if (!keys.length) return;
+    const changes = {};
+    for (const k of keys) changes[k] = { newValue: store[k] };
+    for (const fn of [...changeListeners]) { try { fn(changes, 'local'); } catch (e) { console.warn('[phone] storage listener failed', e); } }
+    try { window.__ufcPhone && window.__ufcPhone.dataChanged && window.__ufcPhone.dataChanged(keys); } catch (e) { console.warn('[phone] refresh failed', e); }
+  }
+
+  // 1114: while the page is on screen, check for new data every 30 seconds, and tell
+  // the laptop the site is open (at most every 10 minutes), which puts it on its fast
+  // lane: pushes 30 seconds after a change instead of 3 minutes.
+  const POLL_MS = 30000;
+  const ACTIVE_MS = 10 * 60000;
+  let lastActive = 0;
+  function sayActive() {
+    if (!manifest || Date.now() - lastActive < ACTIVE_MS) return;
+    lastActive = Date.now();
+    fetch('/api/active', { method: 'POST', headers: { 'X-Sync-Key': localStorage.getItem(KEY_LS) || '' } })
+      .then((r) => { if (!r.ok) lastActive = 0; }).catch(() => { lastActive = 0; });
+  }
+  async function poll() {
+    if (!manifest || asking || document.visibilityState !== 'visible') return;
+    sayActive();
+    const r = await refresh();
+    if (r === 'same' && pillEl && pillEl.dataset.kind === 'time') pillTime();
+  }
+  setInterval(() => { void poll(); }, POLL_MS);
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') void poll(); });
 
   // ── sign-in gate and sync pill ──
   const ago = (iso) => {
@@ -231,7 +443,11 @@
     // title (phone.css 889) instead of running over UFC ANALYZER.
     pillEl.classList.toggle('is-long', text.length > 16);
     pillEl.onclick = onTap || null;
+    // 1114: the plain sync-age pill; the 30-second check keeps it current, but never
+    // replaces one that asks for a tap or says something went wrong.
+    pillEl.dataset.kind = onTap === syncNow && !asking && (synced || text.startsWith('✓ ')) ? 'time' : '';
   }
+  const pillTime = () => { if (manifest) pill(`📱 ${ago(syncAt(manifest)).replace('synced ', '')}`, syncNow); };
 
   function askKey(message) {
     return new Promise((resolve) => {
@@ -271,68 +487,64 @@
     if (manifest) {
       await overlayOutbox();
       if (crashedLast) pill('⚠ Reopened on the Board · tap to sync', syncNow);
-      else pill(`📱 ${ago(manifest.exportedAt).replace('synced ', '')}`, syncNow);
+      else pillTime();
     }
     readyResolve();
     if (checking) void checkSaved();
+    if (manifest) sayActive();
     void flushBets();
   })();
-
-  async function checkForNew() {
-    if (asking) return;
-    try {
-      const m = await api('/api/manifest');
-      if (manifest && m.id !== manifest.id) pill('New data synced · tap to load', () => location.reload());
-      else if (manifest) pill(`📱 ${ago(manifest.exportedAt).replace('synced ', '')}`, syncNow);
-    } catch { /* offline: keep what is shown */ }
-  }
-  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') void checkForNew(); });
 
   // ── GLOW-UP 556i: Sync now ──
   // A tap on the 📱 pill loads newer data if the laptop already sent some. If not,
   // it asks the laptop for a fresh copy: a '__msg' PUSH_NOW in the outbox, which
-  // the laptop reads on its next 2-minute pull and answers with a push. The pill
-  // watches for that copy for 8 minutes, then says if the laptop never answered
-  // (Chrome closed there).
+  // the laptop reads on its next pull and answers with a push. The pill watches for
+  // it for 8 minutes, then says if the laptop never answered (Chrome closed there).
+  // 1114: the laptop reads the outbox every 30 seconds and answers with a packet,
+  // laid over in place, so this usually takes under a minute and never reloads.
   async function syncNow() {
     if (asking || !manifest) return;
-    let m = null;
-    try { m = await api('/api/manifest'); } catch { pill('Couldn’t reach the site · tap to retry', syncNow); return; }
-    if (m.id !== manifest.id) { location.reload(); return; }
+    const r = await refresh({ tapped: true });
+    if (r === 'offline') { pill('Couldn’t reach the site · tap to retry', syncNow); return; }
+    if (r === 'base') return; // reloading onto it
+    const start = sigOf(manifest);
     const oid = `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
-    const r = await fetch('/api/outbox', {
+    const res = await fetch('/api/outbox', {
       method: 'POST',
       headers: { 'X-Sync-Key': localStorage.getItem(KEY_LS) || '', 'Content-Type': 'application/json' },
       body: JSON.stringify({ oid, key: '__msg', ops: [{ msg: { type: 'PUSH_NOW' } }] }),
     }).catch(() => null);
-    if (!r || !r.ok) { pill('Couldn’t reach the site · tap to retry', syncNow); return; }
+    if (!res || !res.ok) { pill('Couldn’t reach the site · tap to retry', syncNow); return; }
     asking = true;
-    pill('📱 Asked laptop · ~3 min');
+    pill('📱 Asked laptop · ~1 min');
     const until = Date.now() + 8 * 60000;
     const tick = async () => {
-      let now = null;
-      try { now = await api('/api/manifest'); } catch { /* try again next tick */ }
-      if (now && now.id !== manifest.id) { asking = false; pill('↻ Fresh data · tap to load', () => location.reload()); return; }
+      const got = await refresh({ tapped: true });
+      if (got === 'base') { asking = false; return; }
+      if (sigOf(manifest) !== start) { asking = false; pillTime(); return; }
       if (Date.now() > until) { asking = false; pill('📱 Laptop didn’t answer · tap to retry', syncNow); return; }
-      setTimeout(tick, 20000);
+      setTimeout(tick, 15000);
     };
-    setTimeout(tick, 20000);
+    setTimeout(tick, 15000);
   }
 
   // 730: a run handed to the laptop (Card week) sends a fresh copy after each step.
   // Check every 15 seconds for 15 minutes; when one lands, the pill offers it and a
   // tap reloads straight back into the Card week window.
+  // 1114: the data is already laid over by then; the reload redraws the window.
   let watching = 0;
   function watchFresh(label) {
     if (!manifest) return;
     const run = ++watching;
     const until = Date.now() + 15 * 60000;
+    const start = sigOf(manifest);
     if (!asking) pill('🗓 Waiting on your laptop…');
+    const open = async () => { await saving; location.href = `${location.pathname}?open=cardweek`; };
     const tick = async () => {
       if (run !== watching) return;
-      let now = null;
-      try { now = await api('/api/manifest'); } catch { /* try again next tick */ }
-      if (now && now.id !== manifest.id) { asking = false; pill(label || '↻ Fresh data · tap to load', () => { location.href = `${location.pathname}?open=cardweek`; }); return; }
+      const got = await refresh();
+      if (got === 'base') return; // the pill offers the reload
+      if (sigOf(manifest) !== start) { asking = false; pill(label || '↻ Fresh data · tap to load', open); return; }
       if (Date.now() > until) { if (!asking) pill('📱 Laptop didn’t answer · tap to retry', syncNow); return; }
       setTimeout(tick, 15000);
     };
@@ -343,7 +555,7 @@
   // compares it with the time of the snapshot on screen.
   window.__ufcPhone = {
     live: () => api('/api/live'),
-    syncedAt: () => (manifest ? manifest.exportedAt : null),
+    syncedAt: () => syncAt(manifest),
     // 612: the analyzer's Line Watch panel offers the alerts sheet while they're off.
     pushState: () => pushState(),
     openAlerts: () => openAlerts(),
@@ -357,7 +569,7 @@
     let bd = null;
     try { bd = await api('/api/bd'); } catch { return false; }
     if (!bd || bd.v !== 1 || !manifest) return false;
-    if (Number(bd.at) < Date.parse(manifest.exportedAt || 0)) return false; // the snapshot is newer
+    if (Number(bd.at) < Date.parse(syncAt(manifest) || 0)) return false; // the snapshot is newer
     let changed = false;
     for (const [k, f] of [['breakdown_notes_v1', 'notes'], ['breakdown_status_v1', 'status'], ['breakdown_leans_v1', 'leans'], ['scout_leans_v1', 'scout']]) { // 638: scout reads' record
       if (bd[f] == null) continue;
@@ -1493,17 +1705,58 @@
   }
   const pendingBets = () => { try { return JSON.parse(localStorage.getItem(PENDING_LS) || '[]'); } catch { return []; } };
   const savePending = (list) => { try { localStorage.setItem(PENDING_LS, JSON.stringify(list)); } catch { /* full: the post still went or will alert */ } };
-  async function overlayOutbox() {
-    let box = [];
-    try { box = await api('/api/outbox'); } catch { /* offline: the snapshot is all there is */ }
-    const seen = new Set(box.map((e) => e.oid));
-    for (const e of [...box, ...pendingBets().filter((e) => !seen.has(e.oid))]) {
+  // 1114: entries a packet says the laptop's data already holds (`landed`) are left
+  // out; `only` limits it to the keys a packet brought in.
+  function overlayEntries(box, only) {
+    const list = Array.isArray(box) ? box : [];
+    const seen = new Set(list.map((e) => e && e.oid));
+    for (const e of [...list, ...pendingBets().filter((e) => !seen.has(e.oid))]) {
+      if (!e || landed.has(e.oid) || (only && !only.includes(e.key))) continue;
       if (BET_KEYS.includes(e.key)) store[e.key] = applyBets(store[e.key], e.ops);
       else if (SETTING_KEYS.includes(e.key) && e.ops[0] && e.ops[0].whole) {
         if (e.ops[0].value == null) delete store[e.key]; else store[e.key] = e.ops[0].value;
       }
     }
+  }
+  async function overlayOutbox() {
+    let box = [];
+    try { box = await api('/api/outbox'); lastBox = box; } catch { /* offline: the snapshot is all there is */ }
+    overlayEntries(box, null);
     snapBets();
+  }
+  // 1114: a packet changed a ledger or setting under the page. The page may still hold
+  // a copy from before it (the store hands out its own objects, and a window can sit
+  // open across a packet), and writing that copy back would look like the phone undoing
+  // the laptop's grade or deleting the slip it just logged. So for 10 minutes a write is
+  // compared with each recent version too, and only what differs from all of them is
+  // sent: the edit itself, never the older copy's leftovers.
+  const OLD_BASE_MS = 10 * 60000;
+  const oldBases = Object.create(null);
+  const recentBases = (k) => (oldBases[k] = (oldBases[k] || []).filter((b) => Date.now() - b.at < OLD_BASE_MS));
+  function rebase(k) {
+    const now = JSON.stringify(store[k] ?? null);
+    if (now === betBase[k]) return false; // what the page already had: nothing new to show
+    const list = recentBases(k);
+    if (betBase[k] !== undefined) list.push({ json: betBase[k], at: Date.now() });
+    if (list.length > 3) list.shift();
+    betBase[k] = now;
+    return true;
+  }
+  // Ops two diffs agree on: the same item, the same fields, the same values.
+  function commonOps(a, b) {
+    const byId = new Map(b.map((op) => [`${op.ev}\u0001${op.id}`, op]));
+    const out = [];
+    for (const op of a) {
+      const o = byId.get(`${op.ev}\u0001${op.id}`);
+      if (!o) continue;
+      if (op.del || o.del) { if (op.del && o.del) out.push(op); continue; }
+      if (!('unset' in op) && !('unset' in o)) { out.push(op); continue; } // new in both: a new item
+      const set = {};
+      for (const f of Object.keys(op.set || {})) if (o.set && f in o.set) set[f] = op.set[f];
+      const unset = (op.unset || []).filter((f) => (o.unset || []).includes(f));
+      if (Object.keys(set).length || unset.length) out.push({ ev: op.ev, id: op.id, arr: op.arr, set, unset });
+    }
+    return out;
   }
   let flushing = false;
   async function flushBets() {
@@ -1536,10 +1789,13 @@
     const now = JSON.stringify(v ?? null);
     if (now === betBase[k]) return;
     betBase[k] = now;
+    // 1114: a copy from before the laptop's last change, written back unchanged.
+    if (recentBases(k).some((b) => b.json === now)) return;
     queueEntry(k, [{ whole: true, value: v ?? null }]);
   }
   function queueBets(k, v) {
-    const ops = diffBets(JSON.parse(betBase[k] ?? 'null'), v);
+    let ops = diffBets(JSON.parse(betBase[k] ?? 'null'), v);
+    for (const b of recentBases(k)) { if (!ops.length) break; ops = commonOps(ops, diffBets(JSON.parse(b.json ?? 'null'), v)); }
     betBase[k] = JSON.stringify(v ?? null);
     if (ops.length) queueEntry(k, ops);
   }
@@ -1585,9 +1841,14 @@
   window.chrome = {
     storage: {
       local,
-      // Inert, as in dev/chrome-shim.js: the page reacts to its own writes by
-      // writing again, which loops forever without the background in between.
-      onChanged: noopEvent,
+      // Never fired for the page's own writes, as in dev/chrome-shim.js: the page
+      // reacts to its own writes by writing again, which loops forever without the
+      // background in between. 1114: fired for keys a packet from the laptop changed.
+      onChanged: {
+        addListener(fn) { if (typeof fn === 'function') changeListeners.add(fn); },
+        removeListener(fn) { changeListeners.delete(fn); },
+        hasListener(fn) { return changeListeners.has(fn); },
+      },
     },
     runtime: {
       id: 'ufc-phone',
