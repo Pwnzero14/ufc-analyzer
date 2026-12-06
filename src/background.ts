@@ -12,6 +12,7 @@ import { CONFIG, FANTASY_SCORING, PRIZEPICKS_SCORING, NAME_ALIASES, USER_NAME_AL
 import { ufcstatsFetchText } from './services/ufcstats-fetch.js';
 import { parsePhysicals } from './services/fighter-facts.js';
 import { fightPageFinal, fightPageRows } from './services/fight-page.js';
+import { BOUT_HISTORY_KEY } from './services/bout-cancellations.js';
 import { initCloudSync, onPhoneMessage, pushLive, sendPhoneAlerts, pushBreakdowns, requestPhonePush, copyLineArchive, lineArchiveCopyStatus } from './services/cloud-sync.js';
 import { PHONE_ALERTS_KEY, PHONE_ALERT_PREFS_KEY, phoneAlertsState, pendingLegs, lineWatchPushes, capPushes, fightNightAlerts, liveAlertsOn } from './services/phone-alerts.js';
 import type { FnAlertMark } from './services/phone-alerts.js';
@@ -7413,7 +7414,7 @@ async function recapPass(force = false): Promise<void> {
     const { finished } = pickCardWeekCards(raw['upcoming_ufc_card'], raw['last_completed_ufc_card']);
     if (!finished || Date.now() - finished.ts > 3 * 86_400_000) return;
     const prev = raw[RECAP_KEY] as { key?: string; sig?: string } | undefined;
-    const big = await chrome.storage.local.get(['prop_archive_v1', 'best_picks_snapshots_v1', 'ai_lean_snapshots_v1', SC_LEANS_KEY, BD_LEANS_KEY, 'shadow_calls_v1', CHAL_READY_KEY, RULE_BOARD_KEY, 'best_picks_placed_v1', 'parlay_placed_v1']);
+    const big = await chrome.storage.local.get(['prop_archive_v1', 'best_picks_snapshots_v1', 'ai_lean_snapshots_v1', SC_LEANS_KEY, BD_LEANS_KEY, 'shadow_calls_v1', CHAL_READY_KEY, RULE_BOARD_KEY, 'best_picks_placed_v1', 'parlay_placed_v1', CARD_TITLE_HISTORY_KEY, BOUT_HISTORY_KEY]);
     const date = new Date(finished.ts).toISOString().slice(0, 10);
     const finishedDay = new Map([[finished.key, localDay(finished.ts)]]);
     const recap = buildRecap({
@@ -7423,7 +7424,7 @@ async function recapPass(force = false): Promise<void> {
       boardSnaps: preCardSnaps(big['best_picks_snapshots_v1'], cardWeekKey, finishedDay),
       leanSnaps: preCardSnaps(big['ai_lean_snapshots_v1'], cardWeekKey, finishedDay),
       scout: big[SC_LEANS_KEY], bd: big[BD_LEANS_KEY], shadow: big['shadow_calls_v1'], ready: big[CHAL_READY_KEY], rules: big[RULE_BOARD_KEY],
-      placed: big['best_picks_placed_v1'], slips: big['parlay_placed_v1'],
+      placed: big['best_picks_placed_v1'], slips: big['parlay_placed_v1'], titles: big[CARD_TITLE_HISTORY_KEY], bouts: big[BOUT_HISTORY_KEY],
     });
     if (!recap) return;
     const sig = recapSig(recap);

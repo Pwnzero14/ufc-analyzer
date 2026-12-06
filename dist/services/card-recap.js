@@ -25,6 +25,8 @@
 // Pure: no storage, no DOM. background.ts gathers the storage and saves the files.
 import { bdGradeLeans, BD_STAT_LABEL, scoutEffect } from './breakdowns.js';
 import { fnNormName } from './fight-night.js';
+import { cardTitleLookup } from './card-title-history.js';
+import { canceledBoutLookup } from './bout-cancellations.js';
 import { chalReadyStore, chalReadyLine, chalSettledRows } from './challenger-ready.js';
 import { ruleBoardStore, ruleBoardLine, ruleFlags, ruleMadeKeys, RULE_FLIP_STATS, RULE_STATUS_LABEL } from './rule-board.js';
 export const RECAP_KEY = 'card_recap_v1';
@@ -198,7 +200,14 @@ export function buildRecap(inp) {
         checksById.set(id, e);
     });
     // His bets on the card: straight legs and open-or-settled slip legs, one row each.
-    const evKeys = (o) => (o && typeof o === 'object' && !Array.isArray(o) ? Object.keys(o).filter(same) : []);
+    // 1113: a headliner swapped in fight week leaves bets under BOTH names (Adesanya vs.
+    // Magomedov became Adesanya vs. Kopylov; 11 straight bets and 8 slips stayed under the
+    // old one and the recap missed them). Same rule as Fight night's onCard: a ledger key
+    // counts when it is this card, or a former title the card history ties to it.
+    const titleOf = cardTitleLookup(inp.titles);
+    const renamed = Number.isFinite(card.ts) ? titleOf(card.event, card.ts) : undefined;
+    const onThisCard = (k) => same(k) || (!!renamed && titleOf(k, card.ts) === renamed);
+    const evKeys = (o) => (o && typeof o === 'object' && !Array.isArray(o) ? Object.keys(o).filter(onThisCard) : []);
     const betRows = [];
     const seen = new Set();
     let staked = 0, returned = 0, slipsN = 0;
@@ -225,9 +234,14 @@ export function buildRecap(inp) {
             }
         }
     const slipAll = (inp.slips || {});
+    const canceled = canceledBoutLookup(inp.bouts, now);
     for (const ek of evKeys(inp.slips))
         for (const p of Array.isArray(slipAll[ek]) ? slipAll[ek] : []) {
             if (!p || p.voidedAt)
+                continue;
+            // Every bout on it fell off the card: the book refunds it, and Fight night shows it void.
+            const legs = (p.legs || []).filter(l => l && l.fighter);
+            if (legs.length && legs.every(l => canceled(card.event, Number(p.placedAt), l.fighter, l.opponent)))
                 continue;
             slipsN++;
             if (Number(p.stake) > 0) {

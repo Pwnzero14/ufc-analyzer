@@ -114,6 +114,10 @@ export interface RecapInput {
     rules?: unknown;
     placed: unknown;
     slips: unknown;
+    /** 1113: card_title_history_v1, so bets filed under the card's earlier headline count. */
+    titles?: unknown;
+    /** 1113: official_bout_history_v1, so a slip whose every bout fell off the card counts as void, as on Fight night. */
+    bouts?: unknown;
     now?: number;
 }
 /** The card's recap, or null when no fight on it has settled yet. */
