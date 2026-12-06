@@ -53356,7 +53356,7 @@ function bindExclusiveButtons(selector: string, onActivate: (el: HTMLElement) =>
 // 556f: the card picking and the storage keys live in services/card-week.ts, which
 // the background's autopilot reads too.
 type CardWeekRowState = 'idle' | 'run' | 'done' | 'stop' | 'hold';
-type CardWeekResult = { ok: true; note: string } | { ok: false; note: string; msg: string; archive?: boolean };
+type CardWeekResult = { ok: true; note: string } | { ok: false; note: string; msg: string; archive?: boolean; wait?: boolean };
 const CARD_WEEK_STEPS: Array<{ id: CardWeekStep; name: string; busy: string }> = [
   { id: 'backup', name: 'Backup', busy: 'Saving a full copy…' },
   { id: 'settle', name: 'Settle', busy: 'Fetching results from UFCStats…' },
@@ -53437,6 +53437,69 @@ function cardWeekUnresolved(archive: PropArchiveRecord[], c: CardWeekCard, next:
     const at = Date.parse(String(r.date || ''));
     return Number.isFinite(at) && at >= since && cardWeekOnRoster(c, String(r.fighter || ''));
   });
+}
+
+/** 1111: after a card the settle can leave rows it couldn't grade. Card week used
+ *  to stop on them and ask him to FIX ALL in Archive. Now it does the same fixes:
+ *   - a row UFCStats names a little differently ("Matthieu Duclos" vs
+ *     "Matthieu Letho-Duclos") is graded with that fighter's number, when the
+ *     fighter is on this card's UFCStats roster;
+ *   - a row on a bout that isn't on the finished UFCStats card (a cancelled or
+ *     swapped bout, like a headliner replaced mid-week) is voided at the line,
+ *     flagged dismissed, as the Archive's VOID does;
+ *   - with voidBlank, rows of fighters who did fight but still have no result
+ *     anywhere are voided too (only a day and a half after the card).
+ *  Returns what is still unresolved after that. */
+const CW_NO_RESULT_VOID_MS = 36 * 3_600_000;
+async function cardWeekAutoResolve(fin: CardWeekCard, next: CardWeekCard | null, voidBlank: boolean): Promise<{ left: PropArchiveRecord[]; graded: number; voided: number; blank: number }> {
+  const raw = await storageGet<Record<string, unknown>>(['prop_archive_v1', SETTLE_STUCK_KEY]);
+  const archive = Array.isArray(raw['prop_archive_v1']) ? raw['prop_archive_v1'] as PropArchiveRecord[] : [];
+  const left = cardWeekUnresolved(archive, fin, next);
+  const leftIds = new Set(left.map(stuckRowId));
+  const stuck = ((raw[SETTLE_STUCK_KEY] as { rows?: SettleStuckRow[] } | undefined)?.rows || [])
+    .filter(x => leftIds.has(x.id) || cardWeekKey(x.card || '') === fin.key);
+  const items: Array<{ id: string; action: 'grade' | 'void'; value?: number }> = [];
+  const seen = new Set<string>();
+  let graded = 0, voided = 0, blank = 0;
+  for (const x of stuck) {
+    if (seen.has(x.id)) continue;
+    // The suggestion only stands when the line's own name matches the UFCStats
+    // fighter by the board's identity rule (same surname, same first initial) and
+    // that fighter is on this card: a surname-only lookalike is left alone.
+    const same = namesMatch(normalizeName(x.fighter) || '', normalizeName(x.ufcName || '') || '');
+    if (x.kind === 'name' && Number.isFinite(Number(x.value)) && same && cardWeekOnRoster(fin, x.fighter)) {
+      items.push({ id: x.id, action: 'grade', value: Number(x.value) }); seen.add(x.id); graded++;
+    } else if (x.kind === 'off_card' && !cardWeekOnRoster(fin, x.fighter)) {
+      items.push({ id: x.id, action: 'void' }); seen.add(x.id); voided++;
+    }
+  }
+  for (const r of left) {
+    const id = stuckRowId(r);
+    if (seen.has(id)) continue;
+    const fought = cardWeekOnRoster(fin, String(r.fighter || ''));
+    // Not on the finished card at all: the bout fell off.
+    if (!fought) { items.push({ id, action: 'void' }); seen.add(id); voided++; }
+    else if (voidBlank) { items.push({ id, action: 'void' }); seen.add(id); blank++; }
+  }
+  // The same for a fallen-off bout filed under another headline (the old main event's
+  // name): dated on this card's day, not on the next card, fighter not on this card.
+  for (const r of archive) {
+    if (!(Number(r.line) > 0) || Number.isFinite(Number(r.result))) continue;
+    const id = stuckRowId(r);
+    if (seen.has(id)) continue;
+    const at = Date.parse(String(r.date || ''));
+    if (!Number.isFinite(at) || Math.abs(at - fin.ts) > 86_400_000) continue;
+    if (next && cardWeekKey(String(r.event || '')) === next.key) continue;
+    if (cardWeekOnRoster(fin, String(r.fighter || ''))) continue;
+    items.push({ id, action: 'void' }); seen.add(id); voided++;
+  }
+  if (!items.length) return { left, graded: 0, voided: 0, blank: 0 };
+  const res = await runtimeSendMessage<{ ok: boolean; fixed: number }>({ type: 'RESOLVE_STUCK', items }).catch(() => null);
+  if (!res?.ok) return { left, graded: 0, voided: 0, blank: 0 };
+  console.log(`[Card week] settled by itself: ${items.map(i => `${i.id.split('|').slice(0, 4).join(' ')} → ${i.action}${i.action === 'grade' ? ` ${i.value}` : ''}`).join('; ')}`);
+  const after = await storageGet<Record<string, unknown>>(['prop_archive_v1']);
+  const rows = Array.isArray(after['prop_archive_v1']) ? after['prop_archive_v1'] as PropArchiveRecord[] : [];
+  return { left: cardWeekUnresolved(rows, fin, next), graded, voided, blank };
 }
 
 function paintCardWeek(): void {
@@ -53540,18 +53603,30 @@ async function cardWeekStepRun(id: CardWeekStep, fin: CardWeekCard, next: CardWe
     }
     if (!res?.ok || res.busy) return { ok: false, note: 'Settle did not finish', msg: 'The settle could not finish. Check that ufcstats.com loads, then run Card week again.' };
     _confidenceMemoryCache = null; _fighterArchiveStats = null; _fighterClvDrift = null;
-    const raw = await storageGet<Record<string, unknown>>(['prop_archive_v1', SETTLE_STUCK_KEY]);
-    const archive = Array.isArray(raw['prop_archive_v1']) ? raw['prop_archive_v1'] as PropArchiveRecord[] : [];
-    const left = cardWeekUnresolved(archive, fin, next);
-    if (left.length) {
-      const ids = new Set(left.map(stuckRowId));
-      const stuck = ((raw[SETTLE_STUCK_KEY] as { rows?: SettleStuckRow[] } | undefined)?.rows || []).filter(x => ids.has(x.id));
-      const fixable = stuck.filter(x => x.kind !== 'running').length;
-      const n = left.length;
-      if (fixable) return { ok: false, note: `${n} line${n === 1 ? '' : 's'} not graded`, archive: true, msg: `${fixable} line${fixable === 1 ? '' : 's'} on ${short} didn't match a UFCStats result. Open Archive and use FIX ALL, or GRADE or VOID each row, then run Card week again.` };
-      return { ok: false, note: `${n} line${n === 1 ? '' : 's'} waiting on results`, msg: `UFCStats hasn't posted every result for ${short} yet. Run Card week again later. The backup is kept.` };
+    // 1111: rows the settle couldn't grade are sorted out here, not handed to him.
+    let auto = await cardWeekAutoResolve(fin, next, false);
+    if (auto.left.length && auto.left.some(r => cardWeekOnRoster(fin, String(r.fighter || '')))) {
+      // A fighter who did fight is still blank: walk this card's fight pages again
+      // (fresh, not only the most recent card), then sort out what that leaves.
+      setNote('Re-reading this card\u2019s fight pages on UFCStats\u2026');
+      const reread = await runtimeSendMessage<{ ok?: boolean; busy?: true; errors?: string[] }>({ type: 'GRADE_ARCHIVE', forceEventName: fin.event }).catch(() => null);
+      // Only a clean re-read may void lines as having no result: if UFCStats didn't
+      // load, those results may well exist, so the step keeps waiting instead.
+      const clean = !!reread?.ok && !reread.busy && !(reread.errors && reread.errors.length);
+      const again = await cardWeekAutoResolve(fin, next, clean && Date.now() > fin.ts + CW_NO_RESULT_VOID_MS);
+      auto = { left: again.left, graded: auto.graded + again.graded, voided: auto.voided + again.voided, blank: again.blank };
     }
-    return { ok: true, note: res.settled ? `Graded ${res.settled} line${res.settled === 1 ? '' : 's'}` : 'Already graded' };
+    if (auto.graded || auto.voided) { _confidenceMemoryCache = null; _fighterArchiveStats = null; _fighterClvDrift = null; }
+    const fixedNote = [auto.graded ? `matched ${auto.graded} by name` : '', auto.voided ? `voided ${auto.voided} from bouts that fell off` : '', auto.blank ? `voided ${auto.blank} with no result anywhere` : ''].filter(Boolean).join(', ');
+    const left = auto.left;
+    if (left.length) {
+      // Still waiting on UFCStats: the autopilot tries again in about 3 hours, and
+      // after a day and a half the lines with no result anywhere are voided.
+      const n = left.length;
+      return { ok: false, wait: true, note: `${n} line${n === 1 ? '' : 's'} waiting on results`, msg: `UFCStats hasn't posted ${n === 1 ? 'a result' : 'every result'} for ${short} yet. Card week tries again by itself in about 3 hours; nothing for you to do. Lines that still have no result a day and a half after the card are voided.` };
+    }
+    const base = res.settled ? `Graded ${res.settled} line${res.settled === 1 ? '' : 's'}` : 'Already graded';
+    return { ok: true, note: fixedNote ? `${base}, ${fixedNote}` : base };
   }
   if (id === 'learn') {
     const preds = await PropLinePredictorService.getPredictions();
@@ -53628,7 +53703,8 @@ function runCardWeek(): void {
         r = { ok: false, note: 'Stopped on an error', msg: `${s.name} failed: ${err instanceof Error ? err.message : String(err)}. Run Card week again to retry it.` };
       }
       if (!r.ok) {
-        _cw.rows[s.id] = { st: 'stop', note: r.note };
+        // 1111: a step that only waits (results not up yet) says WAITING, not NEEDS YOU.
+        _cw.rows[s.id] = { st: r.wait ? 'hold' : 'stop', note: r.note };
         for (const later of CARD_WEEK_STEPS.slice(i + 1)) if (_cw.rows[later.id].st !== 'done') _cw.rows[later.id] = { st: 'hold', note: _cw.rows[later.id].note };
         _cw.msg = r.msg; _cw.archive = !!r.archive;
         return;
@@ -53715,7 +53791,7 @@ function runCardWeekAuto(by: 'auto' | 'phone'): Promise<void> {
     runCardWeek();
     if (_cardWeekRun) await _cardWeekRun;
     if (CARD_WEEK_STEPS.every(s => _cw.rows[s.id].st === 'done')) { await save({ outcome: 'done', msg: _cw.msg }); return; }
-    const stopped = CARD_WEEK_STEPS.find(s => _cw.rows[s.id].st === 'stop');
+    const stopped = CARD_WEEK_STEPS.find(s => _cw.rows[s.id].st !== 'done'); // steps run in order: the first not done is where it stopped or waits
     await save({ outcome: _cw.archive ? 'stop' : 'wait', msg: _cw.msg, step: stopped?.id, note: stopped ? _cw.rows[stopped.id].note : undefined });
   };
   _cwAutoRun = go()
