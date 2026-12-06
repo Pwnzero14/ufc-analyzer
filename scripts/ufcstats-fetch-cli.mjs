@@ -32,11 +32,14 @@ async function raw(url, opts = {}) {
 }
 
 export async function get(url, depth = 0) {
+  // The site moved to https (http answers 301); same rewrite as ufcstatsRequestUrl.
+  url = url.replace(/^http:\/\/(www\.)?ufcstats\.com\//i, 'https://www.ufcstats.com/');
   const r = await raw(url);
   const html = await r.text();
   if (!/Checking your browser/i.test(html) || depth > 2) return html;
-  const nonce = html.match(/var nonce="([^"]+)"/)?.[1];
-  const zeros = html.match(/new Array\((\d+)\+1\)\.join\('0'\)/)?.[1];
+  const nonce = html.match(/nonce="([^"]+)"/)?.[1];
+  // Same default as the extension's solvePow when the page leaves the length out.
+  const zeros = html.match(/new Array\((\d+)\+1\)\.join\('0'\)/)?.[1] || '2';
   if (!nonce || !zeros) throw new Error('challenge shape changed');
   const target = '0'.repeat(Number(zeros));
   let n = 0;

@@ -64,6 +64,23 @@ export function legNeeds(leg) {
             else if (leg.stat === 'itd')
                 len('long');
             break;
+        case 'mdc': {
+            // 1099: method double chance. Only a length bet when both sides agree on it.
+            const m = /^(ko|sub|dec):(ko|sub|dec)$/i.exec(pick);
+            if (over && m && m[1] === 'dec' && m[2] === 'dec')
+                len('long');
+            else if (over && m && m[1] !== 'dec' && m[2] !== 'dec')
+                len('short');
+            break;
+        }
+        case 'mdbl':
+            // 1105: he wins by one of two methods; KO or SUB also needs a finish.
+            if (over) {
+                win(me);
+                if (pick === 'ko:sub')
+                    len('short');
+            }
+            break;
         case 'kornd':
         case 'subrnd':
             if (over) {

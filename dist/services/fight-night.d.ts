@@ -1,3 +1,4 @@
+import { type BoutCancellation } from './bout-cancellations.js';
 import type { FnLive } from './live-pace.js';
 /** 580f: each finished card's recap, kept for the weekly study (newest 12 cards). */
 export declare const FIGHT_NIGHT_RECAP_KEY = "fight_night_recap_v1";
@@ -19,6 +20,7 @@ export interface FnLeg {
     actual: number | null;
     /** 587: the book voided it (a round bet whose round never started). */
     void?: boolean;
+    canceled?: BoutCancellation;
     /** 806: a moneyline inside a DraftKings same game parlay (DK's 3-way one: a draw loses). */
     threeWay?: boolean;
     /** Slips holding this exact leg, and its own money when it is a straight bet. */
@@ -66,6 +68,8 @@ export interface FnSlip {
     /** 807: Pick6 paid `returned` as a purple (boosted) payout. */
     purple?: boolean;
     state: 'cashed' | 'dead' | 'alive' | 'open' | 'void';
+    canceled?: boolean;
+    awaitingBook?: boolean;
     /** Fighters still to land, and the legs that missed. */
     left: string[];
     missed: string[];

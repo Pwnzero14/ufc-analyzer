@@ -51,7 +51,7 @@ const MSG_TYPES = new Set(['RESOLVE_STUCK', 'RUN_CARD_WEEK', 'PUSH_NOW', 'RELOAD
 // KV values cap at 25 MiB; stay well under.
 const PART_BYTES = 20 * 1024 * 1024;
 // Never leaves the laptop: API keys, login tokens, and this module's own state.
-const EXCLUDE = /api_key|token|secret|auth|cookie|jwt|password|^cloud_sync_/i;
+const EXCLUDE = /api_key|token|secret|auth|cookie|jwt|password|^(cloud_sync_|prefight_snapshot_local_)/i;
 // Laptop-only data the phone never reads (GLOW-UP 544 line archive grows every card).
 // PASS 787: it goes up on its own once a week instead (copyLineArchive below).
 const SKIP = /^line_history_archive_v1$/;
@@ -99,7 +99,10 @@ export function applyPhoneOps(all, ops) {
                     delete n[f];
                 list[i] = n;
             }
-            else
+            // 1110: a change to a slip the laptop no longer has (removed since the
+            // phone's copy) carries `unset`; only a whole new slip (no `unset`) is added.
+            // Adding the change alone left {id, sameFight} stubs that crashed My Bets.
+            else if (!op.unset)
                 list.unshift({ ...op.set, id: op.set && op.set.id != null ? op.set.id : op.id });
             if (list.length)
                 out[op.ev] = list;

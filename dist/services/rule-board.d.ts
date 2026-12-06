@@ -85,4 +85,35 @@ export interface RuleChip {
 }
 /** The chip a pick a rule flipped wears beside the rule's reason. */
 export declare function ruleChip(e: RuleBoardEntry): RuleChip;
+/** Display-only: a ranked leg must still match the source lean and saved rule. */
+export declare function parlayRuleChip(leg: {
+    stat: string;
+    direction: 'over' | 'under';
+    offBoard?: boolean;
+}, leanSide: string | null | undefined, entry: RuleBoardEntry | null | undefined): RuleChip | null;
+/** The stats the flip rules flip, as the Rule Scoreboard reads them. */
+export declare const RULE_FLIP_STATS: ReadonlySet<string>;
+/** Which flip rule made each pick it could have made on one card, keyed
+ *  `fighter|stat|side`: one read per fighter and stat, from the newest snapshot that has
+ *  it (the card's pre-card lean snapshots), and only while that read carries the rule. */
+export declare function ruleMadeKeys(cardSnaps: readonly unknown[]): Map<string, string>;
+export interface RuleBoardPicks {
+    /** The board picks it made, graded. */
+    h: number;
+    n: number;
+    /** The cards they were on. */
+    cards: number;
+    /** Every other graded board pick on those cards, none of them a rule's. */
+    rest: {
+        h: number;
+        n: number;
+    };
+}
+/** Grades one pick on its card: true hit, false miss, null not settled (or a push). */
+export type RuleLegGrade = (ek: string, fighter: string, stat: string, platform: string, side: string, line: number) => boolean | null;
+/** Each flip rule's picks on the Best Picks board over every card: on each card's last
+ *  saved board (the newest `date`; pass the saves from before each card), the picks a rule
+ *  made (ruleMadeKeys on that card's lean snapshots), graded at the board's line, and the
+ *  board's other picks on the cards where it made one. */
+export declare function ruleBoardPicks(boardSnaps: unknown, leanSnaps: unknown, keyOf: (event: string) => string, grade: RuleLegGrade): Map<string, RuleBoardPicks>;
 //# sourceMappingURL=rule-board.d.ts.map
