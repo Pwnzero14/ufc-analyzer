@@ -177,6 +177,11 @@ function scoreBackfillCandidate(target: PropArchiveRecord, candidate: PropArchiv
   return score;
 }
 
+export interface ArchiveResultUpdate {
+  fighter: string; event: string; propType: PropType; result: number;
+  options?: { date?: string; opponent?: string | null };
+}
+
 export class PropArchiveService {
   private static readonly RESULT_MATCH_WINDOW_MS = 3 * 24 * 60 * 60 * 1000;
 
@@ -254,36 +259,41 @@ export class PropArchiveService {
   static async addProps(records: PropArchiveRecord[]): Promise<void> {
     if (!Array.isArray(records) || !records.length) return;
     await this.runExclusive(async () => {
-      const all = await this.getAllRecords();
-      const byKey = new Map<string, PropArchiveRecord>(all.map((r) => [recordKey(r), r]));
-      // GLOW-UP 573: skip the write when it would store what is already there.
-      // Every page load archives each card fighter's past fights again, and
-      // each of those rewrote the whole 9 MB archive to say nothing new.
-      // Duplicate keys collapsing counts as a change, so that cleanup still lands.
-      let changed = byKey.size !== all.length;
-
-      for (const rec of records) {
-        const normalized = normalizeRecord(rec);
-        if (!normalized) continue;
-        const key = recordKey(normalized);
-        const prev = byKey.get(key);
-        if (!prev) {
-          if (normalized.openLine == null && normalized.line != null) normalized.openLine = normalized.line;
-          byKey.set(key, normalized);
-          changed = true;
-          continue;
-        }
-        const merged = { ...prev, ...normalized };
-        if (prev.line != null && normalized.line == null) merged.line = prev.line;
-        if (Number.isNaN(normalized.result) && Number.isFinite(prev.result)) merged.result = prev.result;
-        if (prev.openLine != null) merged.openLine = prev.openLine;
-        else if (merged.openLine == null && merged.line != null) merged.openLine = merged.line;
-        if (!changed && !sameRecord(prev, merged)) changed = true;
-        byKey.set(key, merged);
-      }
-
-      if (changed) await this.setAllRecords(Array.from(byKey.values()));
+      const next = this.mergeProps(await this.getAllRecords(), records);
+      if (next) await this.setAllRecords(next);
     });
+  }
+
+  /** addProps' merge on rows already read: the rows to save, or null when nothing changed. */
+  private static mergeProps(all: PropArchiveRecord[], records: PropArchiveRecord[]): PropArchiveRecord[] | null {
+    const byKey = new Map<string, PropArchiveRecord>(all.map((r) => [recordKey(r), r]));
+    // GLOW-UP 573: skip the write when it would store what is already there.
+    // Every page load archives each card fighter's past fights again, and
+    // each of those rewrote the whole 9 MB archive to say nothing new.
+    // Duplicate keys collapsing counts as a change, so that cleanup still lands.
+    let changed = byKey.size !== all.length;
+
+    for (const rec of records) {
+      const normalized = normalizeRecord(rec);
+      if (!normalized) continue;
+      const key = recordKey(normalized);
+      const prev = byKey.get(key);
+      if (!prev) {
+        if (normalized.openLine == null && normalized.line != null) normalized.openLine = normalized.line;
+        byKey.set(key, normalized);
+        changed = true;
+        continue;
+      }
+      const merged = { ...prev, ...normalized };
+      if (prev.line != null && normalized.line == null) merged.line = prev.line;
+      if (Number.isNaN(normalized.result) && Number.isFinite(prev.result)) merged.result = prev.result;
+      if (prev.openLine != null) merged.openLine = prev.openLine;
+      else if (merged.openLine == null && merged.line != null) merged.openLine = merged.line;
+      if (!changed && !sameRecord(prev, merged)) changed = true;
+      byKey.set(key, merged);
+    }
+
+    return changed ? Array.from(byKey.values()) : null;
   }
 
   static async updateResult(
@@ -315,30 +325,70 @@ export class PropArchiveService {
   // full archive and scanned all of it. Same matching, same order, same rows
   // written: results never feed the match, so applying them to one copy in
   // sequence equals re-reading between them.
-  static async updateResults(updates: Array<{
-    fighter: string; event: string; propType: PropType; result: number;
-    options?: { date?: string; opponent?: string | null };
-  }>): Promise<number> {
-    const qs = updates.map((u) => this.resultQuery(u.fighter, u.event, u.propType, u.result, u.options))
-      .filter((q): q is NonNullable<typeof q> => q !== null);
+  static async updateResults(updates: ArchiveResultUpdate[]): Promise<number> {
+    const qs = this.resultQueries(updates);
     if (!qs.length) return 0;
     return this.runExclusive(async () => {
       const all = await this.getAllRecords();
-      const want = new Set(qs.map((q) => `${q.fighter}|${q.prop}`));
-      const byKey = new Map<string, PropArchiveRecord[]>();
-      for (const row of all) {
-        const k = `${normalizeName(row.fighter)}|${String(normalizePropType(row.propType)).toLowerCase()}`;
-        if (!want.has(k)) continue;
-        const list = byKey.get(k);
-        if (list) list.push(row); else byKey.set(k, [row]);
-      }
-      // Unlike updateResult, a result already on its rows is no change: on most
-      // page loads every one is, and the 9 MB write each fighter forced was waste.
-      let changed = 0;
-      for (const q of qs) if (this.applyResult(byKey.get(`${q.fighter}|${q.prop}`) || [], q).diff) changed++;
+      const changed = this.applyResultQueries(all, qs);
       if (changed) await this.setAllRecords(all);
       return changed;
     });
+  }
+
+  private static resultQueries(updates: ArchiveResultUpdate[]) {
+    return updates.map((u) => this.resultQuery(u.fighter, u.event, u.propType, u.result, u.options))
+      .filter((q): q is NonNullable<typeof q> => q !== null);
+  }
+
+  /** updateResults' matching on rows already read. Changes them in place; returns how many results changed. */
+  private static applyResultQueries(all: PropArchiveRecord[], qs: ReturnType<typeof PropArchiveService.resultQueries>): number {
+    const want = new Set(qs.map((q) => `${q.fighter}|${q.prop}`));
+    const byKey = new Map<string, PropArchiveRecord[]>();
+    for (const row of all) {
+      const k = `${normalizeName(row.fighter)}|${String(normalizePropType(row.propType)).toLowerCase()}`;
+      if (!want.has(k)) continue;
+      const list = byKey.get(k);
+      if (list) list.push(row); else byKey.set(k, [row]);
+    }
+    // Unlike updateResult, a result already on its rows is no change: on most
+    // page loads every one is, and the 9 MB write each fighter forced was waste.
+    let changed = 0;
+    for (const q of qs) if (this.applyResult(byKey.get(`${q.fighter}|${q.prop}`) || [], q).diff) changed++;
+    return changed;
+  }
+
+  // PASS 1112: a page load archives each card fighter's past fights as that
+  // fighter's stats arrive (archivePerformanceForRosterFighter: results, then
+  // rows). Each fighter read the whole archive twice, so a 28-fighter card
+  // read the 12 MB value 56 times on every start. Fighters whose stats land
+  // within ARCHIVE_BATCH_MS now share one read and at most one save. The steps
+  // run in the same order on one copy, which is what reading again between
+  // them would see (the same reasoning as updateResults above).
+  private static readonly ARCHIVE_BATCH_MS = 400;
+  private static _fighterBatch: Array<{ updates: ArchiveResultUpdate[]; records: PropArchiveRecord[] }> = [];
+  private static _fighterFlush: Promise<void> | null = null;
+  static archiveFighter(updates: ArchiveResultUpdate[], records: PropArchiveRecord[]): Promise<void> {
+    this._fighterBatch.push({ updates, records });
+    if (!this._fighterFlush) {
+      this._fighterFlush = new Promise<void>((resolve) => setTimeout(resolve, this.ARCHIVE_BATCH_MS)).then(() => {
+        const batch = this._fighterBatch.splice(0);
+        this._fighterFlush = null; // a fighter arriving from here on starts the next batch
+        return this.runExclusive(async () => {
+          let rows = await this.getAllRecords();
+          let dirty = false;
+          for (const item of batch) {
+            const qs = this.resultQueries(item.updates);
+            if (qs.length && this.applyResultQueries(rows, qs)) dirty = true;
+            if (!item.records.length) continue;
+            const next = this.mergeProps(rows, item.records);
+            if (next) { rows = next; dirty = true; }
+          }
+          if (dirty) await this.setAllRecords(rows);
+        });
+      });
+    }
+    return this._fighterFlush;
   }
 
   private static resultQuery(
