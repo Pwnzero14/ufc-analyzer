@@ -2761,6 +2761,25 @@ async function applyLedgerFixes(): Promise<void> {
   await setStorageRecord({ ...(changed ? { parlay_placed_v1: book } : {}), [LEDGER_FIXES_KEY]: [...done] });
 }
 
+// 1110: removes slips with no legs (stubs a phone change to an already-removed
+// slip used to leave behind, e.g. {id, sameFight: []}); they crashed My Bets.
+async function dropLeglessSlips(): Promise<void> {
+  const rec = await getStorageRecord(['parlay_placed_v1']);
+  const book = rec['parlay_placed_v1'];
+  if (!book || typeof book !== 'object' || Array.isArray(book)) return;
+  const next: Record<string, unknown[]> = {};
+  let dropped = 0;
+  for (const [ev, list] of Object.entries(book as Record<string, unknown>)) {
+    if (!Array.isArray(list)) { next[ev] = list as unknown[]; continue; }
+    const keep = list.filter(p => p && typeof p === 'object' && Array.isArray((p as { legs?: unknown }).legs));
+    dropped += list.length - keep.length;
+    if (keep.length) next[ev] = keep;
+  }
+  if (!dropped) return;
+  await setStorageRecord({ parlay_placed_v1: next });
+  console.log(`[UFC] removed ${dropped} empty slip record(s) from the Parlay Ledger`);
+}
+
 async function runStartupMigrationIfNeeded(): Promise<void> {
   const record = await getStorageRecord([STARTUP_MIGRATION_KEY]);
   const applied = String(record[STARTUP_MIGRATION_KEY] || '');
@@ -2844,6 +2863,7 @@ async function autoBackupOnStartup(): Promise<void> {
   try {
     await runStartupMigrationIfNeeded();
     await applyLedgerFixes().catch(e => console.warn('[UFC] ledger fixes:', e));
+    await dropLeglessSlips().catch(e => console.warn('[UFC] empty slips:', e));
 
     const lines = await StorageService.getLines();
     const normalizePersistedPlatform = async (platform: 'pick6' | 'underdog' | 'prizepicks' | 'draftkings_sportsbook') => {

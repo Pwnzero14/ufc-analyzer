@@ -106,7 +106,10 @@ export function applyPhoneOps(all: unknown, ops: PhoneOp[]): Record<string, unkn
       const i = list.findIndex((x) => x && String(x.id) === op.id);
       if (op.del) { if (i >= 0) list.splice(i, 1); }
       else if (i >= 0) { const n = { ...list[i], ...op.set }; for (const f of op.unset || []) delete n[f]; list[i] = n; }
-      else list.unshift({ ...op.set, id: op.set && op.set.id != null ? op.set.id : op.id });
+      // 1110: a change to a slip the laptop no longer has (removed since the
+      // phone's copy) carries `unset`; only a whole new slip (no `unset`) is added.
+      // Adding the change alone left {id, sameFight} stubs that crashed My Bets.
+      else if (!op.unset) list.unshift({ ...op.set, id: op.set && op.set.id != null ? op.set.id : op.id });
       if (list.length) out[op.ev] = list; else delete out[op.ev];
     } else {
       const obj: Record<string, Record<string, unknown>> = c && typeof c === 'object' && !Array.isArray(c) ? { ...(c as Record<string, Record<string, unknown>>) } : {};

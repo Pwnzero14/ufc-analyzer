@@ -31949,7 +31949,7 @@ async function renderArchivePanel(container: HTMLElement): Promise<void> {
     const sourceEvents = new Map<PlacedParlay, string>();
     const groups = new Map<string, { evKey: string; list: PlacedParlay[] }>();
     for (const [source, list] of Object.entries(all)) for (const p of Array.isArray(list) ? list : []) {
-      if (!p) continue;
+      if (!p || !Array.isArray(p.legs)) continue; // 1110: skip leftover stubs with no legs
       const key = displayedLedgerKey(source, p.placedAt);
       const group = groups.get(key) ?? { evKey: key, list: [] };
       group.list.push(p);
