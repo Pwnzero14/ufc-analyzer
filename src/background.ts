@@ -18,7 +18,7 @@ import { PHONE_ALERTS_KEY, PHONE_ALERT_PREFS_KEY, phoneAlertsState, pendingLegs,
 import type { FnAlertMark } from './services/phone-alerts.js';
 import type { FightNightState } from './services/fight-night.js';
 import { ROUNDS_OVERRIDE_KEY, isTitleRow, applyRoundsOverrides, type RoundsBy, type RoundsOverrides } from './services/rounds-override.js';
-import { BD_LINKS_KEY, BD_STATUS_KEY, BD_NOTES_KEY, BD_NOTES_FILE, BD_DOWNLOAD_DIR, bdCardOf, bdPending, bdAskedAgain, bdParagraphs, bdTranscriptFile, bdWatchUrl, isBdNotes, bdNotesProblems, bdMergeNotes, bdSourceLinks } from './services/breakdowns.js';
+import { BD_LINKS_KEY, BD_STATUS_KEY, BD_NOTES_KEY, BD_NOTES_FILE, BD_DOWNLOAD_DIR, bdCardOf, bdPending, bdAskedAgain, bdParagraphs, bdTranscriptFile, bdWatchUrl, isBdNotes, bdNotesProblems, bdMergeNotes, bdSourceLinks, bdCarryOver } from './services/breakdowns.js';
 import type { BdLink, BdStatus, BdStatuses, BdCard, BdMeta, BdNotes, BdLeanStore } from './services/breakdowns.js';
 import { BD_LEANS_KEY, bdLeansWithLines, bdLockLeans, bdGradeLeans, bdGradeNeed, SC_LEANS_KEY, scoutLeansWithLines } from './services/breakdowns.js';
 import { TAPE_KEY, TAPE_URL, TAPE_REFRESH_MS, parseTapeIndex, isTapeCard } from './services/tape-index.js';
@@ -7192,6 +7192,20 @@ async function bdCapture(cardKey: string, link: BdLink, card: BdCard | null): Pr
   }
 }
 
+/** 1091: the main event changed mid-week, so the card's key did: carry its breakdowns over. */
+async function bdCarryPass(): Promise<void> {
+  const raw = await chrome.storage.local.get([BD_LINKS_KEY, BD_NOTES_KEY, 'upcoming_ufc_card']);
+  const card = bdCardOf(raw.upcoming_ufc_card);
+  const moved = bdCarryOver(card, raw[BD_LINKS_KEY], raw[BD_NOTES_KEY], Date.now());
+  if (!card || !moved) return;
+  await chrome.storage.local.set({ ...(moved.links ? { [BD_LINKS_KEY]: moved.links } : {}), ...(moved.notes ? { [BD_NOTES_KEY]: moved.notes } : {}) });
+  // The roster file the notes skill checks against follows the new main event.
+  await bdSaveFile(`${BD_DOWNLOAD_DIR}/card.json`, JSON.stringify({ ...card, savedAt: new Date().toISOString() }, null, 1), 'application/json').catch(() => {});
+  console.log(`[Breakdowns] main event changed: carried ${moved.from} over to ${card.key}${moved.notes ? ' (links and notes)' : ' (links)'}`);
+  notifyAnalyzerTabs({ type: 'BREAKDOWNS' });
+  bdPhoneSoon();
+}
+
 /** Reads breakdowns/notes.json (Claude writes it) into BD_NOTES_KEY when it's new. */
 async function bdImportNotes(): Promise<boolean> {
   let doc: unknown;
@@ -7217,6 +7231,7 @@ async function runBreakdowns(why: string): Promise<void> {
   _bdBusy = true;
   try {
     await bdImportNotes();
+    await bdCarryPass(); // 1091
     const raw = await chrome.storage.local.get([BD_LINKS_KEY, BD_STATUS_KEY, 'upcoming_ufc_card']);
     const card = bdCardOf(raw.upcoming_ufc_card);
     const due = bdPending(raw[BD_LINKS_KEY], raw[BD_STATUS_KEY], Date.now());
