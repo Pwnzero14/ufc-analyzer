@@ -53416,7 +53416,11 @@ async function cardWeekAutoResolve(fin: CardWeekCard, next: CardWeekCard | null,
   let graded = 0, voided = 0, blank = 0;
   for (const x of stuck) {
     if (seen.has(x.id)) continue;
-    if (x.kind === 'name' && Number.isFinite(Number(x.value)) && (cardWeekOnRoster(fin, x.fighter) || cardWeekOnRoster(fin, x.ufcName || ''))) {
+    // The suggestion only stands when the line's own name matches the UFCStats
+    // fighter by the board's identity rule (same surname, same first initial) and
+    // that fighter is on this card: a surname-only lookalike is left alone.
+    const same = namesMatch(normalizeName(x.fighter) || '', normalizeName(x.ufcName || '') || '');
+    if (x.kind === 'name' && Number.isFinite(Number(x.value)) && same && cardWeekOnRoster(fin, x.fighter)) {
       items.push({ id: x.id, action: 'grade', value: Number(x.value) }); seen.add(x.id); graded++;
     } else if (x.kind === 'off_card' && !cardWeekOnRoster(fin, x.fighter)) {
       items.push({ id: x.id, action: 'void' }); seen.add(x.id); voided++;
@@ -53558,8 +53562,11 @@ async function cardWeekStepRun(id: CardWeekStep, fin: CardWeekCard, next: CardWe
       // A fighter who did fight is still blank: walk this card's fight pages again
       // (fresh, not only the most recent card), then sort out what that leaves.
       setNote('Re-reading this card\u2019s fight pages on UFCStats\u2026');
-      await runtimeSendMessage({ type: 'GRADE_ARCHIVE', forceEventName: fin.event }).catch(() => null);
-      const again = await cardWeekAutoResolve(fin, next, Date.now() > fin.ts + CW_NO_RESULT_VOID_MS);
+      const reread = await runtimeSendMessage<{ ok?: boolean; busy?: true; errors?: string[] }>({ type: 'GRADE_ARCHIVE', forceEventName: fin.event }).catch(() => null);
+      // Only a clean re-read may void lines as having no result: if UFCStats didn't
+      // load, those results may well exist, so the step keeps waiting instead.
+      const clean = !!reread?.ok && !reread.busy && !(reread.errors && reread.errors.length);
+      const again = await cardWeekAutoResolve(fin, next, clean && Date.now() > fin.ts + CW_NO_RESULT_VOID_MS);
       auto = { left: again.left, graded: auto.graded + again.graded, voided: auto.voided + again.voided, blank: again.blank };
     }
     if (auto.graded || auto.voided) { _confidenceMemoryCache = null; _fighterArchiveStats = null; _fighterClvDrift = null; }
