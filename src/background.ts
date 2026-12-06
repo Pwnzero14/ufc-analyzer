@@ -537,7 +537,12 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
         void pushFightNight(); // 579: a hand settle reaches the phone's tracker too
         sendResponse({ ok: true, ...result });
       })
-      .catch(e => sendResponse({ ok: false, error: String(e) }));
+      .catch(e => {
+        // 1114: keep the cause where the phone snapshot can show it.
+        const error = String((e as Error)?.message || e);
+        void chrome.storage.local.set({ settle_last_error_v1: { at: Date.now(), error, stack: String((e as Error)?.stack || '').slice(0, 1500) } }).catch(() => {});
+        sendResponse({ ok: false, error });
+      });
     return true;
   } else if (request.type === 'GRADE_LIVE') {
     // 658: ⚡ GRADE NOW in the Fight night window: UFCStats now, not at the next tick.

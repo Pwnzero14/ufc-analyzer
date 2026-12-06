@@ -53551,16 +53551,24 @@ async function cardWeekStepRun(id: CardWeekStep, fin: CardWeekCard, next: CardWe
     return { ok: true, note: `Saved ${n} keys to Downloads${cap}${await cardWeekTidy()}` };
   }
   if (id === 'settle') {
-    type SettleRes = { ok: boolean; settled: number; errors: string[]; stuck?: number; busy?: true };
+    type SettleRes = { ok: boolean; settled: number; errors: string[]; stuck?: number; busy?: true; error?: string };
     let res: SettleRes | null = null;
     // Opening the Archive starts its own settle; this one waits for that to finish.
+    // 1114: no answer at all (the background restarted mid-message) is asked again
+    // too, instead of ending the run; the next ask finds the settle busy or done.
+    let silent = 0;
     for (let i = 0; i < 60; i++) {
       res = await runtimeSendMessage<SettleRes>({ type: 'GRADE_ARCHIVE' });
+      if (res === null && ++silent <= 4) { setNote('No answer from the background yet. Asking again…'); await new Promise<void>(r => setTimeout(r, 15000)); continue; }
       if (!res?.busy) break;
       setNote('Another settle is running. Waiting for it…');
       await new Promise<void>(r => setTimeout(r, 5000));
     }
-    if (!res?.ok || res.busy) return { ok: false, note: 'Settle did not finish', msg: 'The settle could not finish. Check that ufcstats.com loads, then run Card week again.' };
+    if (!res?.ok || res.busy) {
+      // 1114: say why, so the card week window (and the phone) shows the cause.
+      const why = res === null ? 'the background did not answer' : res.busy ? 'another settle was still running after 5 minutes' : (res.error || 'no reason given');
+      return { ok: false, note: 'Settle did not finish', msg: `The settle could not finish (${why}). Check that ufcstats.com loads, then run Card week again.` };
+    }
     _confidenceMemoryCache = null; _fighterArchiveStats = null; _fighterClvDrift = null;
     // 1111: rows the settle couldn't grade are sorted out here, not handed to him.
     let auto = await cardWeekAutoResolve(fin, next, false);
