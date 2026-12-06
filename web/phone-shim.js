@@ -317,6 +317,7 @@
     const changed = [...keys];
     // This phone's own changes the laptop hasn't got yet, laid back over the keys that came in.
     overlayEntries(lastBox, changed);
+    for (const k of changed) if (BET_KEYS.includes(k) || SETTING_KEYS.includes(k)) { verOf[k] = ++verSeq; tagKey(k); }
     const held = manifest;
     manifest = m;
     const news = changed.filter((k) => !(BET_KEYS.includes(k) || SETTING_KEYS.includes(k)) || rebase(k));
@@ -1656,7 +1657,35 @@
   const MSG_TYPES = ['RESOLVE_STUCK', 'RUN_CARD_WEEK', 'RELOAD_EXTENSION', 'SET_ROUND_SPREAD', 'GRADE_LIVE', 'RUN_PREDICTIONS', 'REPAIR_CACHE'];
   const PENDING_LS = 'ufc_phone_bets_pending';
   const betBase = Object.create(null);
-  const snapBets = () => { for (const k of [...BET_KEYS, ...SETTING_KEYS]) betBase[k] = JSON.stringify(store[k] ?? null); };
+  const snapBets = () => { for (const k of [...BET_KEYS, ...SETTING_KEYS]) { betBase[k] = JSON.stringify(store[k] ?? null); tagKey(k); } };
+  // 1114: which version of a ledger each record came from. The store hands the page its
+  // own objects, and a packet replaces a key with new ones, so a record object the page
+  // writes back can be traced to the copy it was read from. verOf[k] goes up each time a
+  // packet changes k; a page write keeps the version (it was built on the current copy).
+  const verOf = Object.create(null);
+  let verSeq = 0;
+  const tagOf = new WeakMap();
+  function eachItem(v, fn) {
+    if (!v || typeof v !== 'object') return;
+    for (const c of Object.values(v)) {
+      if (!c || typeof c !== 'object') continue;
+      for (const x of Array.isArray(c) ? c : Object.values(c)) if (x && typeof x === 'object') fn(x);
+    }
+  }
+  function tagKey(k) {
+    const v = store[k];
+    if (!v || typeof v !== 'object') return;
+    const ver = verOf[k] || 0;
+    tagOf.set(v, ver);
+    if (BET_KEYS.includes(k)) eachItem(v, (x) => tagOf.set(x, ver));
+  }
+  // A write that still holds a record from before the laptop's last change to the key.
+  function holdsOlder(k, v) {
+    const cur = verOf[k] || 0;
+    let old = false;
+    eachItem(v, (x) => { const t = tagOf.get(x); if (t !== undefined && t < cur) old = true; });
+    return old;
+  }
   const itemsOf = (c) => {
     const m = new Map();
     if (Array.isArray(c)) { for (const x of c) if (x && x.id != null) m.set(String(x.id), x); }
@@ -1724,12 +1753,14 @@
     overlayEntries(box, null);
     snapBets();
   }
-  // 1114: a packet changed a ledger or setting under the page. The page may still hold
-  // a copy from before it (the store hands out its own objects, and a window can sit
-  // open across a packet), and writing that copy back would look like the phone undoing
-  // the laptop's grade or deleting the slip it just logged. So for 10 minutes a write is
-  // compared with each recent version too, and only what differs from all of them is
-  // sent: the edit itself, never the older copy's leftovers.
+  // 1114: a packet changed a ledger or setting under the page. Most writes are built on
+  // what the page just read, and go as they are: a deletion, or a change back to what a
+  // field held before, is the edit. But the page may still hold a copy from before the
+  // packet (the Best Picks placed list, the breakdown links), and writing that back would
+  // look like the phone undoing the laptop's grade or deleting the slip it just logged.
+  // A write that holds a record from an older copy (holdsOlder) is compared with each
+  // version of the last 10 minutes too, and only what differs from all of them is sent
+  // and kept here: the edit itself, never the older copy's leftovers.
   const OLD_BASE_MS = 10 * 60000;
   const oldBases = Object.create(null);
   const recentBases = (k) => (oldBases[k] = (oldBases[k] || []).filter((b) => Date.now() - b.at < OLD_BASE_MS));
@@ -1785,19 +1816,29 @@
     savePending([...pendingBets(), { oid, key, ops }]);
     void flushBets();
   }
+  // Returns false for a stale echo, which isn't stored either.
   function queueWhole(k, v) {
     const now = JSON.stringify(v ?? null);
-    if (now === betBase[k]) return;
+    if (now === betBase[k]) return true;
+    // 1114: the object of a copy from before the laptop's last change, written back unchanged.
+    const t = v && typeof v === 'object' ? tagOf.get(v) : undefined;
+    if (t !== undefined && t < (verOf[k] || 0) && recentBases(k).some((b) => b.json === now)) return false;
     betBase[k] = now;
-    // 1114: a copy from before the laptop's last change, written back unchanged.
-    if (recentBases(k).some((b) => b.json === now)) return;
     queueEntry(k, [{ whole: true, value: v ?? null }]);
+    return true;
   }
+  // Returns what to store: what the page wrote, or for a write built on an older copy,
+  // the current copy with only the edit laid on it.
   function queueBets(k, v) {
     let ops = diffBets(JSON.parse(betBase[k] ?? 'null'), v);
-    for (const b of recentBases(k)) { if (!ops.length) break; ops = commonOps(ops, diffBets(JSON.parse(b.json ?? 'null'), v)); }
-    betBase[k] = JSON.stringify(v ?? null);
+    let keep = v;
+    if (ops.length && holdsOlder(k, v)) {
+      for (const b of recentBases(k)) { if (!ops.length) break; ops = commonOps(ops, diffBets(JSON.parse(b.json ?? 'null'), v)); }
+      keep = applyBets(store[k], ops);
+    }
+    betBase[k] = JSON.stringify(keep ?? null);
     if (ops.length) queueEntry(k, ops);
+    return keep;
   }
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && pendingBets().length) void flushBets(); });
 
@@ -1824,9 +1865,10 @@
       return wrap(async () => {
         await ready;
         for (const [k, v] of Object.entries(items || {})) {
-          if (manifest && BET_KEYS.includes(k)) queueBets(k, v);
-          else if (manifest && SETTING_KEYS.includes(k)) queueWhole(k, v);
+          if (manifest && BET_KEYS.includes(k)) { store[k] = clone(queueBets(k, v)); tagKey(k); continue; }
+          if (manifest && SETTING_KEYS.includes(k) && !queueWhole(k, v)) continue;
           store[k] = clone(v);
+          if (SETTING_KEYS.includes(k)) tagKey(k);
         }
       }, cb);
     },

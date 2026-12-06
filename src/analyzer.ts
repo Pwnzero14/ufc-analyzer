@@ -50463,6 +50463,9 @@ function phoneDataChanged(keys: string[]): void {
     void refreshFightNight();
     if (isArchiveView() || currentView === 'calibration') phoneRedrawView();
   }
+  // The Best Picks placed list lives in memory and is written back whole for the card
+  // (persistBestPicksPlaced): take in a bet the laptop added before the next write.
+  if (keys.includes(STORAGE_BEST_PICKS_PLACED_KEY)) void refreshBestPicksPlaced();
   if (!keys.some((k) => !settledKeys.includes(k) && !PHONE_QUIET_KEY.test(k))) return;
   if (isArchiveView() || currentView === 'calibration') { _phoneBoardStale = true; return; }
   requestDataReload();
