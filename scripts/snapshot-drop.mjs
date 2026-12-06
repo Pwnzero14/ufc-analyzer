@@ -28,7 +28,8 @@ import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { gunzipSync } from 'node:zlib';
+import { gunzipSync, gzipSync } from 'node:zlib';
+import { readSnapshot, syncSig, syncedAt } from './snapshot-read.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const DIR = process.env.UFC_SNAP_DIR || path.join(ROOT, 'snapshots');
@@ -55,7 +56,7 @@ const get = async (p) => {
 };
 
 try {
-  const m = await (await get('/api/manifest')).json();
+  let m = await (await get('/api/manifest')).json();
   let prev = null;
   try { prev = JSON.parse(fs.readFileSync(path.join(DIR, 'meta.json'), 'utf8')); } catch { /* first drop */ }
   // 787: the newest line archive copy, if the phone site has one (older Workers answer 404).
@@ -65,15 +66,23 @@ try {
     if (r.ok) arch = ((await r.json()).copies || [])[0] || null;
   } catch { /* keep the last drop's copy */ }
   const archSame = !arch || (prev && prev.arch && prev.arch.id === arch.id);
-  const pushedBefore = prev && prev.id === m.id && prev.pushed === true && archSame;
-  if (pushedBefore && !process.argv.includes('--force')) out(`Snapshot unchanged (synced ${m.exportedAt}).`, 0);
+  // 1114: a change packet on the same base is new data too.
+  let sig = syncSig(m);
+  const pushedBefore = prev && (prev.sig || prev.id) === sig && prev.pushed === true && archSame;
+  if (pushedBefore && !process.argv.includes('--force')) out(`Snapshot unchanged (synced ${syncedAt(m)}).`, 0);
 
-  const parts = [];
-  for (let i = 0; i < m.parts; i++) parts.push(Buffer.from(await (await get(`/api/part?id=${encodeURIComponent(m.id)}&i=${i}`)).arrayBuffer()));
-  const gz = Buffer.concat(parts);
-  const text = gunzipSync(gz).toString('utf8');
-  const payload = JSON.parse(text);
-  if (!payload || !payload.storage) throw new Error('the snapshot has no storage');
+  // The base with the laptop's change packets laid over it (the same file as ⋯ More > Backup).
+  // A new base can replace the chain between reading the manifest and its packets
+  // (the old chain's big packets are deleted then): read the newer one, once.
+  let snap;
+  try { snap = await readSnapshot(get, m); } catch {
+    m = await (await get('/api/manifest')).json();
+    sig = syncSig(m);
+    snap = await readSnapshot(get, m);
+  }
+  const { payload, baseGz, packets } = snap;
+  const text = packets ? JSON.stringify(payload) : gunzipSync(baseGz).toString('utf8');
+  const gz = packets ? gzipSync(text) : baseGz;
   // Never let the sync address or key leave this laptop in a backup.
   const host = (() => { try { return new URL(base).host; } catch { return base; } })();
   if (text.includes(key) || (host && text.includes(host))) out('Snapshot REFUSED: the sync key or phone-site address appears inside it. Nothing was pushed.', 4);
@@ -105,7 +114,8 @@ try {
   const meta = {
     v: 1,
     id: m.id,
-    exportedAt: m.exportedAt || null,
+    sig,
+    exportedAt: syncedAt(m) || null,
     writtenAt: new Date().toISOString(),
     keys: Object.keys(payload.storage).length,
     bytes: Buffer.byteLength(text),

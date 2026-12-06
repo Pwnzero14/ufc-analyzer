@@ -118,7 +118,7 @@ if (phoneReady && !noPhone) console.log('      Phone: close and reopen the home-
 // sync at all for a while after the update means the extension isn't running.
 const syncCfg = (() => { try { return JSON.parse(fs.readFileSync(path.join(ROOT, 'cloud-sync.local.json'), 'utf8')); } catch { return null; } })();
 if (!noCheck && syncCfg && syncCfg.url && syncCfg.key) {
-  const { gunzipSync } = await import('node:zlib');
+  const { readSnapshot, syncSig, syncedAt } = await import('./snapshot-read.mjs');
   const base = String(syncCfg.url).replace(/\/+$/, '');
   const get = async (p) => {
     const r = await fetch(base + p, { headers: { 'X-Sync-Key': syncCfg.key }, cache: 'no-store' });
@@ -146,18 +146,17 @@ if (!noCheck && syncCfg && syncCfg.url && syncCfg.key) {
   let seen = '';
   let result = 'timeout';
   let lastSync = 0;
+  const bases = new Map(); // 1114: a base fetched once, change packets laid over it
   console.log('\nChecking that the extension reloads on the new code (up to 7 minutes; --no-check skips this)...');
   while (Date.now() - t0 < WAIT_MS) {
     await new Promise((res) => setTimeout(res, 20_000));
     while (ASK_AT.length && Date.now() - t0 >= ASK_AT[0]) { ASK_AT.shift(); await askPush(); }
     try {
       const m = await (await get('/api/manifest')).json();
-      lastSync = Date.parse(m.exportedAt) || 0;
-      if (!m.id || m.id === seen || lastSync < t0) continue;
-      seen = m.id;
-      const parts = [];
-      for (let i = 0; i < m.parts; i++) parts.push(Buffer.from(await (await get(`/api/part?id=${m.id}&i=${i}`)).arrayBuffer()));
-      const loaded = JSON.parse(gunzipSync(Buffer.concat(parts)).toString('utf8'))?.storage?.ext_loaded_update_stamp;
+      lastSync = Date.parse(syncedAt(m)) || 0;
+      if (!m.id || syncSig(m) === seen || lastSync < t0) continue;
+      seen = syncSig(m);
+      const loaded = (await readSnapshot(get, m, bases)).payload.storage.ext_loaded_update_stamp;
       if (String(loaded || '').trim() === stampText) { result = 'ok'; break; }
     } catch (e) {
       result = `error: ${e instanceof Error ? e.message : String(e)}`;

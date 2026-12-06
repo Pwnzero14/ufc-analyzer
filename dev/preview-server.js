@@ -162,7 +162,8 @@ http.createServer((req, res) => {
     });
     return;
   }
-  if (url === '/api/live' || url === '/api/outbox') {
+  // 1114: /api/active is the open phone's "I'm here" ping (the laptop then sends changes faster).
+  if (url === '/api/live' || url === '/api/outbox' || url === '/api/active') {
     res.writeHead(200, { 'Content-Type': 'application/json' });
     res.end(url === '/api/outbox' && req.method === 'GET' ? '[]' : '{}');
     return;
