@@ -49963,7 +49963,7 @@ async function archivePerformanceForRosterFighter(
     }
   }
 
-  // PASS 1111: shared with the other fighters whose stats land at the same time
+  // PASS 1112: shared with the other fighters whose stats land at the same time
   // (one read of the archive and at most one save, not two reads per fighter).
   if (updates.length || records.length) await PropArchiveService.archiveFighter(updates, records);
 }
@@ -61027,15 +61027,19 @@ if (savedPrefs?.theme) {
 // are on screen. Every fight on the card used to animate all the time, which the browser paid
 // for on each frame of a scroll. A fight gets .fc-live while it is in or near the viewport; the
 // CSS holds the loops still without it.
-// PASS 1111: an IntersectionObserver reports which fights are near the screen, so nothing
+// PASS 1112: an IntersectionObserver reports which fights are near the screen, so nothing
 // measures every fight after each scroll or on a 1.5 s timer. Rows the board adds are picked
-// up when the page changes. Browsers without one keep the old timed check.
+// up when the page changes, and a row whose class list is rewritten (the board does that to
+// the top fights a few seconds after it loads) gets .fc-live back before the next frame, where
+// the timer took up to 1.5 s. Browsers without one keep the old timed check.
 (() => {
   if (typeof document === 'undefined' || typeof window === 'undefined') return;
   const SEL = '.fight-pair, .lean-triage > .lean-view-row';
   if (typeof IntersectionObserver === 'function' && typeof MutationObserver === 'function') {
+    const near = new WeakMap<Element, boolean>(); // last answer for each row
     const io = new IntersectionObserver((entries) => {
       for (const e of entries) {
+        near.set(e.target, e.isIntersecting);
         const p = e.target as HTMLElement;
         if (p.classList.contains('fc-live') !== e.isIntersecting) p.classList.toggle('fc-live', e.isIntersecting);
       }
@@ -61048,7 +61052,15 @@ if (savedPrefs?.theme) {
       document.querySelectorAll(SEL).forEach((p) => { if (!watched.has(p)) { watched.add(p); io.observe(p); } });
     };
     const start = (): void => {
-      new MutationObserver(() => { if (!wait) wait = window.setTimeout(adopt, 120); }).observe(document.body, { childList: true, subtree: true });
+      new MutationObserver((recs) => {
+        let added = false;
+        for (const r of recs) {
+          if (r.type === 'childList') { added = true; continue; }
+          const on = near.get(r.target as Element);
+          if (on != null && (r.target as Element).classList.contains('fc-live') !== on) (r.target as Element).classList.toggle('fc-live', on);
+        }
+        if (added && !wait) wait = window.setTimeout(adopt, 120);
+      }).observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['class'] });
       adopt();
     };
     if (document.body) start(); else document.addEventListener('DOMContentLoaded', start, { once: true });
@@ -61071,35 +61083,64 @@ if (savedPrefs?.theme) {
   kick();
 })();
 
-// PASS 1111: glow you can't see sleeps. With a fight open, about 100 looping glow animations
+// PASS 1112: glow you can't see sleeps. With a fight open, about 100 looping glow animations
 // kept running below the screen: the page stayed ~90% busy with nothing moving on screen (17%
 // with those paused), so clicks and scrolling lagged. Each looping CSS animation in the board
 // area now pauses while its element is more than 120px off screen. When it comes back it gets
 // its original start time, so it is exactly where it would have been had it never stopped.
 // Nothing on screen changes, and 745's .fc-live still decides which fights loop at all.
 // Left alone: elements with no box of their own (they never report being on screen) and any
-// element a CSS animation-play-state rule controls (the hover shimmers), because pausing from
-// script would stop those rules from working on it.
+// loop a CSS animation-play-state rule controls (the 410 hover shimmers, parked at rest and run
+// on the hovered row), on the element or on its ::before/::after, because pausing from script
+// would stop those rules from working on it: a shimmer slept while its row was hovered would
+// then run at rest.
 (() => {
   if (typeof document === 'undefined' || typeof window === 'undefined') return;
   if (typeof IntersectionObserver !== 'function' || typeof MutationObserver !== 'function'
     || typeof Element.prototype.getAnimations !== 'function' || typeof CSSAnimation === 'undefined') return;
   const asleep = new Map<Animation, number>(); // paused here -> its start time
   let loopsOf = new Map<Element, Animation[]>();
-  let cssPlayState: string | null = null; // selectors of rules that pause animations (animation-play-state: paused)
-  const playStateRules = (): string => {
-    if (cssPlayState != null) return cssPlayState;
-    const sels: string[] = [];
+  // Selectors of the rules that park loops (animation-play-state: paused), by what they style:
+  // '' the element itself, '::before' / '::after' its pseudo-element (pseudo part dropped, so the
+  // element can be matched). A loop on any other pseudo-element is never touched.
+  let parked: Record<string, string> | null = null;
+  let parkedSheets = -1; // read again if a style sheet is added
+  const splitSelectors = (s: string): string[] => {
+    const out: string[] = [];
+    let depth = 0, from = 0, quote = '';
+    for (let i = 0; i < s.length; i++) {
+      const c = s[i];
+      if (c === '\\') { i++; continue; }
+      if (quote) { if (c === quote) quote = ''; continue; }
+      if (c === '"' || c === '\'') quote = c;
+      else if (c === '(' || c === '[') depth++;
+      else if (c === ')' || c === ']') depth--;
+      else if (c === ',' && depth === 0) { out.push(s.slice(from, i).trim()); from = i + 1; }
+    }
+    out.push(s.slice(from).trim());
+    return out.filter(Boolean);
+  };
+  const parkedRules = (): Record<string, string> => {
+    if (parked && parkedSheets === document.styleSheets.length) return parked;
+    parkedSheets = document.styleSheets.length;
+    const by: Record<string, string[]> = { '': [], '::before': [], '::after': [] };
+    const probe = document.createDocumentFragment();
+    const add = (sel: string): void => {
+      const m = /::?(before|after)\s*$/i.exec(sel);
+      if (!m && sel.includes('::')) return; // another pseudo-element: its loops are skipped anyway
+      const base = m ? (sel.slice(0, m.index).trim() || '*') : sel;
+      try { probe.querySelector(base); by[m ? `::${m[1].toLowerCase()}` : ''].push(base); } catch { /* not a selector this browser reads */ }
+    };
     const walk = (rules: CSSRuleList): void => {
       for (const r of Array.from(rules)) {
-        if (r instanceof CSSStyleRule) { if (/paused/.test(r.style.getPropertyValue('animation-play-state'))) sels.push(r.selectorText); }
-        else if ('cssRules' in r && (r as CSSGroupingRule).cssRules) walk((r as CSSGroupingRule).cssRules);
+        if (r instanceof CSSStyleRule && /paused/.test(r.style.getPropertyValue('animation-play-state'))) splitSelectors(r.selectorText).forEach(add);
+        if (r instanceof CSSImportRule) { try { if (r.styleSheet) walk(r.styleSheet.cssRules); } catch { /* another origin's sheet */ } }
+        else if ('cssRules' in r && (r as CSSGroupingRule).cssRules?.length) walk((r as CSSGroupingRule).cssRules); // @media, @supports, nested rules
       }
     };
     for (const sheet of Array.from(document.styleSheets)) { try { walk(sheet.cssRules); } catch { /* another origin's sheet */ } }
-    const probe = document.createDocumentFragment();
-    cssPlayState = sels.filter((x) => { try { probe.querySelector(x); return true; } catch { return false; } }).join(', ');
-    return cssPlayState;
+    parked = { '': by[''].join(', '), '::before': by['::before'].join(', '), '::after': by['::after'].join(', ') };
+    return parked;
   };
   const sleep = (a: Animation): void => {
     if (a.playState !== 'running' || a.startTime == null) return;
@@ -61120,13 +61161,15 @@ if (savedPrefs?.theme) {
     wait = 0;
     const root = document.getElementById('cardContainer');
     if (!root) return;
-    const skip = playStateRules();
+    const skip = parkedRules();
     const next = new Map<Element, Animation[]>();
     for (const a of root.getAnimations({ subtree: true })) {
       if (!(a instanceof CSSAnimation) || !(a.timeline instanceof DocumentTimeline)) continue;
       if (a.effect?.getTiming().iterations !== Infinity) continue;
-      const el = (a.effect as KeyframeEffect | null)?.target;
-      if (!el || el.getClientRects().length === 0 || (skip && el.matches(skip))) continue;
+      const fx = a.effect as KeyframeEffect | null;
+      const el = fx?.target;
+      const sel = skip[fx?.pseudoElement || ''];
+      if (!el || sel == null || el.getClientRects().length === 0 || (sel && el.matches(sel))) continue;
       const list = next.get(el);
       if (list) list.push(a); else next.set(el, [a]);
     }

@@ -358,7 +358,7 @@ export class PropArchiveService {
     return changed;
   }
 
-  // PASS 1111: a page load archives each card fighter's past fights as that
+  // PASS 1112: a page load archives each card fighter's past fights as that
   // fighter's stats arrive (archivePerformanceForRosterFighter: results, then
   // rows). Each fighter read the whole archive twice, so a 28-fighter card
   // read the 12 MB value 56 times on every start. Fighters whose stats land
