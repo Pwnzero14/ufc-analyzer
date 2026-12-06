@@ -25,9 +25,12 @@ export interface OutcomeKind {
     hand?: boolean;
     /** Takes a points line beside the round (a round point spread). */
     spread?: boolean;
+    /** The direction is over/under the selected point, not yes/no. */
+    overUnder?: boolean;
     /** 751: the pick list's prompt and what a missing pick is called ("total rounds"). */
     pickHint?: string;
 }
+export declare const totalRoundsPicks: (scheduledRounds?: number) => ReadonlyArray<readonly [string, string]>;
 /** A WIN + ROUNDS pick ("u0.5", "o2.5") as its side and Total Rounds point. */
 export declare function winRoundsPick(pick: string | null | undefined): {
     under: boolean;
@@ -40,8 +43,14 @@ export declare function fightRoundMethodPick(pick: string | null | undefined): {
     round: number;
     how: 'ko' | 'sub';
 } | null;
+/** A METHOD DBL CHANCE pick ("dec:ko") as the named fighter's method and the opponent's. */
+export declare function methodDoublePick(pick: string | null | undefined): {
+    mine: 'ko' | 'sub' | 'dec';
+    theirs: 'ko' | 'sub' | 'dec';
+} | null;
 export declare const OUTCOME_KINDS: OutcomeKind[];
 export declare const outcomeKind: (stat: string) => OutcomeKind | undefined;
+export declare const outcomeSideLabel: (stat: string, dir: string) => string;
 /** The leg's label on ledger rows: "KO + RND R1 or R2", "ML", "R3 SPREAD -1.5",
  *  or the typed wording. */
 export declare function outcomeLabel(stat: string, pick: string | null | undefined, line?: number | null): string;
