@@ -1480,7 +1480,7 @@
         const i = list.findIndex((x) => x && String(x.id) === op.id);
         if (op.del) { if (i >= 0) list.splice(i, 1); }
         else if (i >= 0) { const n = { ...list[i], ...op.set }; for (const f of op.unset || []) delete n[f]; list[i] = n; }
-        else list.unshift({ ...op.set, id: op.set && op.set.id != null ? op.set.id : op.id });
+        else if (!op.unset) list.unshift({ ...op.set, id: op.set && op.set.id != null ? op.set.id : op.id }); // 1110: see applyPhoneOps
         if (list.length) out[op.ev] = list; else delete out[op.ev];
       } else {
         const obj = c && typeof c === 'object' && !Array.isArray(c) ? { ...c } : {};
