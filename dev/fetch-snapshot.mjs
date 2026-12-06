@@ -7,9 +7,10 @@
 // (line_history_archive_v1); prop_archive_v1 still holds every settled line.
 // PASS 787: the archive has its own weekly copy (GET /api/archive/manifest and
 // /api/archive/part, study key OK), carried to ufc-snapshots as line-archive.json.gz.
+// PASS 1114: the newest data is the base plus the change packets since (scripts/snapshot-read.mjs).
 import fs from 'node:fs';
 import path from 'node:path';
-import { gunzipSync } from 'node:zlib';
+import { readSnapshot, syncedAt } from '../scripts/snapshot-read.mjs';
 
 const base = String(process.env.UFC_PHONE_URL || '').replace(/\/+$/, '');
 const key = process.env.UFC_STUDY_KEY || process.env.UFC_SYNC_KEY || '';
@@ -24,16 +25,14 @@ const get = async (p) => {
 };
 try {
   const m = await (await get('/api/manifest')).json();
-  const parts = [];
-  for (let i = 0; i < m.parts; i++) parts.push(Buffer.from(await (await get(`/api/part?id=${m.id}&i=${i}`)).arrayBuffer()));
-  const payload = JSON.parse(gunzipSync(Buffer.concat(parts)).toString('utf8'));
-  if (!payload || !payload.storage) throw new Error('the snapshot has no storage');
-  const stamp = String(m.exportedAt || new Date().toISOString()).replace(/[:.]/g, '-');
+  // 1114: the base with the laptop's change packets laid over it.
+  const { payload, packets } = await readSnapshot(get, m);
+  const stamp = String(syncedAt(m) || new Date().toISOString()).replace(/[:.]/g, '-');
   fs.mkdirSync(outDir, { recursive: true });
   const file = path.join(outDir, `ufc-storage-backup-${stamp}.json`);
   fs.writeFileSync(file, JSON.stringify(payload));
-  const ageH = (Date.now() - Date.parse(m.exportedAt)) / 3.6e6;
-  console.log(`✓ ${file}\n  ${Object.keys(payload.storage).length} keys, synced ${ageH < 1 ? `${Math.round(ageH * 60)} min` : `${ageH.toFixed(1)} h`} ago`);
+  const ageH = (Date.now() - Date.parse(syncedAt(m))) / 3.6e6;
+  console.log(`✓ ${file}\n  ${Object.keys(payload.storage).length} keys, synced ${ageH < 1 ? `${Math.round(ageH * 60)} min` : `${ageH.toFixed(1)} h`} ago${packets ? ` (${packets} change packet${packets === 1 ? '' : 's'} on the last full snapshot)` : ''}`);
 } catch (e) {
   console.error(`✗ Could not fetch the snapshot: ${e instanceof Error ? e.message : String(e)}`);
   process.exit(1);
