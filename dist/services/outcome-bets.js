@@ -49,8 +49,10 @@ const ROUND_SETS = [
 // fighter wins AND the fight's length is under / over a Total Rounds point. X.5
 // rounds is X full rounds and half the next, so 0.5 is 2:30 of R1, 1.5 is 2:30 of
 // R2 (7:30 in), and so on; a decision counts as the full scheduled length.
-const WIN_ROUNDS_LINES = [0.5, 1.5, 2.5, 3.5, 4.5];
-const WIN_ROUNDS = WIN_ROUNDS_LINES.flatMap(n => [[`u${n}`, `Under ${n}`], [`o${n}`, `Over ${n}`]]);
+const TOTAL_ROUNDS_LINES = [0.5, 1.5, 2.5, 3.5, 4.5];
+const TOTAL_ROUNDS = TOTAL_ROUNDS_LINES.map(n => [String(n), String(n)]);
+export const totalRoundsPicks = (scheduledRounds) => scheduledRounds === 3 ? TOTAL_ROUNDS.slice(0, 3) : TOTAL_ROUNDS;
+const WIN_ROUNDS = TOTAL_ROUNDS_LINES.flatMap(n => [[`u${n}`, `Under ${n}`], [`o${n}`, `Over ${n}`]]);
 /** A WIN + ROUNDS pick ("u0.5", "o2.5") as its side and Total Rounds point. */
 export function winRoundsPick(pick) {
     const m = /^([uo])(\d+(?:\.5))$/i.exec(String(pick || '').trim());
@@ -76,6 +78,23 @@ export function fightRoundMethodPick(pick) {
     const m = /^([1-5]):(ko|sub)$/i.exec(String(pick || '').trim());
     return m ? { round: Number(m[1]), how: m[2].toLowerCase() } : null;
 }
+// 1099: DK's "Alternate Method of Victory Double Chance": the named fighter wins by
+// one method OR his opponent wins by another (both can be the same method). Either
+// side hitting wins; a draw or no winner loses. A pick is "dec:ko" (his method, then
+// the opponent's); DQ counts with KO/TKO, as DK words it.
+const MDC_METHODS = [['ko', 'KO', 'KO/TKO/DQ'], ['sub', 'SUB', 'submission'], ['dec', 'DEC', 'decision']];
+const METHOD_DOUBLE = MDC_METHODS.flatMap(([a, al]) => MDC_METHODS.map(([b, bl]) => [`${a}:${b}`, `${al} or opp ${bl}`]));
+/** A METHOD DBL CHANCE pick ("dec:ko") as the named fighter's method and the opponent's. */
+export function methodDoublePick(pick) {
+    const m = /^(ko|sub|dec):(ko|sub|dec)$/i.exec(String(pick || '').trim());
+    return m ? { mine: m[1].toLowerCase(), theirs: m[2].toLowerCase() } : null;
+}
+const mdcWords = (h) => (MDC_METHODS.find(x => x[0] === h) || ['', '', h])[2];
+const methodDoubleSays = (p) => {
+    const d = methodDoublePick(p);
+    return d ? `wins by ${mdcWords(d.mine)}, or his opponent wins by ${mdcWords(d.theirs)} (Alt. Method of Victory Double Chance; a draw loses)`
+        : 'wins by one method, or his opponent wins by another (Alt. Method of Victory Double Chance; a draw loses)';
+};
 const pickText = (pick) => pick.split(',').map(p => (p === 'D' ? 'by decision' : `R${p}`)).join(' or ');
 export const OUTCOME_KINDS = [
     { key: 'ml', label: 'ML', says: () => 'wins the fight (moneyline)' },
@@ -88,6 +107,12 @@ export const OUTCOME_KINDS = [
     { key: 'kornd', label: 'KO + RND', says: p => `wins by KO/TKO in ${pickText(p)}`, picks: ROUND_SETS },
     { key: 'subrnd', label: 'SUB + RND', says: p => `wins by submission in ${pickText(p)}`, picks: ROUND_SETS },
     { key: 'wrnd', label: 'WIN + RNDS', says: winRoundsSays, picks: WIN_ROUNDS, pickHint: 'total rounds' },
+    { key: 'trnd', label: 'Total Rounds', says: p => p === '…' ? 'the total time both fighters spend in the fight' : `2:30 of Round ${Math.floor(Number(p)) + 1}`,
+        picks: TOTAL_ROUNDS, pickHint: 'total rounds', fight: true, overUnder: true },
+    { key: 'mdc', label: 'METHOD DBL CHANCE', says: methodDoubleSays, picks: METHOD_DOUBLE, pickHint: 'methods' },
+    // 1105: FanDuel's "Double Chance" method: he wins by either of two methods.
+    { key: 'mdbl', label: 'METHOD DBL', says: p => { const d = methodDoublePick(p); return d ? `wins by ${mdcWords(d.mine)} or by ${mdcWords(d.theirs)} (Double Chance; a draw loses)` : 'wins by either of two methods (Double Chance; a draw loses)'; },
+        picks: [['ko:sub', 'KO or SUB'], ['ko:dec', 'KO or DEC'], ['sub:dec', 'SUB or DEC']], pickHint: 'methods' },
     { key: 'g60', label: 'GONE IN 60', says: () => 'wins in the first 60 seconds' },
     // 754: the fight-level Gone in 60 Seconds ("Either Fighter to Win in the First 60 Seconds").
     { key: 'fg60', label: 'FIGHT GONE IN 60', says: () => 'either fighter wins in the first 60 seconds', fight: true },
@@ -109,6 +134,10 @@ export const OUTCOME_KINDS = [
     { key: 'hand', label: 'OTHER', says: () => 'type the bet as the book words it; you grade it ✓/✗ in the ledger', hand: true },
 ];
 export const outcomeKind = (stat) => OUTCOME_KINDS.find(k => k.key === stat);
+export const outcomeSideLabel = (stat, dir) => {
+    const under = String(dir).toUpperCase() === 'UNDER';
+    return outcomeKind(stat)?.overUnder ? (under ? 'UNDER' : 'OVER') : (under ? 'NO' : 'YES');
+};
 /** The leg's label on ledger rows: "KO + RND R1 or R2", "ML", "R3 SPREAD -1.5",
  *  or the typed wording. */
 export function outcomeLabel(stat, pick, line) {
@@ -263,6 +292,25 @@ export function gradeOutcome(stat, pick, dir, get, manual, line, opts) {
     const mth = get('MTH');
     if (mth === MTH.NC)
         return { outcome: 'pending', actual: null };
+    if (stat === 'trnd') {
+        const point = Number(pick);
+        const time = get('FightTime');
+        if (mth == null || !TOTAL_ROUNDS_LINES.includes(point) || time == null || !Number.isFinite(time) || time <= 0) {
+            return { outcome: 'pending', actual: null };
+        }
+        // FightTime is archived as elapsed minutes, or seconds in legacy rows.
+        const minutes = time > 25 ? time / 60 : time;
+        if (minutes > 25)
+            return { outcome: 'pending', actual: null };
+        const delta = minutes - point * 5;
+        if (Math.abs(delta) < 0.5 / 60)
+            return {
+                outcome: 'pending', actual: null,
+                note: `ended exactly at 2:30 of R${Math.floor(point) + 1}; books differ, so grade it by hand`,
+            };
+        const hit = String(dir).toUpperCase() === 'UNDER' ? delta < 0 : delta > 0;
+        return { outcome: hit ? 'hit' : 'miss', actual: null };
+    }
     let yes = null;
     if (k.fight) {
         if (mth == null || win == null)
@@ -335,8 +383,24 @@ export function gradeOutcome(stat, pick, dir, get, manual, line, opts) {
         }
         else if (stat === 'ml')
             yes = win === 1;
+        else if (stat === 'mdc') {
+            // 1099: his method if he won, the opponent's if the opponent won (win 0).
+            const d = methodDoublePick(pick);
+            if (!d || mth == null)
+                return { outcome: 'pending', actual: null };
+            const want = win === 1 ? d.mine : d.theirs;
+            yes = want === 'ko' ? mth === MTH.KO || mth === MTH.DQ : want === 'sub' ? mth === MTH.SUB : isDec(mth);
+        }
         else if (win !== 1)
             yes = false;
+        else if (stat === 'mdbl') {
+            // 1105: he won; either picked method counts (KO/TKO includes DQ).
+            const d = methodDoublePick(pick);
+            if (!d || mth == null)
+                return { outcome: 'pending', actual: null };
+            const ok = (h) => h === 'ko' ? mth === MTH.KO || mth === MTH.DQ : h === 'sub' ? mth === MTH.SUB : isDec(mth);
+            yes = ok(d.mine) || ok(d.theirs);
+        }
         else {
             if (mth == null)
                 return { outcome: 'pending', actual: null };

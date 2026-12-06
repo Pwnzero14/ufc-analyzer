@@ -17,6 +17,7 @@ export declare class StorageService {
     static clearLineDropState(): Promise<void>;
     static getUpcomingCard(): Promise<UpcomingCard | null>;
     static setUpcomingCard(card: UpcomingCard): Promise<void>;
+    static confirmCardBouts(card: Pick<UpcomingCard, 'event' | 'date' | 'url' | 'fighters'>, scored: UpcomingCard['fighters']): Promise<void>;
     static setLastCompletedCard(card: UpcomingCard): Promise<void>;
     static getFighterStats(name: string): Promise<any | null>;
     static setFighterStats(name: string, stats: any): Promise<void>;

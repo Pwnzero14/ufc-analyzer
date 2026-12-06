@@ -49368,6 +49368,12 @@ async function healArchiveFromCache(): Promise<{ fighters: number; rowsChanged: 
         [['td'],         f.td ?? null],
         [['ctrl', 'control'], f.ctrlSecs != null ? ctrlMinsOf(f.ctrlSecs) : null],
         [['fighttime'],  f.timeSecs != null ? parseFloat((Number(f.timeSecs) / 60).toFixed(2)) : null],
+        // 1113: round 1 and body/leg strikes too. The settle read the wrong fight-page
+        // table from ~11-21 (every R1 SS settled as 0, body/leg read round 1 totals);
+        // the cache's parser finds the tables by their headers, so it has them right.
+        [['ss_r1'],      f.sigStrR1 ?? null],
+        [['ss_body'],    f.sigStrBody ?? null],
+        [['ss_leg'],     f.sigStrLeg ?? null],
       ];
       const fightTs = Date.parse(String(f.date ?? ''));
       for (const [propTypes, value] of targets) {

@@ -73,7 +73,7 @@ const recap = buildRecap({
   boardSnaps: preCardSnaps(get('best_picks_snapshots_v1'), cardWeekKey, day),
   leanSnaps: preCardSnaps(get('ai_lean_snapshots_v1'), cardWeekKey, day),
   scout: get('scout_leans_v1'), bd: get('breakdown_leans_v1'), shadow: get('shadow_calls_v1'), ready: get('challenger_ready_v1'), rules: get('rule_board_v1'),
-  placed: get('best_picks_placed_v1'), slips: get('parlay_placed_v1'),
+  placed: get('best_picks_placed_v1'), slips: get('parlay_placed_v1'), titles: get('card_title_history_v1'), bouts: get('official_bout_history_v1'),
 });
 if (!recap) {
   console.error(`✗ ${card.event} (${date}): no result has settled on the snapshot yet. Settling runs on the laptop (⋯ More > 🗓 Card week), so nothing can be graded until it does.`);

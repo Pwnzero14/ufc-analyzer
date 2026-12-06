@@ -13,6 +13,17 @@
 // challenge, so never in parallel), a limited number per page load. A fighter UFCStats
 // still has nothing new for is not tried again for three days. Pure, so it can be
 // checked without Chrome.
+//
+// 1094: no more console pastes. The 60-day window left every older card's fighters
+// behind (54 of the 68 the brain's weekly check listed on 12-03), so the window now
+// reaches back a year, the laptop keeps going in rounds until the list is empty, and a
+// fighter UFCStats keeps having nothing new for waits longer each time (3, 6, 12, 24,
+// then 30 days) instead of costing a fetch every three days for good.
+/** 1094: hours to wait before trying a fighter again after `misses` empty tries in a row. */
+export function retryWaitHours(misses, baseHours = 72) {
+    const n = Math.max(0, Math.floor(Number(misses) || 0));
+    return Math.min(30 * 24, baseHours * 2 ** Math.max(0, n - 1));
+}
 /** A card date in a stored form (ISO time at the card's local midnight, or YYYY-MM-DD)
  *  as YYYY-MM-DD; '' when it does not parse. */
 function dayOf(raw) {
@@ -28,7 +39,7 @@ const DAY = 86400000;
 export function staleRoster(inp) {
     const lookback = inp.lookbackDays ?? 60;
     const max = inp.max ?? 25;
-    const retry = (inp.retryHours ?? 72) * 3600000;
+    const baseHours = inp.retryHours ?? 72;
     const today = new Date(inp.now).toISOString().slice(0, 10);
     const oldest = new Date(inp.now - lookback * DAY).toISOString().slice(0, 10);
     const best = new Map();
@@ -56,7 +67,7 @@ export function staleRoster(inp) {
         if (Date.parse(day) - Date.parse(cached) <= DAY)
             continue;
         const at = Number(inp.tried[key]);
-        if (Number.isFinite(at) && inp.now - at < retry)
+        if (Number.isFinite(at) && inp.now - at < retryWaitHours(Number(inp.misses?.[key]) || 0, baseHours) * 3600000)
             continue;
         out.push({ name, key, cardDay: day, cachedThrough: cached });
     }

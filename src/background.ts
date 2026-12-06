@@ -11,7 +11,8 @@ import {
 import { CONFIG, FANTASY_SCORING, PRIZEPICKS_SCORING, NAME_ALIASES, USER_NAME_ALIASES_KEY, applyUserNameAliases, foldLetters } from './config/index.js';
 import { ufcstatsFetchText } from './services/ufcstats-fetch.js';
 import { parsePhysicals } from './services/fighter-facts.js';
-import { fightPageFinal } from './services/fight-page.js';
+import { fightPageFinal, fightPageRows } from './services/fight-page.js';
+import { BOUT_HISTORY_KEY } from './services/bout-cancellations.js';
 import { initCloudSync, onPhoneMessage, pushLive, sendPhoneAlerts, pushBreakdowns, requestPhonePush, copyLineArchive, lineArchiveCopyStatus } from './services/cloud-sync.js';
 import { PHONE_ALERTS_KEY, PHONE_ALERT_PREFS_KEY, phoneAlertsState, pendingLegs, lineWatchPushes, capPushes, fightNightAlerts, liveAlertsOn } from './services/phone-alerts.js';
 import type { FnAlertMark } from './services/phone-alerts.js';
@@ -956,21 +957,18 @@ async function fetchFightDetails(url: string): Promise<Array<{
     const lastRoundMins = timeM ? (parseInt(timeM[1]) + parseInt(timeM[2]) / 60) : 5;
     const fightTimeMins = Math.round(((round - 1) * 5 + lastRoundMins) * 100) / 100;
 
-    // UFCStats fight detail page tbodies: [0]=Totals, [1]=Per-round Totals, [2]=Sig Strikes, [3]=Per-round Sig Strikes.
-    // Each data row has ONE <tr> with both fighters; each <td> separates values using <p> tags.
-    const allTbodies = [...html.matchAll(/<tbody[^>]*>([\s\S]*?)<\/tbody>/gi)].map(m => m[1]);
-    const firstTbody = allTbodies[0] || '';
-    const perRoundTbody = allTbodies[1] || '';
-    const firstRow = firstTbody.match(/<tr[^>]*>([\s\S]*?)<\/tr>/i)?.[1] || '';
-    const cells = [...firstRow.matchAll(/<td[^>]*>([\s\S]*?)<\/td>/gi)].map(c => c[1]);
-    // Per-round Totals: first data row = Round 1 (same column layout as Totals).
-    const r1Row = perRoundTbody.match(/<tr[^>]*>([\s\S]*?)<\/tr>/i)?.[1] || '';
-    const r1Cells = [...r1Row.matchAll(/<td[^>]*>([\s\S]*?)<\/td>/gi)].map(c => c[1]);
-    // Sig Strikes table (tbody[2]): cols [fighter, Sig.Str "X of Y", Sig.Str%, Head, Body, Leg, Distance, Clinch, Ground].
+    // PASS 1113: each table found by what it is (services/fight-page.ts). Reading
+    // them as <tbody> 0/1/2 broke when UFCStats gave each round its own header
+    // <tbody>: every round 1 strike settled as 0 and body/leg read round 1 totals.
+    // Each row holds both fighters; each <td> separates their values with <p> tags.
+    const rows = fightPageRows(html);
+    const tdCells = (row: string): string[] => [...row.matchAll(/<td[^>]*>([\s\S]*?)<\/td>/gi)].map(c => c[1]);
+    const cells = tdCells(rows.totals);
+    // Per-round Totals, round 1 (same column layout as Totals).
+    const r1Cells = tdCells(rows.r1);
+    // Sig Strikes: cols [fighter, Sig.Str "X of Y", Sig.Str%, Head, Body, Leg, Distance, Clinch, Ground].
     // Body/Leg landed counts back the platforms' "ss body" / "ss leg" props, which Totals doesn't expose.
-    const sigStrikesTbody = allTbodies[2] || '';
-    const sigRow = sigStrikesTbody.match(/<tr[^>]*>([\s\S]*?)<\/tr>/i)?.[1] || '';
-    const sigCells = [...sigRow.matchAll(/<td[^>]*>([\s\S]*?)<\/td>/gi)].map(c => c[1]);
+    const sigCells = tdCells(rows.sig);
 
     // UFCStats separates per-fighter values using <p> tags (not <br>).
     // Split on </p> or <br>, strip tags, drop empties, return value at idx.
@@ -1006,7 +1004,9 @@ async function fetchFightDetails(url: string): Promise<Array<{
       const ssM     = cellVal(cells[2] ?? '', i).match(/(\d+)\s+of\s+\d+/);
       const ss      = ssM ? parseInt(ssM[1]) : 0;
       const ssR1M   = cellVal(r1Cells[2] ?? '', i).match(/(\d+)\s+of\s+\d+/);
-      const ssR1    = ssR1M ? parseInt(ssR1M[1]) : 0;
+      // 1113: NaN, not 0, when the round 1 row can't be read: applyResult skips a
+      // non-number, so the line waits for a good read instead of settling as 0.
+      const ssR1    = ssR1M ? parseInt(ssR1M[1]) : NaN;
       const totM    = cellVal(cells[4] ?? '', i).match(/(\d+)\s+of\s+\d+/);
       const totalStr = totM ? parseInt(totM[1]) : 0;
       const tdM     = cellVal(cells[5] ?? '', i).match(/(\d+)\s+of\s+\d+/);
@@ -1015,9 +1015,9 @@ async function fetchFightDetails(url: string): Promise<Array<{
       const rev     = parseInt(cellVal(cells[8] ?? '', i)) || 0;
       const ctrl    = parseCtrlTime(cellVal(cells[9] ?? '', i) || '0:00');
       const bodyM   = cellVal(sigCells[4] ?? '', i).match(/(\d+)\s+of\s+\d+/);
-      const ssBody  = bodyM ? parseInt(bodyM[1]) : 0;
+      const ssBody  = bodyM ? parseInt(bodyM[1]) : NaN;
       const legM    = cellVal(sigCells[5] ?? '', i).match(/(\d+)\s+of\s+\d+/);
-      const ssLeg   = legM ? parseInt(legM[1]) : 0;
+      const ssLeg   = legM ? parseInt(legM[1]) : NaN;
       result.push({ name: names[i], won: statuses[i] === 'W', res: statuses[i] || '', ss, ssR1, totalStr, td, kd, rev, sub, ctrlSecs: ctrl, method, round, roundRead, fightTimeMins, ssBody, ssLeg, final });
     }
     return result;
@@ -7414,7 +7414,7 @@ async function recapPass(force = false): Promise<void> {
     const { finished } = pickCardWeekCards(raw['upcoming_ufc_card'], raw['last_completed_ufc_card']);
     if (!finished || Date.now() - finished.ts > 3 * 86_400_000) return;
     const prev = raw[RECAP_KEY] as { key?: string; sig?: string } | undefined;
-    const big = await chrome.storage.local.get(['prop_archive_v1', 'best_picks_snapshots_v1', 'ai_lean_snapshots_v1', SC_LEANS_KEY, BD_LEANS_KEY, 'shadow_calls_v1', CHAL_READY_KEY, RULE_BOARD_KEY, 'best_picks_placed_v1', 'parlay_placed_v1']);
+    const big = await chrome.storage.local.get(['prop_archive_v1', 'best_picks_snapshots_v1', 'ai_lean_snapshots_v1', SC_LEANS_KEY, BD_LEANS_KEY, 'shadow_calls_v1', CHAL_READY_KEY, RULE_BOARD_KEY, 'best_picks_placed_v1', 'parlay_placed_v1', CARD_TITLE_HISTORY_KEY, BOUT_HISTORY_KEY]);
     const date = new Date(finished.ts).toISOString().slice(0, 10);
     const finishedDay = new Map([[finished.key, localDay(finished.ts)]]);
     const recap = buildRecap({
@@ -7424,7 +7424,7 @@ async function recapPass(force = false): Promise<void> {
       boardSnaps: preCardSnaps(big['best_picks_snapshots_v1'], cardWeekKey, finishedDay),
       leanSnaps: preCardSnaps(big['ai_lean_snapshots_v1'], cardWeekKey, finishedDay),
       scout: big[SC_LEANS_KEY], bd: big[BD_LEANS_KEY], shadow: big['shadow_calls_v1'], ready: big[CHAL_READY_KEY], rules: big[RULE_BOARD_KEY],
-      placed: big['best_picks_placed_v1'], slips: big['parlay_placed_v1'],
+      placed: big['best_picks_placed_v1'], slips: big['parlay_placed_v1'], titles: big[CARD_TITLE_HISTORY_KEY], bouts: big[BOUT_HISTORY_KEY],
     });
     if (!recap) return;
     const sig = recapSig(recap);

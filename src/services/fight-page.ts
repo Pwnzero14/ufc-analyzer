@@ -47,3 +47,45 @@ export function fightPageFinal(html: string): boolean {
   }
   return attempts > 0 || (Number.isFinite(mins) && mins < 0.5);
 }
+
+// ── PASS 1113 · find the fight page's tables by what they are, not by count ──
+// The settle read the Totals, the per-round Totals and the Significant Strikes
+// tables as <tbody> number 0, 1 and 2. Around Nov. 21, 2026 UFCStats began
+// giving each round its own header <tbody> ("Round 1") ahead of its data, so
+// <tbody> 1 became that header (no <td>, every round 1 strike read 0) and
+// <tbody> 2 became round 1's data (read as body and leg strikes). Every R1 SS
+// result on Prochazka vs. Stirling's five-round fights and all of Adesanya vs.
+// Kopylov's settled as 0. This finds each table by its contents, the way the
+// fighter-history parser (analyzer/parsers.ts) always has, so either layout reads.
+
+/** First data row (<td> cells, no <th>) of a table's HTML, or ''. */
+function firstDataRow(tableHtml: string): string {
+  for (const r of tableHtml.matchAll(/<tr[^>]*>([\s\S]*?)<\/tr>/gi)) {
+    if (r[1].includes('<td') && !r[1].includes('<th')) return r[1];
+  }
+  return '';
+}
+
+/** The rows the settle reads, each the inner HTML of one <tr> holding both fighters:
+ *  `totals` (all rounds: KD, Sig.Str, Total str, TD, Sub, Rev, Ctrl), `r1` (round 1
+ *  of the per-round Totals, same columns) and `sig` (Significant Strikes: Sig.Str,
+ *  %, Head, Body, Leg, …). '' when the page has no such table. */
+export function fightPageRows(html: string): { totals: string; r1: string; sig: string } {
+  const h = String(html || '');
+  const tables = [...h.matchAll(/<table[^>]*>([\s\S]*?)<\/table>/gi)].map(m => ({ open: m[0].slice(0, m[0].indexOf('>') + 1), body: m[1] }));
+  const headers = (t: string): string[] => [...(t.match(/<thead[^>]*>([\s\S]*?)<\/thead>/i)?.[1] || '').matchAll(/<th[^>]*>([\s\S]*?)<\/th>/gi)]
+    .map(x => x[1].replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim().toLowerCase());
+  const isSig = (t: string): boolean => { const hs = headers(t); return hs.includes('head') && hs.includes('body') && hs.includes('leg'); };
+  const isTotals = (t: string): boolean => { const hs = headers(t); return hs.includes('kd') && hs.includes('ctrl'); };
+  // The per-round tables carry js-fight-table; the first of them is the Totals one.
+  const perRound = tables.filter(t => /js-fight-table/.test(t.open));
+  const totalsT = tables.find(t => !/js-fight-table/.test(t.open) && isTotals(t.body));
+  const r1T = perRound.find(t => isTotals(t.body)) || perRound[0];
+  const sigT = tables.find(t => !/js-fight-table/.test(t.open) && isSig(t.body));
+  if (totalsT || r1T || sigT) {
+    return { totals: totalsT ? firstDataRow(totalsT.body) : '', r1: r1T ? firstDataRow(r1T.body) : '', sig: sigT ? firstDataRow(sigT.body) : '' };
+  }
+  // No recognisable tables: the old layout's order, data <tbody>s only.
+  const data = [...h.matchAll(/<tbody[^>]*>([\s\S]*?)<\/tbody>/gi)].map(m => m[1]).filter(b => b.includes('<td'));
+  return { totals: firstDataRow(data[0] || ''), r1: firstDataRow(data[1] || ''), sig: firstDataRow(data[2] || '') };
+}

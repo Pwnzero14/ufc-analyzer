@@ -15,7 +15,11 @@ export interface StaleRosterInput {
     max?: number;
     /** Don't retry a fighter tried within this many hours. */
     retryHours?: number;
+    /** 1094: tries in a row that found nothing new, by match key. Each one doubles the wait. */
+    misses?: Record<string, number>;
 }
+/** 1094: hours to wait before trying a fighter again after `misses` empty tries in a row. */
+export declare function retryWaitHours(misses: number, baseHours?: number): number;
 export interface StaleFighter {
     name: string;
     key: string;

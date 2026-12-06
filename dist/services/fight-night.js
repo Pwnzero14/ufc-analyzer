@@ -12,6 +12,9 @@
 // has nothing, and over hits only above the line, under only below it.
 import { NAME_ALIASES, foldLetters } from '../config/index.js';
 import { cardWeekKey, cardEventName, cardDateMs } from './card-week.js';
+import { CARD_TITLE_HISTORY_KEY, cardTitleLookup, revisedBoutResults } from './card-title-history.js';
+import { isPickemBook } from './pickem-ev.js';
+import { BOUT_HISTORY_KEY, canceledBoutLookup, cancellationSettlement } from './bout-cancellations.js';
 import { outcomeKind, gradeOutcome, shownOutcomeLabel, mostProp, gradeMost, slipPayoutAfterVoids } from './outcome-bets.js';
 import { LIVE_ROUNDS_KEY, liveRead, officialR2Receipt, ssFinalRangeAfterR2 } from './live-pace.js';
 import { cardFirstBell } from './card-start.js';
@@ -22,7 +25,7 @@ const CARD_START = 'card_start_v1';
 /** 580f: each finished card's recap, kept for the weekly study (newest 12 cards). */
 export const FIGHT_NIGHT_RECAP_KEY = 'fight_night_recap_v1';
 /** Storage keys buildFightNight reads. */
-export const FIGHT_NIGHT_KEYS = ['upcoming_ufc_card', 'last_completed_ufc_card', 'best_picks_placed_v1', 'parlay_placed_v1', 'prop_archive_v1', LIVE_ROUNDS_KEY, FIGHT_STARTS, CARD_START];
+export const FIGHT_NIGHT_KEYS = ['upcoming_ufc_card', 'last_completed_ufc_card', 'best_picks_placed_v1', 'parlay_placed_v1', 'prop_archive_v1', LIVE_ROUNDS_KEY, FIGHT_STARTS, CARD_START, CARD_TITLE_HISTORY_KEY, BOUT_HISTORY_KEY];
 /** One range per fighter with a currently visible Round 2 SS estimate, not per line. */
 export function fnFinalSsRanges(bout) {
     if (bout.done || !bout.onNow || bout.rounds !== 3)
@@ -52,7 +55,7 @@ export function fnLegGrades(st) {
     if (!st)
         return out;
     for (const l of [...st.bouts.flatMap(b => b.legs || []), ...(st.off || [])]) {
-        if (!l || (l.outcome !== 'hit' && l.outcome !== 'miss' && !l.void))
+        if (!l || l.canceled || (l.outcome !== 'hit' && l.outcome !== 'miss' && !l.void))
             continue;
         out.set(fnGradeKey(l.fighter, l.stat, l.dir, l.line, l.book, l.pick, l.threeWay), { outcome: l.void ? 'pending' : l.outcome, actual: l.actual ?? null, ...(l.void ? { void: true } : {}) });
     }
@@ -141,17 +144,21 @@ function toCard(c) {
     return { event, key: cardWeekKey(event), ts, date: c.date, bouts };
 }
 /** Ledger entries (placed legs or slips) filed under any spelling of this card. */
-function onCard(all, key) {
+function onCard(all, card, titles) {
     if (!all || typeof all !== 'object' || Array.isArray(all))
         return [];
     const out = [];
     for (const [evKey, v] of Object.entries(all)) {
-        if (cardWeekKey(evKey) !== key || !v || typeof v !== 'object')
+        if (!v || typeof v !== 'object')
             continue;
-        if (Array.isArray(v))
-            out.push(...v.filter(Boolean));
-        else
-            out.push(...(Object.values(v).filter(Boolean)));
+        const same = cardWeekKey(evKey) === card.key;
+        const renamed = titles(card.event, card.ts);
+        if (!same && !renamed)
+            continue;
+        for (const entry of Array.isArray(v) ? v : Object.values(v)) {
+            if (entry && (same || titles(evKey, Number(entry.placedAt)) === renamed))
+                out.push(entry);
+        }
     }
     return out;
 }
@@ -164,7 +171,8 @@ function pickCard(raw, now) {
         .sort((a, b) => b.ts - a.ts);
     const today = new Date(now);
     today.setHours(0, 0, 0, 0);
-    const bet = (c) => onCard(raw['best_picks_placed_v1'], c.key).length > 0 || onCard(raw['parlay_placed_v1'], c.key).length > 0;
+    const titles = cardTitleLookup(raw[CARD_TITLE_HISTORY_KEY]);
+    const bet = (c) => onCard(raw['best_picks_placed_v1'], c, titles).length > 0 || onCard(raw['parlay_placed_v1'], c, titles).length > 0;
     return cards.find(c => c.ts <= now && now < c.ts + LIVE_AFTER_MS && bet(c))
         || cards.find(c => c.ts >= today.getTime() && bet(c))
         || cards.find(c => c.ts < today.getTime() && now - c.ts < 3 * 86400000 && bet(c))
@@ -175,11 +183,15 @@ export function buildFightNight(raw, now = Date.now()) {
     const card = pickCard(raw, now);
     if (!card)
         return null;
+    const titles = cardTitleLookup(raw[CARD_TITLE_HISTORY_KEY]);
+    const renamed = titles(card.event, card.ts);
+    const cancellation = canceledBoutLookup(raw[BOUT_HISTORY_KEY], now);
     // The card's graded archive rows, first row per fighter and prop type.
     const keyOf = new Map();
     const idx = new Map();
     const graded = new Set();
     const rows = Array.isArray(raw['prop_archive_v1']) ? raw['prop_archive_v1'] : [];
+    const boutResults = renamed ? revisedBoutResults(rows, titles, fnNormName, now) : null;
     for (const r of rows) {
         const ev = String(r?.event || '');
         let k = keyOf.get(ev);
@@ -203,10 +215,15 @@ export function buildFightNight(raw, now = Date.now()) {
         if (!idx.has(ik))
             idx.set(ik, archiveResult(String(r.propType), res));
     }
-    const actualOf = (fighter, stat, book) => {
-        const who = fnNormName(fighter);
+    const resultFor = (fighter, opp, pt) => {
+        if (!renamed || !boutResults)
+            return idx.get(`${fnNormName(fighter)}|${pt}`) ?? null;
+        const row = boutResults(renamed, fighter, opp ?? '', pt);
+        return row ? archiveResult(pt, Number(row.result)) : null;
+    };
+    const actualOf = (fighter, opp, stat, book) => {
         for (const pt of propTypesFor(stat, book)) {
-            const v = idx.get(`${who}|${pt}`);
+            const v = resultFor(fighter, opp, pt);
             if (v != null)
                 return v;
         }
@@ -215,17 +232,16 @@ export function buildFightNight(raw, now = Date.now()) {
     const grade = (l, manual) => {
         // 557b: moneyline, method and round bets, the same grader the ledgers use.
         if (outcomeKind(l.stat)) {
-            const who = fnNormName(l.fighter);
-            const g = gradeOutcome(l.stat, l.pick, l.dir, pt => idx.get(`${who}|${pt}`) ?? null, manual, l.line, { threeWay: !!l.threeWay });
+            const g = gradeOutcome(l.stat, l.pick, l.dir, pt => resultFor(l.fighter, l.opp, pt), manual, l.line, { threeWay: !!l.threeWay });
             return { outcome: g.outcome, actual: g.actual, ...(g.void ? { void: true } : {}) };
         }
         // 692: MOST SS / MOST TD: whose count is higher; a tie loses. A hand grade stands.
         const most = mostProp(l.stat);
         if (most) {
-            const g = gradeMost(actualOf(l.fighter, most.base, l.book), l.opp ? actualOf(l.opp, most.base, l.book) : null, l.dir, manual, !!most.tie);
+            const g = gradeMost(actualOf(l.fighter, l.opp, most.base, l.book), l.opp ? actualOf(l.opp, l.fighter, most.base, l.book) : null, l.dir, manual, !!most.tie);
             return { outcome: g.outcome, actual: g.actual };
         }
-        const mine = actualOf(l.fighter, l.stat, l.book);
+        const mine = actualOf(l.fighter, l.opp, l.stat, l.book);
         if (mine == null)
             return { outcome: 'pending', actual: null };
         if (l.line == null)
@@ -235,26 +251,28 @@ export function buildFightNight(raw, now = Date.now()) {
     // One row per bet: a straight bet and the same leg inside slips share it.
     const legs = new Map();
     const legKey = (fighter, stat, dir, line, book, pick, threeWay) => `${fnNormName(fighter)}|${stat}|${dir}|${line ?? ''}|${book ?? ''}${pick ? `|${pick}` : ''}${threeWay ? '|3w' : ''}`;
-    const addLeg = (l, manual) => {
-        const k = legKey(l.fighter, l.stat, l.dir, l.line, l.book, l.pick, l.threeWay);
+    const addLeg = (l, manual, placedAt) => {
+        const canceled = cancellation(card.event, Number(placedAt), l.fighter, l.opp);
+        const k = legKey(l.fighter, l.stat, l.dir, l.line, l.book, l.pick, l.threeWay)
+            + (renamed || canceled ? `|${fnNormName(l.opp)}${canceled ? '|void' : ''}` : '');
         let leg = legs.get(k);
         if (!leg) {
-            leg = { ...l, ...grade(l, manual), slips: 0, stake: null, payout: null, returned: null };
+            leg = { ...l, ...(canceled ? { canceled, void: true, outcome: 'pending', actual: null } : grade(l, manual)), slips: 0, stake: null, payout: null, returned: null };
             legs.set(k, leg);
         }
-        else if (leg.outcome === 'pending' && manual)
+        else if (leg.outcome === 'pending' && manual && !leg.canceled)
             leg.outcome = manual;
         return leg;
     };
     const dirOf = (d) => (String(d || '').toUpperCase() === 'UNDER' ? 'UNDER' : 'OVER');
     const slips = [];
     const slipLegs = new Map();
-    for (const s of onCard(raw['parlay_placed_v1'], card.key)) {
+    for (const s of onCard(raw['parlay_placed_v1'], card, titles)) {
         const ls = (s.legs || []).filter(l => l && l.fighter).map(l => {
             const stat = String(l.stat || '').toLowerCase();
             // 806: a moneyline inside a DraftKings same game parlay is DK's 3-way one.
             const threeWay = stat === 'ml' && !!l.sgp && /draftkings/i.test(String(l.book || l.bookLabel || ''));
-            const leg = addLeg({ fighter: String(l.fighter), opp: l.opponent ?? null, stat, label: shownOutcomeLabel(stat, String(l.statLabel || STAT_LABEL[stat] || stat.toUpperCase())), dir: dirOf(l.dir), line: num(l.line), book: l.book ?? null, bookLabel: String(l.bookLabel || ''), ...(l.pick != null ? { pick: String(l.pick) } : {}), ...(threeWay ? { threeWay } : {}) }, l.result === 'hit' || l.result === 'miss' ? l.result : undefined);
+            const leg = addLeg({ fighter: String(l.fighter), opp: l.opponent ?? null, stat, label: shownOutcomeLabel(stat, String(l.statLabel || STAT_LABEL[stat] || stat.toUpperCase())), dir: dirOf(l.dir), line: num(l.line), book: l.book ?? null, bookLabel: String(l.bookLabel || ''), ...(l.pick != null ? { pick: String(l.pick) } : {}), ...(threeWay ? { threeWay } : {}) }, l.result === 'hit' || l.result === 'miss' ? l.result : undefined, s.placedAt);
             if (!s.voidedAt)
                 leg.slips++;
             return leg;
@@ -266,10 +284,13 @@ export function buildFightNight(raw, now = Date.now()) {
         // 587: a leg the book voided drops out; the slip pays on the rest.
         const voids = ls.filter(l => l.void).length;
         const left = ls.filter(l => l.outcome === 'pending' && !l.void);
-        const state = s.voidedAt || voids === ls.length ? 'void' : missed.length ? 'dead' : !left.length ? 'cashed' : hits ? 'alive' : 'open';
+        const isVoid = !!s.voidedAt || voids === ls.length;
+        const { suppressPrice, awaitingBook } = cancellationSettlement(ls.map(l => l.canceled), isVoid, s.returned, ls.every(l => isPickemBook(l.book)));
+        const state = isVoid ? 'void' : awaitingBook ? 'open' : missed.length ? 'dead' : !left.length ? 'cashed' : hits ? 'alive' : 'open';
         const slip = {
             id: String(s.id || ''), book: ls[0].book, bookLabel: ls[0].bookLabel, n: ls.length, hits, misses: missed.length,
-            stake: num(s.stake), payout: slipPayoutAfterVoids(num(s.stake), num(s.payout), (s.legs || []).filter(l => l && l.fighter), ls.map(l => !!l.void), s.sgp), returned: num(s.returned), state,
+            stake: num(s.stake), payout: suppressPrice ? null : slipPayoutAfterVoids(num(s.stake), num(s.payout), (s.legs || []).filter(l => l && l.fighter), ls.map(l => !!l.void), s.sgp), returned: num(s.returned), state,
+            ...(suppressPrice ? { canceled: true } : {}), ...(awaitingBook ? { awaitingBook: true } : {}),
             ...(s.purple && num(s.returned) != null ? { purple: true } : {}),
             left: [...new Set(left.map(l => l.fighter))], missed: missed.map(l => l.fighter),
             legs: ls.map(l => ({ fighter: l.fighter, stat: l.stat, label: l.label, dir: l.dir, line: l.line, book: l.book, outcome: l.outcome, ...(l.pick != null ? { pick: l.pick } : {}), ...(l.void ? { void: true } : {}) })),
@@ -279,13 +300,13 @@ export function buildFightNight(raw, now = Date.now()) {
     }
     // 667: straight bets per leg row (two bets on the same leg share one row).
     const placedCount = new Map();
-    for (const r of onCard(raw['best_picks_placed_v1'], card.key)) {
+    for (const r of onCard(raw['best_picks_placed_v1'], card, titles)) {
         if (!r.name)
             continue;
         const stat = String(r.source || '').toLowerCase();
-        const leg = addLeg({ fighter: String(r.name), opp: r.opponent ?? null, stat, label: shownOutcomeLabel(stat, String(r.statLabel || STAT_LABEL[stat] || stat.toUpperCase())), dir: dirOf(r.dir), line: num(r.line), book: r.book ?? null, bookLabel: String(r.bookLabel || ''), ...(r.pick != null ? { pick: String(r.pick) } : {}) });
+        const leg = addLeg({ fighter: String(r.name), opp: r.opponent ?? null, stat, label: shownOutcomeLabel(stat, String(r.statLabel || STAT_LABEL[stat] || stat.toUpperCase())), dir: dirOf(r.dir), line: num(r.line), book: r.book ?? null, bookLabel: String(r.bookLabel || ''), ...(r.pick != null ? { pick: String(r.pick) } : {}) }, undefined, r.placedAt);
         // The ledger's own grade counts when the archive has nothing (pruned rows).
-        if (leg.outcome === 'pending' && (r.outcome === 'hit' || r.outcome === 'miss')) {
+        if (!leg.canceled && leg.outcome === 'pending' && (r.outcome === 'hit' || r.outcome === 'miss')) {
             leg.outcome = r.outcome;
             leg.actual = num(r.actual);
         }
@@ -303,6 +324,10 @@ export function buildFightNight(raw, now = Date.now()) {
     const norm = bouts.map(b => [fnNormName(b.f1), fnNormName(b.f2)]);
     const off = [];
     for (const leg of legs.values()) {
+        if (leg.canceled) {
+            off.push(leg);
+            continue;
+        }
         const who = fnNormName(leg.fighter);
         let i = norm.findIndex(([a, b]) => a === who || b === who);
         if (i < 0)
@@ -395,6 +420,8 @@ export function buildFightNight(raw, now = Date.now()) {
     // where the model's leg prices sit (v63: a flat 56% scored the same).
     for (const [slip, ls] of slipLegs) {
         if (slip.state !== 'alive' && slip.state !== 'open')
+            continue;
+        if (slip.awaitingBook)
             continue;
         const base = slip.stake != null && slip.stake > 0 && slip.payout != null && slip.payout > slip.stake
             ? Math.min(0.85, Math.max(0.3, Math.pow(slip.stake / slip.payout, 1 / slip.n))) : 0.56;

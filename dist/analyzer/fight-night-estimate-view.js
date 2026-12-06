@@ -93,7 +93,14 @@ export function fightNightEstimateHtml(storage) {
                     cardView.innerHTML = renderReadCard(card);
             });
         },
-        html: `<div class="fn-score">
+        // GLOW-UP 1031: before the first live read there is nothing to grade, so the board is one
+        // waiting plate naming what it will show, instead of four "—" tiles, an empty breakdown and
+        // a row of zero counts.
+        html: !s.eligible && !s.tracked && !cards.length ? `<div class="fn-score fn-score-waiting">
+      <p class="why-how"><b>Does the Round 2 estimate hold up?</b> One first live read per fighter and line, compared with the official final strike count. The same line on two books counts once.</p>
+      <div class="fn-wait"><span class="fn-wait-dot" aria-hidden="true"></span><div class="fn-wait-copy"><b>WAITING FOR LIVE READS</b><span>${empty}</span></div>
+        <div class="fn-wait-will" aria-label="What this board will grade"><i>R2 READS</i><i>ESTIMATE CALL</i><i>PACE CALL</i><i>BRIER ERROR</i></div></div>
+    </div>` : `<div class="fn-score">
       <p class="why-how"><b>Does the Round 2 estimate hold up?</b> One first live read per fighter and line, compared with the official final strike count. The same line on two books counts once.</p>
       <div class="fn-score-tiles">
         ${tile('R2 READS', ratio(s.graded, s.eligible), 'received / verified eligible')}

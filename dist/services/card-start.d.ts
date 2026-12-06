@@ -3,6 +3,8 @@ export declare const FIGHT_STARTS_KEY = "fight_starts_v1";
 export declare const CARD_START_KEY = "card_start_v1";
 /** Set once the card's first fight has graded, which ends the fight-day line refresh. */
 export declare const CARD_STARTED_KEY = "card_started_v1";
+export declare const FIRST_BELL_LEAD_MS: number;
+export declare const LAST_REFRESH_MARGIN_MS = 60000;
 export type StartSource = 'ud' | 'pp';
 export interface StartSeen {
     name: string;
